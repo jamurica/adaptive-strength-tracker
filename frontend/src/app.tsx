@@ -1,0 +1,88 @@
+import { CalendarDays, Dumbbell, LayoutDashboard, LibraryBig, Settings2, Weight, X } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Administration, ExerciseLibrary } from './catalog'
+import { Dashboard } from './dashboard'
+import { EquipmentPage } from './equipment'
+import { TrainingHistory } from './history'
+import { messages } from './messages'
+import { links } from './navigation'
+import { Feedback, PageHeader } from './ui'
+import { WorkoutPage } from './workout'
+
+const navigation = [
+  { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
+  { href: links.history, label: messages.history, icon: CalendarDays },
+  { href: links.library, label: messages.library, icon: LibraryBig },
+  { href: links.equipment, label: messages.equipment, icon: Weight },
+  { href: links.administration, label: messages.administration, icon: Settings2 },
+]
+
+function subscribeToRoute(change: () => void) {
+  window.addEventListener('hashchange', change)
+  return () => window.removeEventListener('hashchange', change)
+}
+
+function currentRoute() {
+  return window.location.hash || links.dashboard
+}
+
+export function App() {
+  const route = useSyncExternalStore(subscribeToRoute, currentRoute)
+  const [notice, setNotice] = useState<string | null>(null)
+  const main = useRef<HTMLElement>(null)
+  const previous = useRef(route)
+  useEffect(() => {
+    if (previous.current === route) return
+    previous.current = route
+    window.scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [route])
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), 8000)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+
+  const workoutMatch = /^#\/workouts\/([a-z0-9-]+)$/i.exec(route)
+  let page
+  if (route === links.dashboard) page = <Dashboard />
+  else if (route === links.history) page = <TrainingHistory notify={setNotice} />
+  else if (route === links.library) page = <ExerciseLibrary />
+  else if (route === links.equipment) page = <EquipmentPage notify={setNotice} />
+  else if (route === links.administration) page = <Administration notify={setNotice} />
+  else if (route === links.workoutNew) page = <WorkoutPage key="new" notify={setNotice} />
+  else if (workoutMatch) page = <WorkoutPage key={workoutMatch[1]} id={workoutMatch[1]} notify={setNotice} />
+  else page = <PageHeader title={messages.missingPage}><a className="button secondary" href={links.dashboard}>{messages.backToDashboard}</a></PageHeader>
+
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content" onClick={(event) => {
+        event.preventDefault()
+        main.current?.focus()
+      }}>{messages.skipToContent}</a>
+      <aside className="sidebar">
+        <a className="brand" href={links.dashboard}>
+          <div className="brand-mark"><Dumbbell size={23} strokeWidth={2.25} aria-hidden="true" /></div>
+          <span>{messages.application}</span>
+        </a>
+        <nav className="navigation" aria-label={messages.mainNavigation}>
+          {navigation.map(({ href, label, icon: Icon }) => (
+            <a key={href} href={href} aria-current={route === href ? 'page' : undefined}>
+              <Icon size={19} aria-hidden="true" /><span>{label}</span>
+            </a>
+          ))}
+        </nav>
+      </aside>
+      <main id="main-content" ref={main} tabIndex={-1}>
+        {notice && <div className="notification">
+          <Feedback text={notice} />
+          <button type="button" className="icon-button" aria-label={messages.close} onClick={() => setNotice(null)}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>}
+        {page}
+      </main>
+    </div>
+  )
+}
+

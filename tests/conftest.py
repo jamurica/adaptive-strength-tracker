@@ -1,0 +1,129 @@
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from ast_app.config import Settings
+from ast_app.database import make_engine
+from ast_app.main import create_app
+from ast_app.seed import seed_catalog
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+ROOT = Path(__file__).resolve().parents[1]
+API = "/api/v1"
+
+
+@pytest.fixture
+def database_factory(tmp_path: Path) -> Callable[[str], Settings]:
+    def create(name: str) -> Settings:
+        settings = Settings(database_url=f"sqlite:///{(tmp_path / name).as_posix()}")
+        migration = Config(str(ROOT / "alembic.ini"))
+        migration.attributes["settings"] = settings
+        command.upgrade(migration, "head")
+        return settings
+
+    return create
+
+
+@pytest.fixture
+def settings(database_factory: Callable[[str], Settings]) -> Settings:
+    return database_factory("synthetic-history.sqlite3")
+
+
+@pytest.fixture
+def client_factory() -> Iterator[Callable[[Settings], TestClient]]:
+    with ExitStack() as stack:
+
+        def open_client(settings: Settings) -> TestClient:
+            return stack.enter_context(
+                TestClient(create_app(settings), base_url="http://127.0.0.1")
+            )
+
+        yield open_client
+
+
+@pytest.fixture
+def client(settings: Settings) -> Iterator[TestClient]:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as session:
+        yield session
+
+
+@pytest.fixture
+def run_seed(settings: Settings) -> Callable[[], int]:
+    def run() -> int:
+        engine = make_engine(settings)
+        try:
+            with Session(engine) as session, session.begin():
+                return seed_catalog(session)
+        finally:
+            engine.dispose()
+
+    return run
+
+
+@pytest.fixture
+def bench(client: TestClient, run_seed: Callable[[], int]) -> dict:
+    assert run_seed() > 0
+    response = client.get(f"{API}/exercises", params={"q": "Barbell Bench Press"})
+    assert response.status_code == 200
+    exercise = response.json()[0]
+    assert exercise["canonical_name"] == "Barbell Bench Press"
+    return exercise
+
+
+@pytest.fixture
+def equipment_payload() -> dict:
+    return {
+        "name": "Synthetic training bar",
+        "gym_name": "Synthetic QA gym",
+        "equipment_type": "barbell",
+        "loading_convention": "total",
+        "execution": "bilateral",
+        "mechanical_ratio": 1,
+        "load_increment_kg": 2.5,
+        "available_loads_kg": [20, 40, 60, 80],
+    }
+
+
+@pytest.fixture
+def workout_payload(bench: dict) -> dict:
+    return {
+        "title": "Synthetic bench session",
+        "performed_on": "2026-02-16",
+        "status": "draft",
+        "notes": "Synthetic QA data",
+        "readiness": {"sleep_hours": 7.5, "energy": 4, "discomfort": 0},
+        "exercises": [
+            {
+                "exercise_id": bench["id"],
+                "loading_convention": "total",
+                "execution": "bilateral",
+                "sets": [
+                    {
+                        "set_type": "working",
+                        "status": "completed",
+                        "weight_kg": 60,
+                        "repetitions": 8,
+                        "rir": None,
+                    },
+                    {
+                        "set_type": "failed_attempt",
+                        "status": "failed",
+                        "weight_kg": 80,
+                        "repetitions": 1,
+                        "rir": 0,
+                        "muscular_failure": True,
+                    },
+                    {
+                        "set_type": "back_off",
+                        "status": "planned",
+                        "weight_kg": None,
+                        "repetitions": 10,
+                    },
+                ],
+            }
+        ],
+    }

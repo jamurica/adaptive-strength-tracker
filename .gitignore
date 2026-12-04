@@ -221,3 +221,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Adaptive Strength Tracker local runtime and private data
+.tools/
+node_modules/
+playwright-report/
+test-results/
+.ast-local/
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.csv
+.env.*
+!.env.example

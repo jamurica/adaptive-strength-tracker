@@ -1,0 +1,80 @@
+import { AlertCircle, X } from 'lucide-react'
+import { useEffect, useId, useRef } from 'react'
+import type { ReactNode } from 'react'
+import { messages } from './messages'
+
+export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="page-heading">
+      <h1>{title}</h1>
+      {children && <div className="actions">{children}</div>}
+    </header>
+  )
+}
+
+export function Feedback({ text, error = false }: { text: string | null; error?: boolean }) {
+  if (!text) return null
+  return (
+    <p className={error ? 'feedback feedback-error' : 'feedback'} role={error ? 'alert' : 'status'}>
+      {error && <AlertCircle size={18} aria-hidden="true" />}
+      {text}
+    </p>
+  )
+}
+
+export function ResourceFeedback({
+  pending, error, refresh,
+}: {
+  pending: boolean
+  error: string | null
+  refresh: () => void
+}) {
+  if (pending) return <p className="loading" role="status">{messages.loading}</p>
+  if (error === null) return null
+  return (
+    <div className="resource-error">
+      <Feedback text={error} error />
+      <button type="button" className="button secondary" onClick={refresh}>{messages.retry}</button>
+    </div>
+  )
+}
+
+export function Dialog({
+  title, onClose, children, busy = false,
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  busy?: boolean
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useEffect(() => {
+    const element = dialog.current
+    element?.showModal()
+    return () => element?.close()
+  }, [])
+  return (
+    <dialog
+      className="dialog"
+      ref={dialog}
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!busy) onClose()
+      }}
+    >
+      <header className="panel-heading">
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" className="icon-button" aria-label={messages.close} disabled={busy} onClick={onClose}>
+          <X size={20} aria-hidden="true" />
+        </button>
+      </header>
+      {children}
+    </dialog>
+  )
+}
+
+export function Options({ labels }: { labels: Record<string, string> }) {
+  return Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)
+}

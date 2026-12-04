@@ -1,0 +1,124 @@
+from collections.abc import Callable
+
+from fastapi.testclient import TestClient
+
+API = "/api/v1"
+
+
+def test_seed_idempotency_fuzzy_search_and_alias_lifecycle(
+    client: TestClient, bench: dict, run_seed: Callable[[], int]
+) -> None:
+    typo = client.get(f"{API}/exercises", params={"q": "barbel benc press", "limit": 1})
+    assert typo.status_code == 200
+    assert [exercise["id"] for exercise in typo.json()] == [bench["id"]]
+
+    alias = client.post(f"{API}/exercises/{bench['id']}/aliases", json={"name": "Bánk Press V1"})
+    assert alias.status_code in {200, 201}, alias.text
+    alias_id = next(
+        item["id"] for item in alias.json()["aliases"] if item["name"] == "Bánk Press V1"
+    )
+    matches = client.get(f"{API}/exercises", params={"q": "bank press-v1"}).json()
+    assert matches[0]["id"] == bench["id"]
+    assert run_seed() == 0
+    duplicate = client.post(f"{API}/exercise-requests", json={"name": "bank press-v1"})
+    assert duplicate.status_code == 409, duplicate.text
+    assert client.get(f"{API}/exercise-requests").json() == []
+
+    deleted = client.delete(f"{API}/exercises/{bench['id']}/aliases/{alias_id}")
+    assert deleted.status_code == 200, deleted.text
+    assert all(item["id"] != alias_id for item in deleted.json()["aliases"])
+    submitted = client.post(f"{API}/exercise-requests", json={"name": "Bank Press V1"})
+    assert submitted.status_code == 201, submitted.text
+    assert submitted.json()["status"] == "pending"
+
+
+def test_explicit_merge_keeps_original_spelling_and_set_ids(
+    client: TestClient, bench: dict, workout_payload: dict
+) -> None:
+    original_name = "Synthetic Bench Press Variant"
+    submitted = client.post(f"{API}/exercise-requests", json={"name": original_name})
+    assert submitted.status_code == 201, submitted.text
+    provisional = submitted.json()
+    assert provisional["status"] == "pending"
+    assert provisional["id"] != bench["id"]
+    pending = client.get(f"{API}/exercise-requests").json()
+    assert [item["exercise_id"] for item in pending] == [provisional["id"]]
+
+    entry = workout_payload["exercises"][0]
+    entry["exercise_id"] = provisional["id"]
+    entry["original_name"] = original_name
+    workout = client.post(f"{API}/workouts", json=workout_payload)
+    assert workout.status_code == 201, workout.text
+    saved = workout.json()
+
+    merge = client.post(
+        f"{API}/exercises/{provisional['id']}/merge", json={"target_id": bench["id"]}
+    )
+    assert merge.status_code == 200, merge.text
+    assert merge.json()["id"] == bench["id"]
+    assert client.get(f"{API}/exercise-requests").json() == []
+    resolved = client.get(f"{API}/exercise-requests", params={"status": "merged"}).json()
+    assert resolved[0]["id"] == pending[0]["id"]
+    assert resolved[0]["resolved_exercise_id"] == bench["id"]
+    assert resolved[0]["resolved_at"] is not None
+
+    matches = client.get(f"{API}/exercises", params={"q": original_name}).json()
+    assert matches[0]["id"] == bench["id"]
+    assert all(match["id"] != provisional["id"] for match in matches)
+    current = client.get(f"{API}/workouts/{saved['id']}").json()
+    assert current["exercises"][0]["exercise_id"] == bench["id"]
+    assert current["exercises"][0]["exercise_name"] == bench["canonical_name"]
+    assert current["exercises"][0]["id"] == saved["exercises"][0]["id"]
+    assert current["exercises"][0]["original_name"] == original_name
+    assert current["exercises"][0]["sets"] == saved["exercises"][0]["sets"]
+
+
+def test_approve_provisional_exercise_preserves_identity(client: TestClient) -> None:
+    submitted = client.post(f"{API}/exercise-requests", json={"name": "Synthetic step"})
+    assert submitted.status_code == 201, submitted.text
+    provisional = submitted.json()
+    [request] = client.get(f"{API}/exercise-requests").json()
+    payload = {
+        "canonical_name": "Synthetic Step-up",
+        "category": "strength",
+        "movement_pattern": "step-up",
+        "primary_muscles": ["quadriceps"],
+        "secondary_muscles": ["glutes"],
+        "equipment_type": "bodyweight",
+        "mechanics": "compound",
+        "execution": "unilateral",
+        "loading_convention": "bodyweight",
+    }
+
+    response = client.post(f"{API}/exercise-requests/{request['id']}/approve", json=payload)
+    assert response.status_code == 200, response.text
+    approved = response.json()
+    assert approved["id"] == provisional["id"]
+    assert approved["status"] == "active"
+    assert approved["canonical_name"] == payload["canonical_name"]
+    assert approved["primary_muscles"] == payload["primary_muscles"]
+    assert client.get(f"{API}/exercise-requests").json() == []
+    resolved = client.get(f"{API}/exercise-requests", params={"status": "approved"}).json()
+    assert resolved[0]["resolved_exercise_id"] == approved["id"]
+
+
+def test_equipment_list_and_validation(client: TestClient, equipment_payload: dict) -> None:
+    invalid = {**equipment_payload, "mechanical_ratio": 0}
+    assert client.post(f"{API}/equipment", json=invalid).status_code == 422
+    assert client.get(f"{API}/equipment").json() == []
+
+    created = client.post(f"{API}/equipment", json=equipment_payload)
+    assert created.status_code == 201, created.text
+    item = created.json()
+    assert item["gym_id"]
+    assert item["gym_name"] == equipment_payload["gym_name"]
+    assert item["available_loads_kg"] == equipment_payload["available_loads_kg"]
+
+    revised = client.put(
+        f"{API}/equipment/{item['id']}",
+        json={**equipment_payload, "manufacturer": "Synthetic manufacturer", "mechanical_ratio": 2},
+    )
+    assert revised.status_code == 200, revised.text
+    assert revised.json()["gym_id"] == item["gym_id"]
+    assert revised.json()["mechanical_ratio"] == 2
+    assert client.get(f"{API}/equipment").json() == [revised.json()]

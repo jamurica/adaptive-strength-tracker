@@ -1,0 +1,617 @@
+[
+  {
+    "slug": "barbell-bench-press",
+    "canonical_name": "Barbell Bench Press",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "Pectorals"
+    ],
+    "secondary_muscles": [
+      "Anterior deltoids",
+      "Triceps"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Bench Press",
+      "Flat Barbell Press"
+    ]
+  },
+  {
+    "slug": "incline-dumbbell-press",
+    "canonical_name": "Incline Dumbbell Press",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "Pectorals"
+    ],
+    "secondary_muscles": [
+      "Anterior deltoids",
+      "Triceps"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "Incline DB Press"
+    ]
+  },
+  {
+    "slug": "push-up",
+    "canonical_name": "Push-Up",
+    "category": "Bodyweight",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "Pectorals"
+    ],
+    "secondary_muscles": [
+      "Anterior deltoids",
+      "Triceps",
+      "Abdominals"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "aliases": [
+      "Pushup",
+      "Press-Up"
+    ]
+  },
+  {
+    "slug": "barbell-back-squat",
+    "canonical_name": "Barbell Back Squat",
+    "category": "Strength",
+    "movement_pattern": "Squat",
+    "primary_muscles": [
+      "Quadriceps",
+      "Glutes"
+    ],
+    "secondary_muscles": [
+      "Adductors",
+      "Spinal erectors"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Back Squat"
+    ]
+  },
+  {
+    "slug": "barbell-front-squat",
+    "canonical_name": "Barbell Front Squat",
+    "category": "Strength",
+    "movement_pattern": "Squat",
+    "primary_muscles": [
+      "Quadriceps",
+      "Glutes"
+    ],
+    "secondary_muscles": [
+      "Adductors",
+      "Spinal erectors"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Front Squat"
+    ]
+  },
+  {
+    "slug": "barbell-deadlift",
+    "canonical_name": "Barbell Deadlift",
+    "category": "Strength",
+    "movement_pattern": "Hip hinge",
+    "primary_muscles": [
+      "Glutes",
+      "Hamstrings",
+      "Spinal erectors"
+    ],
+    "secondary_muscles": [
+      "Quadriceps",
+      "Upper back",
+      "Forearms"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Conventional Deadlift",
+      "Deadlift"
+    ]
+  },
+  {
+    "slug": "barbell-romanian-deadlift",
+    "canonical_name": "Barbell Romanian Deadlift",
+    "category": "Strength",
+    "movement_pattern": "Hip hinge",
+    "primary_muscles": [
+      "Hamstrings",
+      "Glutes"
+    ],
+    "secondary_muscles": [
+      "Spinal erectors",
+      "Forearms"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Romanian Deadlift",
+      "Barbell RDL"
+    ]
+  },
+  {
+    "slug": "trap-bar-deadlift",
+    "canonical_name": "Trap Bar Deadlift",
+    "category": "Strength",
+    "movement_pattern": "Hip hinge",
+    "primary_muscles": [
+      "Glutes",
+      "Quadriceps",
+      "Hamstrings"
+    ],
+    "secondary_muscles": [
+      "Spinal erectors",
+      "Forearms"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Hex Bar Deadlift"
+    ]
+  },
+  {
+    "slug": "leg-press",
+    "canonical_name": "Leg Press",
+    "category": "Strength",
+    "movement_pattern": "Squat",
+    "primary_muscles": [
+      "Quadriceps",
+      "Glutes"
+    ],
+    "secondary_muscles": [
+      "Adductors"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Machine Leg Press"
+    ]
+  },
+  {
+    "slug": "dumbbell-bulgarian-split-squat",
+    "canonical_name": "Dumbbell Bulgarian Split Squat",
+    "category": "Strength",
+    "movement_pattern": "Lunge",
+    "primary_muscles": [
+      "Quadriceps",
+      "Glutes"
+    ],
+    "secondary_muscles": [
+      "Adductors"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "unilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "DB Split Squat",
+      "Dumbbell Rear-Foot-Elevated Split Squat"
+    ]
+  },
+  {
+    "slug": "leg-extension",
+    "canonical_name": "Leg Extension",
+    "category": "Strength",
+    "movement_pattern": "Knee extension",
+    "primary_muscles": [
+      "Quadriceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Machine Leg Extension"
+    ]
+  },
+  {
+    "slug": "seated-leg-curl",
+    "canonical_name": "Seated Leg Curl",
+    "category": "Strength",
+    "movement_pattern": "Knee flexion",
+    "primary_muscles": [
+      "Hamstrings"
+    ],
+    "secondary_muscles": [
+      "Calves"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Seated Hamstring Curl"
+    ]
+  },
+  {
+    "slug": "machine-standing-calf-raise",
+    "canonical_name": "Machine Standing Calf Raise",
+    "category": "Strength",
+    "movement_pattern": "Ankle plantarflexion",
+    "primary_muscles": [
+      "Calves"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Standing Calf Machine"
+    ]
+  },
+  {
+    "slug": "barbell-overhead-press",
+    "canonical_name": "Barbell Overhead Press",
+    "category": "Strength",
+    "movement_pattern": "Vertical push",
+    "primary_muscles": [
+      "Anterior deltoids",
+      "Triceps"
+    ],
+    "secondary_muscles": [
+      "Lateral deltoids",
+      "Upper back"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Overhead Press",
+      "Barbell OHP"
+    ]
+  },
+  {
+    "slug": "seated-dumbbell-shoulder-press",
+    "canonical_name": "Seated Dumbbell Shoulder Press",
+    "category": "Strength",
+    "movement_pattern": "Vertical push",
+    "primary_muscles": [
+      "Anterior deltoids",
+      "Triceps"
+    ],
+    "secondary_muscles": [
+      "Lateral deltoids"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "Seated DB Press"
+    ]
+  },
+  {
+    "slug": "dumbbell-lateral-raise",
+    "canonical_name": "Dumbbell Lateral Raise",
+    "category": "Strength",
+    "movement_pattern": "Shoulder abduction",
+    "primary_muscles": [
+      "Lateral deltoids"
+    ],
+    "secondary_muscles": [
+      "Upper back"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "DB Lateral Raise"
+    ]
+  },
+  {
+    "slug": "pull-up",
+    "canonical_name": "Pull-Up",
+    "category": "Bodyweight",
+    "movement_pattern": "Vertical pull",
+    "primary_muscles": [
+      "Lats",
+      "Upper back"
+    ],
+    "secondary_muscles": [
+      "Biceps",
+      "Forearms"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "aliases": [
+      "Pullup",
+      "Pronated Pull-Up"
+    ]
+  },
+  {
+    "slug": "weighted-pull-up",
+    "canonical_name": "Weighted Pull-Up",
+    "category": "Strength",
+    "movement_pattern": "Vertical pull",
+    "primary_muscles": [
+      "Lats",
+      "Upper back"
+    ],
+    "secondary_muscles": [
+      "Biceps",
+      "Forearms"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "added",
+    "aliases": [
+      "Added-Load Pull-Up"
+    ]
+  },
+  {
+    "slug": "assisted-pull-up",
+    "canonical_name": "Assisted Pull-Up",
+    "category": "Strength",
+    "movement_pattern": "Vertical pull",
+    "primary_muscles": [
+      "Lats",
+      "Upper back"
+    ],
+    "secondary_muscles": [
+      "Biceps",
+      "Forearms"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "assistance",
+    "aliases": [
+      "Machine-Assisted Pull-Up"
+    ]
+  },
+  {
+    "slug": "lat-pulldown",
+    "canonical_name": "Lat Pulldown",
+    "category": "Strength",
+    "movement_pattern": "Vertical pull",
+    "primary_muscles": [
+      "Lats"
+    ],
+    "secondary_muscles": [
+      "Upper back",
+      "Biceps",
+      "Forearms"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Cable Lat Pulldown"
+    ]
+  },
+  {
+    "slug": "barbell-bent-over-row",
+    "canonical_name": "Barbell Bent-Over Row",
+    "category": "Strength",
+    "movement_pattern": "Horizontal pull",
+    "primary_muscles": [
+      "Upper back",
+      "Lats"
+    ],
+    "secondary_muscles": [
+      "Posterior deltoids",
+      "Biceps",
+      "Spinal erectors"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Barbell Row"
+    ]
+  },
+  {
+    "slug": "single-arm-dumbbell-row",
+    "canonical_name": "Single-Arm Dumbbell Row",
+    "category": "Strength",
+    "movement_pattern": "Horizontal pull",
+    "primary_muscles": [
+      "Upper back",
+      "Lats"
+    ],
+    "secondary_muscles": [
+      "Posterior deltoids",
+      "Biceps",
+      "Forearms"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "unilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "One-Arm DB Row"
+    ]
+  },
+  {
+    "slug": "seated-cable-row",
+    "canonical_name": "Seated Cable Row",
+    "category": "Strength",
+    "movement_pattern": "Horizontal pull",
+    "primary_muscles": [
+      "Upper back",
+      "Lats"
+    ],
+    "secondary_muscles": [
+      "Posterior deltoids",
+      "Biceps"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Cable Row"
+    ]
+  },
+  {
+    "slug": "cable-face-pull",
+    "canonical_name": "Cable Face Pull",
+    "category": "Strength",
+    "movement_pattern": "Horizontal pull",
+    "primary_muscles": [
+      "Posterior deltoids",
+      "Upper back"
+    ],
+    "secondary_muscles": [
+      "Rotator cuff"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Face Pull"
+    ]
+  },
+  {
+    "slug": "dumbbell-biceps-curl",
+    "canonical_name": "Dumbbell Biceps Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "Biceps"
+    ],
+    "secondary_muscles": [
+      "Forearms"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "DB Curl",
+      "Dumbbell Curl"
+    ]
+  },
+  {
+    "slug": "dumbbell-hammer-curl",
+    "canonical_name": "Dumbbell Hammer Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "Biceps",
+      "Forearms"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "Hammer Curl"
+    ]
+  },
+  {
+    "slug": "cable-triceps-pushdown",
+    "canonical_name": "Cable Triceps Pushdown",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "Triceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Triceps Pushdown",
+      "Cable Pressdown"
+    ]
+  },
+  {
+    "slug": "barbell-hip-thrust",
+    "canonical_name": "Barbell Hip Thrust",
+    "category": "Strength",
+    "movement_pattern": "Hip extension",
+    "primary_muscles": [
+      "Glutes"
+    ],
+    "secondary_muscles": [
+      "Hamstrings",
+      "Adductors"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Hip Thrust"
+    ]
+  },
+  {
+    "slug": "hanging-knee-raise",
+    "canonical_name": "Hanging Knee Raise",
+    "category": "Bodyweight",
+    "movement_pattern": "Trunk flexion",
+    "primary_muscles": [
+      "Abdominals",
+      "Hip flexors"
+    ],
+    "secondary_muscles": [
+      "Forearms"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "aliases": [
+      "Hanging Bent-Knee Raise"
+    ]
+  },
+  {
+    "slug": "kettlebell-goblet-squat",
+    "canonical_name": "Kettlebell Goblet Squat",
+    "category": "Strength",
+    "movement_pattern": "Squat",
+    "primary_muscles": [
+      "Quadriceps",
+      "Glutes"
+    ],
+    "secondary_muscles": [
+      "Adductors",
+      "Upper back"
+    ],
+    "equipment_type": "kettlebell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "KB Goblet Squat"
+    ]
+  }
+]

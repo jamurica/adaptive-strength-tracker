@@ -1,0 +1,56 @@
+import { messages } from './messages'
+
+const apiPrefix = '/api/v1'
+
+function getErrorMessage(body: unknown): string {
+  if (!body || typeof body !== 'object' || !('detail' in body)) return messages.requestError
+  if (typeof body.detail === 'string') return body.detail
+  if (!Array.isArray(body.detail)) return messages.requestError
+
+  const issues = body.detail.flatMap((issue: unknown) => {
+    if (!issue || typeof issue !== 'object' || !('msg' in issue) || typeof issue.msg !== 'string') {
+      return []
+    }
+    return [issue.msg.replace(/^Value error, /, '')]
+  })
+  return [...new Set(issues)].join(' ') || messages.requestError
+}
+
+async function send<T>(path: string, options?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(apiPrefix + path, options)
+  } catch (error) {
+    if (options?.signal?.aborted) throw error
+    throw new Error(messages.connectionError)
+  }
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null)
+    throw new Error(getErrorMessage(body))
+  }
+  if (response.status === 204) return undefined as T
+  return response.json() as Promise<T>
+}
+
+export function read<T>(path: string, signal?: AbortSignal): Promise<T> {
+  return send<T>(path, { signal })
+}
+
+export function write<T>(path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<T> {
+  return send<T>(path, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+}
+
+export const transferPath = '/transfer/workouts.csv'
+export const csvExportUrl = apiPrefix + transferPath
+
+export function uploadCsv<T>(file: File): Promise<T> {
+  return send<T>(transferPath, { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: file })
+}
+
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : messages.requestError
+}

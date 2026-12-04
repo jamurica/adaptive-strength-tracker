@@ -1,0 +1,44 @@
+import { defineConfig, devices } from '@playwright/test'
+
+const clientPort = 5517
+const apiPort = 8510
+const clientOrigin = `http://127.0.0.1:${clientPort}`
+const apiOrigin = `http://127.0.0.1:${apiPort}`
+
+export default defineConfig({
+  testDir: './e2e',
+  forbidOnly: Boolean(process.env.CI),
+  workers: 1,
+  retries: process.env.CI ? 1 : 0,
+  use: {
+    baseURL: clientOrigin,
+    channel: process.env.AST_E2E_BROWSER_CHANNEL || undefined,
+    actionTimeout: 8000,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+  ],
+  webServer: [
+    {
+      name: 'Test API',
+      command: 'node ./e2e/serve-api.mjs',
+      url: `${apiOrigin}/api/v1/health`,
+      reuseExistingServer: false,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
+      env: {
+        AST_E2E_API_PORT: String(apiPort),
+        AST_FRONTEND_ORIGINS: JSON.stringify([clientOrigin]),
+      },
+    },
+    {
+      name: 'Test UI',
+      command: `node ./node_modules/vite/bin/vite.js --port ${clientPort}`,
+      url: clientOrigin,
+      reuseExistingServer: false,
+      env: { VITE_API_PROXY_TARGET: apiOrigin },
+    },
+  ],
+})

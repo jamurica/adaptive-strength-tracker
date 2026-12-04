@@ -1,0 +1,287 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from rapidfuzz import fuzz
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session, selectinload
+
+from ast_app.database import get_session
+from ast_app.domain import ExerciseStatus, RequestStatus, normalize_name
+from ast_app.models import (
+    Exercise,
+    ExerciseAlias,
+    ExerciseRequest,
+    Workout,
+    WorkoutExercise,
+    utc_now,
+)
+from ast_app.schemas import (
+    AliasRead,
+    ExerciseInput,
+    ExerciseMergeInput,
+    ExerciseRead,
+    ExerciseRequestRead,
+    NameInput,
+)
+
+router = APIRouter(tags=["Exercise catalog"])
+DatabaseSession = Annotated[Session, Depends(get_session)]
+
+
+def exercise_response(exercise: Exercise) -> ExerciseRead:
+    metadata = ExerciseInput.model_validate(exercise)
+    return ExerciseRead(
+        **metadata.model_dump(),
+        id=exercise.id,
+        aliases=[
+            AliasRead.model_validate(alias)
+            for alias in sorted(exercise.aliases, key=lambda item: item.name.casefold())
+            if not alias.is_canonical
+        ],
+        status=exercise.status,
+        source=exercise.source,
+    )
+
+
+def find_exact_exercise(session: Session, name: str) -> Exercise | None:
+    return session.scalar(
+        select(Exercise)
+        .join(ExerciseAlias)
+        .where(ExerciseAlias.normalized_name == normalize_name(name))
+    )
+
+
+def resolve_exercise(session: Session, exercise_id: UUID | str) -> Exercise | None:
+    exercise = session.get(Exercise, str(exercise_id))
+    while exercise is not None and exercise.merged_into_id is not None:
+        exercise = session.get(Exercise, exercise.merged_into_id)
+    return exercise
+
+
+def get_catalog_exercise(session: Session, exercise_id: UUID) -> Exercise:
+    exercise = session.get(Exercise, str(exercise_id))
+    if exercise is None or exercise.status == ExerciseStatus.MERGED:
+        raise HTTPException(404, "Exercise not found.")
+    return exercise
+
+
+def make_alias(name: str, *, is_canonical: bool) -> ExerciseAlias:
+    return ExerciseAlias(name=name, normalized_name=normalize_name(name), is_canonical=is_canonical)
+
+
+def create_exercise(
+    session: Session,
+    payload: ExerciseInput,
+    *,
+    exercise_id: UUID | str | None = None,
+    status: ExerciseStatus = ExerciseStatus.ACTIVE,
+    source: str = "User supplied",
+) -> Exercise:
+    if find_exact_exercise(session, payload.canonical_name) is not None:
+        raise HTTPException(409, "An exercise or alias already uses that name.")
+    exercise = Exercise(
+        **payload.model_dump(mode="json"),
+        id=str(exercise_id) if exercise_id is not None else None,
+        status=status,
+        source=source,
+        aliases=[make_alias(payload.canonical_name, is_canonical=True)],
+    )
+    session.add(exercise)
+    session.flush()
+    return exercise
+
+
+def add_pending_exercise(
+    session: Session,
+    name: str,
+    *,
+    exercise_id: UUID | str | None = None,
+) -> Exercise:
+    payload = ExerciseInput(canonical_name=name)
+    exercise = create_exercise(
+        session, payload, exercise_id=exercise_id, status=ExerciseStatus.PENDING
+    )
+    session.add(
+        ExerciseRequest(
+            exercise_id=exercise.id,
+            original_name=payload.canonical_name,
+            status=RequestStatus.PENDING,
+        )
+    )
+    session.flush()
+    return exercise
+
+
+def search_rank(exercise: Exercise, query: str) -> tuple[int, float]:
+    names = [alias.normalized_name for alias in exercise.aliases]
+    if query in names:
+        return (3, 100)
+    if any(name.startswith(query) for name in names):
+        return (2, 100)
+    if any(query in name for name in names):
+        return (1, 100)
+    return (0, max((fuzz.WRatio(query, name, score_cutoff=65) for name in names), default=0))
+
+
+@router.get("/exercises")
+def list_exercises(
+    session: DatabaseSession,
+    q: Annotated[str, Query(max_length=120)] = "",
+    limit: Annotated[int, Query(ge=1, le=200)] = 100,
+) -> list[ExerciseRead]:
+    query = normalize_name(q)
+    if q.strip() and not query:
+        return []
+    exercises = session.scalars(
+        select(Exercise)
+        .where(Exercise.status != ExerciseStatus.MERGED)
+        .options(selectinload(Exercise.aliases))
+    ).all()
+    ordered = sorted(exercises, key=lambda exercise: exercise.canonical_name.casefold())
+    if query:
+        ranked = [(search_rank(exercise, query), exercise) for exercise in ordered]
+        ranked.sort(key=lambda result: result[0], reverse=True)
+        ordered = [exercise for rank, exercise in ranked if rank > (0, 0)]
+    return [exercise_response(exercise) for exercise in ordered[:limit]]
+
+
+@router.post("/exercises", status_code=201)
+def post_exercise(payload: ExerciseInput, session: DatabaseSession) -> ExerciseRead:
+    exercise = create_exercise(session, payload)
+    result = exercise_response(exercise)
+    session.commit()
+    return result
+
+
+@router.post("/exercise-requests", status_code=201)
+def post_exercise_request(payload: NameInput, session: DatabaseSession) -> ExerciseRead:
+    exercise = add_pending_exercise(session, payload.name)
+    result = exercise_response(exercise)
+    session.commit()
+    return result
+
+
+@router.get("/exercise-requests")
+def list_exercise_requests(
+    session: DatabaseSession, status: RequestStatus = RequestStatus.PENDING
+) -> list[ExerciseRequestRead]:
+    requests = session.scalars(
+        select(ExerciseRequest)
+        .where(ExerciseRequest.status == status)
+        .order_by(ExerciseRequest.created_at, ExerciseRequest.id)
+    )
+    return [ExerciseRequestRead.model_validate(request) for request in requests]
+
+
+def rename_canonical(session: Session, exercise: Exercise, name: str) -> None:
+    normalized = normalize_name(name)
+    existing = session.scalar(
+        select(ExerciseAlias).where(ExerciseAlias.normalized_name == normalized)
+    )
+    if existing is not None and existing.exercise_id != exercise.id:
+        raise HTTPException(409, "Another exercise or alias already uses that name.")
+    canonical = next(alias for alias in exercise.aliases if alias.is_canonical)
+    if canonical is existing:
+        canonical.name = name
+        return
+    canonical.is_canonical = False
+    session.flush()
+    if existing is None:
+        exercise.aliases.append(make_alias(name, is_canonical=True))
+    else:
+        existing.name = name
+        existing.is_canonical = True
+
+
+@router.post("/exercise-requests/{request_id}/approve")
+def approve_request(
+    request_id: UUID, payload: ExerciseInput, session: DatabaseSession
+) -> ExerciseRead:
+    request = session.get(ExerciseRequest, str(request_id))
+    if request is None:
+        raise HTTPException(404, "Exercise request not found.")
+    if request.status != RequestStatus.PENDING:
+        raise HTTPException(409, "This exercise request has already been resolved.")
+    exercise = get_catalog_exercise(session, UUID(request.exercise_id))
+    rename_canonical(session, exercise, payload.canonical_name)
+    for field, value in payload.model_dump(mode="json").items():
+        setattr(exercise, field, value)
+    exercise.status = ExerciseStatus.ACTIVE
+    request.status = RequestStatus.APPROVED
+    request.resolved_exercise_id = exercise.id
+    request.resolved_at = utc_now()
+    session.flush()
+    result = exercise_response(exercise)
+    session.commit()
+    return result
+
+
+@router.post("/exercises/{exercise_id}/aliases")
+def add_alias(exercise_id: UUID, payload: NameInput, session: DatabaseSession) -> ExerciseRead:
+    exercise = get_catalog_exercise(session, exercise_id)
+    if find_exact_exercise(session, payload.name) is not None:
+        raise HTTPException(409, "An exercise or alias already uses that name.")
+    exercise.aliases.append(make_alias(payload.name, is_canonical=False))
+    session.flush()
+    result = exercise_response(exercise)
+    session.commit()
+    return result
+
+
+@router.delete("/exercises/{exercise_id}/aliases/{alias_id}")
+def delete_alias(exercise_id: UUID, alias_id: UUID, session: DatabaseSession) -> ExerciseRead:
+    exercise = get_catalog_exercise(session, exercise_id)
+    alias = session.get(ExerciseAlias, str(alias_id))
+    if alias is None or alias.exercise_id != exercise.id or alias.is_canonical:
+        raise HTTPException(404, "Alias not found.")
+    exercise.aliases.remove(alias)
+    session.flush()
+    result = exercise_response(exercise)
+    session.commit()
+    return result
+
+
+@router.post("/exercises/{source_id}/merge")
+def merge_exercise(
+    source_id: UUID, payload: ExerciseMergeInput, session: DatabaseSession
+) -> ExerciseRead:
+    source = get_catalog_exercise(session, source_id)
+    target = get_catalog_exercise(session, payload.target_id)
+    if source.id == target.id:
+        raise HTTPException(422, "Choose a different exercise as the merge target.")
+    if target.status != ExerciseStatus.ACTIVE:
+        raise HTTPException(409, "The merge target must be an approved exercise.")
+
+    affected_workouts = select(WorkoutExercise.workout_id).where(
+        WorkoutExercise.exercise_id == source.id
+    )
+    session.execute(
+        update(Workout)
+        .where(Workout.id.in_(affected_workouts))
+        .values(revision=Workout.revision + 1, updated_at=utc_now())
+    )
+    session.execute(
+        update(WorkoutExercise)
+        .where(WorkoutExercise.exercise_id == source.id)
+        .values(exercise_id=target.id)
+    )
+    for alias in list(source.aliases):
+        alias.is_canonical = False
+        alias.exercise = target
+    source.status = ExerciseStatus.MERGED
+    source.merged_into_id = target.id
+    request = session.scalar(
+        select(ExerciseRequest).where(
+            ExerciseRequest.exercise_id == source.id,
+            ExerciseRequest.status == RequestStatus.PENDING,
+        )
+    )
+    if request is not None:
+        request.status = RequestStatus.MERGED
+        request.resolved_exercise_id = target.id
+        request.resolved_at = utc_now()
+    session.flush()
+    result = exercise_response(target)
+    session.commit()
+    return result

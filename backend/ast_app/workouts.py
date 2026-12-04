@@ -1,0 +1,364 @@
+from collections import Counter
+from datetime import date, timedelta
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, joinedload, selectinload
+
+from ast_app.catalog import resolve_exercise
+from ast_app.database import get_session
+from ast_app.domain import SetStatus, WorkoutStatus
+from ast_app.equipment import find_equipment
+from ast_app.models import (
+    LOCAL_USER_ID,
+    Equipment,
+    Exercise,
+    ReadinessLog,
+    Workout,
+    WorkoutExercise,
+    WorkoutSet,
+    utc_now,
+)
+from ast_app.schemas import (
+    CalendarDate,
+    Dashboard,
+    WeeklyActivity,
+    WorkoutCopyInput,
+    WorkoutExerciseInput,
+    WorkoutInput,
+    WorkoutRead,
+    WorkoutSetInput,
+    WorkoutSummary,
+    WorkoutUpdate,
+)
+
+router = APIRouter(tags=["Workouts"])
+DatabaseSession = Annotated[Session, Depends(get_session)]
+WORKOUT_ORDER = (Workout.performed_on.desc(), Workout.created_at.desc(), Workout.id)
+WORKOUT_RELATIONS = (
+    selectinload(Workout.exercises).options(
+        joinedload(WorkoutExercise.exercise),
+        joinedload(WorkoutExercise.equipment).joinedload(Equipment.gym),
+        selectinload(WorkoutExercise.sets),
+    ),
+    joinedload(Workout.readiness),
+)
+
+
+def workout_response(workout: Workout) -> WorkoutRead:
+    return WorkoutRead.model_validate(workout)
+
+
+def list_workout_entities(session: Session) -> list[Workout]:
+    return list(
+        session.scalars(
+            select(Workout)
+            .where(Workout.user_id == LOCAL_USER_ID)
+            .options(*WORKOUT_RELATIONS)
+            .order_by(*WORKOUT_ORDER)
+        )
+    )
+
+
+def get_workout(session: Session, workout_id: UUID | str) -> Workout:
+    workout = session.scalar(
+        select(Workout)
+        .where(Workout.id == str(workout_id), Workout.user_id == LOCAL_USER_ID)
+        .options(*WORKOUT_RELATIONS)
+    )
+    if workout is None:
+        raise HTTPException(404, "Workout not found.")
+    return workout
+
+
+def workout_summaries(session: Session, *, limit: int | None = None) -> list[WorkoutSummary]:
+    query = (
+        select(
+            Workout.id,
+            Workout.title,
+            Workout.performed_on,
+            Workout.status,
+            func.count(WorkoutExercise.id.distinct()).label("exercise_count"),
+            func.count(WorkoutSet.id).label("set_count"),
+        )
+        .outerjoin(WorkoutExercise, WorkoutExercise.workout_id == Workout.id)
+        .outerjoin(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .where(Workout.user_id == LOCAL_USER_ID)
+        .group_by(Workout.id)
+        .order_by(*WORKOUT_ORDER)
+        .limit(limit)
+    )
+    return [WorkoutSummary.model_validate(row._mapping) for row in session.execute(query)]
+
+
+def take_child_id(
+    value: UUID | None,
+    *,
+    claimed: set[str],
+    current: dict[str, WorkoutExercise] | dict[str, WorkoutSet],
+    preserve_child_ids: bool,
+) -> str | None:
+    if value is None:
+        return None
+    child_id = str(value)
+    if child_id in claimed:
+        raise HTTPException(422, "Each workout exercise or set identity can appear only once.")
+    if child_id not in current and not preserve_child_ids:
+        raise HTTPException(
+            422, "A workout exercise or set identity does not belong to this entry."
+        )
+    claimed.add(child_id)
+    return child_id
+
+
+def apply_sets(
+    entry: WorkoutExercise,
+    payload: list[WorkoutSetInput],
+    *,
+    claimed: set[str],
+    preserve_child_ids: bool,
+) -> None:
+    current = {item.id: item for item in entry.sets}
+    ordered = []
+    for position, item in enumerate(payload):
+        item_id = take_child_id(
+            item.id,
+            claimed=claimed,
+            current=current,
+            preserve_child_ids=preserve_child_ids,
+        )
+        workout_set = current.get(item_id) if item_id is not None else None
+        if workout_set is None:
+            workout_set = WorkoutSet(id=item_id)
+        workout_set.position = position
+        for field, value in item.model_dump(mode="json", exclude={"id"}).items():
+            setattr(workout_set, field, value)
+        ordered.append(workout_set)
+    entry.sets = ordered
+
+
+def apply_exercises(
+    session: Session,
+    workout: Workout,
+    payload: list[WorkoutExerciseInput],
+    *,
+    preserve_child_ids: bool,
+) -> None:
+    current = {entry.id: entry for entry in workout.exercises}
+    claimed_entries: set[str] = set()
+    claimed_sets: set[str] = set()
+    ordered = []
+
+    for position, item in enumerate(payload):
+        entry_id = take_child_id(
+            item.id,
+            claimed=claimed_entries,
+            current=current,
+            preserve_child_ids=preserve_child_ids,
+        )
+        entry = current.get(entry_id) if entry_id is not None else None
+        if entry is None:
+            entry = WorkoutExercise(id=entry_id)
+        chosen = session.get(Exercise, str(item.exercise_id))
+        if chosen is None:
+            raise HTTPException(404, "Exercise not found.")
+        exercise = resolve_exercise(session, chosen.id)
+        if exercise is None:
+            raise HTTPException(404, "Exercise not found.")
+        equipment = None
+        if item.equipment_id is not None:
+            equipment = find_equipment(session, item.equipment_id)
+            if equipment is None:
+                raise HTTPException(404, "Equipment not found.")
+
+        original_name = item.original_name
+        if original_name is None:
+            original_name = (
+                entry.original_name if entry.exercise_id == exercise.id else chosen.canonical_name
+            )
+        entry.exercise = exercise
+        entry.equipment = equipment
+        entry.original_name = original_name
+        entry.position = position
+        entry.loading_convention = item.loading_convention
+        entry.execution = item.execution
+        entry.notes = item.notes
+        apply_sets(entry, item.sets, claimed=claimed_sets, preserve_child_ids=preserve_child_ids)
+        ordered.append(entry)
+    workout.exercises = ordered
+
+
+def apply_workout(
+    session: Session,
+    workout: Workout,
+    payload: WorkoutInput,
+    *,
+    preserve_child_ids: bool = False,
+) -> None:
+    workout.title = payload.title
+    workout.performed_on = payload.performed_on
+    workout.status = payload.status
+    workout.notes = payload.notes
+    if payload.readiness is None:
+        workout.readiness = None
+    else:
+        if workout.readiness is None:
+            workout.readiness = ReadinessLog()
+        for field, value in payload.readiness.model_dump().items():
+            setattr(workout.readiness, field, value)
+    with session.no_autoflush:
+        apply_exercises(session, workout, payload.exercises, preserve_child_ids=preserve_child_ids)
+
+
+def create_workout(
+    session: Session,
+    payload: WorkoutInput,
+    *,
+    workout_id: UUID | str | None = None,
+    preserve_child_ids: bool = False,
+) -> Workout:
+    workout = Workout(
+        id=str(workout_id) if workout_id is not None else None,
+        user_id=LOCAL_USER_ID,
+    )
+    apply_workout(session, workout, payload, preserve_child_ids=preserve_child_ids)
+    session.add(workout)
+    session.flush()
+    return workout
+
+
+def reserve_positions(session: Session, workout: Workout, payload: WorkoutInput) -> None:
+    # Move existing rows above both order ranges so a swap never collides with uniqueness checks.
+    set_count = max((len(entry.sets) for entry in payload.exercises), default=0)
+    offset_exercises = len(workout.exercises) + len(payload.exercises)
+    for entry in workout.exercises:
+        entry.position += offset_exercises
+        offset_sets = len(entry.sets) + set_count
+        for workout_set in entry.sets:
+            workout_set.position += offset_sets
+    session.flush()
+
+
+@router.get("/workouts")
+def list_workouts(session: DatabaseSession) -> list[WorkoutSummary]:
+    return workout_summaries(session)
+
+
+@router.post("/workouts", status_code=201)
+def post_workout(payload: WorkoutInput, session: DatabaseSession) -> WorkoutRead:
+    workout = create_workout(session, payload)
+    result = workout_response(workout)
+    session.commit()
+    return result
+
+
+@router.get("/workouts/{workout_id}")
+def read_workout(workout_id: UUID, session: DatabaseSession) -> WorkoutRead:
+    return workout_response(get_workout(session, workout_id))
+
+
+@router.put("/workouts/{workout_id}")
+def put_workout(workout_id: UUID, payload: WorkoutUpdate, session: DatabaseSession) -> WorkoutRead:
+    workout = get_workout(session, workout_id)
+    if workout.revision != payload.revision:
+        raise HTTPException(409, "The workout changed. Reload it and try again.")
+    reserve_positions(session, workout, payload)
+    workout.updated_at = utc_now()
+    apply_workout(session, workout, payload)
+    session.flush()
+    result = workout_response(workout)
+    session.commit()
+    return result
+
+
+@router.delete("/workouts/{workout_id}", status_code=204)
+def delete_workout(workout_id: UUID, session: DatabaseSession) -> Response:
+    workout = get_workout(session, workout_id)
+    session.delete(workout)
+    session.commit()
+    return Response(status_code=204)
+
+
+@router.post("/workouts/{workout_id}/copy", status_code=201)
+def copy_workout(
+    workout_id: UUID, payload: WorkoutCopyInput, session: DatabaseSession
+) -> WorkoutRead:
+    source = get_workout(session, workout_id)
+    exercises = [
+        WorkoutExerciseInput(
+            exercise_id=entry.exercise_id,
+            original_name=entry.original_name,
+            equipment_id=entry.equipment_id,
+            loading_convention=entry.loading_convention,
+            execution=entry.execution,
+            notes=entry.notes,
+            sets=[
+                WorkoutSetInput(
+                    set_type=item.set_type,
+                    status=SetStatus.PLANNED,
+                    weight_kg=item.weight_kg,
+                    repetitions=item.repetitions,
+                    rir=item.rir,
+                    notes=item.notes,
+                )
+                for item in entry.sets
+            ],
+        )
+        for entry in source.exercises
+    ]
+    workout = create_workout(
+        session,
+        WorkoutInput(
+            title=source.title,
+            performed_on=payload.performed_on,
+            status=WorkoutStatus.DRAFT,
+            notes=source.notes,
+            exercises=exercises,
+        ),
+    )
+    result = workout_response(workout)
+    session.commit()
+    return result
+
+
+@router.get("/dashboard", tags=["Dashboard"])
+def dashboard(session: DatabaseSession, as_of: CalendarDate | None = None) -> Dashboard:
+    day = as_of if as_of is not None else date.today()
+    weekly_offset = day.weekday() + 49
+    if day.toordinal() <= weekly_offset:
+        raise HTTPException(422, "Choose an as-of date with eight calendar weeks of coverage.")
+    first_week = day - timedelta(days=weekly_offset)
+    local_workouts = Workout.user_id == LOCAL_USER_ID
+    completed_workouts = Workout.status == WorkoutStatus.COMPLETED
+
+    totals = dict(
+        session.execute(
+            select(Workout.status, func.count()).where(local_workouts).group_by(Workout.status)
+        ).all()
+    )
+    logged_sets = session.scalar(
+        select(func.count(WorkoutSet.id))
+        .join(WorkoutExercise, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .join(Workout, WorkoutExercise.workout_id == Workout.id)
+        .where(local_workouts, completed_workouts, WorkoutSet.status != SetStatus.PLANNED)
+    )
+    week_totals: Counter[date] = Counter()
+    performed_on = session.scalars(
+        select(Workout.performed_on).where(
+            local_workouts, completed_workouts, Workout.performed_on.between(first_week, day)
+        )
+    )
+    for workout_day in performed_on:
+        week_totals[workout_day - timedelta(days=workout_day.weekday())] += 1
+    weeks = [first_week + timedelta(weeks=offset) for offset in range(8)]
+    return Dashboard(
+        completed_workouts=totals.get(WorkoutStatus.COMPLETED, 0),
+        draft_workouts=totals.get(WorkoutStatus.DRAFT, 0),
+        logged_sets=logged_sets or 0,
+        recent_workouts=workout_summaries(session, limit=5),
+        weekly_activity=[
+            WeeklyActivity(week_start=week, workouts=week_totals[week]) for week in weeks
+        ],
+    )
