@@ -44,11 +44,19 @@ export function write<T>(path: string, method: 'POST' | 'PUT' | 'DELETE', body?:
   })
 }
 
-export const transferPath = '/transfer/workouts.csv'
-export const csvExportUrl = apiPrefix + transferPath
+/** Workout history (AST CSV v2) and body measurements (AST body CSV v1) transfer separately. */
+export const transferPaths = {
+  workouts: '/transfer/workouts.csv',
+  bodyMeasurements: '/transfer/body-measurements.csv',
+} as const
+export type TransferKind = keyof typeof transferPaths
 
-export function uploadCsv<T>(file: File): Promise<T> {
-  return send<T>(transferPath, { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: file })
+export function csvExportUrl(kind: TransferKind): string {
+  return apiPrefix + transferPaths[kind]
+}
+
+export function uploadCsv<T>(kind: TransferKind, file: File): Promise<T> {
+  return send<T>(transferPaths[kind], { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: file })
 }
 
 export function errorMessage(error: unknown): string {

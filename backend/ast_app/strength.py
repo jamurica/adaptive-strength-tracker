@@ -47,6 +47,7 @@ from ast_app.schemas import APIModel
 
 router = APIRouter(tags=["Strength analytics"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
+# The record windows the API offers. The analytics package accepts any window of one day or more.
 Window = Literal["all", "30", "90", "365"]
 KG = Decimal("0.01")
 RATIO = Decimal("0.001")
@@ -60,8 +61,12 @@ def get_settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
+def quantized(value: Decimal, step: Decimal = KG) -> Decimal:
+    return value.quantize(step, rounding=ROUND_HALF_UP)
+
+
 def rounded(value: Decimal, step: Decimal = KG) -> float:
-    return float(value.quantize(step, rounding=ROUND_HALF_UP))
+    return float(quantized(value, step))
 
 
 def optional_kg(value: Decimal | None) -> float | None:
@@ -117,6 +122,7 @@ class RecordHolderRead(APIModel):
 class PreviousResultRead(APIModel):
     value: float
     performed_on: date
+    body_mass_kg: float | None
 
 
 class RecordRead(APIModel):
@@ -128,7 +134,11 @@ class RecordRead(APIModel):
     value: float
     performed_on: date
     previous: PreviousResultRead | None
+    # The difference of the rounded value and the rounded previous value, so it adds up.
     improvement: float | None
+    # True when the same recorded weight and repetitions gave a better effective-load result
+    # only because body mass changed.
+    improvement_from_body_mass_only: bool
     holders: list[RecordHolderRead]
 
 
@@ -317,21 +327,28 @@ def record_read(record: PersonalRecord) -> RecordRead:
         )
 
     previous = record.previous
-    improvement = record.improvement
+    value = quantized(record.value, step)
+    previous_read = None
+    improvement = None
+    if previous is not None:
+        previous_value = quantized(previous.value, step)
+        previous_read = PreviousResultRead(
+            value=float(previous_value),
+            performed_on=previous.performed_on,
+            body_mass_kg=optional_kg(previous.evidence.body_mass_kg),
+        )
+        improvement = float(value - previous_value)
     return RecordRead(
         metric=record.metric,
         kind=record.kind.value,
         unit=unit,
         at_weight_kg=optional_kg(record.at_weight_kg),
         at_repetitions=record.at_repetitions,
-        value=rounded(record.value, step),
+        value=float(value),
         performed_on=record.performed_on,
-        previous=PreviousResultRead(
-            value=rounded(previous.value, step), performed_on=previous.performed_on
-        )
-        if previous is not None
-        else None,
-        improvement=rounded(improvement, step) if improvement is not None else None,
+        previous=previous_read,
+        improvement=improvement,
+        improvement_from_body_mass_only=record.improvement_from_body_mass_only,
         holders=[holder(entry) for entry in record.holders],
     )
 

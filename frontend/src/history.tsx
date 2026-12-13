@@ -1,50 +1,15 @@
 import { Copy, Download, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
-import type { FormEvent } from 'react'
-import { csvExportUrl, uploadCsv, write } from './api'
+import { csvExportUrl, write } from './api'
+import { CsvImportDialog } from './csv-import'
 import { calendarDays, dateKey, firstOfMonth, formatDate, shiftMonth } from './dates'
 import { useAction, useResource } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
-import type { TransferResult, Workout, WorkoutStatus, WorkoutSummary } from './types'
+import type { Workout, WorkoutStatus, WorkoutSummary } from './types'
 import { Dialog, Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 
 const copy = messages.historyPage
-
-function ImportDialog({
-  onClose, onImport,
-}: {
-  onClose: () => void
-  onImport: (result: TransferResult) => void
-}) {
-  const [file, setFile] = useState<File | null>(null)
-  const action = useAction()
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (file) void action.run(() => uploadCsv<TransferResult>(file), onImport)
-  }
-
-  return (
-    <Dialog title={copy.importCsv} onClose={onClose} busy={action.pending}>
-      <form className="dialog-form" onSubmit={submit}>
-        <p className="muted">{copy.csvHelp}</p>
-        <label>
-          {copy.csvFile}
-          <input type="file" accept=".csv,text/csv" required disabled={action.pending}
-            onChange={(event) => setFile(event.currentTarget.files?.[0] ?? null)} />
-        </label>
-        <Feedback text={action.error} error />
-        <div className="actions end">
-          <button type="button" className="button secondary" onClick={onClose} disabled={action.pending}>{messages.cancel}</button>
-          <button type="submit" className="button primary" disabled={!file || action.pending}>
-            {action.pending ? messages.saving : copy.importCsv}
-          </button>
-        </div>
-      </form>
-    </Dialog>
-  )
-}
 
 function DeleteDialog({
   workout, onClose, onDelete,
@@ -139,7 +104,7 @@ export function TrainingHistory({ notify }: { notify: (message: string) => void 
     <>
       <PageHeader title={messages.trainingHistory}>
         <button className="button secondary" onClick={() => setImporting(true)}><Upload size={17} aria-hidden="true" />{copy.importCsv}</button>
-        <a className="button secondary" href={csvExportUrl} download><Download size={17} aria-hidden="true" />{copy.exportCsv}</a>
+        <a className="button secondary" href={csvExportUrl('workouts')} download><Download size={17} aria-hidden="true" />{copy.exportCsv}</a>
         <a className="button primary" href={links.workoutNew}><Plus size={18} aria-hidden="true" />{messages.startWorkout}</a>
       </PageHeader>
       <ResourceFeedback {...workouts} />
@@ -210,7 +175,8 @@ export function TrainingHistory({ notify }: { notify: (message: string) => void 
           )}
         </>
       )}
-      {importing && <ImportDialog onClose={() => setImporting(false)} onImport={(result) => {
+      {importing && <CsvImportDialog kind="workouts" title={copy.importCsv} help={copy.csvHelp} fileLabel={copy.csvFile}
+        onClose={() => setImporting(false)} onImport={(result) => {
         setImporting(false)
         workouts.refresh()
         notify(copy.imported(result.created, result.skipped))

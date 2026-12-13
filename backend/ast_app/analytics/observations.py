@@ -29,16 +29,35 @@ class LoadBasis(StrEnum):
 
 
 class Exclusion(StrEnum):
-    """Why a set, or one of its results, is not used."""
+    """Why a set, or one of its results, is not used.
+
+    The first four exclude the whole set. The others are per-set notes: the set still counts,
+    but one or more of its results is unavailable, and a set can carry several notes.
+    """
 
     WARM_UP = "warm_up"
     FAILED_ATTEMPT = "failed_attempt"
     NOT_COMPLETED = "not_completed"
     UNKNOWN_CONVENTION = "unknown_convention"
+    # Body-mass conventions: no load, load records or estimates. Recorded loads: no relative
+    # strength.
     NO_BODY_MASS = "no_body_mass"
     NON_POSITIVE_LOAD = "non_positive_load"
+    # Completed repetitions exceed the estimation range, so neither estimate exists.
     ABOVE_ESTIMATION_RANGE = "above_estimation_range"
+    # Only repetitions + RIR exceed the range: a raw estimate exists, the adjusted one does not.
+    ADJUSTED_ABOVE_ESTIMATION_RANGE = "adjusted_above_estimation_range"
     MISSING_RIR = "missing_rir"
+
+
+WHOLE_SET_EXCLUSIONS = frozenset(
+    {
+        Exclusion.WARM_UP,
+        Exclusion.FAILED_ATTEMPT,
+        Exclusion.NOT_COMPLETED,
+        Exclusion.UNKNOWN_CONVENTION,
+    }
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -137,12 +156,22 @@ def set_load(observation: SetObservation, body_mass: BodyMassSeries) -> SetLoad:
     """Recorded load for external conventions, effective load for body-mass conventions.
 
     Effective load is body mass (bodyweight), body mass + added load (added) or body mass −
-    assistance (assistance). Without a matching body mass it is unavailable, never zero.
+    assistance (assistance). Without a matching body mass it is unavailable, never zero. A load
+    of zero or less, recorded or effective, is unavailable too: it gives no load records or
+    estimates, while repetition records keyed by the recorded weight still count the set.
     """
     convention = observation.key.loading_convention
     recorded = observation.weight_kg
     measurement = body_mass.on(observation.performed_on)
     if convention in RECORDED_LOAD_CONVENTIONS:
+        if recorded is not None and recorded <= 0:
+            return SetLoad(
+                basis=LoadBasis.RECORDED,
+                recorded_kg=recorded,
+                load_kg=None,
+                body_mass=measurement,
+                unavailable=Exclusion.NON_POSITIVE_LOAD,
+            )
         return SetLoad(
             basis=LoadBasis.RECORDED, recorded_kg=recorded, load_kg=recorded, body_mass=measurement
         )

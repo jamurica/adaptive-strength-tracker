@@ -199,9 +199,10 @@ export type RecordMetric =
   | 'set_volume' | 'workout_exercise_volume' | 'relative_strength'
 export type RecordKind = 'measured' | 'estimated'
 export type RecordUnit = 'kg' | 'reps' | 'ratio'
+/** The first four exclude a set. The others are per-set notes; one set can carry several. */
 export type ExclusionReason =
   | 'warm_up' | 'failed_attempt' | 'not_completed' | 'unknown_convention' | 'no_body_mass'
-  | 'non_positive_load' | 'above_estimation_range' | 'missing_rir'
+  | 'non_positive_load' | 'above_estimation_range' | 'adjusted_above_estimation_range' | 'missing_rir'
 
 export interface StrengthModel {
   version: string
@@ -252,8 +253,11 @@ export interface PersonalRecord {
   at_repetitions: number | null
   value: number
   performed_on: string
-  previous: { value: number; performed_on: string } | null
+  previous: { value: number; performed_on: string; body_mass_kg: number | null } | null
+  /** Rounded value minus rounded previous value. */
   improvement: number | null
+  /** The same recorded weight and repetitions gave more only because body mass changed. */
+  improvement_from_body_mass_only: boolean
   holders: RecordHolder[]
 }
 

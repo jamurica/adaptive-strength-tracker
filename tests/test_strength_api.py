@@ -175,9 +175,10 @@ def test_editing_and_deleting_workouts_changes_records(
     weight = by_metric(get_records(client, bench)["groups"][0])[("weight", None, None)]
     assert (weight["value"], weight["previous"]) == (
         100.0,
-        {"value": 90.0, "performed_on": "2026-11-01"},
+        {"value": 90.0, "performed_on": "2026-11-01", "body_mass_kg": None},
     )
     assert weight["improvement"] == 10.0
+    assert weight["improvement_from_body_mass_only"] is False
 
     edited = {**later, "revision": later["revision"]}
     edited["exercises"][0]["sets"][0]["weight_kg"] = 85
@@ -307,6 +308,139 @@ def test_assisted_and_weighted_variants_use_effective_load(
     assert weighted_records[("weight", None, None)]["value"] == 100.0
     assert weighted_records[("relative_strength", None, None)]["value"] == 1.25
     assert weighted_records[("relative_strength", None, None)]["unit"] == "ratio"
+
+
+def put_workout(client: TestClient, workout: dict, **changes: object) -> dict:
+    """Save an edited copy of a workout response, as the editor does."""
+    payload = {
+        key: workout[key]
+        for key in (
+            "title",
+            "performed_on",
+            "status",
+            "notes",
+            "readiness",
+            "exercises",
+            "revision",
+        )
+    }
+    payload.update(changes)
+    # Display names are part of the response only.
+    payload["exercises"] = [
+        {
+            name: value
+            for name, value in entry.items()
+            if name not in {"exercise_name", "equipment_name"}
+        }
+        for entry in payload["exercises"]
+    ]
+    response = client.put(f"{API}/workouts/{workout['id']}", json=payload)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_editing_date_status_and_convention_changes_records(
+    client: TestClient, catalog: Callable[[str], dict]
+) -> None:
+    bench = catalog("Barbell Bench Press")
+    workout = save_workout(client, bench, [working(100, 5)], day="2026-11-15")
+    assert get_records(client, bench)["groups"][0]["group"]["loading_convention"] == "total"
+
+    # A date after the reference date leaves nothing to compare.
+    workout = put_workout(client, workout, performed_on="2026-12-20")
+    assert get_records(client, bench)["groups"] == []
+
+    # Another loading convention moves the sets to another comparison group.
+    exercises = [{**workout["exercises"][0], "loading_convention": "per_hand"}]
+    workout = put_workout(client, workout, performed_on="2026-11-15", exercises=exercises)
+    [group] = get_records(client, bench)["groups"]
+    assert group["group"]["loading_convention"] == "per_hand"
+    assert by_metric(group)[("weight", None, None)]["value"] == 100.0
+
+    # A draft is not training that happened.
+    put_workout(client, workout, status="draft")
+    assert get_records(client, bench)["groups"] == []
+
+
+def test_windows_of_90_and_365_days(client: TestClient, catalog: Callable[[str], dict]) -> None:
+    bench = catalog("Barbell Bench Press")
+    for day, weight in (
+        ("2025-12-13", 130),
+        ("2025-12-14", 125),
+        ("2026-09-14", 120),
+        ("2026-09-15", 110),
+        ("2026-12-01", 100),
+    ):
+        save_workout(client, bench, [working(weight, 3)], day=day)
+    for window, start, best in (("90", "2026-09-15", 110.0), ("365", "2025-12-14", 125.0)):
+        data = get_records(client, bench, window=window)
+        assert data["window_start"] == start
+        assert by_metric(data["groups"][0])[("weight", None, None)]["value"] == best
+    assert (
+        by_metric(get_records(client, bench)["groups"][0])[("weight", None, None)]["value"] == 130
+    )
+
+
+def test_improvement_is_the_difference_of_the_rounded_values(
+    client: TestClient, catalog: Callable[[str], dict]
+) -> None:
+    bench = catalog("Barbell Bench Press")
+    save_workout(client, bench, [working(90.004, 5)], day="2026-11-01")
+    save_workout(client, bench, [working(100.005, 5)], day="2026-11-15")
+    weight = by_metric(get_records(client, bench)["groups"][0])[("weight", None, None)]
+    # Rounded separately, 100.001 kg would read as 10.00 between 100.01 and 90.00.
+    assert (weight["value"], weight["previous"]["value"], weight["improvement"]) == (
+        100.01,
+        90.0,
+        10.01,
+    )
+
+
+def test_body_mass_only_improvement_is_marked_through_the_api(
+    client: TestClient, catalog: Callable[[str], dict]
+) -> None:
+    weighted = catalog("Weighted Pull-Up")
+    for day, body_mass in (("2026-11-01", 80), ("2026-11-15", 83)):
+        response = client.post(
+            f"{API}/body-measurements", json={"measured_on": day, "body_mass_kg": body_mass}
+        )
+        assert response.status_code == 201
+    save_workout(client, weighted, [working(20, 5)], day="2026-11-02", convention="added")
+    save_workout(client, weighted, [working(20, 5)], day="2026-11-16", convention="added")
+    records = by_metric(get_records(client, weighted)["groups"][0])
+    weight = records[("weight", None, None)]
+    assert weight["value"] == 103.0 and weight["improvement"] == 3.0
+    assert weight["previous"] == {
+        "value": 100.0,
+        "performed_on": "2026-11-02",
+        "body_mass_kg": 80.0,
+    }
+    assert weight["holders"][0]["body_mass_kg"] == 83.0
+    assert weight["improvement_from_body_mass_only"] is True
+    assert records[("raw_e1rm", None, None)]["improvement_from_body_mass_only"] is True
+    assert records[("relative_strength", None, None)]["improvement_from_body_mass_only"] is False
+
+
+def test_merged_exercise_returns_404_and_its_history_moves_to_the_target(
+    client: TestClient,
+) -> None:
+    exercises = {}
+    for name in ("Synthetic Press A", "Synthetic Press B"):
+        response = client.post(f"{API}/exercises", json={"canonical_name": name})
+        assert response.status_code == 201, response.text
+        exercises[name] = response.json()
+    source, target = exercises["Synthetic Press A"], exercises["Synthetic Press B"]
+    save_workout(client, source, [working(100, 5)], day="2026-11-01")
+    save_workout(client, target, [working(90, 5)], day="2026-11-15")
+    merge = client.post(f"{API}/exercises/{source['id']}/merge", json={"target_id": target["id"]})
+    assert merge.status_code == 200, merge.text
+
+    response = client.get(f"{API}/exercises/{source['id']}/records", params={"as_of": AS_OF})
+    assert response.status_code == 404
+    strength = client.get(f"{API}/exercises/{source['id']}/strength", params={"as_of": AS_OF})
+    assert strength.status_code == 404
+    weight = by_metric(get_records(client, target)["groups"][0])[("weight", None, None)]
+    assert (weight["value"], weight["performed_on"]) == (100.0, "2026-11-01")
 
 
 def test_relative_strength_needs_a_measurement_and_unknown_exercises_404(

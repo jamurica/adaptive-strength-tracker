@@ -3,6 +3,7 @@ import { dateKey, formatDate } from './dates'
 import { useResource } from './hooks'
 import { labels, locale, messages } from './messages'
 import { links } from './navigation'
+import { bodyMassOnlyNote, estimateGapText, missingEstimateReason, recordLabel } from './records-format'
 import type {
   ComparisonGroup, E1RMEstimate, PersonalRecord, RecordUnit, RecordsData, RecordWindow, StrengthData,
 } from './types'
@@ -18,16 +19,6 @@ function formatValue(value: number, unit: RecordUnit) {
   return copy.kg(numberFormat.format(value))
 }
 
-function recordLabel(record: PersonalRecord) {
-  if (record.metric === 'reps_at_weight') {
-    return record.at_weight_kg === null
-      ? copy.repsAtBodyweight
-      : copy.repsAt(copy.kg(numberFormat.format(record.at_weight_kg)))
-  }
-  if (record.metric === 'weight_at_reps') return copy.loadFor(record.at_repetitions ?? 0)
-  return copy.metric[record.metric]
-}
-
 function groupKey(group: ComparisonGroup) {
   return [group.equipment_id ?? '', group.loading_convention, group.execution].join('|')
 }
@@ -40,8 +31,15 @@ function groupTitle(group: ComparisonGroup) {
   ].join(' · ')
 }
 
-function EstimateCell({ estimate }: { estimate: E1RMEstimate | null }) {
-  if (!estimate) return <span className="muted">{copy.noEstimate}</span>
+function EstimateCell({ estimate, gap }: { estimate: E1RMEstimate | null; gap: string | null }) {
+  if (!estimate) {
+    return (
+      <span className="estimate-cell">
+        <span className="muted">{copy.noEstimate}</span>
+        {gap && <span className="muted">{gap}</span>}
+      </span>
+    )
+  }
   const format = (value: number) => numberFormat.format(value)
   return (
     <span className="estimate-cell">
@@ -50,6 +48,17 @@ function EstimateCell({ estimate }: { estimate: E1RMEstimate | null }) {
         {copy.estimateDetail(format(estimate.epley_kg), format(estimate.brzycki_kg), format(estimate.model_divergence_kg))}
       </span>
       {estimate.confidence === 'low' && <span className="status-pill draft">{copy.lowConfidence}</span>}
+    </span>
+  )
+}
+
+function ChangeCell({ record }: { record: PersonalRecord }) {
+  if (record.improvement === null) return <>{copy.none}</>
+  const note = bodyMassOnlyNote(record)
+  return (
+    <span className="estimate-cell">
+      <span>{`+${formatValue(record.improvement, record.unit)}`}</span>
+      {note && <span className="muted">{note}</span>}
     </span>
   )
 }
@@ -127,14 +136,14 @@ export function RecordsPage({ exerciseId }: { exerciseId: string }) {
                       <tbody>
                         {rows.map((record) => (
                           <tr key={`${record.metric}|${record.at_weight_kg}|${record.at_repetitions}`}>
-                            <th scope="row">{recordLabel(record)}</th>
+                            <th scope="row">{recordLabel(record, group)}</th>
                             <td><ResultCell record={record} /></td>
                             <td><span className={`kind-badge ${record.kind}`}>{copy.kind[record.kind]}</span></td>
                             <td><time dateTime={record.performed_on}>{formatDate(record.performed_on)}</time></td>
                             <td>{record.previous
                               ? copy.previous(formatValue(record.previous.value, record.unit), formatDate(record.previous.performed_on))
                               : copy.none}</td>
-                            <td>{record.improvement === null ? copy.none : `+${formatValue(record.improvement, record.unit)}`}</td>
+                            <td><ChangeCell record={record} /></td>
                             <td>{copy.times(record.holders.length)}</td>
                           </tr>
                         ))}
@@ -145,6 +154,7 @@ export function RecordsPage({ exerciseId }: { exerciseId: string }) {
                 {excluded.length > 0 && (
                   <div className="excluded-notes">
                     <h3>{copy.excludedTitle}</h3>
+                    <p className="hint">{copy.excludedNote}</p>
                     <ul>
                       {excluded.map((item) => {
                         // With a recorded load, a missing body mass only blocks relative strength.
@@ -172,16 +182,22 @@ export function RecordsPage({ exerciseId }: { exerciseId: string }) {
                           </tr>
                         </thead>
                         <tbody>
-                          {strengthGroup.sets.map((set) => (
-                            <tr key={set.set_id}>
-                              <td><time dateTime={set.performed_on}>{formatDate(set.performed_on)}</time></td>
-                              <td>{set.load_kg === null ? copy.noLoad : copy.kg(numberFormat.format(set.load_kg))}</td>
-                              <td>{set.repetitions}</td>
-                              <td>{set.rir === null ? copy.none : numberFormat.format(set.rir)}</td>
-                              <td><EstimateCell estimate={set.raw} /></td>
-                              <td><EstimateCell estimate={set.rir_adjusted} /></td>
-                            </tr>
-                          ))}
+                          {strengthGroup.sets.map((set) => {
+                            const gap = (kind: 'raw' | 'rir_adjusted') => {
+                              const reason = missingEstimateReason(set, kind, group)
+                              return reason && estimateGapText(reason, data.model.low_confidence_max_effective_reps)
+                            }
+                            return (
+                              <tr key={set.set_id}>
+                                <td><time dateTime={set.performed_on}>{formatDate(set.performed_on)}</time></td>
+                                <td>{set.load_kg === null ? copy.noLoad : copy.kg(numberFormat.format(set.load_kg))}</td>
+                                <td>{set.repetitions}</td>
+                                <td>{set.rir === null ? copy.none : numberFormat.format(set.rir)}</td>
+                                <td><EstimateCell estimate={set.raw} gap={gap('raw')} /></td>
+                                <td><EstimateCell estimate={set.rir_adjusted} gap={gap('rir_adjusted')} /></td>
+                              </tr>
+                            )
+                          })}
                         </tbody>
                       </table>
                     </div>

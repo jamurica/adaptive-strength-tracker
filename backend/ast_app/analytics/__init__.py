@@ -5,9 +5,10 @@ imports FastAPI, Pydantic, SQLAlchemy or other application modules, which a test
 """
 
 from ast_app.analytics.estimation import E1RMEstimate, SetStrength, brzycki, epley, estimate_e1rm
-from ast_app.analytics.model import DEFAULT_MODEL, RECORD_WINDOWS_DAYS, Confidence, ModelConfig
+from ast_app.analytics.model import DEFAULT_MODEL, Confidence, ModelConfig
 from ast_app.analytics.observations import (
     NO_BODY_MASS,
+    WHOLE_SET_EXCLUSIONS,
     BodyMassMeasurement,
     BodyMassSeries,
     ComparisonKey,
@@ -31,7 +32,7 @@ from ast_app.analytics.records import (
 __all__ = [
     "DEFAULT_MODEL",
     "NO_BODY_MASS",
-    "RECORD_WINDOWS_DAYS",
+    "WHOLE_SET_EXCLUSIONS",
     "Analysis",
     "BodyMassMeasurement",
     "BodyMassSeries",

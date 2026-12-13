@@ -59,12 +59,16 @@ class RecordEvidence:
     repetitions: int | None = None
     body_mass_kg: Decimal | None = None
     estimate: E1RMEstimate | None = None
+    # Workout volume only: recorded weight and repetitions of each set in the workout.
+    sets: tuple[tuple[Decimal | None, int], ...] = ()
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class PreviousResult:
     value: Decimal
     performed_on: date
+    # The first set or workout that reached the previous value on that date.
+    evidence: RecordEvidence
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -75,6 +79,9 @@ class PersonalRecord:
     value: Decimal
     holders: tuple[RecordEvidence, ...]
     previous: PreviousResult | None
+    # True when the improvement over the previous result comes only from a change in body mass:
+    # the recorded weight and repetitions behind both results are the same (DECISIONS 030).
+    improvement_from_body_mass_only: bool = False
 
     @property
     def kind(self) -> RecordKind:
@@ -132,21 +139,58 @@ def _evidence(
     )
 
 
-def _summarize(key: CandidateKey, evidence: list[RecordEvidence]) -> PersonalRecord:
+def _evidence_order(entry: RecordEvidence) -> tuple[date, str, tuple[str, ...]]:
+    return entry.performed_on, entry.workout_id, entry.set_ids
+
+
+def _same_recorded_inputs(
+    metric: RecordMetric, record: RecordEvidence, previous: RecordEvidence
+) -> bool:
+    """Whether both results rest on the same recorded weight and repetitions.
+
+    Load records depend on the recorded weight only. Estimates and set volume also depend on the
+    repetitions (effective repetitions for the RIR-adjusted estimate). Workout volume compares
+    every set. Repetition records and relative strength are never attributed to body mass.
+    """
+    if metric in {RecordMetric.WEIGHT, RecordMetric.SINGLE, RecordMetric.WEIGHT_AT_REPS}:
+        return record.recorded_weight_kg == previous.recorded_weight_kg
+    if metric in {RecordMetric.RAW_E1RM, RecordMetric.SET_VOLUME}:
+        return (record.recorded_weight_kg, record.repetitions) == (
+            previous.recorded_weight_kg,
+            previous.repetitions,
+        )
+    if metric == RecordMetric.RIR_ADJUSTED_E1RM:
+        if record.estimate is None or previous.estimate is None:
+            return False
+        return (record.recorded_weight_kg, record.estimate.effective_repetitions) == (
+            previous.recorded_weight_kg,
+            previous.estimate.effective_repetitions,
+        )
+    if metric == RecordMetric.WORKOUT_EXERCISE_VOLUME:
+        return Counter(record.sets) == Counter(previous.sets)
+    return False
+
+
+def _summarize(
+    key: CandidateKey, evidence: list[RecordEvidence], *, effective_load: bool
+) -> PersonalRecord:
     metric, at_weight, at_repetitions = key
     value = max(entry.value for entry in evidence)
     holders = tuple(
-        sorted(
-            (entry for entry in evidence if entry.value == value),
-            key=lambda entry: (entry.performed_on, entry.workout_id, entry.set_ids),
-        )
+        sorted((entry for entry in evidence if entry.value == value), key=_evidence_order)
     )
     earlier = [entry for entry in evidence if entry.performed_on < holders[0].performed_on]
     previous = None
     if earlier:
         best = max(entry.value for entry in earlier)
-        first = min(entry.performed_on for entry in earlier if entry.value == best)
-        previous = PreviousResult(best, first)
+        first = min((entry for entry in earlier if entry.value == best), key=_evidence_order)
+        previous = PreviousResult(value=best, performed_on=first.performed_on, evidence=first)
+    # Only an effective load changes with body mass while the recorded inputs stay the same.
+    body_mass_only = (
+        effective_load
+        and previous is not None
+        and _same_recorded_inputs(metric, holders[0], previous.evidence)
+    )
     return PersonalRecord(
         metric=metric,
         at_weight_kg=at_weight,
@@ -154,6 +198,7 @@ def _summarize(key: CandidateKey, evidence: list[RecordEvidence]) -> PersonalRec
         value=value,
         holders=holders,
         previous=previous,
+        improvement_from_body_mass_only=body_mass_only,
     )
 
 
@@ -185,9 +230,9 @@ def _analyze_group(
         load = set_load(observation, body_mass)
         strength = set_strength(observation, load, config)
         strengths.append(strength)
+        # Group counts are the per-set notes, so each count equals the number of listed sets
+        # carrying that note. One set can carry several notes.
         excluded.update(strength.notes)
-        if load.basis == LoadBasis.RECORDED and load.body_mass is None:
-            excluded[Exclusion.NO_BODY_MASS] += 1
 
         repetitions = Decimal(observation.repetitions)
         candidates[(RecordMetric.REPS_AT_WEIGHT, load.recorded_kg, None)].append(
@@ -229,7 +274,7 @@ def _analyze_group(
                 )
 
     for workout_id, entries in workout_volumes.items():
-        # A workout volume is a record candidate only when every set in it has a load.
+        # A workout volume is a record candidate only when every set in it has a positive load.
         if any(volume is None for _observation, volume in entries):
             continue
         candidates[(RecordMetric.WORKOUT_EXERCISE_VOLUME, None, None)].append(
@@ -240,11 +285,15 @@ def _analyze_group(
                 value=sum(
                     (volume for _observation, volume in entries if volume is not None), Decimal(0)
                 ),
+                sets=tuple(
+                    (observation.weight_kg, observation.repetitions) for observation, _ in entries
+                ),
             )
         )
 
+    effective_load = key.load_basis == LoadBasis.EFFECTIVE
     records = tuple(
-        _summarize(candidate, candidates[candidate])
+        _summarize(candidate, candidates[candidate], effective_load=effective_load)
         for candidate in sorted(candidates, key=_candidate_order)
     )
     return GroupAnalysis(

@@ -1,6 +1,6 @@
 # Project status
 
-Released version 0.1.0 (`dd65503`) · V0.1.1 committed as `f0cbea0` and V0.2a (0.2.0a1) committed after it, both on branch `feat/v0.1.1-v0.2a`, not pushed · Stage 2 independent review not performed · 2026-12-13
+Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (the commit after it) are on branch `feat/v0.1.1-v0.2a`, not merged to `main` and not pushed · Stage 2 independent review done, all 11 findings resolved · 2026-12-13
 
 | State | Meaning |
 | --- | --- |
@@ -24,11 +24,12 @@ Released version 0.1.0 (`dd65503`) · V0.1.1 committed as `f0cbea0` and V0.2a (0
 | V0.1.1 · Body measurements | VERIFIED | `tests/test_body_measurements.py` 21 passed (CRUD, one per date, bounds, strict types) and body E2E |
 | V0.1.1 · AST CSV v2 export, v1 and v2 import | VERIFIED | `tests/test_transfer.py` 22 passed, including the genuine V0.1 export fixture and ASCII-only numeric cells |
 | V0.1.1 · Independent review | VERIFIED | Read-only review on 2026-12-13: no blockers, 1 should-fix and 7 nits fixed, 1 accepted. See HANDOFF.md. |
-| V0.2a · Pure analytics package `ast_app.analytics` | VERIFIED | `tests/test_analytics.py` 29 passed: formulas, confidence limits, required regression, missing and half-step RIR, separation by key, bodyweight, added and assisted loads, matching policy, windows, ties, previous results and import purity |
-| V0.2a · Records and strength API | VERIFIED | `tests/test_strength_api.py` 9 passed: regression through the API, edit and delete recomputation, drafts and later workouts ignored, windows, grouping, body-mass dependence, assisted and weighted variants, 404 |
-| V0.2a · Records table | VERIFIED | `e2e/records.spec.ts` on desktop and mobile: 100 kg Measured, 119.13 kg Estimated from 95 × 8, 760 kg set volume, excluded sets, per-set estimates, reference date and window, no horizontal page overflow |
-| V0.2a · Integrated verification | VERIFIED | On 2026-12-13, after the last code change: 139 pytest passed, Ruff check and format clean, ESLint clean, `tsc --noEmit` clean, 6 Vitest passed, Vite build passed, 8 Playwright passed (body, catalog, records, workout × desktop, mobile; installed Chrome) |
-| V0.2a · Independent review | NOT STARTED | The read-only review agent hit the usage limit before producing any findings. Required checks are listed in HANDOFF.md. |
+| V0.2a · Pure analytics package `ast_app.analytics` | VERIFIED | `tests/test_analytics.py` 37 passed: formulas, the n = 1 convention at RIR 0.5, confidence limits, required regression, missing and half-step RIR, per-set notes matching group counts, zero recorded load, separation by key, bodyweight, added and assisted loads, body-mass-only marking, matching policy, windows, ties, previous results and import purity |
+| V0.2a · Records and strength API | VERIFIED | `tests/test_strength_api.py` 14 passed: regression through the API, recomputation after edits of weight, date, status and convention and after deletion, drafts and later workouts ignored, 30/90/365-day windows, grouping, body-mass dependence and marking, improvement from rounded values, merged exercise 404 with history moved to the target, assisted and weighted variants |
+| V0.2a · Records table | VERIFIED | `e2e/records.spec.ts`, 2 tests on desktop and mobile: 100 kg Measured, 119.13 kg Estimated from 95 × 8, 760 kg set volume, excluded sets, per-set estimates, reference date and window, no horizontal page overflow; a weighted record marked "Body mass only: 80 kg → 83 kg". Vitest `records-format.test.ts` covers the labels and missing-estimate reasons. |
+| V0.2a · Body measurement CSV (AST body CSV v1) | VERIFIED | `tests/test_body_transfer.py` 12 passed: round trip, repeat import, empty export, invalid rows rejected with nothing written, date conflict 409, header and media checks. `e2e/body.spec.ts` exports, deletes and re-imports a measurement on desktop and mobile. |
+| V0.2a · Integrated verification | VERIFIED | On 2026-12-13, after the review fixes: 164 pytest passed, Ruff check and format clean, `pip check` clean, Alembic upgrade, check, downgrade and upgrade on a scratch database clean, ESLint clean, `tsc --noEmit` clean, 9 Vitest passed, Vite build passed, 10 Playwright passed (body, catalog, 2 records tests and workout, each on desktop and mobile; installed Chrome) |
+| V0.2a · Independent review | VERIFIED | Read-only review on 2026-12-13: no blockers, 2 should-fix methodology findings and 9 nits, all accepted. Finding 1 was fixed with option (a), body-mass-only marking (DECISIONS 030). Finding 2 was closed by the user's decision to keep `ast-strength-v1` (DECISIONS 029). All 9 nits were fixed, and the body-measurement CSV was added (DECISIONS 031). See HANDOFF.md. |
 | V0.2b · Charts, muscle map, volume and period comparison | NOT STARTED | See ROADMAP.md |
 | V0.3–V1.0 | NOT STARTED | See ROADMAP.md |
 

@@ -9,13 +9,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from ast_app import catalog, equipment, workouts
+from ast_app import body, catalog, equipment, workouts
 from ast_app.database import get_session
-from ast_app.models import LOCAL_USER_ID, Equipment, Workout
-from ast_app.schemas import EquipmentInput, NameInput, WorkoutInput
+from ast_app.domain import CIRCUMFERENCE_FIELDS
+from ast_app.models import LOCAL_USER_ID, BodyMeasurement, Equipment, Workout
+from ast_app.schemas import BodyMeasurementInput, EquipmentInput, NameInput, WorkoutInput
 
 router = APIRouter(prefix="/transfer", tags=["Data transfer"])
 MAX_CSV_BYTES = 20 * 1024 * 1024
@@ -84,6 +86,19 @@ RECORD_FIELDS = {
     for version, exercise_fields in (("1", EXERCISE_FIELDS_V1), ("2", EXERCISE_FIELDS_V2))
 }
 
+# AST body CSV v1: one row per body measurement, separate from the workout CSV. The measurement
+# ID is the import identity, like the workout ID, and each date appears at most once.
+BODY_CSV_VERSION = "1"
+BODY_NUMBER_FIELDS = ("body_mass_kg", *CIRCUMFERENCE_FIELDS)
+BODY_CSV_FIELDS = ("version", "measurement_id", "measured_on", *BODY_NUMBER_FIELDS, "notes")
+CSV_REQUEST_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {"text/csv": {"schema": {"type": "string", "format": "binary"}}},
+    },
+}
+CSV_RESPONSE = {200: {"content": {"text/csv": {"schema": {"type": "string"}}}}}
+
 type CsvRow = dict[str, str]
 DatabaseSession = Annotated[Session, Depends(get_session)]
 
@@ -107,6 +122,13 @@ class CsvWorkout:
     line: int
     values: dict[str, Any]
     references: list[ExerciseReference] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class CsvMeasurement:
+    id: str
+    line: int
+    payload: BodyMeasurementInput
 
 
 def needs_spreadsheet_escape(value: str) -> bool:
@@ -272,13 +294,16 @@ def invalid_csv(line: int, error: Exception) -> HTTPException:
     return HTTPException(status_code=422, detail=f"CSV line {line}. {message}")
 
 
-def parse_csv(content: bytes) -> list[CsvWorkout]:
+def csv_reader(content: bytes) -> csv.DictReader:
     try:
         decoded = content.decode("utf-8-sig")
     except UnicodeDecodeError as error:
         raise HTTPException(422, "CSV must be encoded as UTF-8.") from error
+    return csv.DictReader(io.StringIO(decoded, newline=""), strict=True)
 
-    reader = csv.DictReader(io.StringIO(decoded, newline=""), strict=True)
+
+def parse_csv(content: bytes) -> list[CsvWorkout]:
+    reader = csv_reader(content)
     imported: list[CsvWorkout] = []
     seen_workouts: set[str] = set()
     seen_exercises: set[str] = set()
@@ -324,6 +349,90 @@ def parse_csv(content: bytes) -> list[CsvWorkout]:
     except (csv.Error, ValueError, TypeError) as error:
         raise invalid_csv(reader.line_num or 1, error) from error
     return imported
+
+
+def parse_body_csv(content: bytes) -> list[CsvMeasurement]:
+    reader = csv_reader(content)
+    imported: list[CsvMeasurement] = []
+    seen_ids: set[str] = set()
+    seen_dates: set[date] = set()
+    try:
+        if tuple(reader.fieldnames or ()) != BODY_CSV_FIELDS:
+            raise ValueError("Use the header from an AST body-measurement CSV v1 export.")
+        for row in reader:
+            if None in row or None in row.values():
+                raise ValueError("The number of fields does not match the header.")
+            if row["version"] != BODY_CSV_VERSION:
+                raise ValueError(f"Every row must have version {BODY_CSV_VERSION}.")
+            measurement_id = required_uuid(row, "measurement_id")
+            require_unique(measurement_id, seen_ids, "measurement_id")
+            payload = BodyMeasurementInput.model_validate(
+                {
+                    "measured_on": row["measured_on"],
+                    **{name: number_cell(row, name, float) for name in BODY_NUMBER_FIELDS},
+                    "notes": text_cell(row, "notes"),
+                }
+            )
+            if payload.measured_on in seen_dates:
+                raise ValueError("measured_on appears more than once.")
+            seen_dates.add(payload.measured_on)
+            imported.append(CsvMeasurement(measurement_id, reader.line_num, payload))
+    except (csv.Error, ValueError, TypeError) as error:
+        raise invalid_csv(reader.line_num or 1, error) from error
+    return imported
+
+
+def apply_body_import(session: Session, content: bytes) -> ImportResult:
+    """Add measurements with new IDs and skip existing ones. Any rejected row aborts the import."""
+    parsed = parse_body_csv(content)
+    created = skipped = 0
+    with session.begin():
+        for item in parsed:
+            existing = session.get(BodyMeasurement, item.id)
+            if existing is not None:
+                if existing.user_id != LOCAL_USER_ID:
+                    raise HTTPException(
+                        409, "An imported body measurement identity is unavailable."
+                    )
+                skipped += 1
+                continue
+            same_date = session.scalar(
+                select(BodyMeasurement.id).where(
+                    BodyMeasurement.user_id == LOCAL_USER_ID,
+                    BodyMeasurement.measured_on == item.payload.measured_on,
+                )
+            )
+            if same_date is not None:
+                # Neither row may silently replace the other: the user decides which to keep.
+                raise HTTPException(
+                    409,
+                    f"CSV line {item.line}. Another body measurement already exists for "
+                    f"{item.payload.measured_on.isoformat()}. Edit or delete it, or remove the row.",
+                )
+            measurement = BodyMeasurement(id=item.id, user_id=LOCAL_USER_ID)
+            for name, value in item.payload.model_dump().items():
+                setattr(measurement, name, value)
+            session.add(measurement)
+            created += 1
+    return ImportResult(created=created, skipped=skipped)
+
+
+def export_body_csv(session: Session) -> str:
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=BODY_CSV_FIELDS)
+    writer.writeheader()
+    # Oldest date first, so the file reads like a log.
+    for measurement in reversed(body.list_measurement_entities(session)):
+        writer.writerow(
+            {
+                "version": BODY_CSV_VERSION,
+                "measurement_id": measurement.id,
+                "measured_on": measurement.measured_on.isoformat(),
+                **{name: getattr(measurement, name) for name in BODY_NUMBER_FIELDS},
+                "notes": csv_cell(measurement.notes),
+            }
+        )
+    return output.getvalue()
 
 
 def resolve_reference(session: Session, reference: ExerciseReference) -> tuple[str, str | None]:
@@ -446,34 +555,19 @@ def export_csv(session: Session) -> str:
     return output.getvalue()
 
 
-@router.get(
-    "/workouts.csv",
-    response_class=Response,
-    responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}},
-)
-def export_workouts(session: DatabaseSession) -> Response:
+def csv_attachment(content: str, filename: str) -> Response:
     return Response(
-        export_csv(session),
+        content,
         media_type="text/csv",
         headers={
-            "Content-Disposition": 'attachment; filename="ast-workouts.csv"',
+            "Content-Disposition": f'attachment; filename="{filename}"',
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
         },
     )
 
 
-@router.post(
-    "/workouts.csv",
-    response_model=ImportResult,
-    openapi_extra={
-        "requestBody": {
-            "required": True,
-            "content": {"text/csv": {"schema": {"type": "string", "format": "binary"}}},
-        },
-    },
-)
-async def import_workouts(request: Request, session: DatabaseSession) -> ImportResult:
+async def read_csv_body(request: Request) -> bytes:
     media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if media_type != "text/csv":
         raise HTTPException(415, "Send the CSV as text/csv.")
@@ -482,4 +576,28 @@ async def import_workouts(request: Request, session: DatabaseSession) -> ImportR
         if len(content) + len(chunk) > MAX_CSV_BYTES:
             raise HTTPException(413, "CSV files can be up to 20 MiB.")
         content.extend(chunk)
-    return await run_in_threadpool(apply_import, session, bytes(content))
+    return bytes(content)
+
+
+@router.get("/workouts.csv", response_class=Response, responses=CSV_RESPONSE)
+def export_workouts(session: DatabaseSession) -> Response:
+    return csv_attachment(export_csv(session), "ast-workouts.csv")
+
+
+@router.post("/workouts.csv", response_model=ImportResult, openapi_extra=CSV_REQUEST_BODY)
+async def import_workouts(request: Request, session: DatabaseSession) -> ImportResult:
+    content = await read_csv_body(request)
+    return await run_in_threadpool(apply_import, session, content)
+
+
+@router.get("/body-measurements.csv", response_class=Response, responses=CSV_RESPONSE)
+def export_body_measurements(session: DatabaseSession) -> Response:
+    """AST body-measurement CSV v1, oldest date first."""
+    return csv_attachment(export_body_csv(session), "ast-body-measurements.csv")
+
+
+@router.post("/body-measurements.csv", response_model=ImportResult, openapi_extra=CSV_REQUEST_BODY)
+async def import_body_measurements(request: Request, session: DatabaseSession) -> ImportResult:
+    """Import AST body-measurement CSV v1. Existing measurement IDs are skipped."""
+    content = await read_csv_body(request)
+    return await run_in_threadpool(apply_body_import, session, content)

@@ -6,6 +6,8 @@
 - Earlier stages were implemented by another agent (Codex). Its sessions are unavailable. Its sandbox-specific workarounds (portable Node directory, pytest `--basetemp`, scoped Playwright execution) do not apply to a normal Windows PowerShell checkout and are no longer documented as requirements.
 - This session implements two sequential stages, approved by the user: **Stage 1 · V0.1.1** data-model corrections (migration `0002`) and **Stage 2 · V0.2a** Personal Record Engine and strength estimation without charts. One agent works sequentially. Independent read-only reviews follow each stage.
 - **Close of session, 2026-12-13:** both stages are implemented and pass every automated check. They are committed separately on the branch `feat/v0.1.1-v0.2a`: Stage 1 as `f0cbea0`, and Stage 2 in the commit after it. `main` still points at `dd65503`. The Stage 1 review was done and its findings were fixed. **The Stage 2 independent review was not performed.** The review agent hit the usage limit before reporting anything, and the user decided not to restart it in this session. See "Stage 2 · Independent review" below. Nothing was pushed or published.
+- **Stage 2 review, 2026-12-13 (later session):** a separate read-only session reviewed `dd65503..25063b3`. It found no blockers, 2 should-fix methodology findings and 9 nits. The user accepted all 11 and chose option (a) for finding 1. None is fixed yet. See "Stage 2 · Independent review" below.
+- **Review fixes, 2026-12-13:** the user closed finding 2 by keeping `ast-strength-v1` (DECISIONS 029). The user asked for finding 1 option (a), every nit, a separate body-measurement CSV export and import, the missing tests, full verification including the frontend, and one commit on `feat/v0.1.1-v0.2a` without merging to `main`. All of it is done and verified. See "Stage 2 · Review fixes" below. `main` still points at `dd65503`. Nothing was pushed. The user decides on the fast-forward merge.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -111,7 +113,7 @@ feat: V0.1.1 data-model corrections (migration 0002)
 - Remove the archived, unfinished V0.2 analytics draft
 ```
 
-## Stage 2 · V0.2a · verified by tests, independent review not performed, committed after `f0cbea0`
+## Stage 2 · V0.2a · committed as `25063b3`, reviewed, review findings fixed in the commit after it
 
 Scope delivered:
 - the pure calculation package `ast_app.analytics`
@@ -152,52 +154,74 @@ No charts and no database migration. Versions are 0.2.0a1 in `pyproject.toml` an
 
 `alembic check` against a missing default database creates an empty `.ast-local/ast.sqlite3` and reports "not up to date". That happened once in this session, and the empty file was deleted. README now says to run the check after `alembic upgrade head`.
 
-### Stage 2 · Independent review · NOT PERFORMED
+### Stage 2 · Independent review · 2026-12-13
 
-The read-only review agent was started after verification and stopped on the usage limit before it reported any finding. The user decided not to restart it in this session. **No independent check of the Stage 2 mathematics has been done.** Only the author's tests cover it. The next session should run a read-only review of `backend/ast_app/analytics/`, `backend/ast_app/strength.py`, both Stage 2 test files, METHODOLOGY V0.2a, DECISIONS 022–028, the ARCHITECTURE records contract and `frontend/src/records.tsx`. It should check:
+A separate read-only session (Claude, no edits to the repository) reviewed `dd65503..25063b3`.
+- **Reviewed against:** METHODOLOGY, DECISIONS 014–028, the ARCHITECTURE contract and the checklist written at the close of the implementation session (formulas, arithmetic, effective load, records, API serialization, tests and docs).
+- **Also re-checked:** migration 0002 and AST CSV v1 and v2 import.
+- **Outcome:** no blockers. The user accepted all 11 findings on 2026-12-13 and chose option (a) for finding 1. All 11 are now resolved: finding 2 by a user decision, the others by fixes. See "Stage 2 · Review fixes" below.
 
-1. **Formulas:**
-   - Epley and Brzycki, and the n = 1 convention.
-   - Fractional n from half-step RIR, and the 37 − n domain.
-   - Confidence boundaries at n = 10, 10.5, 15 and 15.5.
-   - Missing RIR gives no adjusted estimate and never counts as 0.
-2. **Arithmetic:**
-   - float → `Decimal(str(value))` conversion.
-   - Ties decided on unrounded values.
-   - ROUND_HALF_UP to 0.01 kg and 0.001 ratio only at the API edge.
-3. **Effective load:**
-   - Body mass, mass + added and mass − assistance.
-   - Assistance ≥ body mass gives no result.
-   - Matching boundaries: exactly 30 days, the same day, a measurement after the training date, circumference-only rows.
-   - A missing body mass never becomes 0 anywhere, including set and workout volume.
-4. **Records:**
-   - The window starts at `as_of` − (N−1) days, and later observations are ignored.
-   - The record date is the first date that reached the maximum.
-   - Ties list every holder.
-   - "Previous" is the best value strictly before the record date within the window, and the improvement has the right sign.
-   - Rep PR is keyed by recorded weight.
-   - Bodyweight-convention omissions.
-   - Workout volume is omitted when any set lacks a load.
-   - e1RM records come only from normal-confidence estimates.
-   - No value leaks between comparison keys.
-   - Exclusion counts are never double-counted.
-5. **API serialization:**
-   - The kind and unit mapping, `newest_first` ordering and the `as_of` default.
-   - Window validation (422).
-   - 404 for unknown or merged exercises.
-   - Only completed workouts of the local user are read.
-6. **Tests and docs:**
-   - The import-purity test really constrains imports, and no assertion is vacuous.
-   - The METHODOLOGY, DECISIONS and ARCHITECTURE text matches the code.
+| Check | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 139 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 33 files already formatted |
+| Ad-hoc probe of `ast_app.analytics` with synthetic sets (temporary script, not kept) | Values quoted in the findings below |
+| Ad-hoc API probe on a temporary database (not kept) | After a merge, the source exercise returns 404 and the target's records include the source's sets. `window=365` with `as_of` 2027-11-20 gives `window_start` 2026-11-21. |
+| `git status` afterwards | Clean |
+
+**Not covered:**
+- The frontend checks were not run (ESLint, `tsc`, Vitest, Playwright).
+- Migration 0002 was not rehearsed again by hand on the V0.1 reference database. The review relied on `tests/test_migration_0002.py` and the Stage 1 review.
+
+**Confirmed:**
+- **Migration 0002:**
+  - Every V0.1 muscle label survives. It becomes either an `exercise_muscles` row with `source_label` or an entry in `unmapped_muscle_labels` with its role and position.
+  - Nothing is guessed: `shoulders` is reported as ambiguous.
+  - The downgrade restores values, named constraints and column order. It refuses half-step RIR.
+  - Row counts and foreign keys are checked.
+- **CSV import:**
+  - The version (v1 or v2) is detected from the exact header and checked on every row.
+  - v1 accepts only whole RIR, and every numeric cell must use ASCII notation.
+  - Existing workout IDs are skipped.
+- **Required regression:**
+  - 80×9 → 103.43 (Epley 104.00, Brzycki 102.86).
+  - 95×8 → 119.13 (Epley 120.33, Brzycki 117.93, divergence 2.40).
+  - 100×1 → 100.
+  - Weight and single records are 100 kg, set volume 760 and workout volume 1580. The warm-up and the failed 105 kg attempt change nothing.
+- **RIR:** missing RIR gives no adjusted estimate and never counts as 0. RIR 0.5 on 95×8 gives n = 8.5 and 120.96.
+- **Confidence boundaries:** n = 0.5, 1, 10, 10.5, 15 and 15.5 behave as METHODOLOGY states.
+- **Comparison key:** exercise, equipment, loading convention and execution of the logged entry. An unknown convention is excluded. A merge moves history to the target.
+- **Recomputation and windows:**
+  - Records follow edits, deletions and body-measurement changes.
+  - A window of N days covers the reference date and the N−1 days before it.
+  - Drafts and later workouts are ignored.
+- **Scope:** no charts, SVG map or recommendations were added.
+- **Import purity:** the test rejects relative imports and every import outside the standard library and `ast_app.domain`.
+
+| # | Finding | Severity | Resolution |
+| --- | --- | --- | --- |
+| 1 | **Body mass alone creates records for the body-mass conventions.** The same +20 kg × 5 at a body mass of 80 kg and later 83 kg gives a new weight record of 103 kg (+3), e1RM +3.44 kg and set volume +15 kg. Relative strength meanwhile falls from 1.25 to 1.24. With `bodyweight`, e1RM and set and workout volume follow body mass too. METHODOLOGY omits load-only bodyweight records because they would track body mass, but does not apply that reasoning to the other records or to `added` and `assistance`. DECISIONS 026 does not address it. Code: `analytics/records.py`, `_analyze_group`. | Should fix (methodology) | Accepted. **User decision: option (a).** Keep the effective-load records and document the behaviour in METHODOLOGY and DECISIONS 026. In the Records UI, mark an improvement that comes only from a body-mass difference, that is, the record and the previous result have the same recorded weight and repetitions. `PreviousResult` keeps only value and date, so it also needs the previous evidence (recorded weight, repetitions, body mass). Option (b), records limited to rep PRs and relative strength for these conventions, was not chosen. **Fixed** (DECISIONS 030, METHODOLOGY "Records that change with body mass"). The pure package sets `improvement_from_body_mass_only`; the API exposes it with `previous.body_mass_kg`; the Records page shows "Body mass only: 80 kg → 83 kg". Tests: 5 in `test_analytics.py`, 1 API test, 1 Vitest case, 1 E2E test. |
+| 2 | **Epley jumps at n = 1.** The override to `w` applies only at exactly n = 1, and Epley just above n = 1 is 103.33 % of the load. 100 kg × 1 at RIR 0 → 100.00. At RIR 0.5 → 103.20 (Epley 105.00, Brzycki 101.41, divergence 3.59). For comparison, 100 kg × 2 at RIR 0 → 104.76. The first half repetition adds 3.20 kg and the next only 1.56 kg. This affects heavy singles logged at RIR 0.5. The code matches METHODOLOGY, but neither the docs nor the tests cover the effect. Code: `analytics/estimation.py`, `epley`. | Should fix (methodology) | Accepted. Minimum: describe the discontinuity in METHODOLOGY (Estimation) and add a test for 100 × 1 at RIR 0.5 with the values above. Whether to change the formula is still the user's open decision. Any change needs model version `ast-strength-v2`. **Closed by user decision:** keep `ast-strength-v1` (DECISIONS 029). The effect is limited to n in (1, 2), that is, singles at RIR 0.5. A model change needs a comparison on the user's data (V1.0). The discontinuity is described in METHODOLOGY and covered by `test_single_with_half_step_rir_keeps_the_epley_convention`. |
+| 3 | **Exclusion counts mix whole-set and partial exclusions.** With a recorded load, `no_body_mass` is counted for the group (`records.py`, the `LoadBasis.RECORDED` check), but it is missing from that set's `notes`. Group counts therefore cannot be reconciled with the per-set notes. Without body measurements, every set of a barbell exercise is listed under `no_body_mass`. | Nit | **Fixed.** `no_body_mass` is now a per-set note, and group counts are derived from the notes. `WHOLE_SET_EXCLUSIONS` separates whole-set reasons from partial ones. METHODOLOGY and ARCHITECTURE describe both; the UI adds a hint under the excluded list. Test: `test_group_counts_equal_the_per_set_notes`. |
+| 4 | **0 kg with a recorded load.** The API accepts `weight_kg` 0 with `total`, `per_hand` or `per_side`. Such a set is counted as `non_positive_load`, which the UI labels "no load records or estimates". It still yields 0 kg weight, load-for-reps, set-volume and workout-volume records. | Nit | **Fixed.** A recorded load of 0 kg or less now has no load (`non_positive_load`), like a non-positive effective load. It gives no load records, no estimates and no workout volume; the repetition record stays. DECISIONS 026 and 027, METHODOLOGY. Test: `test_zero_recorded_load_gives_no_load_records`. |
+| 5 | **No note when only the RIR-adjusted estimate is out of range.** 60 × 12 at RIR 4 (n = 16) gives a low-confidence raw estimate, no adjusted estimate and empty `notes`. The UI shows "No estimate" without a reason. Code: `estimation.py`, `set_strength`. | Nit | **Fixed.** New note `adjusted_above_estimation_range` (OpenAPI enum, `types.ts`, UI copy). The per-set table now says why an estimate is missing: no body mass, no positive load, RIR not recorded, or too many repetitions. Tests: `test_group_counts_equal_the_per_set_notes` (60 × 12 at RIR 4), Vitest `records-format.test.ts`. |
+| 6 | **Rounding of the improvement.** `value`, `previous.value` and `improvement` are rounded separately (`strength.py`, `record_read`). 100.005 and 90.004 are shown as 100.01, 90.00 and +10.00. | Nit | **Fixed.** The API computes the improvement as the difference of the rounded values (DECISIONS 028, METHODOLOGY, ARCHITECTURE). Test: `test_improvement_is_the_difference_of_the_rounded_values` (90.004 → 100.005 gives 100.01, 90.0 and +10.01). |
+| 7 | **Contradictory hint in `assistance` groups.** The group hint says "Loads in this group are effective loads computed from body mass", but "Most repetitions at 30 kg" shows the recorded assistance, not an effective load. The same applies to `added`. Code: `messages.ts`, `effectiveLoad` and `repsAt`. | Nit | **Fixed.** The labels read "Most repetitions with 20 kg added" and "Most repetitions with 30 kg assistance". The group hint says that loads, estimates and volumes are effective loads and that repetition records use the weight as recorded. Tests: Vitest `records-format.test.ts`, E2E. |
+| 8 | **DECISIONS 025 range.** It says "from 11 to 15 effective reps". With half-step RIR, n = 10.5 already has low confidence. METHODOLOGY correctly says `10 < n ≤ 15`. | Nit | **Fixed.** DECISIONS 025 now says "above 10 and up to 15", with 10.5 as the half-step example. |
+| 9 | **Windows defined twice.** `RECORD_WINDOWS_DAYS` in `analytics/model.py` is unused, and `strength.py` repeats the windows in `Window`. | Nit | **Fixed.** `RECORD_WINDOWS_DAYS` was removed. The API's `Window` enum is the only source; the pure package takes any positive window. |
+| 10 | **Body measurements are not in AST CSV v2.** README ("The CSV covers workout history …") does not say so. Since V0.2a, records for `bodyweight`, `added` and `assistance` depend on body mass, so a CSV round trip does not reproduce them. | Nit | **Fixed by a new feature, at the user's request.** A separate AST body CSV v1: `GET` and `POST /transfer/body-measurements.csv`, with Import and Export buttons on the Body measurements page (DECISIONS 031, ARCHITECTURE "AST body CSV v1", README). Tests: new `tests/test_body_transfer.py` (12), extended `e2e/body.spec.ts` (export, delete, import). |
+| 11 | **Test gaps.** Missing tests:<br>• a merged exercise returns 404 and the target's records include the source's history (both work in the probe);<br>• the 365-day window (90 days is tested only in the pure package);<br>• 100 × 1 at RIR 0.5 (finding 2);<br>• `typeof` after downgrade: the snapshot compares values with `==`, so INTEGER 0 and REAL 0.0 are not distinguished;<br>• edits of date, status and convention: the edit tests change only the weight. | Nit (tests) | **Fixed.** New tests:<br>• `test_merged_exercise_returns_404_and_its_history_moves_to_the_target`;<br>• `test_windows_of_90_and_365_days`;<br>• `test_single_with_half_step_rir_keeps_the_epley_convention`;<br>• `storage_types` comparison in `test_upgrade_downgrade_upgrade_preserves_v01_history`;<br>• `test_editing_date_status_and_convention_changes_records`. |
 
 ### Known limitations after Stage 2
 
-- The independent Stage 2 review is missing (see above).
 - Records are computed on every request over the exercise's full history, with no pagination of per-set estimates. Performance on large histories is unmeasured. Add a cache only after measurement (DECISIONS 013).
 - Equipment mechanical ratio is not applied. Per-hand and per-side loads, including relative strength, stay in the logged convention.
-- The Records page opens only from the library, not from a workout or history entry. Its formatting is covered by E2E, not Vitest.
+- The Records page opens only from the library, not from a workout or history entry. Its labels and missing-estimate reasons are covered by Vitest (`records-format.test.ts`); the rest of its formatting is covered by E2E.
 - The Records page shows the body-mass window from the API's model. The Body measurements page still states the default 30 days.
 - The browser sends its local date as `as_of`. Without `as_of`, the API uses the server's local date.
+- The Epley jump between n = 1 and n = 1.5 stays in `ast-strength-v1` by user decision (DECISIONS 029). It is to be compared on the user's data in V1.0.
+- The body-mass-only marking compares the recorded inputs of the record and its previous result. An improvement from more load at a lower body mass, or from body mass and load together, is not marked (DECISIONS 030).
+- Body measurements and workouts are two separate CSV files. A full restore needs both imports. The workout CSV does not contain body measurements.
 
 ### Commit message for Stage 2
 
@@ -215,14 +239,56 @@ feat: V0.2a personal records and strength estimation
 - Bump versions to 0.2.0a1 / 0.2.0-alpha.1
 ```
 
+### Stage 2 · Review fixes · 2026-12-13
+
+One agent (Claude) worked sequentially in this session, with no subagents. The user's instructions:
+- finding 2: keep `ast-strength-v1` and record it as a closed decision;
+- finding 1: option (a);
+- fix every nit;
+- add a separate body-measurement CSV;
+- add the missing tests;
+- run the full verification, including the frontend;
+- make one commit on `feat/v0.1.1-v0.2a`, without merging to `main`.
+
+The resolution of each finding is in the review table above.
+
+Versions stay 0.2.0a1 and 0.2.0-alpha.1. The fixes are listed under 0.2.0a1 in CHANGELOG.
+
+| Area | Files |
+| --- | --- |
+| Pure package | `observations.py` (per-set `no_body_mass`, non-positive recorded load, `ADJUSTED_ABOVE_ESTIMATION_RANGE`, `WHOLE_SET_EXCLUSIONS`), `estimation.py` (notes, n = 1 docstring), `records.py` (previous evidence, body-mass-only flag, counts from notes), `model.py` (windows constant removed), `__init__.py` |
+| API | `strength.py` (`previous.body_mass_kg`, `improvement_from_body_mass_only`, improvement from rounded values), `transfer.py` (AST body CSV v1, shared CSV helpers) |
+| Backend tests | `test_analytics.py` (29 → 37), `test_strength_api.py` (9 → 14), `test_migration_0002.py` (`typeof` comparison), new `test_body_transfer.py` (12) |
+| Frontend | new `records-format.ts`, `csv-import.tsx` and `tests/records-format.test.ts`; `records.tsx`, `body.tsx`, `history.tsx` (shared import dialog), `api.ts`, `types.ts`, `messages.ts`; E2E `records.spec.ts` (body-mass-only test) and `body.spec.ts` (CSV round trip) |
+| Docs | DECISIONS 025–028 amended, new 029–031; METHODOLOGY V0.2a; ARCHITECTURE (contract, "AST body CSV v1"); README; CHANGELOG; ROADMAP; this file and PROJECT_STATUS |
+
+#### Verification · 2026-12-13, final state (commands from the repository root)
+
+All of these ran after the last code change. Only HANDOFF and PROJECT_STATUS changed afterwards.
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pip check` | No broken requirements |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 34 files already formatted |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 164 passed, 1 HTTPX deprecation warning. Per file: analytics 37, workouts 30, transfer 22, body measurements 21, muscles 18, strength API 14, body transfer 12, migration 6, catalog 4. |
+| `alembic upgrade head`, `alembic check`, `alembic downgrade 0001_v01`, `alembic upgrade head`, `alembic current` on a scratch database (`AST_DATABASE_URL`, deleted afterwards) | No drift. Ends at `0002_v011 (head)`. |
+| `npm.cmd --prefix frontend run lint` | Passed |
+| `npx tsc --noEmit` in `frontend/` | Passed |
+| `npm.cmd --prefix frontend run test` | 3 files, 9 tests passed |
+| `npm.cmd --prefix frontend run build` | Built |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 10 passed: body, catalog, workout and 2 records tests, each on desktop and mobile. It passed twice; the second run followed the last documentation change before this file. |
+
+The frontend checks used the local Node 24.23.0 from the ignored `.tools/` directory, put on PATH for the session.
+
 ### Commits · 2026-12-13
 
-The user asked for one commit per stage. Both commits are on the branch `feat/v0.1.1-v0.2a`, created from `dd65503`. `main` is unchanged, and nothing was pushed or published.
+The user asked for one commit per stage, and later for one commit with the review fixes. All three commits are on the branch `feat/v0.1.1-v0.2a`, created from `dd65503`. `main` is unchanged, and nothing was pushed or published.
 
 | Commit | Content | Verified tree |
 | --- | --- | --- |
 | `f0cbea0` · V0.1.1 | Stage 1 only, versions 0.1.1 | The exact committed tree, tested on its own in a separate copy: 101 pytest, Ruff, ESLint, `tsc`, 6 Vitest, build and 6 Playwright passed |
-| Next commit · V0.2a | Stage 2 on top of `f0cbea0`, versions 0.2.0a1 / 0.2.0-alpha.1 | The full working tree from the verification table above |
+| `25063b3` · V0.2a | Stage 2 on top of `f0cbea0`, versions 0.2.0a1 / 0.2.0-alpha.1 | The full working tree from the Stage 2 verification table |
+| Commit after `25063b3` · review fixes | The Stage 2 review record, its fixes, the body CSV and the docs | The working tree from the review-fix verification table above |
 
 How the split was made: several files held changes from both stages, because the Stage 1 review fixes landed after Stage 2 work began. So the Stage 1 tree was built as a copy outside the repository:
 - the Stage 2-only files were left out;
@@ -233,7 +299,13 @@ That copy was tested, staged with `git --work-tree=<copy> add -A` and committed.
 
 ### Next executable step
 
-Run the read-only Stage 2 review with the checklist above and record its findings here. Fix any valid ones and repeat the verification table. Then the user decides whether to merge `feat/v0.1.1-v0.2a` into `main` (a fast-forward). After that, write the V0.2b design note (ROADMAP).
+1. The user decides whether to merge `feat/v0.1.1-v0.2a` into `main`. `main` is still at `dd65503`, an ancestor of the branch, so a fast-forward is possible:
+   ```powershell
+   git switch main
+   git merge --ff-only feat/v0.1.1-v0.2a
+   ```
+   Pushing needs separate, explicit authorization (AGENTS.md).
+2. After the merge, write the V0.2b design note (ROADMAP) before implementing V0.2b.
 
 ## Environment notes
 

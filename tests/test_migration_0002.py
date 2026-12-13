@@ -200,6 +200,26 @@ def snapshot(engine: Engine) -> dict[str, list[dict]]:
         }
 
 
+def storage_types(engine: Engine) -> dict[str, list[tuple]]:
+    """SQLite storage class of every V0.1 value, so INTEGER 0 and REAL 0.0 differ."""
+    with engine.connect() as connection:
+        result = {}
+        for table, columns in V01_TABLES.items():
+            names = (
+                [row[1] for row in connection.execute(text(f"PRAGMA table_info({table})")).all()]
+                if columns == "*"
+                else [name.strip() for name in columns.split(",")]
+            )
+            types = ", ".join(f"typeof({name})" for name in names)
+            result[table] = [
+                tuple(row)
+                for row in connection.execute(
+                    text(f"SELECT {names[0]}, {types} FROM {table} ORDER BY 1")
+                ).all()
+            ]
+        return result
+
+
 def column_order(engine: Engine) -> dict[str, list[str]]:
     """Column names in table order, so positional INSERT statements keep working."""
     with engine.connect() as connection:
@@ -249,8 +269,11 @@ def test_upgrade_downgrade_upgrade_preserves_v01_history(
     _settings, config, engine = v01_database("synthetic-v01.sqlite3")
     insert_v01_history(engine)
     original = snapshot(engine)
+    v01_types = storage_types(engine)
     v01_structure = structure(engine)
     v01_columns = column_order(engine)
+    rir_types = {row[8] for row in v01_types["workout_sets"]}
+    assert rir_types == {"integer", "null"}
 
     caplog.set_level(logging.INFO, logger="ast.migration")
     command.upgrade(config, "head")
@@ -309,6 +332,8 @@ def test_upgrade_downgrade_upgrade_preserves_v01_history(
 
     command.downgrade(config, "0001_v01")
     assert snapshot(engine) == original
+    # Values compare equal across storage classes, so the classes are compared separately.
+    assert storage_types(engine) == v01_types
     assert structure(engine) == v01_structure
     assert column_order(engine) == v01_columns
 

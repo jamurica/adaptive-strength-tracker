@@ -42,6 +42,8 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | GET /exercises/{id}/strength | Same as records | `StrengthResponse` |
 | GET /transfer/workouts.csv | | AST CSV v2 attachment |
 | POST /transfer/workouts.csv | UTF-8 `text/csv` body, AST CSV v1 or v2 | `{created, skipped}` workout counts |
+| GET /transfer/body-measurements.csv | | AST body CSV v1 attachment |
+| POST /transfer/body-measurements.csv | UTF-8 `text/csv` body, AST body CSV v1 | `{created, skipped}` measurement counts, or 409 when a date already has a different measurement |
 
 `ExerciseInput` contains `canonical_name`, `category`, `movement_pattern`, `equipment_type`, `mechanics`, `execution`, `loading_convention`, optional `description` and `muscles: MuscleAssignmentInput[]`. The two taxonomy strings are user-editable. `mechanics` is `compound`, `isolation` or `unknown`. `MuscleAssignmentInput` is `{muscle, role, weight}`: a vocabulary slug, `primary` or `secondary`, and an optional weight in (0, 1] that defaults to 1.0 or 0.5 by role. Each muscle appears at most once per exercise. An unknown slug returns 422. `Exercise` adds `id`, `aliases: {id, name}[]`, `status: active | pending`, `source`, `muscles: {muscle, name, group, role, weight}[]` (primary first, then by position) and `unmapped_muscle_labels: {label, role, reason}[]`, where `reason` is `ambiguous`, `unrecognized` or `duplicate`. A merged exercise is excluded from search. `ExerciseRequest` has `id`, `exercise_id`, `original_name`, `status: pending | approved | merged`, `resolved_exercise_id`, `created_at` and `resolved_at`.
 
@@ -60,17 +62,18 @@ The six set types are `warm_up`, `working`, `back_off`, `drop`, `amrap` and `fai
 The records and strength endpoints are read-only and computed on each request (DECISIONS 013). They read completed workouts dated on or before `as_of`, plus body measurements with a body mass. Rules and formulas are in [METHODOLOGY.md](METHODOLOGY.md).
 - **Shared header:** both responses start with `exercise_id`, `exercise_name`, `as_of`, `window`, `window_start` (null for `all`) and `model`, which holds `version`, `formulas`, `ensemble`, the two effective-rep limits and `body_mass_max_age_days`.
 - **`groups[]`:** one entry per comparison key. Each `group` has `exercise_id`, `equipment_id`, `equipment_name`, `loading_convention`, `execution` and `load_basis`, which is `recorded` or `effective` (computed from body mass).
-- **`RecordsResponse`:** each group has `records[]` and `excluded: {reason, sets}[]`. Exclusion reasons are `warm_up`, `failed_attempt`, `not_completed`, `unknown_convention`, `no_body_mass`, `non_positive_load`, `above_estimation_range` and `missing_rir`.
+- **`RecordsResponse`:** each group has `records[]` and `excluded: {reason, sets}[]`. `warm_up`, `failed_attempt`, `not_completed` and `unknown_convention` exclude a set from every record. `no_body_mass`, `non_positive_load`, `above_estimation_range`, `adjusted_above_estimation_range` and `missing_rir` are per-set notes for a counted set that lacks some results. Each count equals the number of sets carrying that note in the strength response. One set can carry several notes.
 - **A record** has:
   - `metric` and `kind`, which is `measured` or `estimated`
   - `unit`, which is `kg`, `reps` or `ratio`
   - `at_weight_kg` (Rep PR) or `at_repetitions` (Rep-Max PR)
   - `value` and `performed_on`
-  - `previous: {value, performed_on}` and `improvement`
+  - `previous: {value, performed_on, body_mass_kg}` and `improvement`
+  - `improvement_from_body_mass_only`: true when an effective-load record improved on the previous result with the same recorded inputs, so only body mass changed (METHODOLOGY, DECISIONS 030)
   - `holders[]`, one per tie. Each holder lists `workout_id`, `performed_on`, `set_ids`, `value`, `recorded_weight_kg`, `repetitions`, `body_mass_kg` and, for estimated records, `estimate`.
 - **`StrengthResponse`:** each group has `sets[]`, newest training date first. Each set has `workout_id`, `set_id`, `performed_on`, `recorded_weight_kg`, `load_kg`, `body_mass_kg`, `repetitions`, `rir`, `raw` and `rir_adjusted` estimates (null when unavailable) and `notes[]`, which use the exclusion reasons.
 - **An estimate** has `load_kg`, `effective_repetitions`, `epley_kg`, `brzycki_kg`, `ensemble_kg`, `model_divergence_kg` and `confidence` (`normal` or `low`).
-- **Rounding:** kg values are rounded to 0.01 and ratios to 0.001 when the response is serialized.
+- **Rounding:** kg values are rounded to 0.01 and ratios to 0.001 when the response is serialized. `improvement` is the rounded value minus the rounded previous value.
 
 `Dashboard` contains `completed_workouts`, `draft_workouts`, `logged_sets`, `recent_workouts: WorkoutSummary[]` and `weekly_activity: {week_start, workouts}[]`. Logged sets count attempted sets in completed workouts. Weekly activity covers eight Monday-start weeks including the `as_of` date.
 
@@ -89,6 +92,10 @@ Export writes v2. Import detects the version from the exact header row, and ever
 
 - v1 (V0.1) has no exercise discomfort, and its RIR must be a whole number. Imported v1 entries get a null exercise discomfort.
 - v2 adds `exercise_discomfort` on exercise rows, directly after `equipment_execution`. RIR is written as `2` for whole values and `2.5` for half steps.
+
+## AST body CSV v1
+
+Body measurements transfer in their own file (DECISIONS 031), not in AST CSV v2. The header is `version, measurement_id, measured_on, body_mass_kg, neck_cm, chest_cm, waist_cm, hips_cm, arm_cm, thigh_cm, calf_cm, notes` (`BODY_CSV_FIELDS` in the transfer module), and every row has version `1`. Export writes one row per measurement, oldest date first. Import applies the same rules as the workout CSV: UTF-8 with optional BOM, ASCII numeric cells, spreadsheet escapes reversed, validation by `BodyMeasurementInput`, at most 20 MiB and one transaction. Known measurement IDs are skipped. A repeated ID or date within the file returns 422 with its line. A different measurement on a date that already has one returns 409 with its line, and nothing is imported.
 
 ## Migrations
 

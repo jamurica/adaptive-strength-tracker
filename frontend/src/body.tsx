@@ -1,7 +1,8 @@
-import { Pencil, Plus, Ruler, Trash2 } from 'lucide-react'
+import { Download, Pencil, Plus, Ruler, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { write } from './api'
+import { csvExportUrl, write } from './api'
+import { CsvImportDialog } from './csv-import'
 import { dateKey, formatDate } from './dates'
 import { useAction, useResource } from './hooks'
 import { labels, messages } from './messages'
@@ -123,10 +124,13 @@ export function BodyMeasurementsPage({ notify }: { notify: (message: string) => 
   const resource = useResource<BodyMeasurement[]>('/body-measurements')
   const [editing, setEditing] = useState<BodyMeasurement | 'new' | null>(null)
   const [deleting, setDeleting] = useState<BodyMeasurement | null>(null)
+  const [importing, setImporting] = useState(false)
 
   return (
     <>
       <PageHeader title={messages.bodyMeasurements}>
+        <button className="button secondary" onClick={() => setImporting(true)}><Upload size={17} aria-hidden="true" />{copy.importCsv}</button>
+        <a className="button secondary" href={csvExportUrl('bodyMeasurements')} download><Download size={17} aria-hidden="true" />{copy.exportCsv}</a>
         <button className="button primary" onClick={() => setEditing('new')}><Plus size={18} aria-hidden="true" />{copy.add}</button>
       </PageHeader>
       <p className="muted page-intro">{copy.policy}</p>
@@ -173,6 +177,14 @@ export function BodyMeasurementsPage({ notify }: { notify: (message: string) => 
             notify(copy.saved(formatDate(measurement.measured_on)))
             setEditing(null)
             resource.refresh()
+          }} />
+      )}
+      {importing && (
+        <CsvImportDialog kind="bodyMeasurements" title={copy.importCsv} help={copy.csvHelp} fileLabel={copy.csvFile}
+          onClose={() => setImporting(false)} onImport={(result) => {
+            setImporting(false)
+            resource.refresh()
+            notify(copy.imported(result.created, result.skipped))
           }} />
       )}
       {deleting && (

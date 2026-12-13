@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 
-RECORD_WINDOWS_DAYS = (30, 90, 365)
-
 
 class Confidence(StrEnum):
     NORMAL = "normal"

@@ -32,8 +32,30 @@ test('records, edits and deletes a synthetic body measurement', async ({ page },
   await expect(editor).toBeHidden()
   await expect(entry.getByText('81.9 kg', { exact: true })).toBeVisible()
 
-  await entry.getByRole('button', { name: `Delete measurement from ${shownDate}`, exact: true }).click()
-  await page.getByRole('dialog', { name: 'Delete measurement', exact: true })
-    .getByRole('button', { name: 'Delete measurement', exact: true }).click()
-  await expect(entry).toHaveCount(0)
+  const deleteEntry = async () => {
+    await entry.getByRole('button', { name: `Delete measurement from ${shownDate}`, exact: true }).click()
+    await page.getByRole('dialog', { name: 'Delete measurement', exact: true })
+      .getByRole('button', { name: 'Delete measurement', exact: true }).click()
+    await expect(entry).toHaveCount(0)
+  }
+
+  // Body measurements have their own CSV, separate from the workout CSV.
+  const downloadEvent = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Export CSV', exact: true }).click()
+  const download = await downloadEvent
+  expect(download.suggestedFilename()).toBe('ast-body-measurements.csv')
+  const archive = testInfo.outputPath('synthetic-body-measurements.csv')
+  await download.saveAs(archive)
+  await deleteEntry()
+
+  await page.getByRole('button', { name: 'Import CSV', exact: true }).click()
+  const transfer = page.getByRole('dialog', { name: 'Import CSV', exact: true })
+  await transfer.getByLabel('Body measurement CSV file', { exact: true }).setInputFiles(archive)
+  await transfer.getByRole('button', { name: 'Import CSV', exact: true }).click()
+  await expect(transfer).toBeHidden()
+  await expect(page.getByText(/^1 measurement imported\./)).toBeVisible()
+  await expect(entry.getByText('81.9 kg', { exact: true })).toBeVisible()
+  await expect(entry.getByText('84.5 cm', { exact: true })).toBeVisible()
+
+  await deleteEntry()
 })

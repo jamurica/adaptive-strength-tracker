@@ -9,6 +9,7 @@ from pathlib import Path
 import ast_app.analytics as analytics_package
 import pytest
 from ast_app.analytics import (
+    WHOLE_SET_EXCLUSIONS,
     BodyMassMeasurement,
     BodyMassSeries,
     ComparisonKey,
@@ -179,6 +180,29 @@ def test_half_step_rir_adjusts_effective_repetitions() -> None:
     assert record(group, RecordMetric.RAW_E1RM).value.quantize(CENT) == D("119.13")
 
 
+def test_single_with_half_step_rir_keeps_the_epley_convention() -> None:
+    """DECISIONS 029: the n = 1 override is exact, so Epley jumps between n = 1 and n = 1.5."""
+    single = estimate_e1rm(D(100), D(1), DEFAULT_MODEL)
+    half = estimate_e1rm(D(100), D("1.5"), DEFAULT_MODEL)
+    double = estimate_e1rm(D(100), D(2), DEFAULT_MODEL)
+    assert single.ensemble_kg == D(100) and single.model_divergence_kg == D(0)
+    assert (
+        half.epley_kg.quantize(CENT),
+        half.brzycki_kg.quantize(CENT),
+        half.ensemble_kg.quantize(CENT),
+        half.model_divergence_kg.quantize(CENT),
+    ) == (D("105.00"), D("101.41"), D("103.20"), D("3.59"))
+    assert double.ensemble_kg.quantize(CENT) == D("104.76")
+    # The first half repetition adds more than the next one.
+    assert half.ensemble_kg - single.ensemble_kg > double.ensemble_kg - half.ensemble_kg
+
+    [group] = analyze([observation("single", "100", 1, "0.5")], as_of=AS_OF).groups
+    [strength] = group.strength
+    assert strength.raw.ensemble_kg == D(100)
+    assert strength.rir_adjusted.effective_repetitions == D("1.5")
+    assert strength.rir_adjusted.ensemble_kg.quantize(CENT) == D("103.20")
+
+
 def test_low_confidence_estimates_are_listed_but_not_records() -> None:
     [group] = analyze(
         [observation("high", "70", 12, "0"), observation("edge", "60", 10, "1")], as_of=AS_OF
@@ -198,6 +222,56 @@ def test_sets_above_fifteen_repetitions_have_no_estimate() -> None:
     assert strength.raw is None
     assert Exclusion.ABOVE_ESTIMATION_RANGE in strength.notes
     assert record(group, RecordMetric.REPS_AT_WEIGHT, weight="40").value == D(16)
+
+
+def test_group_counts_equal_the_per_set_notes() -> None:
+    [group] = analyze(
+        [
+            observation("warm", "60", 5, None, set_type=SetType.WARM_UP),
+            observation("a", "100", 5, None, position=1),
+            observation("b", "60", 12, "4", position=2),
+            observation("c", "40", 16, "1", position=3),
+        ],
+        as_of=AS_OF,
+    ).groups
+    counts = dict(group.excluded)
+    assert counts[Exclusion.WARM_UP] == 1
+    for reason, count in counts.items():
+        if reason not in WHOLE_SET_EXCLUSIONS:
+            assert count == sum(reason in item.notes for item in group.strength), reason
+    notes = {item.observation.set_id: item.notes for item in group.strength}
+    # Without body mass, each counted set with a recorded load notes the missing relative strength.
+    assert notes["a"] == (Exclusion.NO_BODY_MASS, Exclusion.MISSING_RIR)
+    # 12 reps + RIR 4 is 16 effective repetitions: a raw estimate exists, the adjusted one does not.
+    assert notes["b"] == (Exclusion.NO_BODY_MASS, Exclusion.ADJUSTED_ABOVE_ESTIMATION_RANGE)
+    # 16 completed repetitions rule out both estimates, which one reason explains.
+    assert notes["c"] == (Exclusion.NO_BODY_MASS, Exclusion.ABOVE_ESTIMATION_RANGE)
+    strength = {item.observation.set_id: item for item in group.strength}
+    assert strength["b"].raw.confidence == Confidence.LOW and strength["b"].rir_adjusted is None
+    assert strength["c"].raw is None and strength["c"].rir_adjusted is None
+
+
+def test_zero_recorded_load_gives_no_load_records() -> None:
+    [group] = analyze(
+        [
+            observation("zero", "0", 10, "2", position=0),
+            observation("bar", "20", 10, "2", position=1),
+        ],
+        as_of=AS_OF,
+        body_mass=mass((DAY, "80")),
+    ).groups
+    assert record(group, RecordMetric.WEIGHT).value == D(20)
+    assert record(group, RecordMetric.WEIGHT_AT_REPS, reps=10).holders[0].set_ids == ("bar",)
+    assert record(group, RecordMetric.SET_VOLUME).value == D(200)
+    assert record(group, RecordMetric.RELATIVE_STRENGTH).holders[0].set_ids == ("bar",)
+    # The workout total would understate the session, so it is omitted.
+    assert record(group, RecordMetric.WORKOUT_EXERCISE_VOLUME) is None
+    # Repetition records are keyed by the recorded weight and still count the set.
+    assert record(group, RecordMetric.REPS_AT_WEIGHT, weight="0").value == D(10)
+    zero = next(item for item in group.strength if item.observation.set_id == "zero")
+    assert zero.load.load_kg is None and zero.raw is None and zero.rir_adjusted is None
+    assert zero.notes == (Exclusion.NON_POSITIVE_LOAD,)
+    assert dict(group.excluded) == {Exclusion.NON_POSITIVE_LOAD: 1}
 
 
 def test_equipment_and_conventions_are_never_compared() -> None:
@@ -322,6 +396,105 @@ def test_assisted_machine_uses_body_mass_minus_assistance() -> None:
     notes = {item.observation.set_id: item.notes for item in group.strength}
     assert Exclusion.NON_POSITIVE_LOAD in notes["a90"]
     assert record(group, RecordMetric.WORKOUT_EXERCISE_VOLUME) is None
+
+
+BODY_MASS_LOAD_METRICS = (
+    RecordMetric.WEIGHT,
+    RecordMetric.RAW_E1RM,
+    RecordMetric.RIR_ADJUSTED_E1RM,
+    RecordMetric.SET_VOLUME,
+    RecordMetric.WORKOUT_EXERCISE_VOLUME,
+)
+EARLY, LATE = date(2026, 11, 2), date(2026, 11, 16)
+
+
+def heavier_body() -> BodyMassSeries:
+    return mass((date(2026, 11, 1), "80"), (date(2026, 11, 15), "83"))
+
+
+def test_improvement_from_body_mass_alone_is_marked() -> None:
+    """DECISIONS 030: effective-load records stay, and a body-mass-only improvement is marked."""
+    weighted = key(LoadingConvention.ADDED)
+    [group] = analyze(
+        [
+            observation("before", "20", 5, group=weighted, on=EARLY, workout="w1"),
+            observation("after", "20", 5, group=weighted, on=LATE, workout="w2"),
+        ],
+        as_of=AS_OF,
+        body_mass=heavier_body(),
+    ).groups
+    weight = record(group, RecordMetric.WEIGHT)
+    assert (weight.value, weight.improvement) == (D(103), D(3))
+    assert (weight.previous.evidence.body_mass_kg, weight.holders[0].body_mass_kg) == (D(80), D(83))
+    for metric in BODY_MASS_LOAD_METRICS:
+        assert record(group, metric).improvement_from_body_mass_only, metric
+    assert record(group, RecordMetric.WEIGHT_AT_REPS, reps=5).improvement_from_body_mass_only
+    # Relative strength fell with the heavier body, so the earlier set holds it, unmarked.
+    relative = record(group, RecordMetric.RELATIVE_STRENGTH)
+    assert relative.holders[0].set_ids == ("before",)
+    assert not relative.improvement_from_body_mass_only
+    # Repetition records never depend on body mass.
+    assert not record(
+        group, RecordMetric.REPS_AT_WEIGHT, weight="20"
+    ).improvement_from_body_mass_only
+
+
+@pytest.mark.parametrize(("weight", "reps"), [("22.5", 5), ("20", 6)])
+def test_improvement_with_more_load_or_repetitions_is_not_marked(weight: str, reps: int) -> None:
+    weighted = key(LoadingConvention.ADDED)
+    [group] = analyze(
+        [
+            observation("before", "20", 5, group=weighted, on=EARLY, workout="w1"),
+            observation("after", weight, reps, group=weighted, on=LATE, workout="w2"),
+        ],
+        as_of=AS_OF,
+        body_mass=heavier_body(),
+    ).groups
+    for metric in (RecordMetric.RAW_E1RM, RecordMetric.SET_VOLUME):
+        estimate = record(group, metric)
+        assert estimate.previous is not None and not estimate.improvement_from_body_mass_only
+    # With the same added weight, the heavier load is still only a change in body mass.
+    assert record(group, RecordMetric.WEIGHT).improvement_from_body_mass_only == (weight == "20")
+
+
+def test_bodyweight_records_mark_body_mass_only_improvements() -> None:
+    pull_up = key(LoadingConvention.BODYWEIGHT)
+    same = analyze(
+        [
+            observation("p1", None, 10, group=pull_up, on=EARLY, workout="w1"),
+            observation("p2", None, 10, group=pull_up, on=LATE, workout="w2"),
+        ],
+        as_of=AS_OF,
+        body_mass=heavier_body(),
+    ).groups[0]
+    assert record(same, RecordMetric.SET_VOLUME).value == D(830)
+    for metric in (RecordMetric.RAW_E1RM, RecordMetric.SET_VOLUME):
+        assert record(same, metric).improvement_from_body_mass_only
+    more = analyze(
+        [
+            observation("p1", None, 10, group=pull_up, on=EARLY, workout="w1"),
+            observation("p2", None, 11, group=pull_up, on=LATE, workout="w2"),
+        ],
+        as_of=AS_OF,
+        body_mass=heavier_body(),
+    ).groups[0]
+    assert not record(more, RecordMetric.SET_VOLUME).improvement_from_body_mass_only
+
+
+def test_recorded_loads_are_never_marked_as_body_mass_only() -> None:
+    [group] = analyze(
+        [
+            observation("a", "100", 5, on=EARLY, workout="w1"),
+            observation("b", "100", 5, on=LATE, workout="w2"),
+            observation("c", "100", 6, on=LATE + timedelta(days=1), workout="w3"),
+        ],
+        as_of=AS_OF,
+        body_mass=mass((date(2026, 11, 1), "83"), (date(2026, 11, 15), "80")),
+    ).groups
+    # Relative strength rose because body mass fell; that is what the metric measures.
+    relative = record(group, RecordMetric.RELATIVE_STRENGTH)
+    assert relative.improvement is not None and relative.improvement > 0
+    assert not any(item.improvement_from_body_mass_only for item in group.records)
 
 
 def test_relative_strength_for_external_load() -> None:

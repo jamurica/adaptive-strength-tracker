@@ -96,3 +96,52 @@ test('shows measured and estimated records for a synthetic bench session', async
   await period.selectOption('90')
   await expect(row('Heaviest load')).toContainText('100 kg')
 })
+
+test('marks a weighted record that improved only through body mass', async ({ page }, testInfo) => {
+  // Body measurements are shared by all projects, so each project and retry uses its own months.
+  const year = 2025 - testInfo.retry
+  const month = testInfo.project.name === 'mobile' ? '07' : '04'
+  const day = (value: number) => `${year}-${month}-${String(value).padStart(2, '0')}`
+  const equipmentName = `Synthetic dip belt (${testInfo.project.name} ${testInfo.retry + 1})`
+  const exerciseName = 'Weighted Pull-Up'
+  const request = page.request
+  const [exercise] = (await (await request.get(`${API}/exercises`, { params: { q: exerciseName } })).json() as
+    { id: string; canonical_name: string }[]).filter((item) => item.canonical_name === exerciseName)
+  const equipment = await created<{ id: string }>(await request.post(`${API}/equipment`, {
+    data: { name: equipmentName, equipment_type: 'other', loading_convention: 'added', execution: 'bilateral' },
+  }))
+  for (const [date, mass] of [[day(1), 80], [day(15), 83]] as const) {
+    await created(await request.post(`${API}/body-measurements`, { data: { measured_on: date, body_mass_kg: mass } }))
+  }
+  const set = (reps: number, rir: number | null) => ({
+    set_type: 'working', status: 'completed', weight_kg: 20, repetitions: reps, rir,
+  })
+  for (const [date, sets] of [[day(2), [set(5, 1)]], [day(16), [set(5, 1), set(3, null)]]] as const) {
+    await created(await request.post(`${API}/workouts`, {
+      data: {
+        title: `Synthetic weighted session (${equipmentName})`,
+        performed_on: date,
+        status: 'completed',
+        exercises: [{
+          exercise_id: exercise.id, equipment_id: equipment.id, loading_convention: 'added', execution: 'bilateral', sets,
+        }],
+      },
+    }))
+  }
+
+  await page.goto(`/#/exercises/${exercise.id}/records`)
+  await page.getByLabel('Reference date', { exact: true }).fill(day(20))
+  const group = page.getByRole('region', { name: `${equipmentName} · Added load · Bilateral`, exact: true })
+  const row = (name: string) => group.getByRole('row').filter({
+    has: page.getByRole('rowheader', { name, exact: true }),
+  })
+  await expect(row('Heaviest load')).toContainText('103 kg')
+  await expect(row('Heaviest load')).toContainText('+3 kg')
+  await expect(row('Heaviest load')).toContainText('Body mass only: 80 kg → 83 kg')
+  await expect(row('Most repetitions with 20 kg added')).toContainText('5 reps')
+  await expect(row('Most repetitions with 20 kg added')).not.toContainText('Body mass only')
+
+  await group.getByText('Estimates per set', { exact: true }).click()
+  await expect(group.getByText('RIR not recorded', { exact: true })).toBeVisible()
+  await expectNoHorizontalOverflow(page)
+})

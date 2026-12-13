@@ -44,7 +44,7 @@ Copy-Item .ast-local\ast.sqlite3 .ast-local\ast-before-0.1.1.sqlite3
 
 The migration moves the free-text muscle labels of V0.1 into the new muscle vocabulary. It logs every label it cannot map unambiguously, for example "Shoulders", which could mean any of three deltoid heads. Such labels are kept on the exercise, not deleted. `python -m ast_app.muscles` lists the labels that still await review. Resolve them in **Administration** by selecting the exercise, assigning vocabulary muscles and dismissing each label. Training history, loads and RIR values are unchanged.
 
-`alembic downgrade 0001_v01` returns to the V0.1 schema. It refuses to run while any set has a half-step RIR such as 2.5, and it drops exercise discomfort values, body measurements and custom muscle weights, which V0.1 cannot store.
+`alembic downgrade 0001_v01` returns to the V0.1 schema. It refuses to run while any set has a half-step RIR such as 2.5, and it drops exercise discomfort values, body measurements and custom muscle weights, which V0.1 cannot store. Export body measurements to their own CSV first (see [CSV transfer](#csv-transfer)).
 
 ## Log a session
 
@@ -55,15 +55,18 @@ The migration moves the free-text muscle labels of V0.1 into the new muscle voca
 5. In **Body measurements**, record dated body mass and optional circumferences. Records and strength estimates use the latest body mass on or before a training date and at most 30 days earlier (`AST_BODY_MASS_MAX_AGE_DAYS`). Without one, bodyweight-exercise loads and relative strength show no data.
 6. In the **Exercise library**, select **Records** on an exercise. The page lists personal records for each combination of equipment, loading convention and execution, for all time or the last 30, 90 or 365 days before a reference date.
    - Each record is marked **Measured** (from logged sets) or **Estimated** (e1RM from the Epley/Brzycki model).
-   - **Estimates per set** shows both formulas and their divergence.
-   - Warm-ups and failed attempts are listed as excluded.
+   - **Estimates per set** shows both formulas and their divergence, and why an estimate is missing.
+   - Warm-ups and failed attempts are listed as excluded. Sets that count but lack one result, for example without RIR, are listed with the reason.
+   - For bodyweight, added-load and assisted exercises, loads follow body mass. A record that improved only because body mass changed, with the same recorded weight and repetitions, says **Body mass only** with both body masses.
    - Records are recalculated from your history each time, so edits and deletions apply immediately.
 
 ## CSV transfer
 
 Use the import and export controls in **Training history**. Export writes AST CSV v2, which adds exercise discomfort and half-step RIR to v1. Import accepts v1 files from AST 0.1.0 and v2 files. An export contains ordered workout, exercise and set rows with UTF-8 text, stable IDs and equipment metadata used by the referenced sessions. Imports accept files up to 20 MiB, skip known workout IDs and roll back invalid files. Import into an empty or compatible AST database for migration. Unknown exercises enter the review queue. Equipment name conflicts within the same gym require resolving the conflict before retrying.
 
-Preserve the header, row order and IDs when processing exports. Keep CSV exports private. Spreadsheet protection prefixes formula-like text with an apostrophe that AST decodes on import. The CSV covers workout history, including drafts and associated equipment, and is distinct from a full database backup. Use SQLite backups to retain standalone catalog and equipment records.
+Preserve the header, row order and IDs when processing exports. Keep CSV exports private. Spreadsheet protection prefixes formula-like text with an apostrophe that AST decodes on import. The workout CSV covers workout history, including drafts and associated equipment, and is distinct from a full database backup. It does not contain body measurements, catalog muscle assignments or standalone equipment. Use SQLite backups to retain catalog and equipment records.
+
+Body measurements have their own file. Use the import and export controls in **Body measurements**. Export writes AST body CSV v1: one row per date, oldest first, with the measurement ID, body mass, circumferences and notes. Import adds measurements with new IDs, skips known IDs and rolls back the whole file if any row is invalid or if a date already has a different measurement. Records for bodyweight, added-load and assisted exercises depend on body mass, so transfer both files to reproduce them.
 
 ## Verification
 

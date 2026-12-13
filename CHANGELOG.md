@@ -17,7 +17,17 @@
 - Added read-only `GET /api/v1/exercises/{id}/records` and `/strength`. Each record is marked `measured` or `estimated`. Results are computed on each request and never stored.
 - Added a Records page per exercise, opened from the library, with Measured and Estimated badges, excluded-set reasons and a per-set estimate table.
 - Versions: Python package 0.2.0a1, frontend 0.2.0-alpha.1. No database migration.
-- The independent review of this release has not been performed yet (see docs/HANDOFF.md).
+- Fixes from the independent review (2026-12-13), still model `ast-strength-v1`:
+  - Records that improved only because body mass changed, with the same recorded weight and repetitions, are marked `improvement_from_body_mass_only` in the API and **Body mass only** in the Records page. The previous result now carries its body mass (DECISIONS 030).
+  - The Epley n = 1 convention is kept and documented, including its jump for singles at RIR 0.5 (DECISIONS 029).
+  - A recorded load of 0 kg no longer creates 0 kg load, volume or relative-strength records. It is noted as `non_positive_load`, like an assisted load at or above body mass.
+  - Exclusion counts now equal the per-set notes. A missing body mass with a recorded load is noted on each set.
+  - New per-set note `adjusted_above_estimation_range` when only reps + RIR exceed 15. The per-set table explains every missing estimate.
+  - The API reports the improvement as the difference of the rounded values.
+  - Repetition records in added-load and assisted groups name the recorded weight ("with 20 kg added", "with 30 kg assistance").
+  - Added AST body CSV v1: `GET` and `POST /api/v1/transfer/body-measurements.csv` and import and export controls in Body measurements (DECISIONS 031).
+  - Removed the unused `RECORD_WINDOWS_DAYS` constant; the API's `Window` type is the only list of windows.
+  - New tests: merges, 90- and 365-day windows, edits of date, status and convention, storage classes after the migration downgrade, body CSV round trip and validation, and Vitest cases for the Records formatting.
 
 ## 0.1.1 · Data model corrections · 2026-12-13
 

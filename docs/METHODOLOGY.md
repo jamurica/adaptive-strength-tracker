@@ -17,7 +17,9 @@ The rules below are implemented in the pure package `ast_app.analytics`. Paramet
 
 ### Comparable observations
 
-A set counts when it belongs to a completed workout dated on or before the reference date, has status `completed` with at least one repetition, and is not a `warm_up` set. Sets of type `failed_attempt` or with status `failed` count as failed attempts and are excluded. Planned sets and sets with an unknown loading convention are also excluded. Each response lists the excluded sets by reason.
+A set counts when it belongs to a completed workout dated on or before the reference date, has status `completed` with at least one repetition, and is not a `warm_up` set. Sets of type `failed_attempt` or with status `failed` count as failed attempts and are excluded. Planned sets and sets with an unknown loading convention are also excluded. These four reasons exclude a set from every record.
+
+A counted set can still lack single results. It then carries one note per reason: `no_body_mass`, `non_positive_load`, `above_estimation_range`, `adjusted_above_estimation_range` or `missing_rir`. Each response lists, per comparison group, how many sets are excluded or carry each note. These counts equal the per-set notes of the strength response. One set can carry several notes, so the counts must not be added up.
 
 Results are compared only within one comparison key: exercise, equipment (or none), loading convention and execution. Different keys are never merged or ranked against each other.
 
@@ -28,7 +30,9 @@ Results are compared only within one comparison key: exercise, equipment (or non
 | `total`, `per_hand`, `per_side` | Recorded weight, in the logged convention | Only for relative strength |
 | `bodyweight` | Body mass | Yes |
 | `added` | Body mass + recorded added weight | Yes |
-| `assistance` | Body mass − recorded assistance | Yes. A load of zero or less gives no result. |
+| `assistance` | Body mass − recorded assistance | Yes |
+
+A load of zero or less, recorded or effective, gives no load records, volume or estimates, and the set is noted as `non_positive_load`. Rep PRs still count it, because they are keyed by the recorded weight.
 
 Body mass comes from the latest measurement with a body mass on or before the training date and at most 30 days older by default (`AST_BODY_MASS_MAX_AGE_DAYS`). Without one, every body-mass-dependent result is "no data" and the set is counted under `no_body_mass`. It is never zero. Equipment mechanical ratio is not applied: AST compares loads as recorded.
 
@@ -40,10 +44,21 @@ For load `w` > 0 and effective repetitions `n`:
 - Ensemble: the unweighted mean of the two. Model divergence is `|Epley − Brzycki|`. It describes disagreement between two point estimates, not a confidence interval, and has no probabilistic interpretation.
 - Raw e1RM uses `n = completed reps`. RIR-adjusted e1RM uses `n = reps + RIR` (RIR in 0.5 steps, so `n` can be fractional). Without RIR there is no adjusted estimate. Missing RIR is never treated as 0.
 - `1 ≤ n ≤ 10` is normal confidence, `10 < n ≤ 15` low confidence, `n > 15` no estimate.
+- When the completed repetitions exceed 15, neither estimate exists (`above_estimation_range`). When only reps + RIR exceed 15, the raw estimate exists and the missing adjusted one is noted as `adjusted_above_estimation_range`.
 
 Only normal-confidence estimates can set e1RM records. Low-confidence estimates are listed per set with their confidence. High RIR needs no separate flag, because it raises `n` for the adjusted estimate.
 
-Arithmetic uses Python `Decimal` from the stored values. The API rounds kg to 0.01 and ratios to 0.001 only when it serializes a response. Ties are decided on unrounded values.
+The n = 1 override applies only at exactly one effective repetition, so Epley is discontinuous there: just above n = 1 it is already 31/30 of the load. Brzycki is continuous. A single logged at RIR 0.5 (n = 1.5) therefore gains more than the next half repetition:
+
+| Set | Epley | Brzycki | Ensemble |
+| --- | --- | --- | --- |
+| 100 kg × 1, RIR 0 (n = 1) | 100.00 | 100.00 | 100.00 |
+| 100 kg × 1, RIR 0.5 (n = 1.5) | 105.00 | 101.41 | 103.20 |
+| 100 kg × 2, RIR 0 (n = 2) | 106.67 | 102.86 | 104.76 |
+
+The effect is limited to effective repetitions strictly between 1 and 2. Model `ast-strength-v1` keeps it. A change needs a comparison on the user's own data, planned for V1.0, and a new model version (DECISIONS 029).
+
+Arithmetic uses Python `Decimal` from the stored values. The API rounds kg to 0.01 and ratios to 0.001 only when it serializes a response. It reports the improvement as the rounded value minus the rounded previous value, so the displayed numbers add up. Ties are decided on unrounded values.
 
 ### Records
 
@@ -56,7 +71,7 @@ Arithmetic uses Python `Decimal` from the stored values. The API rounds kg to 0.
 | `reps_at_weight` | Measured | Most repetitions at one recorded weight. Keyed by the recorded weight (added or assistance kg, none for bodyweight), so it never needs body mass. |
 | `weight_at_reps` | Measured | Heaviest comparable load for one repetition count |
 | `set_volume` | Measured | Comparable load × repetitions of one set |
-| `workout_exercise_volume` | Measured | Sum of set volumes of one comparison key in one workout. Omitted for a workout where any counted set has no load. |
+| `workout_exercise_volume` | Measured | Sum of set volumes of one comparison key in one workout. Omitted for a workout where any counted set has no positive load. |
 | `relative_strength` | Measured | Comparable load ÷ body mass. Needs a measurement and is omitted for the bodyweight convention, where it would always be 1. |
 
 For the bodyweight convention, `weight`, `single` and `weight_at_reps` are omitted, because they would track body mass rather than performance.
@@ -64,6 +79,19 @@ For the bodyweight convention, `weight`, `single` and `weight_at_reps` are omitt
 A record covers the observations dated within the window. All-time ends on the reference date. A window of N days covers the reference date and the N−1 days before it. The record date is the first training date that reached the record value. Every set or workout that reached the same value is listed as a tie. The previous result is the best value in the same window on a training date strictly before the record date, with the first date it was reached. Improvement is the difference between the two. AST has no intraday order across workouts (DECISIONS 012), so results from the same date are never "previous" to each other.
 
 Records are computed on each request from the stored observations (DECISIONS 013). An edit, a deletion or a changed body measurement changes the next response.
+
+#### Records that change with body mass
+
+For the `bodyweight`, `added` and `assistance` conventions, load, e1RM and volume records use the effective load. They therefore also change when body mass changes. A day-to-day fluctuation of about 1 kg is enough to set such a record without any change in performance. AST keeps these records and marks an improvement that comes only from body mass (DECISIONS 030). A record is marked when its previous result rests on the same recorded inputs:
+
+| Metric | Same recorded inputs |
+| --- | --- |
+| `weight`, `single`, `weight_at_reps` | Recorded weight |
+| `raw_e1rm`, `set_volume` | Recorded weight and repetitions |
+| `rir_adjusted_e1rm` | Recorded weight and effective repetitions |
+| `workout_exercise_volume` | Recorded weight and repetitions of every set |
+
+The mark shows the body mass of both results. Rep PRs never depend on body mass, and relative strength is meant to reflect it, so neither is marked. Records with a recorded load are never marked.
 
 ### Required regression
 
