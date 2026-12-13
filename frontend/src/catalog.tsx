@@ -1,10 +1,14 @@
 import { GitMerge, Plus, Search, X } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
 import { useAction, useResource } from './hooks'
 import { labels, messages } from './messages'
-import type { Exercise, ExerciseInput, ExerciseRequest } from './types'
+import { defaultMuscleWeights, muscleInputs, muscleRows } from './muscle-draft'
+import type { MuscleRow } from './muscle-draft'
+import type {
+  Exercise, ExerciseInput, ExerciseMusclesUpdate, ExerciseRequest, Muscle, MuscleAssignment, MuscleRole,
+} from './types'
 import { Dialog, Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 
 const copy = messages.libraryPage
@@ -14,6 +18,11 @@ const equipmentCopy = messages.equipmentPage
 
 function catalogPath(query: string) {
   return `/exercises?q=${encodeURIComponent(query.trim())}&limit=100`
+}
+
+function muscleList(assignments: MuscleAssignment[], role: MuscleRole) {
+  return assignments.filter((item) => item.role === role)
+    .map((item) => copy.muscleWeight(item.name, item.weight)).join(', ')
 }
 
 function SearchBox({ value, onChange, caption = workoutCopy.search }: {
@@ -53,8 +62,14 @@ export function ExerciseLibrary() {
               <p className="metadata muted"><span>{exercise.category}</span><span>{exercise.movement_pattern}</span></p>
               {exercise.description && <p className="exercise-description">{exercise.description}</p>}
               <dl className="description-list">
-                {exercise.primary_muscles.length > 0 && <div><dt>{copy.primary}</dt><dd>{exercise.primary_muscles.join(', ')}</dd></div>}
-                {exercise.secondary_muscles.length > 0 && <div><dt>{copy.secondary}</dt><dd>{exercise.secondary_muscles.join(', ')}</dd></div>}
+                {(['primary', 'secondary'] as const).map((role) => {
+                  const names = muscleList(exercise.muscles, role)
+                  return names && <div key={role}><dt>{role === 'primary' ? copy.primary : copy.secondary}</dt><dd>{names}</dd></div>
+                })}
+                {exercise.unmapped_muscle_labels.length > 0 && (
+                  <div><dt>{copy.unmapped}</dt><dd>{exercise.unmapped_muscle_labels
+                    .map((item) => copy.unmappedLabel(item.label, labels.unmappedReason[item.reason])).join(', ')}</dd></div>
+                )}
                 <div><dt>{equipmentCopy.type}</dt><dd>{labels.equipmentType[exercise.equipment_type]}</dd></div>
                 <div><dt>{equipmentCopy.convention}</dt><dd>{labels.convention[exercise.loading_convention]}</dd></div>
                 <div><dt>{equipmentCopy.execution}</dt><dd>{labels.execution[exercise.execution]}</dd></div>
@@ -67,6 +82,76 @@ export function ExerciseLibrary() {
         </ul>
       ))}
     </>
+  )
+}
+
+function MuscleAssignmentsEditor({ rows, onChange }: { rows: MuscleRow[]; onChange: (rows: MuscleRow[]) => void }) {
+  const vocabulary = useResource<Muscle[]>('/muscles')
+  const [selected, setSelected] = useState('')
+  const [role, setRole] = useState<MuscleRole>('primary')
+  const weightHintId = useId()
+  const available = vocabulary.data?.filter((muscle) => !rows.some((row) => row.muscle === muscle.slug)) ?? []
+
+  function change(muscle: string, patch: Partial<MuscleRow>) {
+    onChange(rows.map((row) => row.muscle === muscle ? { ...row, ...patch } : row))
+  }
+
+  function add() {
+    const muscle = vocabulary.data?.find((item) => item.slug === selected)
+    if (!muscle) return
+    onChange([...rows, { muscle: muscle.slug, name: muscle.name, role, weight: '' }])
+    setSelected('')
+  }
+
+  return (
+    <div className="muscle-editor full-width">
+      <h3>{admin.muscles}</h3>
+      <p id={weightHintId} className="hint">{admin.weightHint}</p>
+      {rows.length === 0 ? <p className="muted">{admin.noMuscles}</p> : (
+        <ul className="muscle-list">
+          {rows.map((row) => (
+            <li key={row.muscle}>
+              <strong>{row.name}</strong>
+              <select aria-label={admin.rowRole(row.name)} value={row.role}
+                onChange={(event) => change(row.muscle, { role: event.currentTarget.value as MuscleRole })}>
+                <Options labels={labels.muscleRole} />
+              </select>
+              <input type="number" min="0.01" max="1" step="any" inputMode="decimal" aria-label={admin.rowWeight(row.name)}
+                aria-describedby={weightHintId} placeholder={String(defaultMuscleWeights[row.role])} value={row.weight}
+                onChange={(event) => change(row.muscle, { weight: event.currentTarget.value })} />
+              <button type="button" className="icon-button" aria-label={admin.removeMuscle(row.name)}
+                onClick={() => onChange(rows.filter((item) => item.muscle !== row.muscle))}>
+                <X size={15} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ResourceFeedback {...vocabulary} />
+      <div className="inline-form">
+        <label>{admin.muscle}
+          <select value={selected} disabled={!vocabulary.data} onChange={(event) => setSelected(event.currentTarget.value)}>
+            <option value="">{admin.selectMuscle}</option>
+            {Object.entries(labels.muscleGroup).map(([group, label]) => {
+              const options = available.filter((muscle) => muscle.group === group)
+              return options.length > 0 && (
+                <optgroup key={group} label={label}>
+                  {options.map((muscle) => <option key={muscle.slug} value={muscle.slug}>{muscle.name}</option>)}
+                </optgroup>
+              )
+            })}
+          </select>
+        </label>
+        <label>{admin.role}
+          <select value={role} onChange={(event) => setRole(event.currentTarget.value as MuscleRole)}>
+            <Options labels={labels.muscleRole} />
+          </select>
+        </label>
+        <button type="button" className="button secondary" disabled={!selected} onClick={add}>
+          <Plus size={17} aria-hidden="true" />{admin.addMuscle}
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -87,9 +172,8 @@ function ExerciseDialog({
     execution: exercise?.execution ?? 'unknown' as const,
     loading_convention: exercise?.loading_convention ?? 'unknown' as const,
     description: exercise?.description ?? '',
-    primary_muscles: exercise?.primary_muscles.join(', ') ?? '',
-    secondary_muscles: exercise?.secondary_muscles.join(', ') ?? '',
   }))
+  const [muscles, setMuscles] = useState(() => muscleRows(exercise?.muscles ?? []))
   const action = useAction()
 
   function update<K extends keyof typeof values>(key: K, value: (typeof values)[K]) {
@@ -98,15 +182,13 @@ function ExerciseDialog({
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const fields = (value: string) => value.split(',').map((field) => field.trim()).filter(Boolean)
     const payload: ExerciseInput = {
       ...values,
       canonical_name: values.canonical_name.trim(),
       category: values.category.trim(),
       movement_pattern: values.movement_pattern.trim(),
       description: values.description.trim() || null,
-      primary_muscles: fields(values.primary_muscles),
-      secondary_muscles: fields(values.secondary_muscles),
+      muscles: muscleInputs(muscles),
     }
     const path = request ? `/exercise-requests/${request.id}/approve` : '/exercises'
     void action.run(() => write<Exercise>(path, 'POST', payload), onSave)
@@ -141,14 +223,7 @@ function ExerciseDialog({
               <Options labels={labels.execution} />
             </select>
           </label>
-          <label>{copy.primary}
-            <input value={values.primary_muscles} onChange={(event) => update('primary_muscles', event.currentTarget.value)} />
-            <span className="hint">{copy.listHint}</span>
-          </label>
-          <label>{copy.secondary}
-            <input value={values.secondary_muscles} onChange={(event) => update('secondary_muscles', event.currentTarget.value)} />
-            <span className="hint">{copy.listHint}</span>
-          </label>
+          <MuscleAssignmentsEditor rows={muscles} onChange={setMuscles} />
           <label className="full-width">{copy.description}
             <textarea rows={3} value={values.description} onChange={(event) => update('description', event.currentTarget.value)} />
           </label>
@@ -237,6 +312,53 @@ function AliasEditor({ exercise, onRefresh }: { exercise: Exercise; onRefresh: (
   )
 }
 
+function MuscleSection({ exercise, onSaved }: { exercise: Exercise; onSaved: (exercise: Exercise) => void }) {
+  const [rows, setRows] = useState(() => muscleRows(exercise.muscles))
+  const [unmapped, setUnmapped] = useState(exercise.unmapped_muscle_labels)
+  const action = useAction()
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const payload: ExerciseMusclesUpdate = {
+      muscles: muscleInputs(rows),
+      unmapped_muscle_labels: unmapped.map(({ label, role }) => ({ label, role })),
+    }
+    void action.run(() => write<Exercise>(`/exercises/${exercise.id}/muscles`, 'PUT', payload), onSaved)
+  }
+
+  return (
+    <form className="muscle-section" onSubmit={save}>
+      <fieldset className="muscle-section" disabled={action.pending}>
+        <MuscleAssignmentsEditor rows={rows} onChange={setRows} />
+        {unmapped.length > 0 && (
+          <div className="aliases">
+            <h3>{copy.unmapped}</h3>
+            <p className="hint">{admin.unmappedHint}</p>
+            <ul className="alias-list">
+              {unmapped.map((item, index) => (
+                // V0.1 lists can repeat a label, so the position keeps keys unique.
+                <li key={`${item.role}:${item.label}:${index}`}>
+                  {copy.unmappedLabel(item.label, labels.unmappedReason[item.reason])} · {labels.muscleRole[item.role]}
+                  <button type="button" className="icon-button" aria-label={admin.dismissLabel(item.label)}
+                    onClick={() => setUnmapped(unmapped.filter((entry) => entry !== item))}>
+                    <X size={15} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </fieldset>
+      <Feedback text={action.error} error />
+      <div className="actions">
+        <button className="button primary" type="submit" disabled={action.pending}>
+          {action.pending ? messages.saving : admin.saveMuscles}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 export function Administration({ notify }: { notify: (message: string) => void }) {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')
@@ -281,6 +403,10 @@ export function Administration({ notify }: { notify: (message: string) => void }
         {selected && (
           <>
             <AliasEditor key={selected.id} exercise={selected} onRefresh={catalog.refresh} />
+            <MuscleSection key={`muscles-${selected.id}`} exercise={selected} onSaved={(exercise) => {
+              catalog.refresh()
+              notify(admin.musclesSaved(exercise.canonical_name))
+            }} />
             <button type="button" className="button secondary" onClick={() => setMerging(selected)}>
               <GitMerge size={17} aria-hidden="true" />{admin.merge}
             </button>

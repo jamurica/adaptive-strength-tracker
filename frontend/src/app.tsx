@@ -1,5 +1,6 @@
-import { CalendarDays, Dumbbell, LayoutDashboard, LibraryBig, Settings2, Weight, X } from 'lucide-react'
+import { CalendarDays, Dumbbell, LayoutDashboard, LibraryBig, Ruler, Settings2, Weight, X } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { BodyMeasurementsPage } from './body'
 import { Administration, ExerciseLibrary } from './catalog'
 import { Dashboard } from './dashboard'
 import { EquipmentPage } from './equipment'
@@ -14,6 +15,7 @@ const navigation = [
   { href: links.history, label: messages.history, icon: CalendarDays },
   { href: links.library, label: messages.library, icon: LibraryBig },
   { href: links.equipment, label: messages.equipment, icon: Weight },
+  { href: links.body, label: messages.bodyMeasurements, icon: Ruler },
   { href: links.administration, label: messages.administration, icon: Settings2 },
 ]
 
@@ -49,6 +51,7 @@ export function App() {
   else if (route === links.history) page = <TrainingHistory notify={setNotice} />
   else if (route === links.library) page = <ExerciseLibrary />
   else if (route === links.equipment) page = <EquipmentPage notify={setNotice} />
+  else if (route === links.body) page = <BodyMeasurementsPage notify={setNotice} />
   else if (route === links.administration) page = <Administration notify={setNotice} />
   else if (route === links.workoutNew) page = <WorkoutPage key="new" notify={setNotice} />
   else if (workoutMatch) page = <WorkoutPage key={workoutMatch[1]} id={workoutMatch[1]} notify={setNotice} />

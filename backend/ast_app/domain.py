@@ -68,6 +68,45 @@ class SetStatus(StrEnum):
     FAILED = "failed"
 
 
+class MuscleRole(StrEnum):
+    PRIMARY = "primary"
+    SECONDARY = "secondary"
+
+
+class MuscleGroup(StrEnum):
+    CHEST = "chest"
+    SHOULDERS = "shoulders"
+    ARMS = "arms"
+    CORE = "core"
+    BACK = "back"
+    HIPS = "hips"
+    LEGS = "legs"
+    NECK = "neck"
+
+
+class MuscleView(StrEnum):
+    FRONT = "front"
+    BACK = "back"
+    BOTH = "both"
+
+
+# Heuristic volume-accounting coefficients, not EMG or hypertrophy measurements.
+DEFAULT_MUSCLE_WEIGHTS = {MuscleRole.PRIMARY: 1.0, MuscleRole.SECONDARY: 0.5}
+
+# Plausibility bounds that catch entry errors such as a missing decimal separator.
+MAX_BODY_MASS_KG = 500
+MAX_CIRCUMFERENCE_CM = 300
+CIRCUMFERENCE_FIELDS = (
+    "neck_cm",
+    "chest_cm",
+    "waist_cm",
+    "hips_cm",
+    "arm_cm",
+    "thigh_cm",
+    "calf_cm",
+)
+
+
 def normalize_name(value: str) -> str:
     folded = unicodedata.normalize("NFKD", value.casefold())
     characters = (

@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     AwareDatetime,
     BaseModel,
     BeforeValidator,
@@ -16,10 +17,15 @@ from pydantic import (
 )
 
 from ast_app.domain import (
+    MAX_BODY_MASS_KG,
+    MAX_CIRCUMFERENCE_CM,
     EquipmentType,
     Execution,
     LoadingConvention,
     Mechanics,
+    MuscleGroup,
+    MuscleRole,
+    MuscleView,
     RequestStatus,
     SetStatus,
     SetType,
@@ -54,10 +60,29 @@ CalendarDate = Annotated[date, BeforeValidator(validate_calendar_date)]
 LoadKg = Annotated[float, Field(strict=True, ge=0, allow_inf_nan=False)]
 PositiveNumber = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
 Repetitions = Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)]
-Rir = Annotated[int, Field(strict=True, ge=0, le=10)]
+
+
+def validate_half_step(value: float) -> float:
+    # Pydantic's multiple_of tolerates rounding error; this matches the database CHECK exactly.
+    if not (value * 2).is_integer():
+        raise ValueError("RIR must be a whole number or end in .5.")
+    return value
+
+
+Rir = Annotated[
+    float,
+    Field(strict=True, ge=0, le=10, allow_inf_nan=False, json_schema_extra={"multipleOf": 0.5}),
+    AfterValidator(validate_half_step),
+]
 ScaleRating = Annotated[int, Field(strict=True, ge=1, le=5)]
 DiscomfortRating = Annotated[int, Field(strict=True, ge=0, le=5)]
 Revision = Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)]
+MuscleSlug = Annotated[str, StringConstraints(pattern=r"^[a-z]+(?:_[a-z]+)*$", max_length=64)]
+MuscleWeight = Annotated[float, Field(strict=True, gt=0, le=1, allow_inf_nan=False)]
+BodyMassKg = Annotated[float, Field(strict=True, gt=0, le=MAX_BODY_MASS_KG, allow_inf_nan=False)]
+CircumferenceCm = Annotated[
+    float, Field(strict=True, gt=0, le=MAX_CIRCUMFERENCE_CM, allow_inf_nan=False)
+]
 
 
 class APIModel(BaseModel):
@@ -73,12 +98,48 @@ class NameInput(APIModel):
         return validate_searchable_name(value)
 
 
-class ExerciseInput(APIModel):
+class MuscleRead(APIModel):
+    slug: str
+    name: str
+    group: MuscleGroup
+    view: MuscleView
+
+
+class MuscleAssignmentInput(APIModel):
+    """A vocabulary muscle with a heuristic volume-accounting weight (default 1.0 or 0.5)."""
+
+    muscle: MuscleSlug
+    role: MuscleRole
+    weight: MuscleWeight | None = None
+
+
+class MuscleAssignmentRead(APIModel):
+    muscle: str
+    name: str
+    group: MuscleGroup
+    role: MuscleRole
+    weight: float
+
+
+class UnmappedMuscleLabelRef(APIModel):
+    label: str
+    role: MuscleRole
+
+
+class UnmappedMuscleLabel(UnmappedMuscleLabelRef):
+    reason: Literal["ambiguous", "unrecognized", "duplicate"]
+
+
+def validate_distinct_muscles(assignments: list[MuscleAssignmentInput]) -> None:
+    slugs = [assignment.muscle for assignment in assignments]
+    if len(set(slugs)) != len(slugs):
+        raise ValueError("Assign each muscle once, as either primary or secondary.")
+
+
+class ExerciseMetadata(APIModel):
     canonical_name: Name
     category: Name = "Unknown"
     movement_pattern: Name = "Unknown"
-    primary_muscles: list[Name] = Field(default_factory=list)
-    secondary_muscles: list[Name] = Field(default_factory=list)
     equipment_type: EquipmentType = EquipmentType.UNKNOWN
     mechanics: Mechanics = Mechanics.UNKNOWN
     execution: Execution = Execution.UNKNOWN
@@ -90,14 +151,25 @@ class ExerciseInput(APIModel):
     def searchable_name(cls, value: str) -> str:
         return validate_searchable_name(value)
 
+
+class ExerciseInput(ExerciseMetadata):
+    muscles: list[MuscleAssignmentInput] = Field(default_factory=list)
+
     @model_validator(mode="after")
-    def distinct_muscle_names(self) -> Self:
-        names = [
-            validate_searchable_name(name)
-            for name in (*self.primary_muscles, *self.secondary_muscles)
-        ]
-        if len(set(map(normalize_name, names))) != len(names):
-            raise ValueError("Use each muscle name once across the primary and secondary lists.")
+    def distinct_muscles(self) -> Self:
+        validate_distinct_muscles(self.muscles)
+        return self
+
+
+class ExerciseMusclesUpdate(APIModel):
+    """Replace muscle assignments. Omit unmapped labels to keep them; list a subset to keep."""
+
+    muscles: list[MuscleAssignmentInput]
+    unmapped_muscle_labels: list[UnmappedMuscleLabelRef] | None = None
+
+    @model_validator(mode="after")
+    def distinct_muscles(self) -> Self:
+        validate_distinct_muscles(self.muscles)
         return self
 
 
@@ -106,11 +178,13 @@ class AliasRead(APIModel):
     name: Name
 
 
-class ExerciseRead(ExerciseInput):
+class ExerciseRead(ExerciseMetadata):
     id: UUID
     aliases: list[AliasRead]
     status: Literal["active", "pending"]
     source: Name
+    muscles: list[MuscleAssignmentRead]
+    unmapped_muscle_labels: list[UnmappedMuscleLabel]
 
 
 class ExerciseRequestRead(APIModel):
@@ -190,6 +264,7 @@ class WorkoutExerciseInput(APIModel):
     loading_convention: LoadingConvention
     execution: Execution
     notes: Note | None = None
+    discomfort: DiscomfortRating | None = None
     sets: list[WorkoutSetInput] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -256,6 +331,11 @@ class WorkoutRead(WorkoutInput):
     exercises: list[WorkoutExerciseRead]
 
 
+class ExerciseDiscomfort(APIModel):
+    exercise_name: Name
+    discomfort: DiscomfortRating
+
+
 class WorkoutSummary(APIModel):
     id: UUID
     title: Name
@@ -263,6 +343,8 @@ class WorkoutSummary(APIModel):
     status: WorkoutStatus
     exercise_count: int
     set_count: int
+    # Exercises with recorded discomfort, in workout order. Unrecorded values are omitted.
+    discomfort: list[ExerciseDiscomfort] = Field(default_factory=list)
 
 
 class WeeklyActivity(APIModel):
@@ -276,3 +358,29 @@ class Dashboard(APIModel):
     logged_sets: int
     recent_workouts: list[WorkoutSummary]
     weekly_activity: list[WeeklyActivity]
+
+
+class BodyMeasurementInput(APIModel):
+    measured_on: CalendarDate
+    body_mass_kg: BodyMassKg | None = None
+    neck_cm: CircumferenceCm | None = None
+    chest_cm: CircumferenceCm | None = None
+    waist_cm: CircumferenceCm | None = None
+    hips_cm: CircumferenceCm | None = None
+    arm_cm: CircumferenceCm | None = None
+    thigh_cm: CircumferenceCm | None = None
+    calf_cm: CircumferenceCm | None = None
+    notes: Note | None = None
+
+    @model_validator(mode="after")
+    def records_a_value(self) -> Self:
+        values = self.model_dump(exclude={"measured_on", "notes"})
+        if all(value is None for value in values.values()):
+            raise ValueError("Record body mass or at least one circumference.")
+        return self
+
+
+class BodyMeasurementRead(BodyMeasurementInput):
+    id: UUID
+    created_at: AwareDatetime
+    updated_at: AwareDatetime

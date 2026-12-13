@@ -24,6 +24,7 @@ from ast_app.models import (
 from ast_app.schemas import (
     CalendarDate,
     Dashboard,
+    ExerciseDiscomfort,
     WeeklyActivity,
     WorkoutCopyInput,
     WorkoutExerciseInput,
@@ -73,6 +74,28 @@ def get_workout(session: Session, workout_id: UUID | str) -> Workout:
     return workout
 
 
+def recorded_discomfort(
+    session: Session, workout_ids: list[str]
+) -> dict[str, list[ExerciseDiscomfort]]:
+    # The recorded name, not the catalog name, so a later merge does not relabel history.
+    rows = session.execute(
+        select(
+            WorkoutExercise.workout_id, WorkoutExercise.original_name, WorkoutExercise.discomfort
+        )
+        .where(
+            WorkoutExercise.workout_id.in_(workout_ids),
+            WorkoutExercise.discomfort.is_not(None),
+        )
+        .order_by(WorkoutExercise.workout_id, WorkoutExercise.position)
+    )
+    result: dict[str, list[ExerciseDiscomfort]] = {}
+    for workout_id, name, value in rows:
+        result.setdefault(workout_id, []).append(
+            ExerciseDiscomfort(exercise_name=name, discomfort=value)
+        )
+    return result
+
+
 def workout_summaries(session: Session, *, limit: int | None = None) -> list[WorkoutSummary]:
     query = (
         select(
@@ -90,7 +113,12 @@ def workout_summaries(session: Session, *, limit: int | None = None) -> list[Wor
         .order_by(*WORKOUT_ORDER)
         .limit(limit)
     )
-    return [WorkoutSummary.model_validate(row._mapping) for row in session.execute(query)]
+    rows = [dict(row._mapping) for row in session.execute(query)]
+    discomfort = recorded_discomfort(session, [row["id"] for row in rows])
+    return [
+        WorkoutSummary.model_validate({**row, "discomfort": discomfort.get(row["id"], [])})
+        for row in rows
+    ]
 
 
 def take_child_id(
@@ -185,6 +213,7 @@ def apply_exercises(
         entry.loading_convention = item.loading_convention
         entry.execution = item.execution
         entry.notes = item.notes
+        entry.discomfort = item.discomfort
         apply_sets(entry, item.sets, claimed=claimed_sets, preserve_child_ids=preserve_child_ids)
         ordered.append(entry)
     workout.exercises = ordered
@@ -286,6 +315,7 @@ def copy_workout(
     workout_id: UUID, payload: WorkoutCopyInput, session: DatabaseSession
 ) -> WorkoutRead:
     source = get_workout(session, workout_id)
+    # A copy plans a new session: observations such as discomfort and set status are reset.
     exercises = [
         WorkoutExerciseInput(
             exercise_id=entry.exercise_id,

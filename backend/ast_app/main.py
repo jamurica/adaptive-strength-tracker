@@ -10,7 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.orm.exc import StaleDataError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from ast_app import catalog, equipment, transfer, workouts
+from ast_app import __version__, body, catalog, equipment, muscles, transfer, workouts
 from ast_app.config import Settings
 from ast_app.database import make_engine
 
@@ -28,7 +28,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             engine.dispose()
 
-    application = FastAPI(title="Adaptive Strength Tracker", version="0.1.0", lifespan=lifespan)
+    application = FastAPI(title="Adaptive Strength Tracker", version=__version__, lifespan=lifespan)
+    application.state.settings = settings
     application.state.session_factory = sessionmaker(engine, expire_on_commit=False)
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
@@ -69,7 +70,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    for router in (catalog.router, equipment.router, workouts.router, transfer.router):
+    for router in (
+        catalog.router,
+        muscles.router,
+        equipment.router,
+        workouts.router,
+        body.router,
+        transfer.router,
+    ):
         application.include_router(router, prefix=API_PREFIX)
 
     return application

@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Annotated, Any
@@ -18,7 +19,14 @@ from ast_app.schemas import EquipmentInput, NameInput, WorkoutInput
 
 router = APIRouter(prefix="/transfer", tags=["Data transfer"])
 MAX_CSV_BYTES = 20 * 1024 * 1024
-CSV_VERSION = "1"
+# Export writes v2. Import accepts v1 (V0.1, integer RIR) and v2 (exercise discomfort, RIR in
+# 0.5 steps). The header row identifies the version and every row repeats it.
+CSV_VERSION = "2"
+# Numbers as Python's csv writer emits them, e.g. 60.0, 2.5, 1e-05 or 1e+16, plus a leading minus
+# so that negative values reach validation and get its message.
+INTEGER_CELL = re.compile(r"-?[0-9]+")
+DECIMAL_CELL = re.compile(r"-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+WHOLE_RIR_V1 = re.compile(r"[0-9]+")
 COMMON_FIELDS = ("version", "record", "workout_id")
 READINESS_FIELDS = ("sleep_hours", "energy", "mood", "soreness", "discomfort")
 WORKOUT_FIELDS = (
@@ -40,7 +48,7 @@ EQUIPMENT_FIELDS = {
     "equipment_loading_convention": "loading_convention",
     "equipment_execution": "execution",
 }
-EXERCISE_FIELDS = (
+EXERCISE_FIELDS_V1 = (
     "workout_exercise_id",
     "exercise_id",
     "exercise_name",
@@ -51,6 +59,7 @@ EXERCISE_FIELDS = (
     "equipment_id",
     *EQUIPMENT_FIELDS,
 )
+EXERCISE_FIELDS_V2 = (*EXERCISE_FIELDS_V1, "exercise_discomfort")
 SET_FIELDS = (
     "set_id",
     "set_type",
@@ -61,11 +70,18 @@ SET_FIELDS = (
     "muscular_failure",
     "set_notes",
 )
-CSV_FIELDS = (*COMMON_FIELDS, *WORKOUT_FIELDS, *EXERCISE_FIELDS, *SET_FIELDS)
+CSV_HEADERS = {
+    "1": (*COMMON_FIELDS, *WORKOUT_FIELDS, *EXERCISE_FIELDS_V1, *SET_FIELDS),
+    "2": (*COMMON_FIELDS, *WORKOUT_FIELDS, *EXERCISE_FIELDS_V2, *SET_FIELDS),
+}
+CSV_FIELDS = CSV_HEADERS[CSV_VERSION]
 RECORD_FIELDS = {
-    "workout": set(COMMON_FIELDS + WORKOUT_FIELDS),
-    "exercise": set(COMMON_FIELDS + EXERCISE_FIELDS),
-    "set": set(COMMON_FIELDS + ("workout_exercise_id",) + SET_FIELDS),
+    version: {
+        "workout": set(COMMON_FIELDS + WORKOUT_FIELDS),
+        "exercise": set(COMMON_FIELDS + exercise_fields),
+        "set": set(COMMON_FIELDS + ("workout_exercise_id",) + SET_FIELDS),
+    }
+    for version, exercise_fields in (("1", EXERCISE_FIELDS_V1), ("2", EXERCISE_FIELDS_V2))
 }
 
 type CsvRow = dict[str, str]
@@ -109,6 +125,13 @@ def csv_cell(value: Any) -> Any:
     return value
 
 
+def half_step_text(value: float | None) -> str | None:
+    """Write whole RIR values as integers (``2``) and half steps as ``2.5``."""
+    if value is None:
+        return None
+    return str(int(value)) if float(value).is_integer() else str(value)
+
+
 def text_cell(row: CsvRow, name: str) -> str | None:
     value = row[name]
     if value.startswith("'") and needs_spreadsheet_escape(value[1:]):
@@ -132,13 +155,15 @@ def required_uuid(row: CsvRow, field_name: str) -> str:
 
 
 def number_cell(row: CsvRow, name: str, conversion: type[int] | type[float]) -> int | float | None:
+    # int() and float() also accept Unicode digits, padding, underscores and "nan", so cells
+    # are matched against plain ASCII notation first.
     value = row[name]
     if not value:
         return None
-    try:
-        return conversion(value)
-    except ValueError as error:
-        raise ValueError(f"{name} must be numeric.") from error
+    pattern = INTEGER_CELL if conversion is int else DECIMAL_CELL
+    if not pattern.fullmatch(value):
+        raise ValueError(f"{name} must be numeric.")
+    return conversion(value)
 
 
 def read_workout(row: CsvRow, workout_id: str, line: int) -> CsvWorkout:
@@ -182,7 +207,7 @@ def read_equipment(row: CsvRow) -> EquipmentInput:
     )
 
 
-def read_exercise(row: CsvRow, workout: CsvWorkout, entry_id: str) -> None:
+def read_exercise(row: CsvRow, workout: CsvWorkout, entry_id: str, version: str) -> None:
     exercise_id = required_uuid(row, "exercise_id")
     exercise_name = NameInput.model_validate({"name": text_cell(row, "exercise_name")}).name
 
@@ -206,19 +231,26 @@ def read_exercise(row: CsvRow, workout: CsvWorkout, entry_id: str) -> None:
             "loading_convention": row["loading_convention"],
             "execution": row["execution"],
             "notes": text_cell(row, "exercise_notes"),
+            "discomfort": number_cell(row, "exercise_discomfort", int) if version != "1" else None,
             "sets": [],
         }
     )
 
 
-def read_set(row: CsvRow, set_id: str) -> dict[str, Any]:
+def read_rir(row: CsvRow, version: str) -> int | float | None:
+    if version == "1" and row["rir"] and not WHOLE_RIR_V1.fullmatch(row["rir"]):
+        raise ValueError("rir must be a whole number in AST CSV v1.")
+    return number_cell(row, "rir", int if version == "1" else float)
+
+
+def read_set(row: CsvRow, set_id: str, version: str) -> dict[str, Any]:
     return {
         "id": set_id,
         "set_type": row["set_type"],
         "status": row["set_status"],
         "weight_kg": number_cell(row, "weight_kg", float),
         "repetitions": number_cell(row, "repetitions", int),
-        "rir": number_cell(row, "rir", int),
+        "rir": read_rir(row, version),
         "muscular_failure": boolean_cell(row["muscular_failure"]),
         "notes": text_cell(row, "set_notes"),
     }
@@ -253,17 +285,22 @@ def parse_csv(content: bytes) -> list[CsvWorkout]:
     seen_sets: set[str] = set()
     current: CsvWorkout | None = None
     try:
-        if tuple(reader.fieldnames or ()) != CSV_FIELDS:
-            raise ValueError("Use the header from an AST CSV v1 export.")
+        header = tuple(reader.fieldnames or ())
+        version = next((key for key, fields in CSV_HEADERS.items() if fields == header), None)
+        if version is None:
+            raise ValueError("Use the header from an AST CSV v1 or v2 export.")
+        record_fields = RECORD_FIELDS[version]
         for row in reader:
             if None in row or None in row.values():
                 raise ValueError("The number of fields does not match the header.")
-            if row["version"] != CSV_VERSION:
-                raise ValueError("The CSV version is unsupported.")
+            if row["version"] != version:
+                raise ValueError(
+                    f"Every row of an AST CSV v{version} file must have version {version}."
+                )
             record = row["record"]
-            if record not in RECORD_FIELDS:
+            if record not in record_fields:
                 raise ValueError("record must be workout, exercise or set.")
-            if any(value for name, value in row.items() if name not in RECORD_FIELDS[record]):
+            if any(value for name, value in row.items() if name not in record_fields[record]):
                 raise ValueError("Some values belong to a different record type.")
             workout_id = required_uuid(row, "workout_id")
             if record == "workout":
@@ -276,14 +313,14 @@ def parse_csv(content: bytes) -> list[CsvWorkout]:
             entry_id = required_uuid(row, "workout_exercise_id")
             if record == "exercise":
                 require_unique(entry_id, seen_exercises, "workout_exercise_id")
-                read_exercise(row, current, entry_id)
+                read_exercise(row, current, entry_id, version)
                 continue
             exercises = current.values["exercises"]
             if not exercises or entry_id != exercises[-1]["id"]:
                 raise ValueError("The set must follow its parent exercise.")
             set_id = required_uuid(row, "set_id")
             require_unique(set_id, seen_sets, "set_id")
-            exercises[-1]["sets"].append(read_set(row, set_id))
+            exercises[-1]["sets"].append(read_set(row, set_id, version))
     except (csv.Error, ValueError, TypeError) as error:
         raise invalid_csv(reader.line_num or 1, error) from error
     return imported
@@ -387,6 +424,7 @@ def export_csv(session: Session) -> str:
                     "loading_convention": entry["loading_convention"],
                     "execution": entry["execution"],
                     "equipment_id": equipment_id,
+                    "exercise_discomfort": entry["discomfort"],
                     **equipment_values,
                 },
             )
@@ -400,7 +438,7 @@ def export_csv(session: Session) -> str:
                         "set_status": set_entry["status"],
                         "weight_kg": set_entry["weight_kg"],
                         "repetitions": set_entry["repetitions"],
-                        "rir": set_entry["rir"],
+                        "rir": half_step_text(set_entry["rir"]),
                         "muscular_failure": set_entry["muscular_failure"],
                         "set_notes": set_entry["notes"],
                     },

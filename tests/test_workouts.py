@@ -9,6 +9,7 @@ from ast_app.database import make_engine
 from ast_app.main import create_app
 from fastapi.testclient import TestClient
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 API = "/api/v1"
 
@@ -113,7 +114,15 @@ def test_saved_history_survives_app_restart(settings: Settings, workout_payload:
     [
         {"rir": -1},
         {"rir": 11},
-        {"rir": 1.5},
+        {"rir": 10.5},
+        {"rir": 1.25},
+        {"rir": 0.1},
+        # Within Pydantic's multiple_of tolerance, but not exact half steps.
+        {"rir": 2.0000000001},
+        {"rir": 1e-10},
+        {"rir": 7.4999999999},
+        {"rir": "2"},
+        {"rir": True},
         {"weight_kg": -0.5},
         {"weight_kg": None},
         {"repetitions": 0},
@@ -128,6 +137,78 @@ def test_invalid_set_rejected_atomically(
     response = client.post(f"{API}/workouts", json=workout_payload)
     assert response.status_code == 422, response.text
     assert client.get(f"{API}/workouts").json() == []
+
+
+@pytest.mark.parametrize("rir", [0, 0.5, 2, 2.5, 9.5, 10])
+def test_half_step_rir_is_stored_exactly(
+    client: TestClient, workout_payload: dict, rir: float
+) -> None:
+    workout_payload["exercises"][0]["sets"][0]["rir"] = rir
+    response = client.post(f"{API}/workouts", json=workout_payload)
+    assert response.status_code == 201, response.text
+    saved = client.get(f"{API}/workouts/{response.json()['id']}").json()
+    assert saved["exercises"][0]["sets"][0]["rir"] == rir
+    # A missing RIR stays null and is never stored as zero.
+    assert saved["exercises"][0]["sets"][2]["rir"] is None
+
+
+def test_exercise_discomfort_is_optional_listed_and_reset_on_copy(
+    client: TestClient, workout_payload: dict, bench: dict
+) -> None:
+    second = deepcopy(workout_payload["exercises"][0])
+    workout_payload["exercises"][0]["discomfort"] = 0
+    second["discomfort"] = 3
+    third = deepcopy(second)
+    third.pop("discomfort")
+    workout_payload["exercises"] += [second, third]
+    created = client.post(f"{API}/workouts", json=workout_payload)
+    assert created.status_code == 201, created.text
+    saved = created.json()
+    assert [entry["discomfort"] for entry in saved["exercises"]] == [0, 3, None]
+    # Workout-level readiness keeps its own discomfort field.
+    assert saved["readiness"]["discomfort"] == 0
+
+    [summary] = client.get(f"{API}/workouts").json()
+    assert summary["discomfort"] == [
+        {"exercise_name": bench["canonical_name"], "discomfort": 0},
+        {"exercise_name": bench["canonical_name"], "discomfort": 3},
+    ]
+
+    copy = client.post(f"{API}/workouts/{saved['id']}/copy", json={"performed_on": "2026-02-20"})
+    assert copy.status_code == 201, copy.text
+    assert [entry["discomfort"] for entry in copy.json()["exercises"]] == [None, None, None]
+
+    for invalid in (-1, 6, 2.5, "2"):
+        workout_payload["exercises"][0]["discomfort"] = invalid
+        assert client.post(f"{API}/workouts", json=workout_payload).status_code == 422
+    assert len(client.get(f"{API}/workouts").json()) == 2
+
+
+def test_database_rejects_invalid_rir_and_discomfort(
+    client: TestClient, settings: Settings, workout_payload: dict
+) -> None:
+    saved = client.post(f"{API}/workouts", json=workout_payload).json()
+    set_id = saved["exercises"][0]["sets"][0]["id"]
+    entry_id = saved["exercises"][0]["id"]
+    engine = make_engine(settings)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("UPDATE workout_sets SET rir = 4.5 WHERE id = :id"), {"id": set_id}
+            )
+        for statement, value in (
+            ("UPDATE workout_sets SET rir = :value WHERE id = :id", 4.25),
+            ("UPDATE workout_sets SET rir = :value WHERE id = :id", 10.5),
+            ("UPDATE workout_exercises SET discomfort = :value WHERE id = :id", 6),
+        ):
+            row_id = entry_id if "workout_exercises" in statement else set_id
+            with pytest.raises(IntegrityError), engine.begin() as connection:
+                connection.execute(text(statement), {"value": value, "id": row_id})
+    finally:
+        engine.dispose()
+    assert (
+        client.get(f"{API}/workouts/{saved['id']}").json()["exercises"][0]["sets"][0]["rir"] == 4.5
+    )
 
 
 def test_non_finite_load_returns_validation_error(

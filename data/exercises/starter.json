@@ -5,11 +5,11 @@
     "category": "Strength",
     "movement_pattern": "Horizontal push",
     "primary_muscles": [
-      "Pectorals"
+      "pectorals"
     ],
     "secondary_muscles": [
-      "Anterior deltoids",
-      "Triceps"
+      "anterior_deltoids",
+      "triceps"
     ],
     "equipment_type": "barbell",
     "mechanics": "compound",
@@ -26,11 +26,11 @@
     "category": "Strength",
     "movement_pattern": "Horizontal push",
     "primary_muscles": [
-      "Pectorals"
+      "pectorals"
     ],
     "secondary_muscles": [
-      "Anterior deltoids",
-      "Triceps"
+      "anterior_deltoids",
+      "triceps"
     ],
     "equipment_type": "dumbbell",
     "mechanics": "compound",
@@ -46,12 +46,12 @@
     "category": "Bodyweight",
     "movement_pattern": "Horizontal push",
     "primary_muscles": [
-      "Pectorals"
+      "pectorals"
     ],
     "secondary_muscles": [
-      "Anterior deltoids",
-      "Triceps",
-      "Abdominals"
+      "anterior_deltoids",
+      "triceps",
+      "abdominals"
     ],
     "equipment_type": "bodyweight",
     "mechanics": "compound",
@@ -68,12 +68,12 @@
     "category": "Strength",
     "movement_pattern": "Squat",
     "primary_muscles": [
-      "Quadriceps",
-      "Glutes"
+      "quadriceps",
+      "glutes"
     ],
     "secondary_muscles": [
-      "Adductors",
-      "Spinal erectors"
+      "adductors",
+      "spinal_erectors"
     ],
     "equipment_type": "barbell",
     "mechanics": "compound",
@@ -89,12 +89,12 @@
     "category": "Strength",
     "movement_pattern": "Squat",
     "primary_muscles": [
-      "Quadriceps",
-      "Glutes"
+      "quadriceps",
+      "glutes"
     ],
     "secondary_muscles": [
-      "Adductors",
-      "Spinal erectors"
+      "adductors",
+      "spinal_erectors"
     ],
     "equipment_type": "barbell",
     "mechanics": "compound",
@@ -110,14 +110,14 @@
     "category": "Strength",
     "movement_pattern": "Hip hinge",
     "primary_muscles": [
-      "Glutes",
-      "Hamstrings",
-      "Spinal erectors"
+      "glutes",
+      "hamstrings",
+      "spinal_erectors"
     ],
     "secondary_muscles": [
-      "Quadriceps",
-      "Upper back",
-      "Forearms"
+      "quadriceps",
+      "upper_back",
+      "forearms"
     ],
     "equipment_type": "barbell",
     "mechanics": "compound",
@@ -134,12 +134,12 @@
     "category": "Strength",
     "movement_pattern": "Hip hinge",
     "primary_muscles": [
-      "Hamstrings",
-      "Glutes"
+      "hamstrings",
+      "glutes"
     ],
     "secondary_muscles": [
-      "Spinal erectors",
-      "Forearms"
+      "spinal_erectors",
+      "forearms"
     ],
     "equipment_type": "barbell",
     "mechanics": "compound",
@@ -156,13 +156,13 @@
     "category": "Strength",
     "movement_pattern": "Hip hinge",
     "primary_muscles": [
-      "Glutes",
-      "Quadriceps",
-      "Hamstrings"
+      "glutes",
+      "quadriceps",
+      "hamstrings"
     ],
     "secondary_muscles": [
-      "Spinal erectors",
-      "Forearms"
+      "spinal_erectors",
+      "forearms"
     ],
     "equipment_type": "barbell",
     "mechanics": "compound",
@@ -178,11 +178,11 @@
     "category": "Strength",
     "movement_pattern": "Squat",
     "primary_muscles": [
-      "Quadriceps",
-      "Glutes"
+      "quadriceps",
+      "glutes"
     ],
     "secondary_muscles": [
-      "Adductors"
+      "adductors"
     ],
     "equipment_type": "machine",
     "mechanics": "compound",
@@ -198,11 +198,11 @@
     "category": "Strength",
     "movement_pattern": "Lunge",
     "primary_muscles": [
-      "Quadriceps",
-      "Glutes"
+      "quadriceps",
+      "glutes"
     ],
     "secondary_muscles": [
-      "Adductors"
+      "adductors"
     ],
     "equipment_type": "dumbbell",
     "mechanics": "compound",
@@ -219,7 +219,7 @@
     "category": "Strength",
     "movement_pattern": "Knee extension",
     "primary_muscles": [
-      "Quadriceps"
+      "quadriceps"
     ],
     "secondary_muscles": [],
     "equipment_type": "machine",
@@ -236,10 +236,10 @@
     "category": "Strength",
     "movement_pattern": "Knee flexion",
     "primary_muscles": [
-      "Hamstrings"
+      "hamstrings"
     ],
     "secondary_muscles": [
-      "Calves"
+      "calves"
     ],
     "equipment_type": "machine",
     "mechanics": "isolation",
@@ -255,7 +255,7 @@
     "category": "Strength",
     "movement_pattern": "Ankle plantarflexion",
     "primary_muscles": [
-      "Calves"
+      "calves"
     ],
     "secondary_muscles": [],
     "equipment_type": "machine",
@@ -272,12 +272,12 @@
     "category": "Strength",
     "movement_pattern": "Vertical push",
     "primary_muscles": [
-      "Anterior deltoids",
-      "Triceps"
+      "anterior_deltoids",
+      "triceps"
     ],
     "secondary_muscles": [
-      "Lateral deltoids",
-      "Upper back"
+      "lateral_deltoids",
+      "upper_back"
     ],
     "equipment_type": "barbell",
     "mechanics": "compound",
@@ -294,11 +294,11 @@
     "category": "Strength",
     "movement_pattern": "Vertical push",
     "primary_muscles": [
-      "Anterior deltoids",
-      "Triceps"
+      "anterior_deltoids",
+      "triceps"
     ],
     "secondary_muscles": [
-      "Lateral deltoids"
+      "lateral_deltoids"
     ],
     "equipment_type": "dumbbell",
     "mechanics": "compound",
@@ -314,10 +314,10 @@
     "category": "Strength",
     "movement_pattern": "Shoulder abduction",
     "primary_muscles": [
-      "Lateral deltoids"
+      "lateral_deltoids"
     ],
     "secondary_muscles": [
-      "Upper back"
+      "upper_back"
     ],
     "equipment_type": "dumbbell",
     "mechanics": "isolation",
@@ -333,12 +333,12 @@
     "category": "Bodyweight",
     "movement_pattern": "Vertical pull",
     "primary_muscles": [
-      "Lats",
-      "Upper back"
+      "lats",
+      "upper_back"
     ],
     "secondary_muscles": [
-      "Biceps",
-      "Forearms"
+      "biceps",
+      "forearms"
     ],
     "equipment_type": "bodyweight",
     "mechanics": "compound",
@@ -355,12 +355,12 @@
     "category": "Strength",
     "movement_pattern": "Vertical pull",
     "primary_muscles": [
-      "Lats",
-      "Upper back"
+      "lats",
+      "upper_back"
     ],
     "secondary_muscles": [
-      "Biceps",
-      "Forearms"
+      "biceps",
+      "forearms"
     ],
     "equipment_type": "bodyweight",
     "mechanics": "compound",
@@ -376,12 +376,12 @@
     "category": "Strength",
     "movement_pattern": "Vertical pull",
     "primary_muscles": [
-      "Lats",
-      "Upper back"
+      "lats",
+      "upper_back"
     ],
     "secondary_muscles": [
-      "Biceps",
-      "Forearms"
+      "biceps",
+      "forearms"
     ],
     "equipment_type": "machine",
     "mechanics": "compound",
@@ -397,12 +397,12 @@
     "category": "Strength",
     "movement_pattern": "Vertical pull",
     "primary_muscles": [
-      "Lats"
+      "lats"
     ],
     "secondary_muscles": [
-      "Upper back",
-      "Biceps",
-      "Forearms"
+      "upper_back",
+      "biceps",
+      "forearms"
     ],
     "equipment_type": "cable",
     "mechanics": "compound",
@@ -418,13 +418,13 @@
     "category": "Strength",
     "movement_pattern": "Horizontal pull",
     "primary_muscles": [
-      "Upper back",
-      "Lats"
+      "upper_back",
+      "lats"
     ],
     "secondary_muscles": [
-      "Posterior deltoids",
-      "Biceps",
-      "Spinal erectors"
+      "posterior_deltoids",
+      "biceps",
+      "spinal_erectors"
     ],
     "equipment_type": "barbell",
     "mechanics": "compound",
@@ -440,13 +440,13 @@
     "category": "Strength",
     "movement_pattern": "Horizontal pull",
     "primary_muscles": [
-      "Upper back",
-      "Lats"
+      "upper_back",
+      "lats"
     ],
     "secondary_muscles": [
-      "Posterior deltoids",
-      "Biceps",
-      "Forearms"
+      "posterior_deltoids",
+      "biceps",
+      "forearms"
     ],
     "equipment_type": "dumbbell",
     "mechanics": "compound",
@@ -462,12 +462,12 @@
     "category": "Strength",
     "movement_pattern": "Horizontal pull",
     "primary_muscles": [
-      "Upper back",
-      "Lats"
+      "upper_back",
+      "lats"
     ],
     "secondary_muscles": [
-      "Posterior deltoids",
-      "Biceps"
+      "posterior_deltoids",
+      "biceps"
     ],
     "equipment_type": "cable",
     "mechanics": "compound",
@@ -483,11 +483,11 @@
     "category": "Strength",
     "movement_pattern": "Horizontal pull",
     "primary_muscles": [
-      "Posterior deltoids",
-      "Upper back"
+      "posterior_deltoids",
+      "upper_back"
     ],
     "secondary_muscles": [
-      "Rotator cuff"
+      "rotator_cuff"
     ],
     "equipment_type": "cable",
     "mechanics": "compound",
@@ -503,10 +503,10 @@
     "category": "Strength",
     "movement_pattern": "Elbow flexion",
     "primary_muscles": [
-      "Biceps"
+      "biceps"
     ],
     "secondary_muscles": [
-      "Forearms"
+      "forearms"
     ],
     "equipment_type": "dumbbell",
     "mechanics": "isolation",
@@ -523,8 +523,8 @@
     "category": "Strength",
     "movement_pattern": "Elbow flexion",
     "primary_muscles": [
-      "Biceps",
-      "Forearms"
+      "biceps",
+      "forearms"
     ],
     "secondary_muscles": [],
     "equipment_type": "dumbbell",
@@ -541,7 +541,7 @@
     "category": "Strength",
     "movement_pattern": "Elbow extension",
     "primary_muscles": [
-      "Triceps"
+      "triceps"
     ],
     "secondary_muscles": [],
     "equipment_type": "cable",
@@ -559,11 +559,11 @@
     "category": "Strength",
     "movement_pattern": "Hip extension",
     "primary_muscles": [
-      "Glutes"
+      "glutes"
     ],
     "secondary_muscles": [
-      "Hamstrings",
-      "Adductors"
+      "hamstrings",
+      "adductors"
     ],
     "equipment_type": "barbell",
     "mechanics": "compound",
@@ -579,11 +579,11 @@
     "category": "Bodyweight",
     "movement_pattern": "Trunk flexion",
     "primary_muscles": [
-      "Abdominals",
-      "Hip flexors"
+      "abdominals",
+      "hip_flexors"
     ],
     "secondary_muscles": [
-      "Forearms"
+      "forearms"
     ],
     "equipment_type": "bodyweight",
     "mechanics": "compound",
@@ -599,12 +599,12 @@
     "category": "Strength",
     "movement_pattern": "Squat",
     "primary_muscles": [
-      "Quadriceps",
-      "Glutes"
+      "quadriceps",
+      "glutes"
     ],
     "secondary_muscles": [
-      "Adductors",
-      "Upper back"
+      "adductors",
+      "upper_back"
     ],
     "equipment_type": "kettlebell",
     "mechanics": "compound",

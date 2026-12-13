@@ -2,9 +2,9 @@
 
 ## Runtime boundaries
 
-Adaptive Strength Tracker is a modular monolith with a React/TypeScript browser client and one Python/FastAPI server. Vite proxies same-origin requests under `/api/v1` to the loopback API. Pydantic validates request and response boundaries, SQLAlchemy manages database sessions and Alembic owns the schema. SQLite is the local V0.1 store. PostgreSQL migration requires a verified driver, migration run and data transfer before it becomes supported.
+Adaptive Strength Tracker is a modular monolith with a React/TypeScript browser client and one Python/FastAPI server. Vite proxies same-origin requests under `/api/v1` to the loopback API. Pydantic validates request and response boundaries, SQLAlchemy manages database sessions and Alembic owns the schema. SQLite is the local store. PostgreSQL migration requires a verified driver, migration run and data transfer before it becomes supported.
 
-The application separates configuration and database wiring, catalog administration, equipment, workouts, dashboard queries and data transfer. The browser uses one typed client for resource calls and localizes copy through the English message module. V0.1 uses native HTML/CSS for a small activity chart and keyboard-friendly forms. Future analytics consume logged observations through the backend so a PWA client can reuse the API.
+The application separates configuration and database wiring, catalog administration, the muscle vocabulary (`muscles.py`), equipment, workouts, body measurements (`body.py`), dashboard queries and data transfer. The browser uses one typed client for resource calls and localizes copy through the English message module. V0.1 uses native HTML/CSS for a small activity chart and keyboard-friendly forms. Future analytics consume logged observations through the backend so a PWA client can reuse the API.
 
 ## API contract
 
@@ -21,6 +21,8 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | POST /exercises/{id}/aliases | `{name}` | Updated `Exercise` |
 | DELETE /exercises/{id}/aliases/{alias_id} | | Updated `Exercise` |
 | POST /exercises/{source_id}/merge | `{target_id}` | Target `Exercise` |
+| PUT /exercises/{id}/muscles | `ExerciseMusclesUpdate` | Updated `Exercise` |
+| GET /muscles | | `Muscle[]` vocabulary in display order |
 | GET /equipment | | `Equipment[]` |
 | POST /equipment | `EquipmentInput` | 201 `Equipment` |
 | PUT /equipment/{id} | `EquipmentInput` | Updated `Equipment` |
@@ -31,27 +33,51 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | DELETE /workouts/{id} | | 204 |
 | POST /workouts/{id}/copy | `{performed_on}` | 201 new draft `Workout` |
 | GET /dashboard | Optional `as_of` date | `Dashboard` |
-| GET /transfer/workouts.csv | | AST CSV v1 attachment |
-| POST /transfer/workouts.csv | UTF-8 `text/csv` body | `{created, skipped}` workout counts |
+| GET /body-measurements | | `BodyMeasurement[]`, newest date first |
+| POST /body-measurements | `BodyMeasurementInput` | 201 `BodyMeasurement`, or 409 when the date already has one |
+| GET /body-measurements/{id} | | `BodyMeasurement` |
+| PUT /body-measurements/{id} | `BodyMeasurementInput` | Updated `BodyMeasurement`, or 409 for another row's date |
+| DELETE /body-measurements/{id} | | 204 |
+| GET /transfer/workouts.csv | | AST CSV v2 attachment |
+| POST /transfer/workouts.csv | UTF-8 `text/csv` body, AST CSV v1 or v2 | `{created, skipped}` workout counts |
 
-`ExerciseInput` contains `canonical_name`, `category`, `movement_pattern`, `primary_muscles[]`, `secondary_muscles[]`, `equipment_type`, `mechanics`, `execution`, `loading_convention` and optional `description`. The two taxonomy strings are user-editable. Muscle arrays contain English names. `mechanics` is `compound`, `isolation` or `unknown`. `Exercise` adds `id`, `aliases: {id, name}[]`, `status: active | pending` and `source`. A merged exercise is excluded from search. `ExerciseRequest` has `id`, `exercise_id`, `original_name`, `status: pending | approved | merged`, `resolved_exercise_id`, `created_at` and `resolved_at`.
+`ExerciseInput` contains `canonical_name`, `category`, `movement_pattern`, `equipment_type`, `mechanics`, `execution`, `loading_convention`, optional `description` and `muscles: MuscleAssignmentInput[]`. The two taxonomy strings are user-editable. `mechanics` is `compound`, `isolation` or `unknown`. `MuscleAssignmentInput` is `{muscle, role, weight}`: a vocabulary slug, `primary` or `secondary`, and an optional weight in (0, 1] that defaults to 1.0 or 0.5 by role. Each muscle appears at most once per exercise. An unknown slug returns 422. `Exercise` adds `id`, `aliases: {id, name}[]`, `status: active | pending`, `source`, `muscles: {muscle, name, group, role, weight}[]` (primary first, then by position) and `unmapped_muscle_labels: {label, role, reason}[]`, where `reason` is `ambiguous`, `unrecognized` or `duplicate`. A merged exercise is excluded from search. `ExerciseRequest` has `id`, `exercise_id`, `original_name`, `status: pending | approved | merged`, `resolved_exercise_id`, `created_at` and `resolved_at`.
+
+`ExerciseMusclesUpdate` replaces all assignments with `muscles[]`. Optional `unmapped_muscle_labels: {label, role}[]` lists the stored unmapped labels to keep. Omit it to keep all of them, or send an empty list after review. Labels not already stored return 422, so free text cannot re-enter the catalog. Assignments are updated in place, so a role or weight change keeps the row's identity. `Muscle` is `{slug, name, group, view}`, with `view` set to `front`, `back` or `both`.
 
 `EquipmentInput` contains `name`, `gym_name`, `manufacturer`, `model`, `equipment_type`, `mechanical_ratio`, `load_increment_kg`, `available_loads_kg[]`, `loading_convention` and `execution`. `Equipment` adds `id` and `gym_id`. Gym, manufacturer, model, ratio and increment are optional. Equipment types are `barbell`, `dumbbell`, `kettlebell`, `machine`, `cable`, `bodyweight`, `band`, `other` and `unknown`. Loading conventions are `total`, `per_hand`, `per_side`, `bodyweight`, `added`, `assistance` and `unknown`. Execution is `bilateral`, `unilateral` or `unknown`.
 
-`WorkoutInput` contains `title`, `performed_on`, `status: draft | completed`, optional `notes` and `readiness`, and ordered `exercises[]`. Readiness holds optional `sleep_hours`, `energy`, `mood`, `soreness` and `discomfort`. Exercise entries contain optional `id` on update, `exercise_id`, optional `equipment_id` and `original_name`, `loading_convention`, `execution`, optional `notes` and ordered `sets[]`. Set entries contain optional `id` on update, `set_type`, `status`, optional `weight_kg`, `repetitions`, optional `rir`, optional `muscular_failure` and optional `notes`.
+`WorkoutInput` contains `title`, `performed_on`, `status: draft | completed`, optional `notes` and `readiness`, and ordered `exercises[]`. Readiness holds optional `sleep_hours`, `energy`, `mood`, `soreness` and `discomfort`. Exercise entries contain optional `id` on update, `exercise_id`, optional `equipment_id` and `original_name`, `loading_convention`, `execution`, optional `notes`, optional `discomfort` (integer 0–5, null when not recorded) and ordered `sets[]`. Set entries contain optional `id` on update, `set_type`, `status`, optional `weight_kg`, `repetitions`, optional `rir`, optional `muscular_failure` and optional `notes`.
 
-The six set types are `warm_up`, `working`, `back_off`, `drop`, `amrap` and `failed_attempt`. Set status is `planned`, `completed` or `failed`. Completed sets require at least one repetition. Failed sets can retain completed repetitions before the failed attempt. Planned repetitions are targets. Completed and failed sets for explicit external load conventions require a weight. Bodyweight entries use null weight. Unknown conventions accept null or a nonnegative raw load. RIR is an optional integer from 0 to 10. Sleep is 0–24 hours. Energy, mood and soreness use 1–5, and discomfort uses 0–5.
+The six set types are `warm_up`, `working`, `back_off`, `drop`, `amrap` and `failed_attempt`. Set status is `planned`, `completed` or `failed`. Completed sets require at least one repetition. Failed sets can retain completed repetitions before the failed attempt. Planned repetitions are targets. Completed and failed sets for explicit external load conventions require a weight. Bodyweight entries use null weight. Unknown conventions accept null or a nonnegative raw load. RIR is an optional number from 0 to 10 in steps of 0.5. Strict validation rejects strings, booleans and other fractions, exactly as the database check does: twice the value must be a whole number, with no rounding tolerance, so 2.0000000001 is refused with 422. Sleep is 0–24 hours. Energy, mood and soreness use 1–5, and discomfort uses 0–5.
 
-`Workout` adds server-issued identifiers, `revision`, `created_at` and `updated_at`. Each exercise entry additionally has `exercise_name` and `equipment_name`. `WorkoutSummary` has `id`, `title`, `performed_on`, `status`, `exercise_count` and `set_count`. A completed workout requires at least one attempted set. The nested write is atomic. Copy uses new identities, resets set status to planned, clears muscular failure and resets readiness.
+`Workout` adds server-issued identifiers, `revision`, `created_at` and `updated_at`. Each exercise entry additionally has `exercise_name` and `equipment_name`. `WorkoutSummary` has `id`, `title`, `performed_on`, `status`, `exercise_count`, `set_count` and `discomfort: {exercise_name, discomfort}[]`, which lists only the exercises with a recorded value, in workout order, under the name recorded in the workout. A completed workout requires at least one attempted set. The nested write is atomic. Copy uses new identities, resets set status to planned, clears muscular failure and resets readiness and exercise discomfort.
+
+`BodyMeasurementInput` contains `measured_on`, optional `body_mass_kg` in (0, 500], optional circumferences `neck_cm`, `chest_cm`, `waist_cm`, `hips_cm`, `arm_cm`, `thigh_cm` and `calf_cm` in (0, 300], and optional `notes`. At least one mass or circumference is required. `BodyMeasurement` adds `id`, `created_at` and `updated_at`. The body-mass matching policy for analytics is in [DATA_DICTIONARY.md](DATA_DICTIONARY.md). Its maximum age is `AST_BODY_MASS_MAX_AGE_DAYS`, 30 by default.
 
 `Dashboard` contains `completed_workouts`, `draft_workouts`, `logged_sets`, `recent_workouts: WorkoutSummary[]` and `weekly_activity: {week_start, workouts}[]`. Logged sets count attempted sets in completed workouts. Weekly activity covers eight Monday-start weeks including the `as_of` date.
 
 ## Write consistency and access
 
-- Composite workout changes, catalog merges, seed and CSV imports each use a transaction. Foreign keys are enforced on SQLite connections. The workout revision prevents a stale edit from replacing a newer session.
+- Composite workout changes, catalog merges, muscle assignment updates, body measurement writes, seed and CSV imports each use a transaction. Foreign keys are enforced on application SQLite connections.
+- Alembic runs SQLite migrations with foreign-key enforcement off. With enforcement on, SQLite's batch table rebuild (copy, drop, rename) cascades deletes to child rows: a rehearsal of migration 0002 lost every workout set this way. `migrations/env.py` opens its connection with `make_engine(settings, enforce_foreign_keys=False)`, runs the migration in one transaction and then runs `PRAGMA foreign_key_check`. Any violation raises and rolls the migration back. The same check runs before migrating: a database that already holds violations is refused with its own message, so they are not mistaken for migration damage. Migration 0002 also refuses to run with enforcement on, or in offline SQL mode, and compares row counts in every pre-existing table before and after. The workout revision prevents a stale edit from replacing a newer session.
 - Canonical names and aliases share a normalized registry. Search suggestions do not change identities. A deliberate merge moves log references and leaves the original display name and recorded set data intact.
 - Loopback binding, allowed host validation and same-origin browser use constrain the initial single-person deployment. The local user owns workouts and equipment. Public access requires authenticated and authorized routes, user isolation and a deployment review.
 
-## CSV v1
+## AST CSV v1 and v2
 
-The ordered header is defined in the transfer module. UTF-8 with optional BOM is accepted. Workout rows contain workout fields and readiness, exercise rows carry historical names and equipment references, and set rows contain set observations. The ordered hierarchy can represent drafts with zero exercises and exercises with zero sets. Existing workout IDs are skipped on import. Invalid rows abort the whole import. Export protects spreadsheet formula-like text and import reverses the escape. See README.md for transfer usage.
+The ordered headers are defined in the transfer module (`CSV_HEADERS`). UTF-8 with optional BOM is accepted. Workout rows contain workout fields and readiness, exercise rows carry historical names and equipment references, and set rows contain set observations. The ordered hierarchy can represent drafts with zero exercises and exercises with zero sets. Existing workout IDs are skipped on import. Invalid rows abort the whole import. Export protects spreadsheet formula-like text and import reverses the escape. See README.md for transfer usage.
+
+Export writes v2. Import detects the version from the exact header row, and every row must repeat that version in its `version` column.
+
+- v1 (V0.1) has no exercise discomfort, and its RIR must be a whole number. Imported v1 entries get a null exercise discomfort.
+- v2 adds `exercise_discomfort` on exercise rows, directly after `equipment_execution`. RIR is written as `2` for whole values and `2.5` for half steps.
+
+## Migrations
+
+| Revision | Content |
+| --- | --- |
+| `0001_v01` | V0.1 schema and the local owner |
+| `0002_v011` | Muscle vocabulary and `exercise_muscles`, migration of V0.1 JSON muscle labels, `exercises.unmapped_muscle_labels`, `workout_exercises.discomfort`, RIR as a real number in 0.5 steps, `body_measurements` |
+
+Downgrading 0002 refuses to run while any set has a half-step RIR, because V0.1 cannot store it, and changes nothing in that case. Otherwise it logs how many exercise discomfort values, body measurements and non-default muscle weights it drops, then restores the V0.1 JSON muscle columns from `source_label` (or the vocabulary name for later assignments) and the V0.1 column order of `exercises`. Exercises whose muscles were not edited after the upgrade get their labels back in the original order. After an edit, assignments are renumbered, so restored labels can come back in a different order, and unmapped labels dismissed during review are not restored. `tests/test_migration_0002.py` checks upgrade, downgrade and upgrade again on a database with V0.1 data, including values, constraints and column order.

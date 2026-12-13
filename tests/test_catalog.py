@@ -82,8 +82,10 @@ def test_approve_provisional_exercise_preserves_identity(client: TestClient) -> 
         "canonical_name": "Synthetic Step-up",
         "category": "strength",
         "movement_pattern": "step-up",
-        "primary_muscles": ["quadriceps"],
-        "secondary_muscles": ["glutes"],
+        "muscles": [
+            {"muscle": "quadriceps", "role": "primary"},
+            {"muscle": "glutes", "role": "secondary"},
+        ],
         "equipment_type": "bodyweight",
         "mechanics": "compound",
         "execution": "unilateral",
@@ -96,7 +98,11 @@ def test_approve_provisional_exercise_preserves_identity(client: TestClient) -> 
     assert approved["id"] == provisional["id"]
     assert approved["status"] == "active"
     assert approved["canonical_name"] == payload["canonical_name"]
-    assert approved["primary_muscles"] == payload["primary_muscles"]
+    assert [(row["muscle"], row["role"], row["weight"]) for row in approved["muscles"]] == [
+        ("quadriceps", "primary", 1.0),
+        ("glutes", "secondary", 0.5),
+    ]
+    assert approved["unmapped_muscle_labels"] == []
     assert client.get(f"{API}/exercise-requests").json() == []
     resolved = client.get(f"{API}/exercise-requests", params={"status": "approved"}).json()
     assert resolved[0]["resolved_exercise_id"] == approved["id"]

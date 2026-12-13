@@ -22,6 +22,7 @@ export interface ExerciseDraft {
   defaultConvention: LoadingConvention
   defaultExecution: Execution
   notes: string | null
+  discomfort: number | null
   sets: SetDraft[]
 }
 
@@ -74,6 +75,7 @@ export function newExercise(exercise: Exercise, typedName: string): ExerciseDraf
     defaultConvention: exercise.loading_convention,
     defaultExecution: exercise.execution,
     notes: null,
+    discomfort: null,
     sets: [],
   }
 }
@@ -140,6 +142,7 @@ export function workoutInput(draft: WorkoutDraft, status: WorkoutStatus): Workou
       loading_convention: exercise.loading_convention,
       execution: exercise.execution,
       notes: exercise.notes || null,
+      discomfort: exercise.discomfort,
       sets: exercise.sets.map((set) => ({
         id: set.id,
         set_type: set.set_type,

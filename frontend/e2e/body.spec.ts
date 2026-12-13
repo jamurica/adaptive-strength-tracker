@@ -1,0 +1,39 @@
+import { expect, test } from '@playwright/test'
+
+test('records, edits and deletes a synthetic body measurement', async ({ page }, testInfo) => {
+  // Each project uses its own date because both projects share one test database.
+  const day = String(10 + testInfo.retry * 2 + (testInfo.project.name === 'mobile' ? 1 : 0))
+  const measuredOn = `2026-03-${day}`
+  const shownDate = `Mar ${day}, 2026`
+  const entry = page.getByRole('listitem').filter({
+    has: page.getByRole('heading', { name: shownDate, exact: true }),
+  })
+
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Body measurements', exact: true }).click()
+  await expect(page.getByText(/at most 30 days earlier/)).toBeVisible()
+  await page.getByRole('button', { name: 'Add measurement', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Add measurement', exact: true })
+  await dialog.getByLabel('Measurement date', { exact: true }).fill(measuredOn)
+  await dialog.getByRole('button', { name: 'Save measurement', exact: true }).click()
+  await expect(dialog.getByText('Record body mass or at least one circumference.', { exact: true })).toBeVisible()
+
+  await dialog.getByRole('spinbutton', { name: 'Body mass (kg)', exact: true }).fill('82.4')
+  await dialog.getByRole('spinbutton', { name: 'Waist (cm)', exact: true }).fill('84.5')
+  await dialog.getByRole('button', { name: 'Save measurement', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(entry.getByText('82.4 kg', { exact: true })).toBeVisible()
+  await expect(entry.getByText('84.5 cm', { exact: true })).toBeVisible()
+
+  await entry.getByRole('button', { name: `Edit measurement from ${shownDate}`, exact: true }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit measurement', exact: true })
+  await editor.getByRole('spinbutton', { name: 'Body mass (kg)', exact: true }).fill('81.9')
+  await editor.getByRole('button', { name: 'Save measurement', exact: true }).click()
+  await expect(editor).toBeHidden()
+  await expect(entry.getByText('81.9 kg', { exact: true })).toBeVisible()
+
+  await entry.getByRole('button', { name: `Delete measurement from ${shownDate}`, exact: true }).click()
+  await page.getByRole('dialog', { name: 'Delete measurement', exact: true })
+    .getByRole('button', { name: 'Delete measurement', exact: true }).click()
+  await expect(entry).toHaveCount(0)
+})

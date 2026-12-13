@@ -98,7 +98,7 @@ function SetEditor({
             onChange={(event) => onChange({ ...set, repetitions: event.currentTarget.value })} />
         </label>
         <label>{copy.rir}
-          <input type="number" step="1" min="0" max="10" inputMode="numeric" value={set.rir}
+          <input type="number" step="0.5" min="0" max="10" inputMode="decimal" value={set.rir}
             aria-describedby={rirHintId} onChange={(event) => onChange({ ...set, rir: event.currentTarget.value })} />
         </label>
         <span id={rirHintId} className="sr-only">{copy.effort}</span>
@@ -150,6 +150,7 @@ function ExerciseEditor({
   onAddEquipment: () => void
 }) {
   const savedEquipment = exercise.equipment_id && !equipment.some((item) => item.id === exercise.equipment_id)
+  const discomfortHintId = useId()
   return (
     <section className="panel exercise-editor">
       <header className="panel-heading">
@@ -173,6 +174,16 @@ function ExerciseEditor({
           </select>
         </label>
         <button type="button" className="button secondary" onClick={onAddEquipment}><Plus size={17} aria-hidden="true" />{equipmentCopy.add}</button>
+      </div>
+      <div className="exercise-discomfort">
+        <label>{copy.exerciseDiscomfort}
+          <input type="number" min="0" max="5" step="1" inputMode="numeric" value={exercise.discomfort ?? ''}
+            aria-describedby={discomfortHintId}
+            onChange={(event) => onChange({
+              ...exercise, discomfort: event.currentTarget.value === '' ? null : event.currentTarget.valueAsNumber,
+            })} />
+        </label>
+        <p id={discomfortHintId} className="hint">{copy.exerciseDiscomfortHint}</p>
       </div>
       <details className="editor-details">
         <summary>{copy.loadingDetails}

@@ -187,6 +187,13 @@ export function TrainingHistory({ notify }: { notify: (message: string) => void 
                       <span>{copy.exerciseCount(row.exercise_count)}</span>
                       <span>{copy.setCount(row.set_count)}</span>
                     </div>
+                    {row.discomfort.length > 0 && (
+                      <ul className="metadata discomfort-list">
+                        {row.discomfort.map((item, index) => (
+                          <li key={index}>{copy.discomfort(item.exercise_name, item.discomfort)}</li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
                   <div className="actions">
                     <a className="button secondary small" href={links.workout(row.id)}><Pencil size={15} aria-hidden="true" />{copy.edit}</a>

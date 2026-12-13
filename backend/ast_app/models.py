@@ -20,11 +20,17 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
 from ast_app.domain import (
+    CIRCUMFERENCE_FIELDS,
+    MAX_BODY_MASS_KG,
+    MAX_CIRCUMFERENCE_CM,
     EquipmentType,
     Execution,
     ExerciseStatus,
     LoadingConvention,
     Mechanics,
+    MuscleGroup,
+    MuscleRole,
+    MuscleView,
     RequestStatus,
     SetStatus,
     SetType,
@@ -32,6 +38,8 @@ from ast_app.domain import (
 )
 
 LOCAL_USER_ID = "00000000-0000-4000-8000-000000000001"
+# RIR is 0–10 in 0.5 steps. CAST comparison rejects other fractions on SQLite and PostgreSQL.
+RIR_CHECK = "rir BETWEEN 0 AND 10 AND rir * 2 = CAST(rir * 2 AS INTEGER)"
 
 
 def new_id() -> str:
@@ -100,8 +108,12 @@ class Exercise(CreatedAt, Base):
     canonical_name: Mapped[Name]
     category: Mapped[Name]
     movement_pattern: Mapped[Name]
-    primary_muscles: Mapped[list[str]] = mapped_column(JSON)
-    secondary_muscles: Mapped[list[str]] = mapped_column(JSON)
+    # V0.1 muscle labels that migration 0002 could not map unambiguously, kept for review:
+    # [{"label": str, "role": "primary" | "secondary", "position": int,
+    #   "reason": "unrecognized" | "ambiguous" | "duplicate"}]
+    unmapped_muscle_labels: Mapped[list[dict]] = mapped_column(
+        JSON, default=list, server_default=text("'[]'")
+    )
     equipment_type: Mapped[Choice]
     mechanics: Mapped[Choice]
     execution: Mapped[Choice]
@@ -114,6 +126,53 @@ class Exercise(CreatedAt, Base):
     aliases: Mapped[list[ExerciseAlias]] = relationship(
         back_populates="exercise", cascade="all, delete-orphan", order_by="ExerciseAlias.name"
     )
+    muscle_assignments: Mapped[list[ExerciseMuscle]] = relationship(
+        back_populates="exercise",
+        cascade="all, delete-orphan",
+        order_by="[ExerciseMuscle.role, ExerciseMuscle.position]",
+        passive_deletes=True,
+    )
+
+
+class Muscle(Base):
+    """Controlled muscle vocabulary. Rows are reference data owned by migrations."""
+
+    __tablename__ = "muscles"
+    __table_args__ = (
+        choice_constraint("muscle_group", MuscleGroup, name="ck_muscles_group"),
+        choice_constraint("view", MuscleView, name="ck_muscles_view"),
+    )
+
+    id: Mapped[Identifier]
+    slug: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[Name]
+    muscle_group: Mapped[Choice]
+    view: Mapped[Choice]
+    position: Mapped[int]
+
+
+class ExerciseMuscle(Base):
+    """Exercise–muscle matrix with heuristic volume-accounting weights (not EMG)."""
+
+    __tablename__ = "exercise_muscles"
+    __table_args__ = (
+        choice_constraint("role", MuscleRole, name="ck_exercise_muscles_role"),
+        CheckConstraint("weight > 0 AND weight <= 1", name="ck_exercise_muscles_weight"),
+        CheckConstraint("position >= 0", name="ck_exercise_muscles_position"),
+    )
+
+    exercise_id: Mapped[str] = mapped_column(
+        ForeignKey("exercises.id", ondelete="CASCADE"), primary_key=True
+    )
+    muscle_id: Mapped[str] = mapped_column(ForeignKey("muscles.id"), primary_key=True, index=True)
+    role: Mapped[Choice]
+    weight: Mapped[float]
+    position: Mapped[int]
+    # V0.1 label text this row was migrated from; null when assigned from the vocabulary.
+    source_label: Mapped[Name | None]
+
+    exercise: Mapped[Exercise] = relationship(back_populates="muscle_assignments")
+    muscle: Mapped[Muscle] = relationship(lazy="joined")
 
 
 class ExerciseAlias(Base):
@@ -242,6 +301,7 @@ class WorkoutExercise(Base):
         choice_constraint(
             "loading_convention", LoadingConvention, name="ck_workout_exercises_loading_convention"
         ),
+        CheckConstraint("discomfort BETWEEN 0 AND 5", name="ck_workout_exercises_discomfort"),
     )
 
     id: Mapped[Identifier]
@@ -253,6 +313,8 @@ class WorkoutExercise(Base):
     loading_convention: Mapped[Choice]
     execution: Mapped[Choice]
     notes: Mapped[str | None] = mapped_column(Text)
+    # Pain or discomfort for this exercise, 0–5. Null means not recorded, never zero.
+    discomfort: Mapped[int | None]
 
     workout: Mapped[Workout] = relationship(back_populates="exercises")
     exercise: Mapped[Exercise] = relationship()
@@ -280,7 +342,7 @@ class WorkoutSet(Base):
         CheckConstraint("position >= 0", name="ck_workout_sets_position"),
         CheckConstraint("weight_kg >= 0", name="ck_workout_sets_weight"),
         CheckConstraint("repetitions >= 0", name="ck_workout_sets_repetitions"),
-        CheckConstraint("rir BETWEEN 0 AND 10", name="ck_workout_sets_rir"),
+        CheckConstraint(RIR_CHECK, name="ck_workout_sets_rir"),
         CheckConstraint(
             "status != 'completed' OR repetitions > 0", name="ck_workout_sets_completed_reps"
         ),
@@ -297,7 +359,8 @@ class WorkoutSet(Base):
     status: Mapped[Choice]
     weight_kg: Mapped[float | None]
     repetitions: Mapped[int]
-    rir: Mapped[int | None]
+    # Repetitions in reserve in 0.5 steps. Null means not estimated, never zero.
+    rir: Mapped[float | None]
     muscular_failure: Mapped[bool | None]
     notes: Mapped[str | None] = mapped_column(Text)
 
@@ -324,3 +387,48 @@ class ReadinessLog(Base):
     discomfort: Mapped[int | None]
 
     workout: Mapped[Workout] = relationship(back_populates="readiness")
+
+
+def _measurement_checks() -> tuple[CheckConstraint, ...]:
+    ranges = [
+        CheckConstraint(
+            f"body_mass_kg > 0 AND body_mass_kg <= {MAX_BODY_MASS_KG}",
+            name="ck_body_measurements_mass",
+        )
+    ]
+    ranges += [
+        CheckConstraint(
+            f"{field} > 0 AND {field} <= {MAX_CIRCUMFERENCE_CM}",
+            name=f"ck_body_measurements_{field}",
+        )
+        for field in CIRCUMFERENCE_FIELDS
+    ]
+    recorded = " OR ".join(
+        f"{field} IS NOT NULL" for field in ("body_mass_kg", *CIRCUMFERENCE_FIELDS)
+    )
+    ranges.append(CheckConstraint(recorded, name="ck_body_measurements_any_value"))
+    return tuple(ranges)
+
+
+class BodyMeasurement(CreatedAt, Base):
+    """Dated body mass in kg and optional circumferences in cm, one row per owner and day."""
+
+    __tablename__ = "body_measurements"
+    __table_args__ = (
+        UniqueConstraint("user_id", "measured_on", name="uq_body_measurements_owner_date"),
+        *_measurement_checks(),
+    )
+
+    id: Mapped[Identifier]
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    measured_on: Mapped[date]
+    body_mass_kg: Mapped[float | None]
+    neck_cm: Mapped[float | None]
+    chest_cm: Mapped[float | None]
+    waist_cm: Mapped[float | None]
+    hips_cm: Mapped[float | None]
+    arm_cm: Mapped[float | None]
+    thigh_cm: Mapped[float | None]
+    calf_cm: Mapped[float | None]
+    notes: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)

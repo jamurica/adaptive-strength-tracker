@@ -1,36 +1,66 @@
 # Data dictionary
 
-## V0.1 schema
+## Schema at revision 0002_v011 (V0.1.1)
 
-Identifiers are UUIDs represented by strings in the API and relational store. Date values use ISO calendar dates. Instant values are UTC. Absent observations are null. Mass and loads use kg, future circumferences use cm and sleep uses hours.
+Identifiers are UUIDs represented by strings in the API and relational store. Date values use ISO calendar dates. Instant values are UTC. Absent observations are null. Mass and loads use kg, circumferences use cm and sleep uses hours.
 
 | Entity | Key fields and relationships |
 | --- | --- |
 | users | Local owner with stable id and creation time. The first migration initializes the local owner. |
-| exercises | Canonical name, category, pattern, primary and secondary muscle labels, equipment type, mechanics, execution, loading convention, description, source and lifecycle state. A merged exercise retains its id and points to its surviving exercise. |
+| exercises | Canonical name, category, pattern, equipment type, mechanics, execution, loading convention, description, source and lifecycle state. `unmapped_muscle_labels` keeps V0.1 muscle labels that migration 0002 could not map. A merged exercise retains its id and points to its surviving exercise. |
 | exercise_aliases | Exercise foreign key, spelling, normalized key, canonical flag. The normalized key is globally unique across searchable canonical names and aliases. |
 | exercise_requests | Provisional exercise FK, submitted name, state, surviving exercise FK when resolved and timestamps. |
+| muscles | Controlled vocabulary. Stable `slug`, display `name`, `muscle_group`, `view` (front, back or both, for a future body map) and display `position`. |
+| exercise_muscles | Exercise FK (cascade on delete) and muscle FK as the composite key, `role` (primary or secondary), `weight` in (0, 1], `position` within the role and optional `source_label`. |
 | gyms | Local owner, displayed name and normalized key. Equipment can belong to a gym. |
 | equipment | Local owner, optional gym FK, label, manufacturer, model, equipment type, ratio, available kg values, increment in kg, execution and loading convention. |
 | workouts | Local owner, title, performed date, status, notes, revision and timestamps. |
-| workout_exercises | Workout, exercise and optional equipment FKs, ordered position, original label, recorded loading convention and execution, notes. Exercise reference can change on an explicit merge. |
-| workout_sets | Workout exercise FK, ordered position, set type, attempt status, weight entered, repetitions, RIR, muscular failure and notes. |
+| workout_exercises | Workout, exercise and optional equipment FKs, ordered position, original label, recorded loading convention and execution, notes and optional `discomfort` (0–5). Exercise reference can change on an explicit merge. |
+| workout_sets | Workout exercise FK, ordered position, set type, attempt status, weight entered, repetitions, RIR (0–10 in steps of 0.5), muscular failure and notes. |
 | readiness_logs | One row per workout when recorded, sleep hours, energy, mood, soreness and discomfort. |
+| body_measurements | Local owner FK, `measured_on` date (one row per owner and date), optional `body_mass_kg` in (0, 500], optional circumferences in (0, 300] cm (`neck_cm`, `chest_cm`, `waist_cm`, `hips_cm`, `arm_cm`, `thigh_cm`, `calf_cm`), notes and timestamps. At least one value is required. |
 
-`mechanical_ratio` is the displayed load divided by the nominal handle load when known. V0.1 stores it as equipment metadata and retains the original weight in each set. `loading_convention` describes what a recorded weight means. `execution` records bilateral, unilateral or unknown. History retains both fields when equipment metadata changes.
+`mechanical_ratio` is the displayed load divided by the nominal handle load when known. AST stores it as equipment metadata and retains the original weight in each set. `loading_convention` describes what a recorded weight means. `execution` records bilateral, unilateral or unknown. History retains both fields when equipment metadata changes.
 
-RIR is an independent optional estimate of repetitions in reserve. Zero expresses an observed estimate of zero. Unknown RIR and muscular failure are independently nullable. Set `status` describes whether the set was planned, completed or failed, and `set_type` describes its role. Drafts and planned sets do not count as completed training. Opposite directions of progress in assisted and added-load movements require separate future analytics.
+## Observations and null semantics
+
+RIR is an independent optional estimate of repetitions in reserve, stored as a real number from 0 to 10 in steps of 0.5. Zero expresses an observed estimate of zero. Null means not recorded and never counts as zero. The API, the database check constraint and CSV import reject other values such as 1.25, 10.5 or 2.0000000001; API validation applies the database rule exactly, without rounding tolerance. CSV numeric cells must use plain ASCII notation such as `60`, `62.5` or `1e-05`.
+
+Exercise discomfort (`workout_exercises.discomfort`) rates discomfort during one exercise from 0 (none) to 5. Null means not recorded, which differs from 0. It is separate from the session-level `readiness_logs.discomfort`. A workout copy resets it to null. V0.3 progression will use it to hold progression for the affected exercise.
+
+Unknown RIR and muscular failure are independently nullable. Set `status` describes whether the set was planned, completed or failed, and `set_type` describes its role. Drafts and planned sets do not count as completed training. Opposite directions of progress in assisted and added-load movements require separate analytics.
+
+## Muscle vocabulary and assignments
+
+The 21-entry vocabulary was frozen in migration 0002 and is listed by `GET /api/v1/muscles`. It aligns with the free-exercise-db muscle list where that list is specific and splits its coarse labels. See [SOURCES.md](SOURCES.md).
+
+| Group | Slugs (view) |
+| --- | --- |
+| chest | `pectorals` (front) |
+| shoulders | `anterior_deltoids` (front), `lateral_deltoids` (both), `posterior_deltoids` (back), `rotator_cuff` (back) |
+| arms | `biceps` (front), `triceps` (back), `forearms` (both) |
+| core | `abdominals` (front) |
+| hips | `hip_flexors` (front), `glutes` (back), `abductors` (both) |
+| legs | `adductors` (front), `quadriceps` (front), `hamstrings` (back), `calves` (back) |
+| back | `lats`, `upper_back`, `trapezius`, `spinal_erectors` (all back) |
+| neck | `neck` (both) |
+
+Assignment weights are heuristic volume-accounting coefficients: 1.0 for primary and 0.5 for secondary by default, editable per assignment. They are not EMG activation, measured stimulus or hypertrophy estimates, and they need not sum to one.
+
+Migration 0002 maps each V0.1 label by normalized exact name or a recorded synonym (for example `chest`, `pecs` → `pectorals`, `middle back` → `upper_back`, `lower back` → `spinal_erectors`). It never guesses. A label stays in `exercises.unmapped_muscle_labels` as `{label, role, position, reason}` when it is ambiguous (for example `shoulders`, which spans three deltoid heads), unrecognized (for example `Serratus anterior`) or a duplicate of a muscle already assigned to the exercise. The migration logs each such label. `python -m ast_app.muscles` lists the labels that still await review, and `PUT /exercises/{id}/muscles` resolves them. Its `unmapped_muscle_labels` list names the labels to keep. References are counted, so a label stored twice can be dismissed one copy at a time. `exercise_muscles.source_label` keeps the original V0.1 spelling so a downgrade restores it exactly.
+
+## Body-mass matching policy
+
+Body-mass-dependent analytics match a training date to the latest measurement with a body mass that was taken on or before that date and at most `AST_BODY_MASS_MAX_AGE_DAYS` days earlier (default 30, range 0–365). A measurement taken after the training date is never used. Without a qualifying measurement the result is "no data", never zero. Circumference-only rows do not qualify. Editing or deleting a measurement changes these results on the next request, because analytics are computed on demand.
 
 ## Planned schema extensions
 
 | Entity | Relationship and responsibility |
 | --- | --- |
 | user_profiles | One profile per user, locale, units, timezone, training profile and preferences |
-| body_measurements | User FK, date, kg and named measurements in cm, optional provenance |
-| muscles, exercise_muscles | Stable muscle identities and versioned exercise assignment weights, with uniqueness by exercise, muscle and model version |
 | training_plans, training_plan_items | User-owned plan and ordered exercise, equipment and target parameters |
 | goals | User, exercise and equipment FKs, target kg and reps, date, frequency and priority |
 | recommendations, recommendation_outcomes, model_versions | Immutable input and output snapshots, explicit algorithm version, accept/modify/reject decision and linked observed result |
 | audit_events | Add when edits require retained before/after provenance beyond the maintained fields |
 
-Migrate incrementally with Alembic. Muscle labels are descriptive V0.1 metadata. Introduce canonical muscle IDs and a versioned assignment table with V0.2, preserving provenance and local edits. For PostgreSQL, rehearse migration and export/import with private copies, verify referential constraints, UTC instants, revision handling, normalized name uniqueness and record counts, then switch the URL. Scope reads and mutations to an authenticated owner before exposing the service.
+Migrate incrementally with Alembic. SQLite migrations run with foreign-key enforcement off and finish with `PRAGMA foreign_key_check`, as described in [ARCHITECTURE.md](ARCHITECTURE.md). For PostgreSQL, rehearse migration and export/import with private copies, verify referential constraints, UTC instants, revision handling, normalized name uniqueness and record counts, then switch the URL. Scope reads and mutations to an authenticated owner before exposing the service.

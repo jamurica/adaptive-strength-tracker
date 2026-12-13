@@ -11,15 +11,24 @@ from ast_app.domain import ExerciseStatus, RequestStatus, normalize_name
 from ast_app.models import (
     Exercise,
     ExerciseAlias,
+    ExerciseMuscle,
     ExerciseRequest,
     Workout,
     WorkoutExercise,
     utc_now,
 )
+from ast_app.muscles import (
+    apply_assignments,
+    assignment_reads,
+    keep_unmapped_labels,
+    unmapped_reads,
+)
 from ast_app.schemas import (
     AliasRead,
     ExerciseInput,
     ExerciseMergeInput,
+    ExerciseMetadata,
+    ExerciseMusclesUpdate,
     ExerciseRead,
     ExerciseRequestRead,
     NameInput,
@@ -27,10 +36,14 @@ from ast_app.schemas import (
 
 router = APIRouter(tags=["Exercise catalog"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
+EXERCISE_RELATIONS = (
+    selectinload(Exercise.aliases),
+    selectinload(Exercise.muscle_assignments).joinedload(ExerciseMuscle.muscle),
+)
 
 
 def exercise_response(exercise: Exercise) -> ExerciseRead:
-    metadata = ExerciseInput.model_validate(exercise)
+    metadata = ExerciseMetadata.model_validate(exercise)
     return ExerciseRead(
         **metadata.model_dump(),
         id=exercise.id,
@@ -41,6 +54,8 @@ def exercise_response(exercise: Exercise) -> ExerciseRead:
         ],
         status=exercise.status,
         source=exercise.source,
+        muscles=assignment_reads(exercise),
+        unmapped_muscle_labels=unmapped_reads(exercise),
     )
 
 
@@ -81,12 +96,14 @@ def create_exercise(
     if find_exact_exercise(session, payload.canonical_name) is not None:
         raise HTTPException(409, "An exercise or alias already uses that name.")
     exercise = Exercise(
-        **payload.model_dump(mode="json"),
+        **payload.model_dump(mode="json", exclude={"muscles"}),
         id=str(exercise_id) if exercise_id is not None else None,
         status=status,
         source=source,
         aliases=[make_alias(payload.canonical_name, is_canonical=True)],
+        unmapped_muscle_labels=[],
     )
+    apply_assignments(session, exercise, payload.muscles)
     session.add(exercise)
     session.flush()
     return exercise
@@ -136,7 +153,7 @@ def list_exercises(
     exercises = session.scalars(
         select(Exercise)
         .where(Exercise.status != ExerciseStatus.MERGED)
-        .options(selectinload(Exercise.aliases))
+        .options(*EXERCISE_RELATIONS)
     ).all()
     ordered = sorted(exercises, key=lambda exercise: exercise.canonical_name.casefold())
     if query:
@@ -205,12 +222,27 @@ def approve_request(
         raise HTTPException(409, "This exercise request has already been resolved.")
     exercise = get_catalog_exercise(session, UUID(request.exercise_id))
     rename_canonical(session, exercise, payload.canonical_name)
-    for field, value in payload.model_dump(mode="json").items():
+    for field, value in payload.model_dump(mode="json", exclude={"muscles"}).items():
         setattr(exercise, field, value)
+    apply_assignments(session, exercise, payload.muscles)
     exercise.status = ExerciseStatus.ACTIVE
     request.status = RequestStatus.APPROVED
     request.resolved_exercise_id = exercise.id
     request.resolved_at = utc_now()
+    session.flush()
+    result = exercise_response(exercise)
+    session.commit()
+    return result
+
+
+@router.put("/exercises/{exercise_id}/muscles")
+def put_exercise_muscles(
+    exercise_id: UUID, payload: ExerciseMusclesUpdate, session: DatabaseSession
+) -> ExerciseRead:
+    exercise = get_catalog_exercise(session, exercise_id)
+    apply_assignments(session, exercise, payload.muscles)
+    if payload.unmapped_muscle_labels is not None:
+        keep_unmapped_labels(exercise, payload.unmapped_muscle_labels)
     session.flush()
     result = exercise_response(exercise)
     session.commit()

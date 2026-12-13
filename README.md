@@ -1,6 +1,6 @@
 # Adaptive Strength Tracker
 
-AST is a local strength-training journal and a foundation for explainable adaptive progression. V0.1 follows the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
+AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.1.1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
 ## Run on Windows
 
@@ -32,20 +32,37 @@ Open [the tracker](http://127.0.0.1:5173). The API publishes [OpenAPI JSON](http
 
 The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env` when you need overrides. Restart both servers after changing the proxy or origin configuration. The starter catalog contains exercise definitions. Your history starts empty.
 
+### Upgrade a V0.1 database
+
+Stop the API, copy the database file as a backup, then migrate:
+
+```powershell
+Copy-Item .ast-local\ast.sqlite3 .ast-local\ast-before-0.1.1.sqlite3
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m ast_app.muscles
+```
+
+The migration moves the free-text muscle labels of V0.1 into the new muscle vocabulary. It logs every label it cannot map unambiguously, for example "Shoulders", which could mean any of three deltoid heads. Such labels are kept on the exercise, not deleted. `python -m ast_app.muscles` lists the labels that still await review. Resolve them in **Administration** by selecting the exercise, assigning vocabulary muscles and dismissing each label. Training history, loads and RIR values are unchanged.
+
+`alembic downgrade 0001_v01` returns to the V0.1 schema. It refuses to run while any set has a half-step RIR such as 2.5, and it drops exercise discomfort values, body measurements and custom muscle weights, which V0.1 cannot store.
+
 ## Log a session
 
 1. In **Equipment**, register the bar, machine or other device you use. Select the convention that describes the weight you will enter.
-2. Select **Start workout**, choose an exercise such as **Barbell Bench Press**, and select the equipment. Add a set and enter the actual weight and reps. Leave RIR blank when you did not estimate it.
-3. Use **Save draft** to resume later or **Finish workout** to record it as complete. History lets you edit, copy or delete a session. A copy starts as a new draft with planned sets.
-4. Search the **Exercise library** for variants or aliases. A new provisional entry appears in **Administration**, where you can approve or merge it while preserving the original logged name.
+2. Select **Start workout**, set the training date, choose an exercise such as **Barbell Bench Press**, and select the equipment. Add a set and enter the actual weight and reps. RIR accepts steps of 0.5. Leave it blank when you did not estimate it. **Exercise discomfort** (0–5) is optional: leave it blank when not recorded, and enter 0 for none.
+3. Use **Save draft** to resume later or **Finish workout** to record it as complete. History lets you edit, copy or delete a session and lists recorded exercise discomfort. A copy starts as a new draft with planned sets and no discomfort values.
+4. Search the **Exercise library** for variants or aliases and their muscles. A new provisional entry appears in **Administration**, where you can approve or merge it while preserving the original logged name, and assign muscles from the vocabulary. Muscle weights are heuristic volume-accounting coefficients, not measured muscle activation.
+5. In **Body measurements**, record dated body mass and optional circumferences. Later analytics use the latest body mass on or before a training date and at most 30 days earlier (`AST_BODY_MASS_MAX_AGE_DAYS`).
 
 ## CSV transfer
 
-Use the import and export controls in **Training history**. An AST CSV v1 export contains ordered workout, exercise and set rows with UTF-8 text, stable IDs and equipment metadata used by the referenced sessions. Imports accept files up to 20 MiB, skip known workout IDs and roll back invalid files. Import into an empty or compatible AST database for migration. Unknown exercises enter the review queue. Equipment name conflicts within the same gym require resolving the conflict before retrying.
+Use the import and export controls in **Training history**. Export writes AST CSV v2, which adds exercise discomfort and half-step RIR to v1. Import accepts v1 files from AST 0.1.0 and v2 files. An export contains ordered workout, exercise and set rows with UTF-8 text, stable IDs and equipment metadata used by the referenced sessions. Imports accept files up to 20 MiB, skip known workout IDs and roll back invalid files. Import into an empty or compatible AST database for migration. Unknown exercises enter the review queue. Equipment name conflicts within the same gym require resolving the conflict before retrying.
 
 Preserve the header, row order and IDs when processing exports. Keep CSV exports private. Spreadsheet protection prefixes formula-like text with an apostrophe that AST decodes on import. The CSV covers workout history, including drafts and associated equipment, and is distinct from a full database backup. Use SQLite backups to retain standalone catalog and equipment records.
 
 ## Verification
+
+`alembic check` compares the local database with the models, so run it after the setup's `alembic upgrade head`.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
@@ -64,8 +81,6 @@ For browser tests, use the installed Chrome channel on Windows or install Playwr
 $env:AST_E2E_BROWSER_CHANNEL = 'chrome'
 npm.cmd --prefix frontend run test:e2e
 ```
-
-Under a restricted Windows shell, pytest may need a fresh project-local base directory. Run `pytest --basetemp .ast-local/pytest-run` through the virtual environment. Use a new directory name for each run.
 
 ## Project reference
 

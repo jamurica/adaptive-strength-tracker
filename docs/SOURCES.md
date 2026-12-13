@@ -3,7 +3,27 @@
 ## Catalog and interface assets
 
 - AST ships an original local starter exercise catalog with common English names, descriptive muscle tags and aliases. The seed records its provenance. Fixtures and Playwright sessions are synthetic. Interface icons are supplied by the installed Lucide package under its upstream license. [Lucide license](https://github.com/lucide-icons/lucide/blob/main/LICENSE)
-- Free Exercise DB publishes exercise JSON and referenced image paths with a repository Unlicense. Review the pinned data snapshot, duplicate names, schema and individual image provenance before redistribution. AST includes no assets from that source. [Dataset](https://github.com/yuhonas/free-exercise-db) · [Repository license](https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md)
+- Free Exercise DB publishes exercise JSON and referenced image paths with a repository Unlicense. Review the pinned data snapshot, duplicate names, schema and individual image provenance before redistribution. AST includes no assets or exercise records from that source. [Dataset](https://github.com/yuhonas/free-exercise-db) · [Repository license](https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md)
+
+## Muscle vocabulary (V0.1.1)
+
+The AST muscle vocabulary in migration 0002 is an original list of 21 English names. AST used the free-exercise-db muscle list only to align names. No records, descriptions or images were copied. Findings from a review of the repository on 2026-12-13:
+
+- License: the repository is published under the Unlicense, a public-domain dedication. Its README says the data was restructured from wrkout/exercises.json, credited to Ollie Jennings, and states no separate upstream license. Confirm upstream terms before any bulk import.
+- Muscle enum: 17 values (`abdominals`, `abductors`, `adductors`, `biceps`, `calves`, `chest`, `forearms`, `glutes`, `hamstrings`, `lats`, `lower back`, `middle back`, `neck`, `quadriceps`, `shoulders`, `traps`, `triceps`).
+- Quality notes for a future import: 25 duplicate image files, no image-specific terms, and incomplete (nullable) `force`, `mechanic` and `equipment` fields.
+
+| free-exercise-db | AST vocabulary |
+| --- | --- |
+| `chest` | `pectorals` |
+| `shoulders` | Ambiguous: `anterior_deltoids`, `lateral_deltoids` or `posterior_deltoids`. Migration 0002 never maps it automatically. |
+| `middle back` | `upper_back` |
+| `lower back` | `spinal_erectors` |
+| `traps` | `trapezius` |
+| Other 12 values | Same slug |
+| (none) | AST adds `rotator_cuff` and `hip_flexors`. |
+
+A full free-exercise-db import is out of scope until V0.2b or later (see [ROADMAP.md](ROADMAP.md)).
 - wger documents a public exercise API with filters and pagination. It lists separate terms for application code and data, with Creative Commons terms attached to individual entries. Inspect per-entry metadata and translations and separately confirm each image's author and terms before import. [wger source and licensing](https://github.com/wger-project/wger#license) · [API documentation](https://github.com/wger-project/docs/blob/master/docs/api/api.rst)
 
 ## Candidate experimental sources

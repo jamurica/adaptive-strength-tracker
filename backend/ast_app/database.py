@@ -18,7 +18,12 @@ def database_url(settings: Settings) -> URL:
     return url
 
 
-def make_engine(settings: Settings) -> Engine:
+def make_engine(settings: Settings, *, enforce_foreign_keys: bool = True) -> Engine:
+    """Create an engine. Migrations disable SQLite foreign keys while they rebuild tables.
+
+    SQLite applies ON DELETE actions when a batch migration drops a parent table, so table
+    rebuilds must run without enforcement. The migration environment checks integrity afterwards.
+    """
     url = database_url(settings)
     if url.get_backend_name() != "sqlite":
         return create_engine(url)
@@ -30,14 +35,15 @@ def make_engine(settings: Settings) -> Engine:
         url,
         connect_args={"autocommit": False, "check_same_thread": False},
     )
+    pragma = f"PRAGMA foreign_keys = {'ON' if enforce_foreign_keys else 'OFF'}"
 
     @event.listens_for(engine, "connect")
-    def enable_foreign_keys(connection: SQLiteConnection, _record: object) -> None:
+    def configure_foreign_keys(connection: SQLiteConnection, _record: object) -> None:
         previous = connection.autocommit
         connection.autocommit = True
         try:
             with connection:
-                connection.execute("PRAGMA foreign_keys = ON")
+                connection.execute(pragma)
         finally:
             connection.autocommit = previous
 

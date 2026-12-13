@@ -8,13 +8,42 @@ export type Mechanics = 'compound' | 'isolation' | 'unknown'
 export type WorkoutStatus = 'draft' | 'completed'
 export type SetStatus = 'planned' | 'completed' | 'failed'
 export type SetType = 'warm_up' | 'working' | 'back_off' | 'drop' | 'amrap' | 'failed_attempt'
+export type MuscleRole = 'primary' | 'secondary'
+export type MuscleGroup = 'chest' | 'shoulders' | 'arms' | 'core' | 'back' | 'hips' | 'legs' | 'neck'
+export type MuscleView = 'front' | 'back' | 'both'
 
-export interface ExerciseInput {
+export interface Muscle {
+  slug: string
+  name: string
+  group: MuscleGroup
+  view: MuscleView
+}
+
+/** Weight is a heuristic volume-accounting coefficient. Null applies the role default. */
+export interface MuscleAssignmentInput {
+  muscle: string
+  role: MuscleRole
+  weight: number | null
+}
+
+export interface MuscleAssignment {
+  muscle: string
+  name: string
+  group: MuscleGroup
+  role: MuscleRole
+  weight: number
+}
+
+export interface UnmappedMuscleLabel {
+  label: string
+  role: MuscleRole
+  reason: 'ambiguous' | 'unrecognized' | 'duplicate'
+}
+
+export interface ExerciseMetadata {
   canonical_name: string
   category: string
   movement_pattern: string
-  primary_muscles: string[]
-  secondary_muscles: string[]
   equipment_type: EquipmentType
   mechanics: Mechanics
   execution: Execution
@@ -22,11 +51,22 @@ export interface ExerciseInput {
   description: string | null
 }
 
-export interface Exercise extends ExerciseInput {
+export interface ExerciseInput extends ExerciseMetadata {
+  muscles: MuscleAssignmentInput[]
+}
+
+export interface Exercise extends ExerciseMetadata {
   id: string
   aliases: { id: string; name: string }[]
   status: 'active' | 'pending'
   source: string
+  muscles: MuscleAssignment[]
+  unmapped_muscle_labels: UnmappedMuscleLabel[]
+}
+
+export interface ExerciseMusclesUpdate {
+  muscles: MuscleAssignmentInput[]
+  unmapped_muscle_labels: Pick<UnmappedMuscleLabel, 'label' | 'role'>[]
 }
 
 export interface ExerciseRequest {
@@ -76,6 +116,8 @@ export interface WorkoutExerciseInput {
   loading_convention: LoadingConvention
   execution: Execution
   notes: string | null
+  /** Discomfort during this exercise, 0–5. Null means not recorded, which differs from 0. */
+  discomfort: number | null
   sets: SetInput[]
 }
 
@@ -118,6 +160,7 @@ export interface WorkoutSummary {
   status: WorkoutStatus
   exercise_count: number
   set_count: number
+  discomfort: { exercise_name: string; discomfort: number }[]
 }
 
 export interface DashboardData {
@@ -131,4 +174,21 @@ export interface DashboardData {
 export interface TransferResult {
   created: number
   skipped: number
+}
+
+export const circumferenceFields = [
+  'neck_cm', 'chest_cm', 'waist_cm', 'hips_cm', 'arm_cm', 'thigh_cm', 'calf_cm',
+] as const
+export type CircumferenceField = (typeof circumferenceFields)[number]
+
+export type BodyMeasurementInput = {
+  measured_on: string
+  body_mass_kg: number | null
+  notes: string | null
+} & Record<CircumferenceField, number | null>
+
+export type BodyMeasurement = BodyMeasurementInput & {
+  id: string
+  created_at: string
+  updated_at: string
 }

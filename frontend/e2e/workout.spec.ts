@@ -20,6 +20,7 @@ test('logs, edits, copies and transfers a synthetic workout', async ({ page }, t
   const equipmentName = `Synthetic barbell (${suffix})`
   const copyTitle = `Synthetic follow-up session (${suffix})`
   const benchName = 'Barbell Bench Press'
+  const discomfortNote = `${benchName}: discomfort 2/5`
   const historyHeading = page.getByRole('heading', { name: 'Training history' })
 
   await page.goto('/')
@@ -53,13 +54,20 @@ test('logs, edits, copies and transfers a synthetic workout', async ({ page }, t
   const reps = page.getByRole('spinbutton', { name: 'Reps', exact: true })
   await expect(reps).toHaveValue('8')
   await reps.fill('9')
-  await page.getByRole('spinbutton', { name: 'RIR', exact: true }).fill('0')
+  const rir = page.getByRole('spinbutton', { name: 'RIR', exact: true })
+  const discomfort = page.getByRole('spinbutton', { name: 'Exercise discomfort (0–5)', exact: true })
+  await expect(discomfort).toHaveValue('')
+  await rir.fill('2.5')
+  await discomfort.fill('2')
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click()
   await expect(historyHeading).toBeVisible()
+  await expect(historyEntry(page, title).getByText(discomfortNote, { exact: true })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 
   await historyEntry(page, title).getByRole('link', { name: 'Edit', exact: true }).click()
   await expect(reps).toHaveValue('9')
+  await expect(rir).toHaveValue('2.5')
+  await expect(discomfort).toHaveValue('2')
   await reps.fill('10')
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(historyHeading).toBeVisible()
@@ -67,6 +75,8 @@ test('logs, edits, copies and transfers a synthetic workout', async ({ page }, t
   await historyEntry(page, title).getByRole('button', { name: 'Copy', exact: true }).click()
   await expect(page.getByRole('spinbutton', { name: 'Weight (kg)', exact: true })).toHaveValue('60')
   await expect(reps).toHaveValue('10')
+  // A copy repeats the plan, not the observations: discomfort starts unrecorded.
+  await expect(discomfort).toHaveValue('')
   await page.getByLabel('Workout name', { exact: true }).fill(copyTitle)
   await page.getByRole('button', { name: 'Save draft', exact: true }).click()
   await expect(historyEntry(page, copyTitle)).toBeVisible()
@@ -87,5 +97,6 @@ test('logs, edits, copies and transfers a synthetic workout', async ({ page }, t
   await transfer.getByLabel('Workout CSV file', { exact: true }).setInputFiles(archive)
   await transfer.getByRole('button', { name: 'Import CSV', exact: true }).click()
   await expect(historyEntry(page, title)).toBeVisible()
+  await expect(historyEntry(page, title).getByText(discomfortNote, { exact: true })).toBeVisible()
   await expect(historyEntry(page, copyTitle)).toHaveCount(1)
 })
