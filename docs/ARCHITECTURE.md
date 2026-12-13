@@ -4,7 +4,7 @@
 
 Adaptive Strength Tracker is a modular monolith with a React/TypeScript browser client and one Python/FastAPI server. Vite proxies same-origin requests under `/api/v1` to the loopback API. Pydantic validates request and response boundaries, SQLAlchemy manages database sessions and Alembic owns the schema. SQLite is the local store. PostgreSQL migration requires a verified driver, migration run and data transfer before it becomes supported.
 
-The application separates configuration and database wiring, catalog administration, the muscle vocabulary (`muscles.py`), equipment, workouts, body measurements (`body.py`), dashboard queries and data transfer. The browser uses one typed client for resource calls and localizes copy through the English message module. V0.1 uses native HTML/CSS for a small activity chart and keyboard-friendly forms. Future analytics consume logged observations through the backend so a PWA client can reuse the API.
+The application separates configuration and database wiring, catalog administration, the muscle vocabulary (`muscles.py`), equipment, workouts, body measurements (`body.py`), dashboard queries, strength analytics and data transfer. Strength analytics is split in two. `analytics/` is a pure calculation package with no web or database dependency (DECISIONS 022). `strength.py` is the read-only router that loads observations, calls `analytics` and serializes the result. The browser uses one typed client for resource calls and localizes copy through the English message module. V0.1 uses native HTML/CSS for a small activity chart and keyboard-friendly forms. Future analytics consume logged observations through the backend so a PWA client can reuse the API.
 
 ## API contract
 
@@ -38,6 +38,8 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | GET /body-measurements/{id} | | `BodyMeasurement` |
 | PUT /body-measurements/{id} | `BodyMeasurementInput` | Updated `BodyMeasurement`, or 409 for another row's date |
 | DELETE /body-measurements/{id} | | 204 |
+| GET /exercises/{id}/records | Optional `as_of` date (default today) and `window`: `all`, `30`, `90` or `365` | `RecordsResponse`, or 404 for an unknown or merged exercise |
+| GET /exercises/{id}/strength | Same as records | `StrengthResponse` |
 | GET /transfer/workouts.csv | | AST CSV v2 attachment |
 | POST /transfer/workouts.csv | UTF-8 `text/csv` body, AST CSV v1 or v2 | `{created, skipped}` workout counts |
 
@@ -54,6 +56,21 @@ The six set types are `warm_up`, `working`, `back_off`, `drop`, `amrap` and `fai
 `Workout` adds server-issued identifiers, `revision`, `created_at` and `updated_at`. Each exercise entry additionally has `exercise_name` and `equipment_name`. `WorkoutSummary` has `id`, `title`, `performed_on`, `status`, `exercise_count`, `set_count` and `discomfort: {exercise_name, discomfort}[]`, which lists only the exercises with a recorded value, in workout order, under the name recorded in the workout. A completed workout requires at least one attempted set. The nested write is atomic. Copy uses new identities, resets set status to planned, clears muscular failure and resets readiness and exercise discomfort.
 
 `BodyMeasurementInput` contains `measured_on`, optional `body_mass_kg` in (0, 500], optional circumferences `neck_cm`, `chest_cm`, `waist_cm`, `hips_cm`, `arm_cm`, `thigh_cm` and `calf_cm` in (0, 300], and optional `notes`. At least one mass or circumference is required. `BodyMeasurement` adds `id`, `created_at` and `updated_at`. The body-mass matching policy for analytics is in [DATA_DICTIONARY.md](DATA_DICTIONARY.md). Its maximum age is `AST_BODY_MASS_MAX_AGE_DAYS`, 30 by default.
+
+The records and strength endpoints are read-only and computed on each request (DECISIONS 013). They read completed workouts dated on or before `as_of`, plus body measurements with a body mass. Rules and formulas are in [METHODOLOGY.md](METHODOLOGY.md).
+- **Shared header:** both responses start with `exercise_id`, `exercise_name`, `as_of`, `window`, `window_start` (null for `all`) and `model`, which holds `version`, `formulas`, `ensemble`, the two effective-rep limits and `body_mass_max_age_days`.
+- **`groups[]`:** one entry per comparison key. Each `group` has `exercise_id`, `equipment_id`, `equipment_name`, `loading_convention`, `execution` and `load_basis`, which is `recorded` or `effective` (computed from body mass).
+- **`RecordsResponse`:** each group has `records[]` and `excluded: {reason, sets}[]`. Exclusion reasons are `warm_up`, `failed_attempt`, `not_completed`, `unknown_convention`, `no_body_mass`, `non_positive_load`, `above_estimation_range` and `missing_rir`.
+- **A record** has:
+  - `metric` and `kind`, which is `measured` or `estimated`
+  - `unit`, which is `kg`, `reps` or `ratio`
+  - `at_weight_kg` (Rep PR) or `at_repetitions` (Rep-Max PR)
+  - `value` and `performed_on`
+  - `previous: {value, performed_on}` and `improvement`
+  - `holders[]`, one per tie. Each holder lists `workout_id`, `performed_on`, `set_ids`, `value`, `recorded_weight_kg`, `repetitions`, `body_mass_kg` and, for estimated records, `estimate`.
+- **`StrengthResponse`:** each group has `sets[]`, newest training date first. Each set has `workout_id`, `set_id`, `performed_on`, `recorded_weight_kg`, `load_kg`, `body_mass_kg`, `repetitions`, `rir`, `raw` and `rir_adjusted` estimates (null when unavailable) and `notes[]`, which use the exclusion reasons.
+- **An estimate** has `load_kg`, `effective_repetitions`, `epley_kg`, `brzycki_kg`, `ensemble_kg`, `model_divergence_kg` and `confidence` (`normal` or `low`).
+- **Rounding:** kg values are rounded to 0.01 and ratios to 0.001 when the response is serialized.
 
 `Dashboard` contains `completed_workouts`, `draft_workouts`, `logged_sets`, `recent_workouts: WorkoutSummary[]` and `weekly_activity: {week_start, workouts}[]`. Logged sets count attempted sets in completed workouts. Weekly activity covers eight Monday-start weeks including the `as_of` date.
 

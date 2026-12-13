@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.2.0a1 · Personal records and strength estimation (V0.2a) · 2026-12-13
+
+- Added the pure analytics package `ast_app.analytics`, with no FastAPI, Pydantic or ORM imports. It contains:
+  - the comparability key: exercise, equipment, loading convention and execution
+  - effective load for bodyweight, added and assistance sets, from the matching body measurement; "no data" without one
+  - Epley and Brzycki e1RM, raw and RIR-adjusted, with their mean and the model divergence
+  - effective-rep confidence limits (normal up to 10, low up to 15, none above)
+  - a versioned `ModelConfig` (`ast-strength-v1`)
+- Added personal records with 30/90/365-day and all-time windows at a reference date, ties, the previous result and the improvement:
+  - weight, single and Rep-Max
+  - Rep PR at a recorded weight
+  - raw and RIR-adjusted e1RM (estimated)
+  - set and workout-exercise volume
+  - relative strength (with body mass only)
+- Added read-only `GET /api/v1/exercises/{id}/records` and `/strength`. Each record is marked `measured` or `estimated`. Results are computed on each request and never stored.
+- Added a Records page per exercise, opened from the library, with Measured and Estimated badges, excluded-set reasons and a per-set estimate table.
+- Versions: Python package 0.2.0a1, frontend 0.2.0-alpha.1. No database migration.
+- The independent review of this release has not been performed yet (see docs/HANDOFF.md).
+
 ## 0.1.1 · Data model corrections · 2026-12-13
 
 - Added migration `0002_v011` with a working downgrade. It was tested by upgrade, downgrade and upgrade on a database holding V0.1 data. SQLite migrations now run with foreign-key enforcement off and finish with `PRAGMA foreign_key_check`, because batch table rebuilds cascade-deleted child rows when enforcement was on.

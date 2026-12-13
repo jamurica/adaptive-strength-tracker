@@ -1,6 +1,6 @@
 # Adaptive Strength Tracker
 
-AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.1.1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
+AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.2.0a1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It also shows personal records and strength estimates for each exercise. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
 ## Run on Windows
 
@@ -34,7 +34,7 @@ The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env`
 
 ### Upgrade a V0.1 database
 
-Stop the API, copy the database file as a backup, then migrate:
+Version 0.2.0a1 adds no migration beyond 0.1.1. Stop the API, copy the database file as a backup, then migrate:
 
 ```powershell
 Copy-Item .ast-local\ast.sqlite3 .ast-local\ast-before-0.1.1.sqlite3
@@ -52,7 +52,12 @@ The migration moves the free-text muscle labels of V0.1 into the new muscle voca
 2. Select **Start workout**, set the training date, choose an exercise such as **Barbell Bench Press**, and select the equipment. Add a set and enter the actual weight and reps. RIR accepts steps of 0.5. Leave it blank when you did not estimate it. **Exercise discomfort** (0–5) is optional: leave it blank when not recorded, and enter 0 for none.
 3. Use **Save draft** to resume later or **Finish workout** to record it as complete. History lets you edit, copy or delete a session and lists recorded exercise discomfort. A copy starts as a new draft with planned sets and no discomfort values.
 4. Search the **Exercise library** for variants or aliases and their muscles. A new provisional entry appears in **Administration**, where you can approve or merge it while preserving the original logged name, and assign muscles from the vocabulary. Muscle weights are heuristic volume-accounting coefficients, not measured muscle activation.
-5. In **Body measurements**, record dated body mass and optional circumferences. Later analytics use the latest body mass on or before a training date and at most 30 days earlier (`AST_BODY_MASS_MAX_AGE_DAYS`).
+5. In **Body measurements**, record dated body mass and optional circumferences. Records and strength estimates use the latest body mass on or before a training date and at most 30 days earlier (`AST_BODY_MASS_MAX_AGE_DAYS`). Without one, bodyweight-exercise loads and relative strength show no data.
+6. In the **Exercise library**, select **Records** on an exercise. The page lists personal records for each combination of equipment, loading convention and execution, for all time or the last 30, 90 or 365 days before a reference date.
+   - Each record is marked **Measured** (from logged sets) or **Estimated** (e1RM from the Epley/Brzycki model).
+   - **Estimates per set** shows both formulas and their divergence.
+   - Warm-ups and failed attempts are listed as excluded.
+   - Records are recalculated from your history each time, so edits and deletions apply immediately.
 
 ## CSV transfer
 

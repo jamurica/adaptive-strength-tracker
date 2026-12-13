@@ -1,0 +1,184 @@
+"""Inputs for analytics: set observations, comparability keys, body mass and comparable load.
+
+Observations are plain values. The API layer builds them from stored workouts, and tests build
+them directly. Nothing here reads a database.
+"""
+
+from bisect import bisect_right
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+
+from ast_app.domain import Execution, LoadingConvention, SetStatus, SetType
+
+# Recorded weight is the comparable load.
+RECORDED_LOAD_CONVENTIONS = frozenset(
+    {LoadingConvention.TOTAL, LoadingConvention.PER_HAND, LoadingConvention.PER_SIDE}
+)
+# Comparable load derives from body mass: mass, mass + added load or mass − assistance.
+BODY_MASS_CONVENTIONS = frozenset(
+    {LoadingConvention.BODYWEIGHT, LoadingConvention.ADDED, LoadingConvention.ASSISTANCE}
+)
+
+
+class LoadBasis(StrEnum):
+    RECORDED = "recorded"
+    EFFECTIVE = "effective"
+
+
+class Exclusion(StrEnum):
+    """Why a set, or one of its results, is not used."""
+
+    WARM_UP = "warm_up"
+    FAILED_ATTEMPT = "failed_attempt"
+    NOT_COMPLETED = "not_completed"
+    UNKNOWN_CONVENTION = "unknown_convention"
+    NO_BODY_MASS = "no_body_mass"
+    NON_POSITIVE_LOAD = "non_positive_load"
+    ABOVE_ESTIMATION_RANGE = "above_estimation_range"
+    MISSING_RIR = "missing_rir"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ComparisonKey:
+    """Results are compared only within one key. Different keys are never mixed."""
+
+    exercise_id: str
+    equipment_id: str | None
+    loading_convention: LoadingConvention
+    execution: Execution
+
+    @property
+    def load_basis(self) -> LoadBasis:
+        if self.loading_convention in BODY_MASS_CONVENTIONS:
+            return LoadBasis.EFFECTIVE
+        return LoadBasis.RECORDED
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetObservation:
+    """One saved set of a completed workout, with weight and RIR as recorded."""
+
+    key: ComparisonKey
+    workout_id: str
+    set_id: str
+    performed_on: date
+    set_type: SetType
+    status: SetStatus
+    weight_kg: Decimal | None
+    repetitions: int
+    rir: Decimal | None
+    # Exercise position and set position within the workout, for stable ordering only.
+    order: tuple[int, int] = (0, 0)
+
+
+def set_exclusion(observation: SetObservation) -> Exclusion | None:
+    """Return why the set never counts, or None for a successful training set."""
+    if observation.set_type == SetType.WARM_UP:
+        return Exclusion.WARM_UP
+    if observation.set_type == SetType.FAILED_ATTEMPT or observation.status == SetStatus.FAILED:
+        return Exclusion.FAILED_ATTEMPT
+    if observation.status != SetStatus.COMPLETED or observation.repetitions < 1:
+        return Exclusion.NOT_COMPLETED
+    if observation.key.loading_convention == LoadingConvention.UNKNOWN:
+        return Exclusion.UNKNOWN_CONVENTION
+    return None
+
+
+@dataclass(frozen=True, slots=True)
+class BodyMassMeasurement:
+    measured_on: date
+    body_mass_kg: Decimal
+
+
+class BodyMassSeries:
+    """Matches a training date to the latest body mass on or before it, within an age limit."""
+
+    def __init__(self, measurements: Iterable[BodyMassMeasurement], *, max_age_days: int) -> None:
+        if max_age_days < 0:
+            raise ValueError("The body-mass age limit cannot be negative.")
+        ordered = sorted(measurements, key=lambda item: item.measured_on)
+        for previous, current in zip(ordered, ordered[1:], strict=False):
+            if previous.measured_on == current.measured_on:
+                raise ValueError("Supply at most one body mass per date.")
+        if any(not item.body_mass_kg.is_finite() or item.body_mass_kg <= 0 for item in ordered):
+            raise ValueError("Body mass must be a positive finite number.")
+        self._measurements = ordered
+        self._dates = [item.measured_on for item in ordered]
+        self.max_age_days = max_age_days
+
+    def on(self, day: date) -> BodyMassMeasurement | None:
+        index = bisect_right(self._dates, day) - 1
+        if index < 0:
+            return None
+        measurement = self._measurements[index]
+        if (day - measurement.measured_on).days > self.max_age_days:
+            return None
+        return measurement
+
+
+NO_BODY_MASS = BodyMassSeries((), max_age_days=0)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetLoad:
+    """Comparable load of one set. ``load_kg`` is None when it cannot be determined."""
+
+    basis: LoadBasis
+    recorded_kg: Decimal | None
+    load_kg: Decimal | None
+    body_mass: BodyMassMeasurement | None
+    unavailable: Exclusion | None = None
+
+
+def set_load(observation: SetObservation, body_mass: BodyMassSeries) -> SetLoad:
+    """Recorded load for external conventions, effective load for body-mass conventions.
+
+    Effective load is body mass (bodyweight), body mass + added load (added) or body mass −
+    assistance (assistance). Without a matching body mass it is unavailable, never zero.
+    """
+    convention = observation.key.loading_convention
+    recorded = observation.weight_kg
+    measurement = body_mass.on(observation.performed_on)
+    if convention in RECORDED_LOAD_CONVENTIONS:
+        return SetLoad(
+            basis=LoadBasis.RECORDED, recorded_kg=recorded, load_kg=recorded, body_mass=measurement
+        )
+    if convention not in BODY_MASS_CONVENTIONS:
+        return SetLoad(
+            basis=LoadBasis.RECORDED,
+            recorded_kg=recorded,
+            load_kg=None,
+            body_mass=measurement,
+            unavailable=Exclusion.UNKNOWN_CONVENTION,
+        )
+    if measurement is None:
+        return SetLoad(
+            basis=LoadBasis.EFFECTIVE,
+            recorded_kg=recorded,
+            load_kg=None,
+            body_mass=None,
+            unavailable=Exclusion.NO_BODY_MASS,
+        )
+    mass = measurement.body_mass_kg
+    if convention == LoadingConvention.BODYWEIGHT:
+        load = mass
+    elif recorded is None:
+        load = None
+    elif convention == LoadingConvention.ADDED:
+        load = mass + recorded
+    else:
+        load = mass - recorded
+    if load is None or load <= 0:
+        return SetLoad(
+            basis=LoadBasis.EFFECTIVE,
+            recorded_kg=recorded,
+            load_kg=None,
+            body_mass=measurement,
+            unavailable=Exclusion.NON_POSITIVE_LOAD,
+        )
+    return SetLoad(
+        basis=LoadBasis.EFFECTIVE, recorded_kg=recorded, load_kg=load, body_mass=measurement
+    )

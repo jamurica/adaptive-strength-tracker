@@ -19,4 +19,4 @@ Charts, the SVG muscle map, volume analysis and period comparison, a full free-e
 
 ## Next step
 
-V0.1.1 is implemented and verified (see [PROJECT_STATUS.md](PROJECT_STATUS.md)). Next, V0.2a: a pure analytics package with no FastAPI or ORM dependency, then `GET /exercises/{id}/records` and `GET /exercises/{id}/strength`, then the Records table.
+V0.1.1 and V0.2a are implemented and pass all automated checks (see [PROJECT_STATUS.md](PROJECT_STATUS.md)). The independent V0.2a review is still outstanding. Run it first, using the checklist in [HANDOFF.md](HANDOFF.md). Then V0.2b. Start with a design note for the charts and the accessible muscle-map contract, with sources for chart conventions. Then build an e1RM-over-time chart from `GET /exercises/{id}/strength`, keeping measured and estimated values visually distinct, before adding muscle volume.

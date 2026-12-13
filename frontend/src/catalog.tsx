@@ -1,10 +1,11 @@
-import { GitMerge, Plus, Search, X } from 'lucide-react'
+import { GitMerge, Plus, Search, Trophy, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
 import { useAction, useResource } from './hooks'
 import { labels, messages } from './messages'
 import { defaultMuscleWeights, muscleInputs, muscleRows } from './muscle-draft'
+import { links } from './navigation'
 import type { MuscleRow } from './muscle-draft'
 import type {
   Exercise, ExerciseInput, ExerciseMusclesUpdate, ExerciseRequest, Muscle, MuscleAssignment, MuscleRole,
@@ -77,6 +78,11 @@ export function ExerciseLibrary() {
                 {exercise.aliases.length > 0 && <div><dt>{copy.aliases}</dt><dd>{exercise.aliases.map((alias) => alias.name).join(', ')}</dd></div>}
                 <div><dt>{copy.source}</dt><dd>{exercise.source}</dd></div>
               </dl>
+              <div className="actions">
+                <a className="button secondary" href={links.records(exercise.id)} aria-label={messages.records.viewRecords(exercise.canonical_name)}>
+                  <Trophy size={17} aria-hidden="true" />{messages.records.open}
+                </a>
+              </div>
             </li>
           ))}
         </ul>

@@ -11,15 +11,67 @@ V0.1.1 refines the observations without adding calculations:
 - Muscle assignments link exercises to a controlled vocabulary with a role and a weight. Default weights are 1.0 for primary and 0.5 for secondary. They are heuristic volume-accounting coefficients that allocate set counts for comparison across days. They are not EMG activation, measured stimulus or hypertrophy estimates.
 - Body measurements store dated body mass and optional circumferences. Body-mass-dependent analytics use the latest body mass on or before the training date and at most 30 days earlier by default (configurable). Without one, the result is "no data", never zero. See [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
-## Proposed V0.2 baselines
+## V0.2a personal records and strength estimation (model `ast-strength-v1`)
 
-For positive comparable external load \(w\) and effective repetitions \(n\), define Epley as `w × (1 + n/30)` and Brzycki as `36w/(37 − n)`. Both return exactly `w` at one effective repetition by explicit AST convention. Use `n = completed reps` for raw and `n = completed reps + RIR` for the adjusted observation. A missing RIR leaves the adjusted output absent. An optional later Lombardi comparator is `w × n^0.10`. Start with the unweighted Epley/Brzycki mean and report the model range as descriptive disagreement. [Brzycki (1993)](https://doi.org/10.1080/07303084.1993.10606684) · [STMr model examples](https://github.com/mladenjovanovic/STMr) · [Zourdos et al. (2016)](https://doi.org/10.1519/JSC.0000000000001049)
+The rules below are implemented in the pure package `ast_app.analytics`. Parameters live in `ModelConfig`. Changing any formula or limit requires a new `version`, which each API response repeats. [Brzycki (1993)](https://doi.org/10.1080/07303084.1993.10606684) · [STMr model examples](https://github.com/mladenjovanovic/STMr) · [Zourdos et al. (2016)](https://doi.org/10.1519/JSC.0000000000001049)
 
-Use 1–10 effective reps as the initial baseline domain. Treat 11–15 reps and high reported RIR as low-confidence sensitivity analyses. Exclude greater counts, failed attempts, warm-ups, unknown conventions and bodyweight/assistance observations from the initial e1RM comparison. Save the eligibility and confidence rules as model settings. Show high-rep and sparse-data limits alongside outputs. Model spread has no probabilistic interpretation.
+### Comparable observations
 
-Partition by exercise, equipment, convention and execution. Compare actual weight, single weight, max reps at a fixed load, max load at a fixed rep count and load × completed reps in each partition. Sum compatible set-volume observations for workout-exercise volume. Weight per hand or side stays in the logged convention. Relative strength requires a valid body measurement for the observation date under the matching policy above. For 30/90/365-day windows, include the as-of date and the preceding N−1 days. Report ties, observation dates and improvement against the prior comparable result.
+A set counts when it belongs to a completed workout dated on or before the reference date, has status `completed` with at least one repetition, and is not a `warm_up` set. Sets of type `failed_attempt` or with status `failed` count as failed attempts and are excluded. Planned sets and sets with an unknown loading convention are also excluded. Each response lists the excluded sets by reason.
 
-Required synthetic unit case with RIR 0 uses 80 kg × 9, 95 kg × 8 and 100 kg × 1. The weight and single records are 100 kg, highest ensemble e1RM is approximately 119.13 kg from 95 kg × 8, and set volume peaks at 760 kg. Historical record, current strength and trend are distinct. Evaluate session medians or quality-weighted summaries and EWMA on chronological data before choosing current-strength and trend estimators.
+Results are compared only within one comparison key: exercise, equipment (or none), loading convention and execution. Different keys are never merged or ranked against each other.
+
+### Comparable load
+
+| Loading convention | Comparable load | Needs body mass |
+| --- | --- | --- |
+| `total`, `per_hand`, `per_side` | Recorded weight, in the logged convention | Only for relative strength |
+| `bodyweight` | Body mass | Yes |
+| `added` | Body mass + recorded added weight | Yes |
+| `assistance` | Body mass − recorded assistance | Yes. A load of zero or less gives no result. |
+
+Body mass comes from the latest measurement with a body mass on or before the training date and at most 30 days older by default (`AST_BODY_MASS_MAX_AGE_DAYS`). Without one, every body-mass-dependent result is "no data" and the set is counted under `no_body_mass`. It is never zero. Equipment mechanical ratio is not applied: AST compares loads as recorded.
+
+### Estimation
+
+For load `w` > 0 and effective repetitions `n`:
+
+- Epley `w × (1 + n/30)` and Brzycki `36w / (37 − n)`, both defined as exactly `w` at `n = 1`.
+- Ensemble: the unweighted mean of the two. Model divergence is `|Epley − Brzycki|`. It describes disagreement between two point estimates, not a confidence interval, and has no probabilistic interpretation.
+- Raw e1RM uses `n = completed reps`. RIR-adjusted e1RM uses `n = reps + RIR` (RIR in 0.5 steps, so `n` can be fractional). Without RIR there is no adjusted estimate. Missing RIR is never treated as 0.
+- `1 ≤ n ≤ 10` is normal confidence, `10 < n ≤ 15` low confidence, `n > 15` no estimate.
+
+Only normal-confidence estimates can set e1RM records. Low-confidence estimates are listed per set with their confidence. High RIR needs no separate flag, because it raises `n` for the adjusted estimate.
+
+Arithmetic uses Python `Decimal` from the stored values. The API rounds kg to 0.01 and ratios to 0.001 only when it serializes a response. Ties are decided on unrounded values.
+
+### Records
+
+| Metric | Kind | Value |
+| --- | --- | --- |
+| `weight` | Measured | Heaviest comparable load |
+| `single` | Measured | Heaviest comparable load for one repetition |
+| `raw_e1rm` | Estimated | Highest normal-confidence raw ensemble e1RM |
+| `rir_adjusted_e1rm` | Estimated | Highest normal-confidence RIR-adjusted ensemble e1RM |
+| `reps_at_weight` | Measured | Most repetitions at one recorded weight. Keyed by the recorded weight (added or assistance kg, none for bodyweight), so it never needs body mass. |
+| `weight_at_reps` | Measured | Heaviest comparable load for one repetition count |
+| `set_volume` | Measured | Comparable load × repetitions of one set |
+| `workout_exercise_volume` | Measured | Sum of set volumes of one comparison key in one workout. Omitted for a workout where any counted set has no load. |
+| `relative_strength` | Measured | Comparable load ÷ body mass. Needs a measurement and is omitted for the bodyweight convention, where it would always be 1. |
+
+For the bodyweight convention, `weight`, `single` and `weight_at_reps` are omitted, because they would track body mass rather than performance.
+
+A record covers the observations dated within the window. All-time ends on the reference date. A window of N days covers the reference date and the N−1 days before it. The record date is the first training date that reached the record value. Every set or workout that reached the same value is listed as a tie. The previous result is the best value in the same window on a training date strictly before the record date, with the first date it was reached. Improvement is the difference between the two. AST has no intraday order across workouts (DECISIONS 012), so results from the same date are never "previous" to each other.
+
+Records are computed on each request from the stored observations (DECISIONS 013). An edit, a deletion or a changed body measurement changes the next response.
+
+### Required regression
+
+With RIR 0, the sets 80 kg × 9, 95 kg × 8 and 100 kg × 1 give weight and single records of 100 kg, a highest ensemble e1RM of about 119.13 kg from 95 × 8 (Epley 120.33, Brzycki 117.93, divergence 2.40) and a set-volume record of 760 kg. A warm-up and a failed 105 kg attempt in the same session change none of these. `tests/test_analytics.py` checks this in the pure package and `tests/test_strength_api.py` through the API.
+
+### Deferred to V0.2b
+
+Historical records, current strength and trend are distinct quantities. V0.2a reports only records and per-set estimates. Before choosing current-strength and trend estimators, evaluate session medians or quality-weighted summaries and EWMA on chronological data. An optional later comparator is Lombardi, `w × n^0.10`.
 
 ## Planned muscle, fatigue and decisions
 

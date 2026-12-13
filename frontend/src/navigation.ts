@@ -4,6 +4,7 @@ export const links = {
   workoutNew: '#/workouts/new',
   workout: (id: string) => `#/workouts/${encodeURIComponent(id)}`,
   library: '#/exercises',
+  records: (id: string) => `#/exercises/${encodeURIComponent(id)}/records`,
   equipment: '#/equipment',
   body: '#/body',
   administration: '#/administration',

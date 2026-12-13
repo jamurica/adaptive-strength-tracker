@@ -192,3 +192,103 @@ export type BodyMeasurement = BodyMeasurementInput & {
   created_at: string
   updated_at: string
 }
+
+export type RecordWindow = 'all' | '30' | '90' | '365'
+export type RecordMetric =
+  | 'weight' | 'single' | 'raw_e1rm' | 'rir_adjusted_e1rm' | 'reps_at_weight' | 'weight_at_reps'
+  | 'set_volume' | 'workout_exercise_volume' | 'relative_strength'
+export type RecordKind = 'measured' | 'estimated'
+export type RecordUnit = 'kg' | 'reps' | 'ratio'
+export type ExclusionReason =
+  | 'warm_up' | 'failed_attempt' | 'not_completed' | 'unknown_convention' | 'no_body_mass'
+  | 'non_positive_load' | 'above_estimation_range' | 'missing_rir'
+
+export interface StrengthModel {
+  version: string
+  formulas: string[]
+  ensemble: string
+  normal_max_effective_reps: number
+  low_confidence_max_effective_reps: number
+  body_mass_max_age_days: number
+}
+
+/** Sets are compared only within one group: exercise, equipment, loading convention, execution. */
+export interface ComparisonGroup {
+  exercise_id: string
+  equipment_id: string | null
+  equipment_name: string | null
+  loading_convention: LoadingConvention
+  execution: Execution
+  load_basis: 'recorded' | 'effective'
+}
+
+/** Model output, never a measurement. Model divergence is not a confidence interval. */
+export interface E1RMEstimate {
+  load_kg: number
+  effective_repetitions: number
+  epley_kg: number
+  brzycki_kg: number
+  ensemble_kg: number
+  model_divergence_kg: number
+  confidence: 'normal' | 'low'
+}
+
+export interface RecordHolder {
+  workout_id: string
+  performed_on: string
+  set_ids: string[]
+  value: number
+  recorded_weight_kg: number | null
+  repetitions: number | null
+  body_mass_kg: number | null
+  estimate: E1RMEstimate | null
+}
+
+export interface PersonalRecord {
+  metric: RecordMetric
+  kind: RecordKind
+  unit: RecordUnit
+  at_weight_kg: number | null
+  at_repetitions: number | null
+  value: number
+  performed_on: string
+  previous: { value: number; performed_on: string } | null
+  improvement: number | null
+  holders: RecordHolder[]
+}
+
+export interface Exclusion {
+  reason: ExclusionReason
+  sets: number
+}
+
+interface AnalysisHeader {
+  exercise_id: string
+  exercise_name: string
+  as_of: string
+  window: RecordWindow
+  window_start: string | null
+  model: StrengthModel
+}
+
+export interface RecordsData extends AnalysisHeader {
+  groups: { group: ComparisonGroup; records: PersonalRecord[]; excluded: Exclusion[] }[]
+}
+
+export interface SetStrength {
+  workout_id: string
+  set_id: string
+  performed_on: string
+  recorded_weight_kg: number | null
+  load_kg: number | null
+  body_mass_kg: number | null
+  repetitions: number
+  rir: number | null
+  raw: E1RMEstimate | null
+  rir_adjusted: E1RMEstimate | null
+  notes: ExclusionReason[]
+}
+
+export interface StrengthData extends AnalysisHeader {
+  groups: { group: ComparisonGroup; sets: SetStrength[]; excluded: Exclusion[] }[]
+}
