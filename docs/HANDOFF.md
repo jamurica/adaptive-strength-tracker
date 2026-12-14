@@ -7,7 +7,9 @@
 - This session implements two sequential stages, approved by the user: **Stage 1 · V0.1.1** data-model corrections (migration `0002`) and **Stage 2 · V0.2a** Personal Record Engine and strength estimation without charts. One agent works sequentially. Independent read-only reviews follow each stage.
 - **Close of session, 2026-12-13:** both stages are implemented and pass every automated check. They are committed separately on the branch `feat/v0.1.1-v0.2a`: Stage 1 as `f0cbea0`, and Stage 2 in the commit after it. `main` still points at `dd65503`. The Stage 1 review was done and its findings were fixed. **The Stage 2 independent review was not performed.** The review agent hit the usage limit before reporting anything, and the user decided not to restart it in this session. See "Stage 2 · Independent review" below. Nothing was pushed or published.
 - **Stage 2 review, 2026-12-13 (later session):** a separate read-only session reviewed `dd65503..25063b3`. It found no blockers, 2 should-fix methodology findings and 9 nits. The user accepted all 11 and chose option (a) for finding 1. None is fixed yet. See "Stage 2 · Independent review" below.
-- **Review fixes, 2026-12-13:** the user closed finding 2 by keeping `ast-strength-v1` (DECISIONS 029). The user asked for finding 1 option (a), every nit, a separate body-measurement CSV export and import, the missing tests, full verification including the frontend, and one commit on `feat/v0.1.1-v0.2a` without merging to `main`. All of it is done and verified. See "Stage 2 · Review fixes" below. `main` still points at `dd65503`. Nothing was pushed. The user decides on the fast-forward merge.
+- **Review fixes, 2026-12-13:** the user closed finding 2 by keeping `ast-strength-v1` (DECISIONS 029). The user asked for finding 1 option (a), every nit, a separate body-measurement CSV export and import, the missing tests, full verification including the frontend, and one commit on `feat/v0.1.1-v0.2a` without merging to `main`. All of it is done and verified. See "Stage 2 · Review fixes" below. At that time `main` still pointed at `dd65503` and nothing was pushed.
+- **Merged, observed 2026-12-14:** `main` is at `cb5de29` (the V0.2a review fixes) and tracks `origin/main`, so the user merged and pushed V0.1.1 and V0.2a. Statements below that say "not merged" describe the state on 2026-12-13.
+- **V0.2b, 2026-12-14:** in progress on branch `feat/v0.2b`, created from `cb5de29`. See "Stage 3 · V0.2b" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -297,15 +299,106 @@ How the split was made: several files held changes from both stages, because the
 
 That copy was tested, staged with `git --work-tree=<copy> add -A` and committed. `git diff HEAD` against the copy was then empty. The working tree in the repository was never modified during the split.
 
+## Stage 3 · V0.2b · in progress · 2026-12-14
+
+One agent (Claude) works sequentially, with no subagents. Base commit `cb5de29`, branch `feat/v0.2b`, clean worktree at the start.
+
+### Scope approved by the user
+
+- (a) Strength over time per comparison group: per-session best measured load and best raw and RIR-adjusted e1RM, with measured and estimated values visually distinct and a selectable window. Recharts is introduced as a supplement to DECISIONS 008.
+- (b) Weekly volume per muscle from `exercise_muscles`: direct sets (primary), weighted sets (stored weights, 1.0 and 0.5 by default) and volume load where loads are comparable, that is, per comparison group only.
+- (c) Comparison of two periods per comparison group and per muscle, with counts, no significance tests, no causal wording and "insufficient data" with fewer than 2 sessions per period.
+- (d) A few dashboard indicators drawn from (a)–(c).
+- Out of scope (to ROADMAP): the SVG muscle map (V0.2c), current strength estimate and EWMA trends, estimated stimulus, balance, fatigue and recommendations.
+
+The user approved the plan with three changes:
+1. After the backend (pure package, `observation_store`, router `training.py`, pytest and Ruff), make a checkpoint commit on `feat/v0.2b` and update PROJECT_STATUS and HANDOFF before starting the frontend.
+2. Sets with status `failed` and at least one completed repetition count toward direct and weighted sets and toward volume load (load × completed repetitions). They stay excluded from session bests, records and e1RM. `failed_attempt` sets and sets with 0 repetitions stay excluded. Record this in METHODOLOGY and DECISIONS, with tests.
+3. README instructions must work with a normally installed Node.js. The ignored `.tools/` directory may be used only for local verification and must not be required.
+
+### Baseline before changes · 2026-12-14
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 164 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 34 files already formatted |
+
+The full approved plan, with these changes, is in [plans/V0.2b.md](plans/V0.2b.md).
+
+### Session stop · 2026-12-14
+
+The user ended the session after the backend and asked for a WIP commit, `wip: v0.2b in progress`, on `feat/v0.2b`. There is no merge and no push. This commit also serves as the backend checkpoint of change 1.
+
+#### Done and verified
+
+- **Pure package** in `backend/ast_app/analytics/`:
+  - `sessions.py`: `session_bests`, `group_sessions`
+  - `volume.py`: `volume_exclusion`, `MuscleShare`, `VolumeTally`, `weekly_muscle_volume`, `training_weeks`
+  - `periods.py`: `Period`, `check_periods`, `difference`, `compare_periods`
+  - `overview.py`: `training_overview`, `overview_periods`
+  - `model.py`: `TrainingAnalyticsConfig`, `DEFAULT_TRAINING_CONFIG` (`ast-training-v1`)
+  - `observations.py`: new helpers `key_order`, `observation_order`, `window_start`, `group_by_key`
+  - `records.py`: now uses those helpers; `_evidence` is renamed to the public `set_evidence`. Behavior is unchanged, and the existing tests pass.
+  - `__init__.py`: exports.
+- **Database layer:** new `backend/ast_app/observation_store.py` with `load_observations` (optional `exercise_id` and `since`), `load_body_mass`, `load_muscles`, `load_muscle_assignments`, `exercise_names` and `equipment_names`. `strength.py` now uses it, gains `strength_model`, `window_days` and `key_read`, and `header` accepts a `SessionHistory`.
+- **Router** `backend/ast_app/training.py`, registered in `main.py`:
+  - `GET /exercises/{id}/session-bests`
+  - `GET /analytics/muscle-volume`
+  - `GET /analytics/period-comparison`
+  - `GET /analytics/overview`
+- **Tests:** new `tests/test_training_analytics.py` (30) and `tests/test_training_api.py` (9).
+- **Docs:**
+  - METHODOLOGY: new section "V0.2b training analytics (rules `ast-training-v1`)", including the failed-set table of change 2; "Deferred" updated.
+  - DECISIONS 032–037.
+  - New `docs/plans/V0.2b.md`.
+  - PROJECT_STATUS and this file.
+
+#### Verification · 2026-12-14 (commands from the repository root)
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 HTTPX deprecation warning (164 before plus 30 pure and 9 API) |
+| The same, limited to `test_training_analytics.py`, `test_training_api.py`, `test_analytics.py` and `test_strength_api.py` | 90 passed |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 42 files already formatted |
+| `.\.venv\Scripts\python.exe -m pip check` | No broken requirements (run before the last small backend edit) |
+| `alembic upgrade head`, `alembic check`, `alembic current` on a scratch database in the session scratchpad (deleted afterwards) | No new upgrade operations; `0002_v011 (head)`. No migration in V0.2b. This ran before the last small backend edit, which changed no model. |
+
+The frontend was not changed, so ESLint, `tsc`, Vitest, the build and Playwright were not run in this session.
+
+#### Not done yet
+
+- **ARCHITECTURE:** the contract of the four new endpoints and `observation_store`.
+- **Frontend** (the whole of it):
+  - Recharts
+  - `charts.tsx`, `analytics-format.ts`, `progress.tsx`, `muscle-volume.tsx`, `period-comparison.tsx`
+  - the dashboard section
+  - links, navigation, messages and types
+  - Vitest and `e2e/analytics.spec.ts`
+- **Docs:**
+  - DECISIONS 038 (Recharts, a supplement to 008)
+  - SOURCES (license review)
+  - ROADMAP (V0.2c muscle map, deferred items)
+  - README (new pages; normal Node.js only, change 3)
+  - CHANGELOG 0.2.0a2
+- **Versions:** 0.2.0a2 and 0.2.0-alpha.2.
+- **Final checks:** screenshots, the timing measurement, the review checklist and the final verification.
+
+#### Known issues and notes
+
+- `GET /exercises/{id}/session-bests` has no merge test of its own. It uses the same `get_catalog_exercise` as records, whose merge test passes.
+- A week or period without sets of a key has a volume load of 0 kg. "No data" (`null`) means a counted set without a positive load. METHODOLOGY says so, and the change was made late in the session: the period comparison first returned `null` for an empty period.
+- The overview's latest sessions use records counting. A key trained only with failed sets in the look-back does not appear there, although those sets count in the overview's set totals.
+- Muscle assignments are not versioned (DECISIONS 035).
+
 ### Next executable step
 
-1. The user decides whether to merge `feat/v0.1.1-v0.2a` into `main`. `main` is still at `dd65503`, an ancestor of the branch, so a fast-forward is possible:
-   ```powershell
-   git switch main
-   git merge --ff-only feat/v0.1.1-v0.2a
-   ```
-   Pushing needs separate, explicit authorization (AGENTS.md).
-2. After the merge, write the V0.2b design note (ROADMAP) before implementing V0.2b.
+1. Read [plans/V0.2b.md](plans/V0.2b.md) and run `git status` on `feat/v0.2b`. The worktree should be clean after the WIP commit.
+2. Update `docs/ARCHITECTURE.md`. Add the four endpoints to the table and describe the response contracts of `SessionBestsResponse`, `MuscleVolumeResponse`, `PeriodComparisonResponse` and `TrainingOverviewResponse`. Take the models from `backend/ast_app/training.py` and mention `observation_store.py` under Runtime boundaries.
+3. Start the frontend:
+   1. Run `npm.cmd --prefix frontend install recharts` with a normally installed Node.js, and review the licenses of the new packages.
+   2. Add the response types to `frontend/src/types.ts`.
+   3. Write `frontend/src/analytics-format.ts` with `frontend/tests/analytics-format.test.ts`.
+   4. Write `frontend/src/progress.tsx`, the strength chart, then the other pages and the dashboard section.
 
 ## Environment notes
 

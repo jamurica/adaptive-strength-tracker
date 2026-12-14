@@ -97,13 +97,79 @@ The mark shows the body mass of both results. Rep PRs never depend on body mass,
 
 With RIR 0, the sets 80 kg × 9, 95 kg × 8 and 100 kg × 1 give weight and single records of 100 kg, a highest ensemble e1RM of about 119.13 kg from 95 × 8 (Epley 120.33, Brzycki 117.93, divergence 2.40) and a set-volume record of 760 kg. A warm-up and a failed 105 kg attempt in the same session change none of these. `tests/test_analytics.py` checks this in the pure package and `tests/test_strength_api.py` through the API.
 
-### Deferred to V0.2b
+### Deferred
 
-Historical records, current strength and trend are distinct quantities. V0.2a reports only records and per-set estimates. Before choosing current-strength and trend estimators, evaluate session medians or quality-weighted summaries and EWMA on chronological data. An optional later comparator is Lombardi, `w × n^0.10`.
+Historical records, current strength and trend are distinct quantities. V0.2a reports only records and per-set estimates, and V0.2b adds per-session bests and descriptive period comparisons. Neither is a current-strength estimate or a trend. Before choosing current-strength and trend estimators, evaluate session medians or quality-weighted summaries and EWMA on chronological data. An optional later comparator is Lombardi, `w × n^0.10`.
+
+## V0.2b training analytics (rules `ast-training-v1`)
+
+The rules below are implemented in the pure package `ast_app.analytics` (`sessions.py`, `volume.py`, `periods.py`, `overview.py`). Their limits live in `TrainingAnalyticsConfig`, version `ast-training-v1`, which each response repeats next to the strength model `ast-strength-v1`. Estimates inside these views follow the V0.2a rules unchanged. Every result is computed on request from the current snapshot (DECISIONS 013).
+
+### Strength over time: session bests
+
+A session is one workout within one comparison key. Two workouts on the same date are two sessions, because AST has no intraday order (DECISIONS 012). Session bests use the same counted sets, loads and estimates as the records, so a session best never contradicts a record:
+
+| Value | Kind | Rule |
+| --- | --- | --- |
+| Best load | Measured | Heaviest comparable load of the session's counted sets. Omitted for the `bodyweight` convention, where it would track body mass. For `added` and `assistance` it is the effective load. |
+| Best raw e1RM | Estimated | Highest normal-confidence raw ensemble estimate |
+| Best RIR-adjusted e1RM | Estimated | Highest normal-confidence RIR-adjusted ensemble estimate. None when no set of the session has a recorded RIR. |
+
+Low-confidence estimates (more than 10 effective repetitions) are never session bests, as for records (DECISIONS 025). A tie within a session keeps the first set in recorded order. Sessions with no counted set are not listed. The window is the records window: a reference date and all time, 30, 90 or 365 days.
+
+### Which sets count toward volume
+
+Volume counts differ from records on purpose (DECISIONS 034, user decision):
+
+| Set | Volume (sets and volume load) | Records, session bests, e1RM |
+| --- | --- | --- |
+| Status `completed`, type `working`, `back_off`, `drop` or `amrap` | Counted | Counted |
+| Status `failed` with at least one completed repetition, same types | Counted, with the completed repetitions | Excluded |
+| Status `failed` with 0 repetitions | Excluded | Excluded |
+| Type `failed_attempt`, any status | Excluded | Excluded |
+| Type `warm_up` | Excluded | Excluded |
+| Status `planned` | Excluded | Excluded |
+| Unknown loading convention | Counted as a set, no volume load | Excluded |
+
+Only completed workouts dated on or before the reference date are read. Drafts never count. Each logged set row is one set, so each step of a drop set counts as a set.
+
+### Weekly volume per muscle
+
+Weeks start on Monday, as on the dashboard. A request covers N weeks (1–52) ending with the week that contains the reference date. That week is marked incomplete when the reference date is before its Sunday, and sets after the reference date are ignored.
+
+- **Direct sets** of a muscle count the counted sets of exercises where it is a primary muscle.
+- **Weighted sets** add the stored assignment weight of each counted set: 1.0 for primary and 0.5 for secondary by default, or a custom value in (0, 1]. These weights are heuristic volume-accounting coefficients. They do not measure muscle activation, stimulus or hypertrophy (DECISIONS 016), and weighted sets of different muscles are not a total of anything.
+- **Sessions** of a muscle count the workouts with at least one counted set assigned to it in any role.
+- Counted sets of exercises without any muscle assignment are reported as **unassigned**, with the exercises, so missing assignments stay visible.
+- Assignments are read when the request is made and are not versioned. Editing an exercise's muscles changes its whole history (DECISIONS 035).
+
+**Volume load** is comparable load × completed repetitions, using the loads of the V0.2a table (body mass, body mass + added or body mass − assistance for body-mass conventions). It is reported **per comparison key only**, unweighted, and is never added across keys or into a muscle total: loads of different exercises, equipment, conventions or executions are not comparable (DECISIONS 010). For a muscle, AST lists the comparison keys that train it, each with its own volume load. When any counted set of a key in a week or period has no positive comparable load (no matching body mass, a load of zero or less, or an unknown convention), that volume load is "no data" with the count of such sets, rather than an understated sum (as in DECISIONS 027). A week or period without sets of the key has a volume load of 0 kg.
+
+### Comparison of two periods
+
+The user chooses period A (earlier) and period B (later). Each covers 7 to 366 days, and A must end before B starts. The comparison is descriptive: AST runs no significance test and implies no cause. It reports the difference B − A, never an "improvement".
+
+| Level | Metrics per period | Compared as |
+| --- | --- | --- |
+| Total | Sessions, counted sets, unassigned sets | Per week |
+| Comparison key | Sessions, counted sets, volume load (volume counting); best load, best raw and best RIR-adjusted e1RM with their numbers of sessions (session bests) | Sets and volume load per week; bests as the highest session best in the period |
+| Muscle | Sessions, direct sets, weighted sets | Per week |
+
+Per-week values divide by the period length in days / 7, so periods of different lengths stay comparable. The highest session best of a period can rise with the number of sessions alone, so its number of sessions is always shown next to it.
+
+A difference is computed only when **both periods have at least 2 sessions** contributing to that metric (`min_sessions_per_period`): sessions of the key or muscle for set counts and volume load, and sessions with that best for best load and e1RM. Otherwise the difference is "insufficient data", and the values of both periods are still shown with their counts. The API reports the difference as the rounded B value minus the rounded A value (DECISIONS 028).
+
+### Dashboard indicators
+
+The dashboard repeats a few of these values, computed by the same rules (`overview.py`):
+
+- sessions and counted sets in the last 28 days against the 28 days before, with the difference of the totals or "insufficient data" by the rule above;
+- the five muscles with the most weighted sets in the last 28 days, with their direct sets;
+- the latest session of the three most recently trained comparison keys within 365 days, with its best load (measured) and best e1RM (estimated).
 
 ## Planned muscle, fatigue and decisions
 
-The Exercise–Muscle matrix (stored since V0.1.1) assigns 1.0 for primary and 0.5 for secondary sets by default, and 0.0 for unassigned muscles. Coefficients need not sum to one. They allocate counts for comparison across days. Direct sets, weighted sets, volume, goal attainment, stimulus, balance and fatigue have separate definitions and legends. No EMG, hypertrophy or atrophy measurement is implied by these assignments.
+The Exercise–Muscle matrix (stored since V0.1.1) assigns 1.0 for primary and 0.5 for secondary sets by default, and 0.0 for unassigned muscles. Coefficients need not sum to one. They allocate counts for comparison across days. Direct sets, weighted sets and volume load are defined above (V0.2b). Goal attainment, estimated stimulus, balance and fatigue are later work with their own definitions and legends. No EMG, hypertrophy or atrophy measurement is implied by these assignments.
 
 A candidate fatigue score for muscle m at time t is `F_m(t) = Σ L(j,m) × exp(−(t−t_j)/tau_m)`. Use time in days, positive configurable decay `tau_m` and a documented heuristic session contribution informed by sets, effort, RIR and performance. Assess readiness and workout spacing separately before combining signals. Report low, moderate, high or insufficient data. A sustained pattern can support a deload suggestion. A recorded exercise discomfort holds automatic progression for the affected exercise. This score measures no clinical state or injury likelihood.
 

@@ -1,11 +1,17 @@
-"""Pure strength analytics: observations in, typed results out.
+"""Pure training analytics: observations in, typed results out.
 
 This package imports only the standard library and ``ast_app.domain`` (plain enums). It never
 imports FastAPI, Pydantic, SQLAlchemy or other application modules, which a test enforces.
 """
 
 from ast_app.analytics.estimation import E1RMEstimate, SetStrength, brzycki, epley, estimate_e1rm
-from ast_app.analytics.model import DEFAULT_MODEL, Confidence, ModelConfig
+from ast_app.analytics.model import (
+    DEFAULT_MODEL,
+    DEFAULT_TRAINING_CONFIG,
+    Confidence,
+    ModelConfig,
+    TrainingAnalyticsConfig,
+)
 from ast_app.analytics.observations import (
     NO_BODY_MASS,
     WHOLE_SET_EXCLUSIONS,
@@ -18,6 +24,26 @@ from ast_app.analytics.observations import (
     SetObservation,
     set_load,
 )
+from ast_app.analytics.overview import (
+    CountTile,
+    MuscleShareOfVolume,
+    RecentGroup,
+    TrainingOverview,
+    training_overview,
+)
+from ast_app.analytics.periods import (
+    Difference,
+    DifferenceStatus,
+    GroupComparison,
+    GroupPeriod,
+    MuscleComparison,
+    MusclePeriod,
+    Period,
+    PeriodComparison,
+    TotalsComparison,
+    TotalsPeriod,
+    compare_periods,
+)
 from ast_app.analytics.records import (
     Analysis,
     GroupAnalysis,
@@ -28,9 +54,22 @@ from ast_app.analytics.records import (
     RecordMetric,
     analyze,
 )
+from ast_app.analytics.sessions import GroupSessions, SessionBest, SessionHistory, session_bests
+from ast_app.analytics.volume import (
+    GroupLoadWeeks,
+    LoadTotals,
+    MuscleShare,
+    MuscleTotals,
+    MuscleVolume,
+    MuscleWeeks,
+    TrainingWeek,
+    volume_exclusion,
+    weekly_muscle_volume,
+)
 
 __all__ = [
     "DEFAULT_MODEL",
+    "DEFAULT_TRAINING_CONFIG",
     "NO_BODY_MASS",
     "WHOLE_SET_EXCLUSIONS",
     "Analysis",
@@ -38,22 +77,52 @@ __all__ = [
     "BodyMassSeries",
     "ComparisonKey",
     "Confidence",
+    "CountTile",
+    "Difference",
+    "DifferenceStatus",
     "E1RMEstimate",
     "Exclusion",
     "GroupAnalysis",
+    "GroupComparison",
+    "GroupLoadWeeks",
+    "GroupPeriod",
+    "GroupSessions",
     "LoadBasis",
+    "LoadTotals",
     "ModelConfig",
+    "MuscleComparison",
+    "MusclePeriod",
+    "MuscleShare",
+    "MuscleShareOfVolume",
+    "MuscleTotals",
+    "MuscleVolume",
+    "MuscleWeeks",
+    "Period",
+    "PeriodComparison",
     "PersonalRecord",
     "PreviousResult",
+    "RecentGroup",
     "RecordEvidence",
     "RecordKind",
     "RecordMetric",
+    "SessionBest",
+    "SessionHistory",
     "SetLoad",
     "SetObservation",
     "SetStrength",
+    "TotalsComparison",
+    "TotalsPeriod",
+    "TrainingAnalyticsConfig",
+    "TrainingOverview",
+    "TrainingWeek",
     "analyze",
     "brzycki",
+    "compare_periods",
     "epley",
     "estimate_e1rm",
+    "session_bests",
     "set_load",
+    "training_overview",
+    "volume_exclusion",
+    "weekly_muscle_volume",
 ]

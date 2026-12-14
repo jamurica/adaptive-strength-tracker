@@ -10,7 +10,17 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.orm.exc import StaleDataError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from ast_app import __version__, body, catalog, equipment, muscles, strength, transfer, workouts
+from ast_app import (
+    __version__,
+    body,
+    catalog,
+    equipment,
+    muscles,
+    strength,
+    training,
+    transfer,
+    workouts,
+)
 from ast_app.config import Settings
 from ast_app.database import make_engine
 
@@ -77,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         workouts.router,
         body.router,
         strength.router,
+        training.router,
         transfer.router,
     ):
         application.include_router(router, prefix=API_PREFIX)

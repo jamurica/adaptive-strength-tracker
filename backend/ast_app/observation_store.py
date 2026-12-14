@@ -1,0 +1,148 @@
+"""Read-only database queries that turn stored data into plain analytics inputs.
+
+The pure package ``ast_app.analytics`` never reads the database. The analytics routers call
+these functions to build its inputs from the current snapshot: completed workouts only, the local
+owner only, and body measurements with a body mass.
+"""
+
+from collections import defaultdict
+from collections.abc import Iterable
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ast_app.analytics import (
+    BodyMassMeasurement,
+    BodyMassSeries,
+    ComparisonKey,
+    MuscleShare,
+    SetObservation,
+)
+from ast_app.domain import (
+    Execution,
+    LoadingConvention,
+    MuscleRole,
+    SetStatus,
+    SetType,
+    WorkoutStatus,
+)
+from ast_app.models import (
+    LOCAL_USER_ID,
+    BodyMeasurement,
+    Equipment,
+    Exercise,
+    ExerciseMuscle,
+    Muscle,
+    Workout,
+    WorkoutExercise,
+    WorkoutSet,
+)
+
+
+def to_decimal(value: float | None) -> Decimal | None:
+    # str() gives the shortest repr, so 82.4 stays 82.4 rather than its binary expansion.
+    return Decimal(str(value)) if value is not None else None
+
+
+def load_observations(
+    session: Session,
+    *,
+    as_of: date,
+    exercise_id: str | None = None,
+    since: date | None = None,
+) -> list[SetObservation]:
+    """Saved sets of completed workouts dated from since (optional) to as_of.
+
+    Every set is returned, including warm-ups, failed and planned sets: the analytics package
+    decides which sets count for which result.
+    """
+    conditions = [
+        Workout.user_id == LOCAL_USER_ID,
+        Workout.status == WorkoutStatus.COMPLETED,
+        Workout.performed_on <= as_of,
+    ]
+    if exercise_id is not None:
+        conditions.append(WorkoutExercise.exercise_id == exercise_id)
+    if since is not None:
+        conditions.append(Workout.performed_on >= since)
+    rows = session.execute(
+        select(WorkoutSet, WorkoutExercise, Workout.performed_on)
+        .join(WorkoutExercise, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .join(Workout, WorkoutExercise.workout_id == Workout.id)
+        .where(*conditions)
+    ).all()
+    return [
+        SetObservation(
+            key=ComparisonKey(
+                exercise_id=entry.exercise_id,
+                equipment_id=entry.equipment_id,
+                loading_convention=LoadingConvention(entry.loading_convention),
+                execution=Execution(entry.execution),
+            ),
+            workout_id=entry.workout_id,
+            set_id=workout_set.id,
+            performed_on=performed_on,
+            set_type=SetType(workout_set.set_type),
+            status=SetStatus(workout_set.status),
+            weight_kg=to_decimal(workout_set.weight_kg),
+            repetitions=workout_set.repetitions,
+            rir=to_decimal(workout_set.rir),
+            order=(entry.position, workout_set.position),
+        )
+        for workout_set, entry, performed_on in rows
+    ]
+
+
+def load_body_mass(session: Session, max_age_days: int) -> BodyMassSeries:
+    rows = session.execute(
+        select(BodyMeasurement.measured_on, BodyMeasurement.body_mass_kg).where(
+            BodyMeasurement.user_id == LOCAL_USER_ID, BodyMeasurement.body_mass_kg.is_not(None)
+        )
+    ).all()
+    return BodyMassSeries(
+        (BodyMassMeasurement(day, Decimal(str(mass))) for day, mass in rows),
+        max_age_days=max_age_days,
+    )
+
+
+def load_muscles(session: Session) -> list[Muscle]:
+    """The muscle vocabulary in display order."""
+    return list(session.scalars(select(Muscle).order_by(Muscle.position, Muscle.slug)))
+
+
+def load_muscle_assignments(session: Session) -> dict[str, tuple[MuscleShare, ...]]:
+    """Current exercise–muscle assignments per exercise ID, primary first.
+
+    Assignments are not versioned, so an edit applies to the whole history (DECISIONS 035).
+    """
+    rows = session.execute(
+        select(ExerciseMuscle.exercise_id, Muscle.slug, ExerciseMuscle.role, ExerciseMuscle.weight)
+        .join(Muscle, ExerciseMuscle.muscle_id == Muscle.id)
+        .order_by(ExerciseMuscle.exercise_id, ExerciseMuscle.role, ExerciseMuscle.position)
+    ).all()
+    assignments: dict[str, list[MuscleShare]] = defaultdict(list)
+    for exercise_id, slug, role, weight in rows:
+        assignments[exercise_id].append(
+            MuscleShare(muscle=slug, role=MuscleRole(role), weight=Decimal(str(weight)))
+        )
+    return {exercise_id: tuple(shares) for exercise_id, shares in assignments.items()}
+
+
+def exercise_names(session: Session, ids: Iterable[str]) -> dict[str, str]:
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    rows = session.execute(
+        select(Exercise.id, Exercise.canonical_name).where(Exercise.id.in_(wanted))
+    )
+    return dict(rows.tuples().all())
+
+
+def equipment_names(session: Session, ids: Iterable[str | None]) -> dict[str, str]:
+    wanted = {item for item in ids if item}
+    if not wanted:
+        return {}
+    rows = session.execute(select(Equipment.id, Equipment.name).where(Equipment.id.in_(wanted)))
+    return dict(rows.tuples().all())

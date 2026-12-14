@@ -12,13 +12,10 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ast_app.analytics import (
     Analysis,
-    BodyMassMeasurement,
-    BodyMassSeries,
     ComparisonKey,
     E1RMEstimate,
     Exclusion,
@@ -27,22 +24,15 @@ from ast_app.analytics import (
     PersonalRecord,
     RecordEvidence,
     RecordMetric,
-    SetObservation,
+    SessionHistory,
     SetStrength,
     analyze,
 )
 from ast_app.catalog import get_catalog_exercise
 from ast_app.config import Settings
 from ast_app.database import get_session
-from ast_app.domain import Execution, LoadingConvention, SetStatus, SetType, WorkoutStatus
-from ast_app.models import (
-    LOCAL_USER_ID,
-    BodyMeasurement,
-    Equipment,
-    Workout,
-    WorkoutExercise,
-    WorkoutSet,
-)
+from ast_app.domain import Execution, LoadingConvention
+from ast_app.observation_store import equipment_names, load_body_mass, load_observations
 from ast_app.schemas import APIModel
 
 router = APIRouter(tags=["Strength analytics"])
@@ -71,11 +61,6 @@ def rounded(value: Decimal, step: Decimal = KG) -> float:
 
 def optional_kg(value: Decimal | None) -> float | None:
     return rounded(value) if value is not None else None
-
-
-def decimal(value: float | None) -> Decimal | None:
-    # str() gives the shortest repr, so 82.4 stays 82.4 rather than its binary expansion.
-    return Decimal(str(value)) if value is not None else None
 
 
 class ModelRead(APIModel):
@@ -190,50 +175,12 @@ class StrengthResponse(AnalysisHeader):
     groups: list[GroupStrengthRead]
 
 
-def load_observations(session: Session, exercise_id: str, as_of: date) -> list[SetObservation]:
-    rows = session.execute(
-        select(WorkoutSet, WorkoutExercise, Workout.performed_on)
-        .join(WorkoutExercise, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
-        .join(Workout, WorkoutExercise.workout_id == Workout.id)
-        .where(
-            WorkoutExercise.exercise_id == exercise_id,
-            Workout.user_id == LOCAL_USER_ID,
-            Workout.status == WorkoutStatus.COMPLETED,
-            Workout.performed_on <= as_of,
-        )
-    ).all()
-    return [
-        SetObservation(
-            key=ComparisonKey(
-                exercise_id=entry.exercise_id,
-                equipment_id=entry.equipment_id,
-                loading_convention=LoadingConvention(entry.loading_convention),
-                execution=Execution(entry.execution),
-            ),
-            workout_id=entry.workout_id,
-            set_id=workout_set.id,
-            performed_on=performed_on,
-            set_type=SetType(workout_set.set_type),
-            status=SetStatus(workout_set.status),
-            weight_kg=decimal(workout_set.weight_kg),
-            repetitions=workout_set.repetitions,
-            rir=decimal(workout_set.rir),
-            order=(entry.position, workout_set.position),
-        )
-        for workout_set, entry, performed_on in rows
-    ]
+def strength_model(settings: Settings) -> ModelConfig:
+    return ModelConfig(body_mass_max_age_days=settings.body_mass_max_age_days)
 
 
-def load_body_mass(session: Session, max_age_days: int) -> BodyMassSeries:
-    rows = session.execute(
-        select(BodyMeasurement.measured_on, BodyMeasurement.body_mass_kg).where(
-            BodyMeasurement.user_id == LOCAL_USER_ID, BodyMeasurement.body_mass_kg.is_not(None)
-        )
-    ).all()
-    return BodyMassSeries(
-        (BodyMassMeasurement(day, Decimal(str(mass))) for day, mass in rows),
-        max_age_days=max_age_days,
-    )
+def window_days(window: Window) -> int | None:
+    return None if window == "all" else int(window)
 
 
 def run_analysis(
@@ -241,20 +188,15 @@ def run_analysis(
 ) -> tuple[str, str, Analysis, dict[str, str]]:
     exercise = get_catalog_exercise(session, exercise_id)
     reference = as_of or date.today()
-    config = ModelConfig(body_mass_max_age_days=settings.body_mass_max_age_days)
+    config = strength_model(settings)
     analysis = analyze(
-        load_observations(session, exercise.id, reference),
+        load_observations(session, as_of=reference, exercise_id=exercise.id),
         as_of=reference,
-        window_days=None if window == "all" else int(window),
+        window_days=window_days(window),
         body_mass=load_body_mass(session, config.body_mass_max_age_days),
         config=config,
     )
-    equipment_ids = {g.key.equipment_id for g in analysis.groups if g.key.equipment_id}
-    names = dict(
-        session.execute(select(Equipment.id, Equipment.name).where(Equipment.id.in_(equipment_ids)))
-        .tuples()
-        .all()
-    )
+    names = equipment_names(session, (group.key.equipment_id for group in analysis.groups))
     return exercise.id, exercise.canonical_name, analysis, names
 
 
@@ -269,7 +211,9 @@ def model_read(config: ModelConfig) -> ModelRead:
     )
 
 
-def header(exercise_id: str, name: str, analysis: Analysis, window: Window) -> dict:
+def header(
+    exercise_id: str, name: str, analysis: Analysis | SessionHistory, window: Window
+) -> dict:
     return {
         "exercise_id": exercise_id,
         "exercise_name": name,
@@ -280,16 +224,19 @@ def header(exercise_id: str, name: str, analysis: Analysis, window: Window) -> d
     }
 
 
-def group_read(group: GroupAnalysis, names: dict[str, str]) -> ComparisonGroupRead:
-    key = group.key
+def key_read(key: ComparisonKey, names: dict[str, str]) -> ComparisonGroupRead:
     return ComparisonGroupRead(
         exercise_id=key.exercise_id,
         equipment_id=key.equipment_id,
         equipment_name=names.get(key.equipment_id) if key.equipment_id else None,
         loading_convention=key.loading_convention,
         execution=key.execution,
-        load_basis=group.load_basis.value,
+        load_basis=key.load_basis.value,
     )
+
+
+def group_read(group: GroupAnalysis, names: dict[str, str]) -> ComparisonGroupRead:
+    return key_read(group.key, names)
 
 
 def exclusions_read(group: GroupAnalysis) -> list[ExclusionRead]:

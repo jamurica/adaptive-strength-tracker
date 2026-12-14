@@ -1,6 +1,6 @@
 # Project status
 
-Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (the commit after it) are on branch `feat/v0.1.1-v0.2a`, not merged to `main` and not pushed · Stage 2 independent review done, all 11 findings resolved · 2026-12-13
+Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (`cb5de29`) are on `main`, which tracks `origin/main` (observed 2026-12-14) · V0.2b in progress on branch `feat/v0.2b`: backend verified, frontend not started, WIP commit, not merged or pushed · 2026-12-14
 
 | State | Meaning |
 | --- | --- |
@@ -30,7 +30,12 @@ Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063
 | V0.2a · Body measurement CSV (AST body CSV v1) | VERIFIED | `tests/test_body_transfer.py` 12 passed: round trip, repeat import, empty export, invalid rows rejected with nothing written, date conflict 409, header and media checks. `e2e/body.spec.ts` exports, deletes and re-imports a measurement on desktop and mobile. |
 | V0.2a · Integrated verification | VERIFIED | On 2026-12-13, after the review fixes: 164 pytest passed, Ruff check and format clean, `pip check` clean, Alembic upgrade, check, downgrade and upgrade on a scratch database clean, ESLint clean, `tsc --noEmit` clean, 9 Vitest passed, Vite build passed, 10 Playwright passed (body, catalog, 2 records tests and workout, each on desktop and mobile; installed Chrome) |
 | V0.2a · Independent review | VERIFIED | Read-only review on 2026-12-13: no blockers, 2 should-fix methodology findings and 9 nits, all accepted. Finding 1 was fixed with option (a), body-mass-only marking (DECISIONS 030). Finding 2 was closed by the user's decision to keep `ast-strength-v1` (DECISIONS 029). All 9 nits were fixed, and the body-measurement CSV was added (DECISIONS 031). See HANDOFF.md. |
-| V0.2b · Charts, muscle map, volume and period comparison | NOT STARTED | See ROADMAP.md |
+| V0.2b · Strength charts, muscle volume, period comparison and dashboard indicators | IN PROGRESS | Plan approved on 2026-12-14 with three user changes: [plans/V0.2b.md](plans/V0.2b.md). The session stopped at the user's request after the backend, with a WIP commit on `feat/v0.2b`. See HANDOFF.md, "Stage 3 · V0.2b". |
+| V0.2b · Pure package (session bests, muscle volume, periods, overview) | VERIFIED | `tests/test_training_analytics.py` 30 passed on 2026-12-14. It covers the regression session, failed sets counted in volume but never as session bests, week boundaries, unassigned exercises, volume load per key and never summed, insufficient data, per-week normalization and the overview. The import purity test covers the new modules. |
+| V0.2b · Read-only API (`training.py`, `observation_store.py`) | VERIFIED | `tests/test_training_api.py` 9 passed on 2026-12-14: four endpoints, rounding, 404 and 422, drafts ignored, recomputation after a set edit, a muscle-assignment change and a new body measurement. After the loader moved from `strength.py`, the 51 existing analytics and strength tests still pass. Full suite: 203 passed. Ruff check and format clean. |
+| V0.2b · Frontend (Recharts, chart, volume and comparison pages, dashboard section, Vitest, E2E) | NOT STARTED | Next step, see HANDOFF.md |
+| V0.2b · Docs | IN PROGRESS | Done: METHODOLOGY V0.2b section, DECISIONS 032–037, the plan file. Not done: ARCHITECTURE, ROADMAP, README, CHANGELOG, SOURCES, DECISIONS 038 (Recharts) and the version bump. |
+| V0.2c · Accessible SVG muscle map | NOT STARTED | Split out of V0.2b at the user's request. See ROADMAP.md |
 | V0.3–V1.0 | NOT STARTED | See ROADMAP.md |
 
 CI is configured in the worktree. The checked scenarios and environment details are recorded in [HANDOFF.md](HANDOFF.md).

@@ -5,9 +5,10 @@ them directly. Nothing here reads a database.
 """
 
 from bisect import bisect_right
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
 
@@ -91,6 +92,52 @@ class SetObservation:
     rir: Decimal | None
     # Exercise position and set position within the workout, for stable ordering only.
     order: tuple[int, int] = (0, 0)
+
+
+def key_order(key: ComparisonKey) -> tuple[str, str, str, str]:
+    return key.exercise_id, key.equipment_id or "", key.loading_convention, key.execution
+
+
+def observation_order(observation: SetObservation) -> tuple[date, str, tuple[int, int], str]:
+    """Training date, then workout, then the recorded exercise and set position."""
+    return (
+        observation.performed_on,
+        observation.workout_id,
+        observation.order,
+        observation.set_id,
+    )
+
+
+def window_start(as_of: date, window_days: int | None) -> date | None:
+    """First day of a window of N days that ends on as_of, or None for no window."""
+    if window_days is None:
+        return None
+    if window_days < 1:
+        raise ValueError("A window must contain at least one day.")
+    return as_of - timedelta(days=window_days - 1)
+
+
+def group_by_key(
+    observations: Iterable[SetObservation], *, start: date | None, end: date
+) -> dict[ComparisonKey, list[SetObservation]]:
+    """Observations dated from start (None: no limit) to end, per key, in recorded order.
+
+    Keys are returned in a stable order. Each set may appear only once.
+    """
+    grouped: dict[ComparisonKey, list[SetObservation]] = defaultdict(list)
+    seen: set[str] = set()
+    for observation in observations:
+        if observation.set_id in seen:
+            raise ValueError("Each set observation must appear once.")
+        seen.add(observation.set_id)
+        if observation.performed_on > end:
+            continue
+        if start is not None and observation.performed_on < start:
+            continue
+        grouped[observation.key].append(observation)
+    return {
+        key: sorted(grouped[key], key=observation_order) for key in sorted(grouped, key=key_order)
+    }
 
 
 def set_exclusion(observation: SetObservation) -> Exclusion | None:

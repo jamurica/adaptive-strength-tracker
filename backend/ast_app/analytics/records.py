@@ -7,7 +7,7 @@ edited or deleted workout changes the result immediately. Each comparison key is
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
@@ -21,8 +21,10 @@ from ast_app.analytics.observations import (
     LoadBasis,
     SetLoad,
     SetObservation,
+    group_by_key,
     set_exclusion,
     set_load,
+    window_start,
 )
 from ast_app.domain import LoadingConvention
 
@@ -121,7 +123,7 @@ class Analysis:
 type CandidateKey = tuple[RecordMetric, Decimal | None, int | None]
 
 
-def _evidence(
+def set_evidence(
     observation: SetObservation,
     load: SetLoad,
     value: Decimal,
@@ -236,14 +238,14 @@ def _analyze_group(
 
         repetitions = Decimal(observation.repetitions)
         candidates[(RecordMetric.REPS_AT_WEIGHT, load.recorded_kg, None)].append(
-            _evidence(observation, load, repetitions)
+            set_evidence(observation, load, repetitions)
         )
         if load.load_kg is None:
             workout_volumes[observation.workout_id].append((observation, None))
             continue
 
         if tracks_load:
-            evidence = _evidence(observation, load, load.load_kg)
+            evidence = set_evidence(observation, load, load.load_kg)
             candidates[(RecordMetric.WEIGHT, None, None)].append(evidence)
             if observation.repetitions == 1:
                 candidates[(RecordMetric.SINGLE, None, None)].append(evidence)
@@ -253,12 +255,12 @@ def _analyze_group(
             if load.body_mass is not None:
                 ratio = load.load_kg / load.body_mass.body_mass_kg
                 candidates[(RecordMetric.RELATIVE_STRENGTH, None, None)].append(
-                    _evidence(observation, load, ratio)
+                    set_evidence(observation, load, ratio)
                 )
 
         volume = load.load_kg * repetitions
         candidates[(RecordMetric.SET_VOLUME, None, None)].append(
-            _evidence(observation, load, volume)
+            set_evidence(observation, load, volume)
         )
         workout_volumes[observation.workout_id].append((observation, volume))
 
@@ -270,7 +272,7 @@ def _analyze_group(
             # with the per-set strength results.
             if estimate is not None and estimate.confidence == Confidence.NORMAL:
                 candidates[(metric, None, None)].append(
-                    _evidence(observation, load, estimate.ensemble_kg, estimate)
+                    set_evidence(observation, load, estimate.ensemble_kg, estimate)
                 )
 
     for workout_id, entries in workout_volumes.items():
@@ -304,10 +306,6 @@ def _analyze_group(
     )
 
 
-def _key_order(key: ComparisonKey) -> tuple[str, str, str, str]:
-    return key.exercise_id, key.equipment_id or "", key.loading_convention, key.execution
-
-
 def analyze(
     observations: Iterable[SetObservation],
     *,
@@ -321,32 +319,14 @@ def analyze(
     A window of N days covers as_of and the N−1 days before it. Without a window, every
     observation up to and including as_of counts. Later observations are ignored.
     """
-    if window_days is not None and window_days < 1:
-        raise ValueError("A record window must contain at least one day.")
-    window_start = as_of - timedelta(days=window_days - 1) if window_days is not None else None
-    grouped: dict[ComparisonKey, list[SetObservation]] = defaultdict(list)
-    seen: set[str] = set()
-    for observation in observations:
-        if observation.set_id in seen:
-            raise ValueError("Each set observation must appear once.")
-        seen.add(observation.set_id)
-        if observation.performed_on > as_of:
-            continue
-        if window_start is not None and observation.performed_on < window_start:
-            continue
-        grouped[observation.key].append(observation)
-
-    groups = []
-    for key in sorted(grouped, key=_key_order):
-        ordered = sorted(
-            grouped[key],
-            key=lambda item: (item.performed_on, item.workout_id, item.order, item.set_id),
-        )
-        groups.append(_analyze_group(key, ordered, body_mass, config))
+    start = window_start(as_of, window_days)
+    grouped = group_by_key(observations, start=start, end=as_of)
     return Analysis(
         as_of=as_of,
         window_days=window_days,
-        window_start=window_start,
+        window_start=start,
         model=config,
-        groups=tuple(groups),
+        groups=tuple(
+            _analyze_group(key, ordered, body_mass, config) for key, ordered in grouped.items()
+        ),
     )

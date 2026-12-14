@@ -41,3 +41,44 @@ class ModelConfig:
 
 
 DEFAULT_MODEL = ModelConfig()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TrainingAnalyticsConfig:
+    """Versioned rules for session bests, muscle volume and period comparison.
+
+    Strength estimates inside these views still follow ``ModelConfig``. Change ``version`` when a
+    counting rule or limit here changes.
+    """
+
+    version: str = "ast-training-v1"
+    # A difference between two periods is reported only when each period has at least this many
+    # sessions contributing to the metric. Otherwise it is "insufficient data".
+    min_sessions_per_period: int = 2
+    min_period_days: int = 7
+    max_period_days: int = 366
+    # Weekly muscle volume covers at most this many Monday-start weeks.
+    max_weeks: int = 52
+    # Dashboard overview: the last N days against the N days before them, the muscles with the
+    # most weighted sets, and the most recently trained comparison keys within a look-back.
+    overview_days: int = 28
+    overview_top_muscles: int = 5
+    overview_recent_groups: int = 3
+    overview_recent_days: int = 365
+
+    def __post_init__(self) -> None:
+        if self.min_sessions_per_period < 1:
+            raise ValueError("A period comparison needs at least one session per period.")
+        if not 1 <= self.min_period_days <= self.max_period_days:
+            raise ValueError("Period limits must satisfy 1 <= minimum <= maximum.")
+        if self.max_weeks < 1:
+            raise ValueError("Weekly volume needs at least one week.")
+        if not self.min_period_days <= self.overview_days <= self.max_period_days:
+            raise ValueError("The overview period must respect the period limits.")
+        if min(self.overview_top_muscles, self.overview_recent_groups) < 0:
+            raise ValueError("Overview list lengths cannot be negative.")
+        if self.overview_recent_days < 1:
+            raise ValueError("The overview look-back needs at least one day.")
+
+
+DEFAULT_TRAINING_CONFIG = TrainingAnalyticsConfig()
