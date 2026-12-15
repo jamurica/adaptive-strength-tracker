@@ -101,9 +101,9 @@ With RIR 0, the sets 80 kg × 9, 95 kg × 8 and 100 kg × 1 give weight and sing
 
 Historical records, current strength and trend are distinct quantities. V0.2a reports only records and per-set estimates, and V0.2b adds per-session bests and descriptive period comparisons. Neither is a current-strength estimate or a trend. Before choosing current-strength and trend estimators, evaluate session medians or quality-weighted summaries and EWMA on chronological data. An optional later comparator is Lombardi, `w × n^0.10`.
 
-## V0.2b training analytics (rules `ast-training-v1`)
+## V0.2b training analytics (rules `ast-training-v2`)
 
-The rules below are implemented in the pure package `ast_app.analytics` (`sessions.py`, `volume.py`, `periods.py`, `overview.py`). Their limits live in `TrainingAnalyticsConfig`, version `ast-training-v1`, which each response repeats next to the strength model `ast-strength-v1`. Estimates inside these views follow the V0.2a rules unchanged. Every result is computed on request from the current snapshot (DECISIONS 013).
+The rules below are implemented in the pure package `ast_app.analytics` (`sessions.py`, `volume.py`, `periods.py`, `overview.py`). Their limits live in `TrainingAnalyticsConfig`, version `ast-training-v2`, which each response repeats next to the strength model `ast-strength-v1`. Version 2 differs from `ast-training-v1` only in where the session threshold of a period comparison applies (DECISIONS 040, "Comparison of two periods" below). Estimates inside these views follow the V0.2a rules unchanged. Every result is computed on request from the current snapshot (DECISIONS 013).
 
 ### Strength over time: session bests
 
@@ -157,13 +157,18 @@ The user chooses period A (earlier) and period B (later). Each covers 7 to 366 d
 
 Per-week values divide by the period length in days / 7, so periods of different lengths stay comparable. The highest session best of a period can rise with the number of sessions alone, so its number of sessions is always shown next to it.
 
-A difference is computed only when **both periods have at least 2 sessions** contributing to that metric (`min_sessions_per_period`): sessions of the key or muscle for set counts and volume load, and sessions with that best for best load and e1RM. Otherwise the difference is "insufficient data", and the values of both periods are still shown with their counts. The API reports the difference as the rounded B value minus the rounded A value (DECISIONS 028).
+The two kinds of value need different handling (DECISIONS 040, user decision):
+
+- **Totals** (sessions, counted, direct and weighted sets, unassigned sets and volume load, all per week) are exact counts and sums of what was logged. Their difference is always computed, also when a period has 0 sessions: training resumed after a break gives a positive difference rather than "insufficient data". Only a volume load that is itself "no data" (a set without a positive comparable load, above) gives a difference of **"no data"**.
+- **Bests** (best load, best raw and best RIR-adjusted e1RM) are the maximum over a period's sessions and depend on how many there were. Their difference is computed only when **both periods have at least 2 sessions with that best** (`min_sessions_for_bests`). Otherwise it is **"insufficient data"**.
+
+The values of both periods are always shown with their counts. The API reports the difference as the rounded B value minus the rounded A value (DECISIONS 028). Under `ast-training-v1` the threshold also applied to totals, counting the sessions of the key or muscle, and a missing volume load was reported as "insufficient data".
 
 ### Dashboard indicators
 
 The dashboard repeats a few of these values, computed by the same rules (`overview.py`):
 
-- sessions and counted sets in the last 28 days against the 28 days before, with the difference of the totals or "insufficient data" by the rule above;
+- sessions and counted sets in the last 28 days against the 28 days before, with the difference of the totals, which is always computed (totals, above);
 - the five muscles with the most weighted sets in the last 28 days, with their direct sets;
 - the latest session of the three most recently trained comparison keys within 365 days, with its best load (measured) and best e1RM (estimated).
 

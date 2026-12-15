@@ -10,6 +10,7 @@ from ast_app.analytics import (
     BodyMassMeasurement,
     BodyMassSeries,
     ComparisonKey,
+    Difference,
     DifferenceStatus,
     Exclusion,
     MuscleShare,
@@ -399,12 +400,13 @@ def test_period_comparison_per_group_muscle_and_total() -> None:
     triceps = next(item for item in result.muscles if item.muscle == "triceps")
     assert triceps.weighted_sets_per_week.value == D("0.25")
     quadriceps = next(item for item in result.muscles if item.muscle == "quadriceps")
-    assert quadriceps.direct_sets_per_week.status == DifferenceStatus.INSUFFICIENT_DATA
+    # An untrained muscle is an exact 0 in both periods, not missing data (ast-training-v2).
+    assert quadriceps.direct_sets_per_week == Difference(value=D(0), status=DifferenceStatus.OK)
     assert (result.totals.a.sets, result.totals.b.sets) == (6, 7)
     assert result.totals.sessions_per_week.value == D(0)
 
 
-def test_one_session_in_a_period_is_insufficient_data() -> None:
+def test_one_session_in_a_period_compares_totals_but_not_bests() -> None:
     sets = [
         *bench_session(date(2026, 11, 3), "a1", "100"),
         *bench_session(date(2026, 11, 10), "a2", "100"),
@@ -412,17 +414,53 @@ def test_one_session_in_a_period_is_insufficient_data() -> None:
     ]
     [group] = compare(sets).groups
     assert group.b.sessions == 1 and group.b.best_load.value == D(105)
+    # Totals are exact counts, so the session threshold does not apply (DECISIONS 040).
+    # A: 6 sets and 3000 kg over 2 weeks. B: 3 sets and 1575 kg over 2 weeks.
+    assert group.sets_per_week == Difference(value=D("-1.5"), status=DifferenceStatus.OK)
+    assert group.volume_load_per_week_kg == Difference(
+        value=D("-712.5"), status=DifferenceStatus.OK
+    )
+    # A best from one session is one day's form: it needs 2 sessions with that best per period.
     for difference in (
-        group.sets_per_week,
-        group.volume_load_per_week_kg,
         group.best_load_kg,
         group.best_raw_e1rm_kg,
         group.best_rir_adjusted_e1rm_kg,
     ):
         assert difference.status == DifferenceStatus.INSUFFICIENT_DATA
         assert difference.value is None
-    stricter = compare(sets, config=TrainingAnalyticsConfig(min_sessions_per_period=1))
-    assert stricter.groups[0].best_load_kg.value == D(5)
+    lenient = compare(sets, config=TrainingAnalyticsConfig(min_sessions_for_bests=1))
+    assert lenient.groups[0].best_load_kg.value == D(5)
+
+
+def test_a_key_or_muscle_trained_in_one_period_only_has_a_total_difference() -> None:
+    squat = key("squat")
+    assignments = {**BENCH, "squat": (MuscleShare("quadriceps", PRIMARY, D(1)),)}
+    sets = [
+        lift("140", 5, on=date(2026, 11, 17), workout="b1", group=squat),
+        lift("140", 5, on=date(2026, 11, 17), workout="b1", group=squat),
+    ]
+    result = compare_periods(sets, assignments, muscles=MUSCLES, a=A, b=B)
+    [group] = result.groups
+    assert (group.a.sessions, group.b.sessions) == (0, 1)
+    assert group.sets_per_week == Difference(value=D(1), status=DifferenceStatus.OK)
+    assert group.volume_load_per_week_kg == Difference(value=D(700), status=DifferenceStatus.OK)
+    assert group.best_load_kg.status == DifferenceStatus.INSUFFICIENT_DATA
+    quadriceps = next(item for item in result.muscles if item.muscle == "quadriceps")
+    assert quadriceps.direct_sets_per_week == Difference(value=D(1), status=DifferenceStatus.OK)
+    assert result.totals.sessions_per_week == Difference(value=D("0.5"), status=DifferenceStatus.OK)
+
+
+def test_an_unknown_volume_load_has_no_data_rather_than_insufficient_data() -> None:
+    pull_up = key("pull_up", LoadingConvention.BODYWEIGHT)
+    sets = [
+        lift(None, 8, on=day, workout=f"w{day.isoformat()}", group=pull_up)
+        for day in (date(2026, 11, 3), date(2026, 11, 10), date(2026, 11, 17), date(2026, 11, 24))
+    ]
+    [group] = compare(sets).groups
+    assert (group.a.sessions, group.b.sessions) == (2, 2)
+    assert (group.a.volume_load_kg, group.b.volume_load_kg) == (None, None)
+    assert group.volume_load_per_week_kg == Difference(value=None, status=DifferenceStatus.NO_DATA)
+    assert group.sets_per_week == Difference(value=D(0), status=DifferenceStatus.OK)
 
 
 def test_periods_of_different_length_are_compared_per_week() -> None:
@@ -473,8 +511,10 @@ def test_overview_tiles_top_muscles_and_latest_groups() -> None:
     assert result.current == Period(date(2026, 11, 2), as_of)
     assert result.previous == Period(date(2026, 10, 5), date(2026, 11, 1))
     assert (result.sessions.previous, result.sessions.current) == (1, 4)
-    assert result.sessions.difference.status == DifferenceStatus.INSUFFICIENT_DATA
+    # Counts always have a difference, however few sessions there were (ast-training-v2).
+    assert result.sessions.difference == Difference(value=D(3), status=DifferenceStatus.OK)
     assert (result.sets.previous, result.sets.current) == (3, 8)
+    assert result.sets.difference == Difference(value=D(5), status=DifferenceStatus.OK)
     assert [item.muscle for item in result.top_muscles] == [
         "pectorals",
         "anterior_deltoids",
@@ -488,14 +528,24 @@ def test_overview_tiles_top_muscles_and_latest_groups() -> None:
     assert result.recent[2].session.workout_id == "c2"
     assert result.recent[2].sessions == 3
 
-    enough = training_overview(
+    more = training_overview(
         [*sets, *bench_session(date(2026, 10, 25), "p2", "100")],
         assignments,
         muscles=MUSCLES,
         as_of=as_of,
     )
-    assert enough.sessions.difference.value == D(2)
-    assert enough.sets.difference.value == D(2)
+    assert more.sessions.difference.value == D(2)
+    assert more.sets.difference.value == D(2)
+
+    # No training in the previous 28 days: the difference is the current count, not missing data.
+    restart = training_overview(
+        [item for item in sets if item.workout_id != "p1"],
+        assignments,
+        muscles=MUSCLES,
+        as_of=as_of,
+    )
+    assert (restart.sessions.previous, restart.sessions.current) == (0, 4)
+    assert restart.sessions.difference == Difference(value=D(4), status=DifferenceStatus.OK)
 
 
 def test_new_modules_are_covered_by_the_import_purity_test() -> None:

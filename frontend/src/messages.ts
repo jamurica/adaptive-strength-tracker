@@ -96,6 +96,7 @@ export const messages = {
     viewHistory: 'View history',
     completed: 'Completed workouts',
     loggedSets: 'Sets logged',
+    loggedSetsNote: 'All time, including warm-ups and failed attempts',
     drafts: 'Saved drafts',
     activity: 'Training activity',
     activityPeriod: 'Last 8 weeks',
@@ -115,7 +116,8 @@ export const messages = {
     noTopMuscles: 'No counted sets of exercises with muscle assignments in the last 28 days.',
     latest: 'Latest sessions',
     latestSessions: (count: number) => `${count} ${count === 1 ? 'session' : 'sessions'} in 365 days`,
-    noLatest: 'No session with a best load or estimate in the last 365 days.',
+    // A listed session has a completed set, which can still lack a best load and an estimate (—).
+    noLatest: 'No completed sets in the last 365 days. Warm-ups and failed sets are not listed here.',
     bestLoad: 'Best load',
     bestE1rm: 'Estimated 1RM',
     openAnalytics: 'Open analytics',
@@ -392,7 +394,7 @@ export const messages = {
   progress: {
     title: (exercise: string) => `Strength chart · ${exercise}`,
     loadingTitle: 'Strength chart',
-    open: 'Progress',
+    open: 'Strength chart',
     viewProgress: (exercise: string) => `Strength chart for ${exercise}`,
     records: 'Records',
     explanation: (strength: string, training: string) =>
@@ -498,8 +500,9 @@ export const messages = {
     bStart: 'Period B from',
     bEnd: 'Period B through',
     explanation: (minimum: number) =>
-      `Period A is the earlier period and B the later one. Set counts and volume load are compared per week, so periods of different lengths stay comparable. n is the number of sessions a value comes from. A difference (B − A) needs at least ${minimum} sessions in each period. The comparison is descriptive: there is no significance test, and a difference does not show its cause.`,
-    bestNote: 'The highest session best of a period can rise with the number of sessions alone, so its n is shown next to it.',
+      `Period A is the earlier period and B the later one. Sessions, set counts and volume load are totals of the logged sets, compared per week so periods of different lengths stay comparable, and their difference (B − A) is always shown. n is the number of sessions a value comes from. A difference between two best values needs at least ${minimum} sessions with that best in each period. The comparison is descriptive: there is no significance test, and a difference does not show its cause.`,
+    bestNote: (minimum: number) =>
+      `The highest session best of a period can rise with the number of sessions alone, so its n is shown next to it, and two bests are compared only with at least ${minimum} sessions each. No data means that a counted set had no positive comparable load.`,
     period: (name: string, start: string, end: string, days: number) => `${name}: ${start} – ${end}, ${days} days`,
     a: 'Period A',
     b: 'Period B',

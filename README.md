@@ -59,12 +59,12 @@ The migration moves the free-text muscle labels of V0.1 into the new muscle voca
    - Warm-ups and failed attempts are listed as excluded. Sets that count but lack one result, for example without RIR, are listed with the reason.
    - For bodyweight, added-load and assisted exercises, loads follow body mass. A record that improved only because body mass changed, with the same recorded weight and repetitions, says **Body mass only** with both body masses.
    - Records are recalculated from your history each time, so edits and deletions apply immediately.
-7. Select **Progress** on an exercise, or **Strength chart** on its Records page, to see the best result of each workout over time, per combination of equipment, loading convention and execution.
+7. Select **Strength chart** on an exercise, or on its Records page, to see the best result of each workout over time, per combination of equipment, loading convention and execution.
    - The best load is **measured**: a solid line with filled markers. The estimated 1RM, raw and RIR-adjusted, is **estimated**: dashed lines with hollow circles and diamonds. Only normal-confidence estimates are plotted.
    - Hover or use the keyboard on the chart for the set behind a point and both formulas. **Data table** lists every plotted value.
 8. Open **Analytics** for training volume.
    - **Muscle volume** shows direct sets (exercises where the muscle is primary) and weighted sets (assignment weights, by default 1.0 primary and 0.5 secondary) per muscle and Monday-start week. The current week is marked in progress. Select a muscle for its weekly chart and the volume load (load × repetitions) of each comparison group that trains it. Volume load is never added across groups.
-   - **Period comparison** compares two periods, the last 4 or 12 weeks with the same number of weeks before, or custom dates. Each value shows **n**, the number of sessions behind it. A difference needs at least 2 sessions in each period, otherwise it says **Insufficient data**. The comparison is descriptive: no significance test and no cause.
+   - **Period comparison** compares two periods, the last 4 or 12 weeks with the same number of weeks before, or custom dates. Each value shows **n**, the number of sessions behind it. Sessions, sets and volume load are always compared. A best (best load or estimated 1RM) is compared only with at least 2 sessions with that best in each period, otherwise it says **Insufficient data**. A volume load that cannot be computed, for example without body mass, says **No data**. The comparison is descriptive: no significance test and no cause.
    - Counted sets are completed sets and failed sets with at least one completed repetition. Failed sets never count as a best or an estimate.
 9. The **Dashboard** adds sessions and counted sets for the last 28 days against the 28 days before, the muscles with the most weighted sets and the latest sessions with their best load and estimate.
 

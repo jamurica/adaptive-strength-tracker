@@ -100,8 +100,8 @@ def test_session_bests_through_the_api(client: TestClient, catalog: Callable[[st
     data = get(client, f"/exercises/{bench['id']}/session-bests", as_of="2026-12-13")
     assert data["exercise_name"] == "Barbell Bench Press"
     assert data["model"]["version"] == "ast-strength-v1"
-    assert data["training_model"]["version"] == "ast-training-v1"
-    assert data["training_model"]["min_sessions_per_period"] == 2
+    assert data["training_model"]["version"] == "ast-training-v2"
+    assert data["training_model"]["min_sessions_for_bests"] == 2
     [group] = data["groups"]
     assert group["group"]["load_basis"] == "recorded"
     regression, later = group["sessions"]
@@ -142,6 +142,63 @@ def test_session_bests_through_the_api(client: TestClient, catalog: Callable[[st
     assert client.get(f"{API}/exercises/{missing}/session-bests").status_code == 404
 
 
+def test_session_bests_of_a_merged_exercise_return_404_and_move_to_the_target(
+    client: TestClient,
+) -> None:
+    exercises = {}
+    for name in ("Synthetic Press A", "Synthetic Press B"):
+        response = client.post(f"{API}/exercises", json={"canonical_name": name})
+        assert response.status_code == 201, response.text
+        exercises[name] = response.json()
+    source, target = exercises["Synthetic Press A"], exercises["Synthetic Press B"]
+    save_workout(client, [(source, [working(100, 5)])], day="2026-11-01")
+    save_workout(client, [(target, [working(90, 5)])], day="2026-11-15")
+    merge = client.post(f"{API}/exercises/{source['id']}/merge", json={"target_id": target["id"]})
+    assert merge.status_code == 200, merge.text
+
+    response = client.get(
+        f"{API}/exercises/{source['id']}/session-bests", params={"as_of": "2026-12-13"}
+    )
+    assert response.status_code == 404
+    data = get(client, f"/exercises/{target['id']}/session-bests", as_of="2026-12-13")
+    [group] = data["groups"]
+    assert [
+        (item["performed_on"], item["best_load"]["value_kg"]) for item in group["sessions"]
+    ] == [("2026-11-01", 100.0), ("2026-11-15", 90.0)]
+
+
+@pytest.mark.parametrize(
+    ("path", "params"),
+    [
+        ("/analytics/muscle-volume", {"as_of": "0001-01-10", "weeks": 8}),
+        # The week of 9999-12-31 would end in the year 10000.
+        ("/analytics/muscle-volume", {"as_of": "9999-12-31", "weeks": 1}),
+        ("/analytics/overview", {"as_of": "0001-01-10"}),
+        ("/exercises/{id}/session-bests", {"as_of": "0001-01-10", "window": "365"}),
+        ("/exercises/{id}/records", {"as_of": "0001-01-10", "window": "365"}),
+        ("/exercises/{id}/strength", {"as_of": "0001-01-10", "window": "30"}),
+    ],
+)
+def test_reference_dates_at_the_ends_of_the_calendar_return_422(
+    client: TestClient, catalog: Callable[[str], dict], path: str, params: dict
+) -> None:
+    bench = catalog("Barbell Bench Press")
+    response = client.get(f"{API}{path.format(id=bench['id'])}", params=params)
+    assert response.status_code == 422, response.text
+    assert "reference date" in response.json()["detail"]
+
+
+def test_early_reference_dates_that_fit_the_calendar_still_work(
+    client: TestClient, catalog: Callable[[str], dict]
+) -> None:
+    bench = catalog("Barbell Bench Press")
+    # 0001-01-01 is a Monday, so one week ending on Sunday 0001-01-07 fits.
+    volume = get(client, "/analytics/muscle-volume", as_of="0001-01-07", weeks=1)
+    assert volume["weeks"][0]["week_start"] == "0001-01-01"
+    bests = get(client, f"/exercises/{bench['id']}/session-bests", as_of="0001-01-10", window="all")
+    assert bests["groups"] == []
+
+
 def test_muscle_volume_through_the_api(client: TestClient, catalog: Callable[[str], dict]) -> None:
     bench = catalog("Barbell Bench Press")
     curl = catalog("Dumbbell Biceps Curl")
@@ -161,7 +218,7 @@ def test_muscle_volume_through_the_api(client: TestClient, catalog: Callable[[st
     save_workout(client, [(bench, [working(140, 5)])], day="2026-12-11")
 
     data = get(client, "/analytics/muscle-volume", as_of="2026-12-10", weeks=2)
-    assert data["model"]["version"] == "ast-training-v1"
+    assert data["model"]["version"] == "ast-training-v2"
     assert data["weeks"] == [
         {"week_start": "2026-11-30", "week_end": "2026-12-06", "complete": True},
         {"week_start": "2026-12-07", "week_end": "2026-12-13", "complete": False},
@@ -273,7 +330,7 @@ def test_period_comparison_through_the_api(
         b_end="2026-11-29",
     )
     assert data["a"] == {"start": "2026-11-02", "end": "2026-11-15", "days": 14}
-    assert data["model"]["version"] == "ast-training-v1"
+    assert data["model"]["version"] == "ast-training-v2"
     assert data["strength_model"]["version"] == "ast-strength-v1"
     groups = {item["group"]["exercise_name"]: item for item in data["groups"]}
     pressed = groups["Barbell Bench Press"]
@@ -296,7 +353,11 @@ def test_period_comparison_through_the_api(
     assert (leg["a"]["sessions"], leg["b"]["sessions"]) == (0, 1)
     # No sets: no best load, and a volume load of 0 kg rather than "no data".
     assert leg["a"]["best_load"] is None and leg["a"]["volume_load_kg"] == 0.0
-    assert leg["difference"]["sets_per_week"] == {"value": None, "status": "insufficient_data"}
+    # Totals compare without a session threshold (ast-training-v2): 0 → 1 set in two weeks, and
+    # 0 → 600 kg. The best needs 2 sessions with a best in each period.
+    assert leg["difference"]["sets_per_week"] == {"value": 0.5, "status": "ok"}
+    assert leg["difference"]["volume_load_per_week_kg"] == {"value": 300.0, "status": "ok"}
+    assert leg["difference"]["best_load_kg"] == {"value": None, "status": "insufficient_data"}
     muscles = {item["muscle"]: item for item in data["muscles"]}
     assert len(muscles) == 21
     assert muscles["pectorals"]["a"]["direct_sets_per_week"] == 3.0
@@ -305,12 +366,35 @@ def test_period_comparison_through_the_api(
         "status": "ok",
     }
     assert muscles["quadriceps"]["b"]["direct_sets"] == 1
-    assert muscles["quadriceps"]["difference"]["direct_sets_per_week"]["status"] == (
-        "insufficient_data"
-    )
+    assert muscles["quadriceps"]["difference"]["direct_sets_per_week"] == {
+        "value": 0.5,
+        "status": "ok",
+    }
     totals = data["totals"]
     assert (totals["a"]["sets"], totals["b"]["sets"]) == (6, 8)
     assert totals["difference"]["sets_per_week"] == {"value": 1.0, "status": "ok"}
+
+
+def test_unknown_volume_load_difference_is_no_data(
+    client: TestClient, catalog: Callable[[str], dict]
+) -> None:
+    push_up = catalog("Push-Up")
+    for day in ("2026-11-03", "2026-11-10", "2026-11-17", "2026-11-24"):
+        save_workout(client, [(push_up, [working(None, 10)])], day=day, convention="bodyweight")
+    data = get(
+        client,
+        "/analytics/period-comparison",
+        a_start="2026-11-02",
+        a_end="2026-11-15",
+        b_start="2026-11-16",
+        b_end="2026-11-29",
+    )
+    [group] = data["groups"]
+    assert (group["a"]["sessions"], group["b"]["sessions"]) == (2, 2)
+    assert group["a"]["volume_load_per_week_kg"] is None
+    # Enough sessions, but no body mass: the volume load is unknown, not "insufficient".
+    assert group["difference"]["volume_load_per_week_kg"] == {"value": None, "status": "no_data"}
+    assert group["difference"]["sets_per_week"] == {"value": 0.0, "status": "ok"}
 
 
 @pytest.mark.parametrize(
@@ -372,3 +456,12 @@ def test_overview_through_the_api(client: TestClient, catalog: Callable[[str], d
     assert bench_recent["sessions"] == 4
     assert bench_recent["session"]["performed_on"] == "2026-11-20"
     assert bench_recent["session"]["best_load"]["value_kg"] == 102.5
+
+    # No sessions in the previous 28 days: the difference is the current count (ast-training-v2).
+    early = get(client, "/analytics/overview", as_of="2026-11-05")
+    assert early["previous"] == {"start": "2026-09-11", "end": "2026-10-08", "days": 28}
+    assert early["sessions"] == {
+        "previous": 0,
+        "current": 2,
+        "difference": {"value": 2.0, "status": "ok"},
+    }

@@ -11,6 +11,8 @@ import { Options, PageHeader, ResourceFeedback } from './ui'
 
 const copy = messages.compare
 const none = messages.analytics.none
+// Difference texts shown muted: a value is missing rather than computed.
+const missing = new Set<string>([messages.analytics.insufficient, messages.analytics.noData, none])
 
 type Preset = keyof typeof copy.presets
 type Periods = ReturnType<typeof presetPeriods>
@@ -41,7 +43,7 @@ function ComparisonTable({ label, rows }: { label: string; rows: Row[] }) {
               <th scope="row">{row.label}</th>
               <td>{row.a}</td>
               <td>{row.b}</td>
-              <td className={row.difference === messages.analytics.insufficient ? 'muted' : undefined}>{row.difference}</td>
+              <td className={missing.has(row.difference) ? 'muted' : undefined}>{row.difference}</td>
             </tr>
           ))}
         </tbody>
@@ -127,7 +129,7 @@ function Results({ data }: { data: PeriodComparisonData }) {
   return (
     <>
       <p className="muted page-intro">
-        {copy.explanation(data.model.min_sessions_per_period)} {messages.analytics.countedSets}{' '}
+        {copy.explanation(data.model.min_sessions_for_bests)} {messages.analytics.countedSets}{' '}
         {messages.analytics.rules(data.model.version, data.strength_model.version)}
       </p>
       <ul className="period-list">
@@ -140,7 +142,7 @@ function Results({ data }: { data: PeriodComparisonData }) {
       </section>
       <section className="panel editor-section records-group" aria-label={copy.groupsTitle}>
         <h2>{copy.groupsTitle}</h2>
-        <p className="hint">{copy.bestNote}</p>
+        <p className="hint">{copy.bestNote(data.model.min_sessions_for_bests)}</p>
         {data.groups.length === 0 && <p className="muted">{copy.noGroups}</p>}
         {data.groups.map((item) => {
           const title = copy.groupTitle(item.group.exercise_name, groupTitle(item.group))

@@ -11,7 +11,7 @@ Recharts 3.11.3 was added with `npm install recharts@^3` on 2026-12-15 (DECISION
 
 | License | Packages |
 | --- | --- |
-| MIT | recharts, @reduxjs/toolkit, redux, react-redux, redux-thunk, reselect, immer, es-toolkit, eventemitter3, decimal.js-light, tiny-invariant, react-is, use-sync-external-store, @standard-schema/utils, @types/use-sync-external-store, @types/d3-array, @types/d3-color, @types/d3-ease, @types/d3-interpolate, @types/d3-path, @types/d3-scale, @types/d3-shape, @types/d3-time, @types/d3-timer |
+| MIT | recharts, @reduxjs/toolkit, redux, react-redux, redux-thunk, reselect, immer, es-toolkit, eventemitter3, decimal.js-light, tiny-invariant, react-is, use-sync-external-store, @standard-schema/utils, @standard-schema/spec (1.1.0, a runtime dependency of @reduxjs/toolkit), @types/use-sync-external-store, @types/d3-array, @types/d3-color, @types/d3-ease, @types/d3-interpolate, @types/d3-path, @types/d3-scale, @types/d3-shape, @types/d3-time, @types/d3-timer |
 | ISC | d3-array, d3-color, d3-format, d3-interpolate, d3-path, d3-scale, d3-shape, d3-time, d3-time-format, d3-timer, internmap |
 | BSD-3-Clause | d3-ease |
 | MIT AND ISC AND BSD-3-Clause | victory-vendor (bundled d3 modules) |

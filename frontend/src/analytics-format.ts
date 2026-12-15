@@ -21,7 +21,10 @@ export type StrengthSeries = (typeof strengthSeries)[number]
 /** Days since 1970-01-01 for a `YYYY-MM-DD` key. UTC keeps every day the same length, across DST. */
 export function dayNumber(key: string): number {
   const [year, month, day] = key.split('-').map(Number)
-  return Date.UTC(year, month - 1, day) / DAY_MS
+  // Date.UTC reads the years 0–99 as 1900–1999, so the year is set separately.
+  const date = new Date(Date.UTC(2000, month - 1, day))
+  date.setUTCFullYear(year, month - 1, day)
+  return date.getTime() / DAY_MS
 }
 
 export function dayKey(day: number): string {
@@ -164,8 +167,12 @@ export function volumeSummary(row: MuscleVolumeRow, weeks: TrainingWeek[], metri
   return open ? `${text} ${messages.volume.inProgressNote(weekLabel(open))}` : text
 }
 
-/** A difference B − A with its sign, or "Insufficient data". Never an improvement or a cause. */
+/**
+ * A difference B − A with its sign, "No data" for an unknown volume load, or "Insufficient data" for
+ * a best with too few sessions. Never an improvement or a cause.
+ */
 export function differenceText(difference: Difference, unit: 'kg' | 'count'): string {
+  if (difference.status === 'no_data') return messages.analytics.noData
   if (difference.status !== 'ok' || difference.value === null) return messages.analytics.insufficient
   const value = signedFormat.format(difference.value)
   return unit === 'kg' ? messages.records.kg(value) : value

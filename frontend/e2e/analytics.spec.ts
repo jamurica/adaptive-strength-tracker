@@ -78,6 +78,25 @@ test('plots measured and estimated session bests with a legend and a data table'
   await expect(figure.locator('.recharts-line')).toHaveCount(3)
   await expectNoHorizontalOverflow(page)
 
+  // Keyboard: the chart surface takes focus from the keyboard (Shift+Tab from the figure's "Data table"
+  // control) with a visible outline. Focus shows the first session, and the arrow keys move between
+  // sessions.
+  const surface = figure.locator('svg.recharts-surface[tabindex="0"]')
+  // The earlier clicks can leave the pointer over the chart, and hover takes precedence over keys.
+  await page.mouse.move(0, 0)
+  await figure.getByText('Data table', { exact: true }).focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(surface).toBeFocused()
+  await expect.poll(() => surface.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe('solid')
+  const tooltip = figure.locator('.chart-tooltip')
+  await expect(tooltip).toContainText('Jan 15, 2026')
+  await expect(tooltip).toContainText('Epley 120.33 · Brzycki 117.93 · model divergence 2.4')
+  await page.keyboard.press('ArrowRight')
+  await expect(tooltip).toContainText('Feb 1, 2026')
+  await expect(tooltip).toContainText('90 kg × 5 reps')
+  await page.keyboard.press('ArrowLeft')
+  await expect(tooltip).toContainText('Jan 15, 2026')
+
   await figure.getByText('Data table', { exact: true }).click()
   const table = figure.getByRole('region', { name: `Session bests: ${title}`, exact: true })
   const row = (date: string) => table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: date, exact: true }) })
@@ -133,7 +152,7 @@ function periodYear(testInfo: { project: { name: string }; retry: number }, firs
   return first - (testInfo.project.name === 'mobile' ? 2 : 0) - 4 * testInfo.retry
 }
 
-test('compares two periods with session counts and insufficient data', async ({ page }, testInfo) => {
+test('compares two periods: totals always, bests only with enough sessions', async ({ page }, testInfo) => {
   const year = periodYear(testInfo)
   const equipmentName = await seedPeriods(page, year, `${testInfo.project.name} ${testInfo.retry + 1}`)
 
@@ -166,16 +185,18 @@ test('compares two periods with session counts and insufficient data', async ({ 
   // 100 × 5: Epley 116.67, Brzycki 112.5 → 114.58. 105 × 5: Epley 122.5, Brzycki 118.13 → 120.31.
   await expect(cells(bench, 'Best estimated 1RM')).toHaveText(['114.58 kg (n = 2)', '120.31 kg (n = 2)', '+5.73 kg'])
 
-  // The squat was trained in one session of B only, so no difference is computed.
+  // The squat was trained in one session of B only. Its totals still compare (ast-training-v2):
+  // 2 sets and 2 × 500 kg over 4 weeks. A best from one session is not compared.
   const squat = `Barbell Back Squat · ${equipmentName} · Total load · Bilateral`
-  await expect(cells(squat, 'Counted sets per week')).toHaveText(['0 (n = 0)', '0.5 (n = 1)', 'Insufficient data'])
+  await expect(cells(squat, 'Counted sets per week')).toHaveText(['0 (n = 0)', '0.5 (n = 1)', '+0.5'])
+  await expect(cells(squat, 'Volume load per week')).toHaveText(['0 kg (n = 0)', '250 kg (n = 1)', '+250 kg'])
   await expect(cells(squat, 'Best load (measured)')).toHaveText(['— (n = 0)', '100 kg (n = 1)', 'Insufficient data'])
 
   const muscles = table('Muscles').getByRole('row')
   await expect(muscles.filter({ has: page.getByRole('rowheader', { name: 'Pectorals', exact: true }) }).getByRole('cell'))
     .toHaveText(['1.5 (n = 2)', '1.75 (n = 2)', '+0.25', '1.5 (n = 2)', '1.75 (n = 2)', '+0.25'])
   await expect(muscles.filter({ has: page.getByRole('rowheader', { name: 'Quadriceps', exact: true }) }).getByRole('cell').nth(2))
-    .toHaveText('Insufficient data')
+    .toHaveText('+0.5')
   await expectNoHorizontalOverflow(page)
 })
 

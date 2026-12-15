@@ -6,12 +6,12 @@ edits and deletions change the next response. Decimal results are rounded only h
 to 0.01, ratios to 0.001.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from ast_app.analytics import (
@@ -183,11 +183,31 @@ def window_days(window: Window) -> int | None:
     return None if window == "all" else int(window)
 
 
+def require_calendar_span(as_of: date, *, days_before: int = 0, days_after: int = 0) -> None:
+    """Return 422 unless every day the request needs around as_of exists (years 1 to 9999).
+
+    Without this check, date arithmetic near the ends of the calendar raises OverflowError (500).
+    """
+    try:
+        as_of - timedelta(days=days_before)
+        as_of + timedelta(days=days_after)
+    except OverflowError as error:
+        raise HTTPException(
+            422, "Choose a reference date that leaves room for the selected weeks or window."
+        ) from error
+
+
+def require_window(as_of: date, window: Window) -> None:
+    days = window_days(window)
+    require_calendar_span(as_of, days_before=days - 1 if days is not None else 0)
+
+
 def run_analysis(
     session: Session, settings: Settings, exercise_id: UUID, as_of: date | None, window: Window
 ) -> tuple[str, str, Analysis, dict[str, str]]:
     exercise = get_catalog_exercise(session, exercise_id)
     reference = as_of or date.today()
+    require_window(reference, window)
     config = strength_model(settings)
     analysis = analyze(
         load_observations(session, as_of=reference, exercise_id=exercise.id),

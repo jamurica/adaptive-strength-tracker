@@ -1,7 +1,7 @@
 """A few dashboard indicators drawn from session bests, muscle volume and period comparison.
 
 - Sessions and counted sets in the last ``overview_days`` days against the same number of days
-  before them, with the difference of the totals or "insufficient data".
+  before them, with the difference of the totals. Counts always have a difference (DECISIONS 040).
 - The muscles with the most weighted sets in the last ``overview_days`` days.
 - The latest session of the most recently trained comparison keys.
 
@@ -26,7 +26,7 @@ from ast_app.analytics.observations import (
     SetObservation,
     key_order,
 )
-from ast_app.analytics.periods import Difference, Period, compare_periods, difference
+from ast_app.analytics.periods import Difference, Period, compare_periods, total_difference
 from ast_app.analytics.sessions import SessionBest, session_bests
 from ast_app.analytics.volume import MuscleAssignments
 
@@ -97,7 +97,6 @@ def training_overview(
         config=config,
     )
     totals = comparison.totals
-    counts = {"sessions_a": totals.a.sessions, "sessions_b": totals.b.sessions, "config": config}
     order = {muscle: index for index, muscle in enumerate(muscles)}
     trained = [item for item in comparison.muscles if item.b.weighted_sets > 0]
     trained.sort(key=lambda item: (-item.b.weighted_sets, order[item.muscle]))
@@ -121,12 +120,12 @@ def training_overview(
         sessions=CountTile(
             previous=totals.a.sessions,
             current=totals.b.sessions,
-            difference=difference(totals.a.sessions, totals.b.sessions, **counts),
+            difference=total_difference(totals.a.sessions, totals.b.sessions),
         ),
         sets=CountTile(
             previous=totals.a.sets,
             current=totals.b.sets,
-            difference=difference(totals.a.sets, totals.b.sets, **counts),
+            difference=total_difference(totals.a.sets, totals.b.sets),
         ),
         top_muscles=tuple(
             MuscleShareOfVolume(

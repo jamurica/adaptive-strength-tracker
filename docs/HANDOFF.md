@@ -13,6 +13,7 @@
 - **V0.2b, 2026-12-15:** implemented and verified on `feat/v0.2b` (backend, frontend, docs, versions 0.2.0a2 / 0.2.0-alpha.2). Not merged, not pushed. The independent review is pending; its checklist is under "Stage 3 · V0.2b".
 - **Multi-user readiness audit, 2026-12-15:** read-only audit of owner scoping, with no code changed. The rule went into AGENTS.md and DECISIONS 039, and the requirement and open decisions into PROJECT_SPEC and ROADMAP V0.6. These doc edits are committed on `feat/v0.2b`. See "Multi-user readiness audit" below.
 - **Merge, 2026-12-15 (user decision):** the user asked to merge `feat/v0.2b` into `main` without waiting for the independent V0.2b review. The merge is a local fast-forward from `cb5de29`. Nothing was pushed. The review checklist under "Stage 3 · V0.2b" still applies. Its scope is now `cb5de29..main`, and findings are fixed on a new branch.
+- **V0.2b review and fixes, 2026-12-15:** a read-only review of `cb5de29..main` found no P1, 2 P2 and 6 P3 findings. The user accepted all of them and chose option (a) for P2-2. All 8 are fixed and verified on `fix/v0.2b-review` (rules `ast-training-v2`, DECISIONS 040). At the user's request they are committed there, merged into `main` by fast-forward and pushed, and the branch is deleted. One known P3 issue remains: E2E tests are not isolated under `--repeat-each`. See "Stage 3 · V0.2b · Independent review and fixes".
 
 ## Inherited uncommitted V0.2 draft
 
@@ -502,7 +503,7 @@ pytest, Ruff, `pip check` and Alembic ran after the version bump. The later chan
 
 #### Known issues and notes
 
-- `GET /exercises/{id}/session-bests` has no merge test of its own. It uses the same `get_catalog_exercise` as records, whose merge test passes.
+- `GET /exercises/{id}/session-bests` has no merge test of its own. It uses the same `get_catalog_exercise` as records, whose merge test passes. (Fixed by review finding P3-6.)
 - A week or period without sets of a key has a volume load of 0 kg. "No data" (`null`) means a counted set without a positive load. METHODOLOGY says so, and the change was made late in the session: the period comparison first returned `null` for an empty period.
 - The overview's latest sessions use records counting. A key trained only with failed sets in the look-back does not appear there, although those sets count in the overview's set totals.
 - Muscle assignments are not versioned (DECISIONS 035).
@@ -584,6 +585,84 @@ Every personal-data endpoint filters by `LOCAL_USER_ID`. That covers workouts an
 ### Next executable step
 
 The user decides which of gaps 1–6, 8 and 9 to fix before V0.6, and when. Gaps 1, 2, 4 and 5 need no migration and fit a small stage after the V0.2b review. Gaps 7 and 8 wait for the V0.6 decisions.
+
+## Stage 3 · V0.2b · Independent review and fixes · 2026-12-15
+
+### Review (read-only, `cb5de29..main` at `a5ea80f`)
+
+One agent (Claude) worked alone, with no subagents. It reviewed `main` after the merge against the plan, METHODOLOGY "V0.2b training analytics", DECISIONS 032–038, the ARCHITECTURE contracts and the checklist under "Stage 3 · V0.2b". The worktree was clean before and after. The probes ran only in the session scratchpad.
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 warning |
+| `ruff check backend tests` / `ruff format --check backend tests` / `pip check` | All checks passed / 42 files already formatted / no broken requirements |
+| `npm.cmd --prefix frontend run lint`, `npx tsc --noEmit` | Passed, passed (Node.js 24.24.0, installed normally) |
+| `npm.cmd --prefix frontend run test` | 4 files, 21 tests passed |
+| `npm.cmd --prefix frontend run build` | Built, no chunk warning. Main chunk 315.68 kB (gzip 94.98). Recharts only in the lazy `charts` chunk (408.18 kB), imported by `progress` and `muscle-volume` and never by the main chunk or `period-comparison`. |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 16 passed |
+| License walk of the lock file from `recharts` (non-peer dependencies), compared with each package's `package.json` | 37 packages, all MIT, ISC, BSD-3-Clause or `MIT AND ISC AND BSD-3-Clause` |
+| API probe on a temporary synthetic database (TestClient) | Values quoted in the findings |
+
+**Confirmed:**
+- The counted-set rule matches DECISIONS 034. A failed 100 × 3 counted 1 direct set and 300 kg of volume load and gave no session best.
+- Weights 1.0 and 0.5, Monday-start weeks, and a week ending on a Sunday `as_of` is complete.
+- Volume load is never summed across keys or into a muscle, in the package, the API or the UI.
+- The comparison has `n` next to every compared value and no causal or evaluative copy.
+- Measured and estimated values are distinguished by line style, marker fill and marker shape as well as color. Each chart has a data table, a caption summary and a `:focus-visible` outline.
+- The three analytics pages are lazy. README and CI need only a normally installed Node.js. Package purity holds. Scope as planned.
+
+| # | Priority | Finding | Resolution |
+| --- | --- | --- | --- |
+| P2-1 | P2 | An early reference date gives 500 instead of 422: `as_of=0001-01-10` on `/analytics/muscle-volume`, `/analytics/overview`, `/exercises/{id}/session-bests?window=365` and (V0.2a) `/exercises/{id}/records?window=365`. Date arithmetic raises `OverflowError`. The date input allows such a year. | Accepted. **Fixed:** `strength.require_calendar_span` and `require_window` return 422 before any date arithmetic can overflow, on records, strength, session bests, muscle volume (also near 9999-12-31) and the overview. The frontend `dayNumber` mapped years 0–99 to 1900–1999 (a `Date.UTC` quirk) and now uses `setUTCFullYear`. Tests: `test_reference_dates_at_the_ends_of_the_calendar_return_422` (6 cases), `test_early_reference_dates_that_fit_the_calendar_still_work`, Vitest `dayNumber`/`presetPeriods` for years 50 and 60. |
+| P2-2 | P2 | Count differences depend on the session threshold. 0 sessions before and 8 now give "Difference: Insufficient data" on the dashboard tiles; the same applies to sessions and sets per week in "All training". | Accepted. **User decision: option (a)**, counts always get a difference, rules `ast-training-v2`. At the user's request, the review also assessed whether the threshold should cover only bests (recommendation below). **Fixed** per DECISIONS 040: `periods.total_difference` (no threshold) and `best_difference` (`min_sessions_for_bests`, 2); the API field `min_sessions_per_period` is renamed. Tests: `test_one_session_in_a_period_compares_totals_but_not_bests`, `test_a_key_or_muscle_trained_in_one_period_only_has_a_total_difference`, the overview test (0 → 4 sessions gives +4), the API comparison and overview tests, and the E2E comparison (squat 0 → 0.5 sets per week gives +0.5, volume load +250 kg, best load still "Insufficient data"). |
+| P3-1 | P3 | A volume-load difference is `insufficient_data` when the cause is a missing load: a bodyweight key with 2 sessions per period and no body mass. | Accepted. **Fixed:** new status `no_data`, shown as "No data" and muted. Tests: `test_an_unknown_volume_load_has_no_data_rather_than_insufficient_data`, `test_unknown_volume_load_difference_is_no_data`, Vitest `differenceText`. |
+| P3-2 | P3 | The library button says "Progress", while the page and the Records link say "Strength chart". "Progress" is also evaluative. | Accepted. **Fixed:** `messages.progress.open` is "Strength chart"; README step 7 follows. The accessible name was already "Strength chart for …", which the E2E test uses. |
+| P3-3 | P3 | SOURCES omits `@standard-schema/spec` 1.1.0 (MIT), a runtime dependency of `@reduxjs/toolkit`. | Accepted. **Fixed:** added to the MIT row; license read from the installed `package.json`, dependency path confirmed with `npm ls`. |
+| P3-4 | P3 | Keyboard access to the chart has no automated test, only the earlier manual probe. | Accepted. **Fixed:** the strength chart E2E test tabs back onto the chart surface from "Data table", checks the solid focus outline and the tooltip of the first session, and moves with ArrowRight and ArrowLeft. The pointer is first moved off the chart, because Recharts lets a hovering pointer override the keyboard index (this made the desktop run fail at first). |
+| P3-5 | P3 | Dashboard: two "Loading…" statuses at once; "Sets logged" (all sets, warm-ups included) stands next to "Counted sets" without an explanation; `noLatest` speaks of a best load or estimate although a listed session can have neither. | Accepted. **Fixed:** the analytics status is shown only after the dashboard has loaded; "Sets logged" has the note "All time, including warm-ups and failed attempts"; `noLatest` says that no completed sets fall in the last 365 days and that warm-ups and failed sets are not listed. Copy only: no test asserts these texts; the dashboard E2E still passes. |
+| P3-6 | P3 | `session-bests` has no merge test of its own. | Accepted. **Fixed:** `test_session_bests_of_a_merged_exercise_return_404_and_move_to_the_target`. |
+
+Checklist item 13 was judged acceptable as designed: the "Sets for bests" label, keys trained only with failed sets missing from "Latest sessions", and 0 direct sets for muscles with only secondary assignments.
+
+**Threshold scope (recommended in this session, before the change):** apply `min_sessions` only to the bests (best load, raw and RIR-adjusted e1RM). Sessions, sets, direct and weighted sets and volume load, per week too, are exact totals of logged data, so their difference is always reported, with `no_data` when a volume load is unknown. A best is a maximum over sessions: it rises with the number of sessions alone and one session is one day's form, so the threshold stays there. The comparison is descriptive (DECISIONS 036), so a threshold on totals protects no inference. Recorded as DECISIONS 040.
+
+### Fixes · verified on `fix/v0.2b-review`
+
+Branch `fix/v0.2b-review` was created from `main` at `a5ea80f`. Versions stay 0.2.0a2: the version has no tag or release (no tags locally or on `origin`, checked 2026-12-15), so the fixes go under 0.2.0a2 in CHANGELOG, as for the V0.2a review fixes. One agent (Claude) worked alone, with no subagents.
+
+- **Code:**
+  - `analytics/periods.py`, `overview.py`, `model.py` (rules `ast-training-v2`, `min_sessions_for_bests`, `DifferenceStatus.NO_DATA`) and `volume.py` (docstring).
+  - `strength.py` (`require_calendar_span`, `require_window`) and `training.py` (calendar checks, `no_data` in `DifferenceRead`, renamed field).
+  - Frontend: `types.ts`, `analytics-format.ts`, `period-comparison.tsx`, `dashboard.tsx` and `messages.ts`.
+- **Tests:** `tests/test_training_analytics.py` (32, was 30), `tests/test_training_api.py` (18, was 9), `frontend/tests/analytics-format.test.ts` and `frontend/e2e/analytics.spec.ts`.
+- **Docs:**
+  - DECISIONS 040, with notes on 032, 036 and 037.
+  - METHODOLOGY: rules v2, the comparison rule, dashboard indicators and what changed from v1.
+  - ARCHITECTURE: endpoint 422s, `TrainingModelRead`, `DifferenceRead` and the comparison rule.
+  - README steps 7 and 8, SOURCES, ROADMAP row V0.2b and CHANGELOG 0.2.0a2.
+- **No migration.** No schema change; a stored row has no rules version.
+
+| Command (2026-12-15) | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 214 passed, 1 warning (HTTPX deprecation) |
+| `ruff check backend tests` / `ruff format --check backend tests` / `pip check` | All checks passed / 42 files already formatted / no broken requirements |
+| `npm.cmd --prefix frontend run lint`, `npx --no-install tsc --noEmit` in `frontend` | Passed, exit 0 |
+| `npm.cmd --prefix frontend run test` | 4 files, 21 tests passed |
+| `npm.cmd --prefix frontend run build` | Built, no chunk warning. Main chunk 316.30 kB (gzip 95.16), `charts` 408.18 kB, `period-comparison` 6.44 kB |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 16 passed |
+| `npx playwright test e2e/analytics.spec.ts:29` three separate times | 2 passed each time (desktop and mobile) |
+
+Alembic was not run, because no migration was added.
+
+**Integration (user decision, 2026-12-15):** the user asked to commit the fixes on `fix/v0.2b-review`, merge them into `main` by fast-forward, push `main` to `origin` and delete the local branch `fix/v0.2b-review`. Before the push, `origin/main` was at `a5ea80f`, so the user had already pushed V0.2b (observed with `git fetch` on 2026-12-15).
+
+#### Known issues
+
+- **P3 · E2E tests are not isolated under `--repeat-each`** (found while verifying P3-4, accepted by the user as a known issue). The specs create equipment with fixed names, for example per project, in the one temporary database of a run, so a repeat within the same run gets 409 "Equipment at this location already uses that name." and every repeated test fails. Separate runs pass, because each starts a fresh database. Fix when convenient, for example with names made unique per run or per repeat (`testInfo.repeatEachIndex`, a run ID or a timestamp), so that flakiness checks can use `--repeat-each`.
+
+### Next executable step
+
+The multi-user gaps (see "Multi-user readiness audit"), which wait for the user's choice, or V0.2c. Before either, the E2E isolation issue above can be fixed in a small change.
 
 ## Environment notes
 

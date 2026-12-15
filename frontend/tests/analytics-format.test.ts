@@ -70,6 +70,9 @@ describe('strength chart formatting', () => {
     // Europe changes the clocks on 2026-03-29; the days on either side are still one apart.
     expect(dayNumber('2026-03-30') - dayNumber('2026-03-29')).toBe(1)
     expect(dayKey(dayNumber('2026-10-25'))).toBe('2026-10-25')
+    // Date.UTC alone would read the year 0050 as 1950.
+    expect(dayKey(dayNumber('0050-03-01'))).toBe('0050-03-01')
+    expect(dayKey(dayNumber('0001-01-10') - 1)).toBe('0001-01-09')
   })
 
   it('keeps missing session bests as gaps and draws only series with a point', () => {
@@ -144,6 +147,8 @@ describe('volume and period formatting', () => {
     expect(presetPeriods('2026-12-15', 12)).toEqual({
       a_start: '2026-07-01', a_end: '2026-09-22', b_start: '2026-09-23', b_end: '2026-12-15',
     })
+    // Early years stay in their century, so the API can answer with 422 instead of a 1900s period.
+    expect(presetPeriods('0060-03-01', 4).b_start).toBe('0060-02-03')
   })
 
   it('lists only trained muscles and the comparison groups that train a muscle', () => {
@@ -177,11 +182,13 @@ describe('volume and period formatting', () => {
       .toBe('Direct sets per week for Chest over 2 weeks: lowest 0, highest 6.')
   })
 
-  it('signs a difference B − A, or reports insufficient data', () => {
+  it('signs a difference B − A, or says why it is missing', () => {
     expect(differenceText({ value: 1.5, status: 'ok' }, 'count')).toBe('+1.5')
     expect(differenceText({ value: -2.25, status: 'ok' }, 'kg')).toBe('-2.25 kg')
     expect(differenceText({ value: 0, status: 'ok' }, 'kg')).toBe('0 kg')
+    // Too few sessions behind a best, or an unknown volume load: two different reasons.
     expect(differenceText({ value: null, status: 'insufficient_data' }, 'kg')).toBe('Insufficient data')
+    expect(differenceText({ value: null, status: 'no_data' }, 'kg')).toBe('No data')
     expect(withSessions('3.5', 2)).toBe('3.5 (n = 2)')
   })
 })

@@ -1,4 +1,4 @@
-"""Training volume per muscle and volume load per comparison key (rules ``ast-training-v1``).
+"""Training volume per muscle and volume load per comparison key (rules ``ast-training-v2``).
 
 Which sets count toward volume differs from records on purpose (DECISIONS 034):
 

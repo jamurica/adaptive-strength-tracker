@@ -66,6 +66,8 @@ from ast_app.strength import (
     model_read,
     optional_kg,
     quantized,
+    require_calendar_span,
+    require_window,
     rounded,
     strength_model,
     window_days,
@@ -79,7 +81,7 @@ CONFIG = DEFAULT_TRAINING_CONFIG
 
 class TrainingModelRead(APIModel):
     version: str
-    min_sessions_per_period: int
+    min_sessions_for_bests: int
     min_period_days: int
     max_period_days: int
     max_weeks: int
@@ -191,10 +193,14 @@ class PeriodRead(APIModel):
 
 
 class DifferenceRead(APIModel):
-    """Later minus earlier period. Descriptive only: no significance test, no implied cause."""
+    """Later minus earlier period. Descriptive only: no significance test, no implied cause.
+
+    ``insufficient_data``: a best with too few sessions in a period. ``no_data``: a volume load
+    that cannot be computed. ``value`` is null unless ``status`` is ``ok``.
+    """
 
     value: float | None
-    status: Literal["ok", "insufficient_data"]
+    status: Literal["ok", "insufficient_data", "no_data"]
 
 
 class GroupPeriodRead(APIModel):
@@ -312,7 +318,7 @@ class TrainingOverviewResponse(APIModel):
 def training_model_read(config: TrainingAnalyticsConfig) -> TrainingModelRead:
     return TrainingModelRead(
         version=config.version,
-        min_sessions_per_period=config.min_sessions_per_period,
+        min_sessions_for_bests=config.min_sessions_for_bests,
         min_period_days=config.min_period_days,
         max_period_days=config.max_period_days,
         max_weeks=config.max_weeks,
@@ -367,6 +373,8 @@ def period_read(period: Period) -> PeriodRead:
 def difference_read(
     difference: Difference, earlier: Decimal | int | None, later: Decimal | int | None
 ) -> DifferenceRead:
+    if difference.status == DifferenceStatus.NO_DATA:
+        return DifferenceRead(value=None, status="no_data")
     if difference.status != DifferenceStatus.OK or earlier is None or later is None:
         return DifferenceRead(value=None, status="insufficient_data")
     value = quantized(Decimal(later)) - quantized(Decimal(earlier))
@@ -392,6 +400,7 @@ def exercise_session_bests(
     """Best load (measured) and best raw and RIR-adjusted e1RM (estimated) per session."""
     exercise = get_catalog_exercise(session, exercise_id)
     reference = as_of or date.today()
+    require_window(reference, window)
     model = strength_model(settings)
     history = session_bests(
         load_observations(session, as_of=reference, exercise_id=exercise.id),
@@ -445,6 +454,12 @@ def muscle_volume(
 ) -> MuscleVolumeResponse:
     """Direct and weighted sets per muscle and week; volume load per comparison group only."""
     reference = as_of or date.today()
+    # The covered weeks run from a Monday weeks − 1 weeks back to the Sunday after as_of.
+    require_calendar_span(
+        reference,
+        days_before=reference.weekday() + 7 * (weeks - 1),
+        days_after=6 - reference.weekday(),
+    )
     first_day = reference - timedelta(days=reference.weekday(), weeks=weeks - 1)
     vocabulary = load_muscles(session)
     assignments = load_muscle_assignments(session)
@@ -705,6 +720,10 @@ def analytics_overview(
 ) -> TrainingOverviewResponse:
     """Dashboard indicators: the last 28 days against the 28 days before, top muscles, latest."""
     reference = as_of or date.today()
+    require_calendar_span(
+        reference,
+        days_before=max(2 * CONFIG.overview_days, CONFIG.overview_recent_days) - 1,
+    )
     previous, _current = overview_periods(reference, CONFIG)
     look_back = reference - timedelta(days=CONFIG.overview_recent_days - 1)
     model = strength_model(settings)

@@ -51,10 +51,12 @@ class TrainingAnalyticsConfig:
     counting rule or limit here changes.
     """
 
-    version: str = "ast-training-v1"
-    # A difference between two periods is reported only when each period has at least this many
-    # sessions contributing to the metric. Otherwise it is "insufficient data".
-    min_sessions_per_period: int = 2
+    # v2 (DECISIONS 040): the session threshold applies only to bests; totals always compare.
+    version: str = "ast-training-v2"
+    # A difference between the highest session bests of two periods is reported only when each
+    # period has at least this many sessions with that best. Otherwise it is "insufficient data".
+    # Counts, sums and per-week rates have no threshold.
+    min_sessions_for_bests: int = 2
     min_period_days: int = 7
     max_period_days: int = 366
     # Weekly muscle volume covers at most this many Monday-start weeks.
@@ -67,8 +69,8 @@ class TrainingAnalyticsConfig:
     overview_recent_days: int = 365
 
     def __post_init__(self) -> None:
-        if self.min_sessions_per_period < 1:
-            raise ValueError("A period comparison needs at least one session per period.")
+        if self.min_sessions_for_bests < 1:
+            raise ValueError("Comparing bests needs at least one session per period.")
         if not 1 <= self.min_period_days <= self.max_period_days:
             raise ValueError("Period limits must satisfy 1 <= minimum <= maximum.")
         if self.max_weeks < 1:

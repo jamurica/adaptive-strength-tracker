@@ -297,10 +297,11 @@ export interface StrengthData extends AnalysisHeader {
   groups: { group: ComparisonGroup; sets: SetStrength[]; excluded: Exclusion[] }[]
 }
 
-/** Training analytics rules (`ast-training-v1`), reported next to the strength model. */
+/** Training analytics rules (`ast-training-v2`), reported next to the strength model. */
 export interface TrainingModel {
   version: string
-  min_sessions_per_period: number
+  /** Sessions with a best needed in each period before two bests are compared (bests only). */
+  min_sessions_for_bests: number
   min_period_days: number
   max_period_days: number
   max_weeks: number
@@ -397,10 +398,13 @@ export interface AnalysisPeriod {
   days: number
 }
 
-/** Later minus earlier period. Descriptive only: no significance test and no implied cause. */
+/**
+ * Later minus earlier period. Descriptive only: no significance test and no implied cause.
+ * `insufficient_data`: a best with too few sessions. `no_data`: a volume load that is unknown.
+ */
 export interface Difference {
   value: number | null
-  status: 'ok' | 'insufficient_data'
+  status: 'ok' | 'insufficient_data' | 'no_data'
 }
 
 export interface GroupPeriod {

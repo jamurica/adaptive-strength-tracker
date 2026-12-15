@@ -1,13 +1,15 @@
-"""Descriptive comparison of two training periods (rules ``ast-training-v1``).
+"""Descriptive comparison of two training periods (rules ``ast-training-v2``).
 
 Period A is the earlier one and B the later one. They cannot overlap. Each metric is reported for
-both periods with the number of sessions behind it. The difference B − A is reported only when
-both periods have at least ``min_sessions_per_period`` contributing sessions; otherwise it is
-"insufficient data". No significance test is run and no cause is implied (DECISIONS 036).
+both periods with the number of sessions behind it. No significance test is run and no cause is
+implied (DECISIONS 036).
 
-Set counts and volume load are compared per week (days / 7), so periods of different lengths stay
-comparable. Best load and best e1RM are the highest session bests in the period, so they can rise
-with the number of sessions alone; the counts are always reported next to them.
+Sessions, set counts and volume load are exact totals of the logged sets, compared per week
+(days / 7) so periods of different lengths stay comparable. Their difference B − A is always
+reported, or "no data" when a volume load is unknown. Best load and best e1RM are the highest
+session bests in the period: a maximum rises with the number of sessions alone, so their
+difference needs at least ``min_sessions_for_bests`` sessions with that best in each period, and
+is "insufficient data" otherwise (DECISIONS 040).
 """
 
 from collections.abc import Iterable, Sequence
@@ -76,29 +78,44 @@ def check_periods(a: Period, b: Period, config: TrainingAnalyticsConfig) -> None
 
 class DifferenceStatus(StrEnum):
     OK = "ok"
+    # A best of a period with too few sessions behind it (bests only).
     INSUFFICIENT_DATA = "insufficient_data"
+    # A total that cannot be computed: a volume load with a set lacking a positive load.
+    NO_DATA = "no_data"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Difference:
-    """B − A, or None with ``insufficient_data``. Never a test result or a cause."""
+    """B − A, or None with the reason. Never a test result or a cause."""
 
     value: Decimal | None
     status: DifferenceStatus
 
 
-def difference(
-    a: Decimal | int | None,
-    b: Decimal | int | None,
+def total_difference(a: Decimal | int | None, b: Decimal | int | None) -> Difference:
+    """B − A of two exact totals or per-week rates, with no session threshold.
+
+    A count of sessions or sets is never too small to compare. An unknown value (a volume load with
+    a set lacking a positive load) gives "no data".
+    """
+    if a is None or b is None:
+        return Difference(value=None, status=DifferenceStatus.NO_DATA)
+    return Difference(value=Decimal(b) - Decimal(a), status=DifferenceStatus.OK)
+
+
+def best_difference(
+    a: Decimal | None,
+    b: Decimal | None,
     *,
     sessions_a: int,
     sessions_b: int,
     config: TrainingAnalyticsConfig,
 ) -> Difference:
-    enough = min(sessions_a, sessions_b) >= config.min_sessions_per_period
+    """B − A of the highest session bests, when each period has enough sessions with that best."""
+    enough = min(sessions_a, sessions_b) >= config.min_sessions_for_bests
     if not enough or a is None or b is None:
         return Difference(value=None, status=DifferenceStatus.INSUFFICIENT_DATA)
-    return Difference(value=Decimal(b) - Decimal(a), status=DifferenceStatus.OK)
+    return Difference(value=b - a, status=DifferenceStatus.OK)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -253,10 +270,10 @@ def _compare_group(
 ) -> GroupComparison:
     first, second = _group_period(a, key), _group_period(b, key)
 
-    def diff(name: str, count: str) -> Difference:
-        return difference(
-            getattr(first, name),
-            getattr(second, name),
+    def best(name: str, count: str) -> Difference:
+        return best_difference(
+            _value(getattr(first, name)),
+            _value(getattr(second, name)),
             sessions_a=getattr(first, count),
             sessions_b=getattr(second, count),
             config=config,
@@ -266,29 +283,13 @@ def _compare_group(
         key=key,
         a=first,
         b=second,
-        sets_per_week=diff("sets_per_week", "sessions"),
-        volume_load_per_week_kg=diff("volume_load_per_week_kg", "sessions"),
-        best_load_kg=difference(
-            _value(first.best_load),
-            _value(second.best_load),
-            sessions_a=first.load_sessions,
-            sessions_b=second.load_sessions,
-            config=config,
+        sets_per_week=total_difference(first.sets_per_week, second.sets_per_week),
+        volume_load_per_week_kg=total_difference(
+            first.volume_load_per_week_kg, second.volume_load_per_week_kg
         ),
-        best_raw_e1rm_kg=difference(
-            _value(first.best_raw_e1rm),
-            _value(second.best_raw_e1rm),
-            sessions_a=first.raw_sessions,
-            sessions_b=second.raw_sessions,
-            config=config,
-        ),
-        best_rir_adjusted_e1rm_kg=difference(
-            _value(first.best_rir_adjusted_e1rm),
-            _value(second.best_rir_adjusted_e1rm),
-            sessions_a=first.adjusted_sessions,
-            sessions_b=second.adjusted_sessions,
-            config=config,
-        ),
+        best_load_kg=best("best_load", "load_sessions"),
+        best_raw_e1rm_kg=best("best_raw_e1rm", "raw_sessions"),
+        best_rir_adjusted_e1rm_kg=best("best_rir_adjusted_e1rm", "adjusted_sessions"),
     )
 
 
@@ -307,16 +308,15 @@ def _compare_muscle(
 ) -> MuscleComparison:
     first = _muscle_period(a.period, a.tally.muscle_totals(muscle))
     second = _muscle_period(b.period, b.tally.muscle_totals(muscle))
-    counts = {"sessions_a": first.sessions, "sessions_b": second.sessions, "config": config}
     return MuscleComparison(
         muscle=muscle,
         a=first,
         b=second,
-        direct_sets_per_week=difference(
-            first.direct_sets_per_week, second.direct_sets_per_week, **counts
+        direct_sets_per_week=total_difference(
+            first.direct_sets_per_week, second.direct_sets_per_week
         ),
-        weighted_sets_per_week=difference(
-            first.weighted_sets_per_week, second.weighted_sets_per_week, **counts
+        weighted_sets_per_week=total_difference(
+            first.weighted_sets_per_week, second.weighted_sets_per_week
         ),
     )
 
@@ -350,7 +350,6 @@ def compare_periods(
     second = _collect(observed, b, assignments, muscles, body_mass, model)
     keys = sorted(set(first.tally.groups) | set(second.tally.groups), key=key_order)
     totals_a, totals_b = _totals_period(first), _totals_period(second)
-    counts = {"sessions_a": totals_a.sessions, "sessions_b": totals_b.sessions, "config": config}
     return PeriodComparison(
         a=a,
         b=b,
@@ -359,10 +358,10 @@ def compare_periods(
         totals=TotalsComparison(
             a=totals_a,
             b=totals_b,
-            sessions_per_week=difference(
-                totals_a.sessions_per_week, totals_b.sessions_per_week, **counts
+            sessions_per_week=total_difference(
+                totals_a.sessions_per_week, totals_b.sessions_per_week
             ),
-            sets_per_week=difference(totals_a.sets_per_week, totals_b.sets_per_week, **counts),
+            sets_per_week=total_difference(totals_a.sets_per_week, totals_b.sets_per_week),
         ),
         groups=tuple(_compare_group(key, first, second, config) for key in keys),
         muscles=tuple(_compare_muscle(muscle, first, second, config) for muscle in muscles),

@@ -11,10 +11,11 @@ import { PageHeader, ResourceFeedback } from './ui'
 const copy = messages.dash
 const formatNumber = new Intl.NumberFormat(locale)
 
+// "Sets logged" counts every attempted set, unlike the counted sets of training analytics below.
 const metricDefinitions = [
-  { key: 'completed_workouts', label: copy.completed, icon: CalendarDays },
-  { key: 'logged_sets', label: copy.loggedSets, icon: Dumbbell },
-  { key: 'draft_workouts', label: copy.drafts, icon: ClipboardList },
+  { key: 'completed_workouts', label: copy.completed, icon: CalendarDays, note: null },
+  { key: 'logged_sets', label: copy.loggedSets, icon: Dumbbell, note: copy.loggedSetsNote },
+  { key: 'draft_workouts', label: copy.drafts, icon: ClipboardList, note: null },
 ] as const
 
 function TrainingActivity({ weeks }: { weeks: DashboardData['weekly_activity'] }) {
@@ -62,7 +63,7 @@ function CountMetric({ label, tile }: { label: string; tile: CountTile }) {
   )
 }
 
-/** Indicators from GET /analytics/overview, computed by the V0.2b rules (ast-training-v1). */
+/** Indicators from GET /analytics/overview, computed by the V0.2b rules (ast-training-v2). */
 function TrainingOverview({ data }: { data: TrainingOverviewData }) {
   const maximum = Math.max(1, ...data.top_muscles.map((item) => item.weighted_sets))
   return (
@@ -153,10 +154,13 @@ export function Dashboard() {
       {data && (
         <>
           <dl className="metrics">
-            {metricDefinitions.map(({ key, label, icon: Icon }) => (
+            {metricDefinitions.map(({ key, label, icon: Icon, note }) => (
               <div key={key} className="panel metric">
                 <dt><Icon size={18} aria-hidden="true" />{label}</dt>
-                <dd>{formatNumber.format(data[key])}</dd>
+                <dd>
+                  <span className="metric-value">{formatNumber.format(data[key])}</span>
+                  {note && <span className="metric-note">{note}</span>}
+                </dd>
               </div>
             ))}
           </dl>
@@ -184,7 +188,8 @@ export function Dashboard() {
           </div>
         </>
       )}
-      <ResourceFeedback {...overview} />
+      {/* One loading status at a time: the overview's appears once the dashboard has loaded. */}
+      {!resource.pending && <ResourceFeedback {...overview} />}
       {overview.data && <TrainingOverview data={overview.data} />}
     </>
   )

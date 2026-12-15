@@ -38,12 +38,12 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | GET /body-measurements/{id} | | `BodyMeasurement` |
 | PUT /body-measurements/{id} | `BodyMeasurementInput` | Updated `BodyMeasurement`, or 409 for another row's date |
 | DELETE /body-measurements/{id} | | 204 |
-| GET /exercises/{id}/records | Optional `as_of` date (default today) and `window`: `all`, `30`, `90` or `365` | `RecordsResponse`, or 404 for an unknown or merged exercise |
-| GET /exercises/{id}/strength | Same as records | `StrengthResponse` |
-| GET /exercises/{id}/session-bests | Same as records | `SessionBestsResponse`, or 404 for an unknown or merged exercise |
-| GET /analytics/muscle-volume | Optional `as_of` date (default today) and `weeks`, 1–52 (default 8) | `MuscleVolumeResponse`, or 422 for `weeks` out of range |
+| GET /exercises/{id}/records | Optional `as_of` date (default today) and `window`: `all`, `30`, `90` or `365` | `RecordsResponse`, or 404 for an unknown or merged exercise, or 422 when the window would start before year 1 |
+| GET /exercises/{id}/strength | Same as records | `StrengthResponse`, with the same 404 and 422 |
+| GET /exercises/{id}/session-bests | Same as records | `SessionBestsResponse`, with the same 404 and 422 |
+| GET /analytics/muscle-volume | Optional `as_of` date (default today) and `weeks`, 1–52 (default 8) | `MuscleVolumeResponse`, or 422 for `weeks` out of range or when the weeks do not fit between year 1 and 9999 |
 | GET /analytics/period-comparison | Required `a_start`, `a_end`, `b_start`, `b_end` dates | `PeriodComparisonResponse`, or 422 when a period starts after it ends, covers fewer than 7 or more than 366 days, or A does not end before B starts |
-| GET /analytics/overview | Optional `as_of` date (default today) | `TrainingOverviewResponse` |
+| GET /analytics/overview | Optional `as_of` date (default today) | `TrainingOverviewResponse`, or 422 when its look-back would start before year 1 |
 | GET /transfer/workouts.csv | | AST CSV v2 attachment |
 | POST /transfer/workouts.csv | UTF-8 `text/csv` body, AST CSV v1 or v2 | `{created, skipped}` workout counts |
 | GET /transfer/body-measurements.csv | | AST body CSV v1 attachment |
@@ -80,10 +80,10 @@ The records and strength endpoints are read-only and computed on each request (D
 - **Rounding:** kg values are rounded to 0.01 and ratios to 0.001 when the response is serialized. `improvement` is the rounded value minus the rounded previous value.
 
 The four training-analytics endpoints (`training.py`, V0.2b) are read-only and computed on each request from the same snapshot: completed workouts dated on or before the reference date, current muscle assignments and body measurements with a body mass. The rules, including which sets count toward volume (failed sets with completed repetitions count, DECISIONS 034), are in METHODOLOGY "V0.2b training analytics".
-- **`TrainingModelRead`:** `version` (`ast-training-v1`), `min_sessions_per_period`, `min_period_days`, `max_period_days` and `max_weeks`. Each response carries it next to the strength `ModelRead` (`ast-strength-v1`).
+- **`TrainingModelRead`:** `version` (`ast-training-v2`, DECISIONS 040), `min_sessions_for_bests`, `min_period_days`, `max_period_days` and `max_weeks`. Each response carries it next to the strength `ModelRead` (`ast-strength-v1`).
 - **`SessionPointRead`:** one session best with `kind` (`measured` for load, `estimated` for e1RM), `value_kg`, `performed_on`, `workout_id`, `set_id` (the first set on a tie), `recorded_weight_kg`, `repetitions`, `body_mass_kg` and `estimate` (an estimate as above, null for load).
 - **`SessionBestRead`:** `workout_id`, `performed_on`, `counted_sets`, `best_load`, `best_raw_e1rm` and `best_rir_adjusted_e1rm`, each a `SessionPointRead` or null. `best_load` is null for the `bodyweight` convention. Only normal-confidence estimates are session bests.
-- **`DifferenceRead`:** `{value, status}`, where `status` is `ok` or `insufficient_data` and `value` is null unless `ok`. The value is the rounded later value minus the rounded earlier value. It is descriptive: no significance test and no causal reading.
+- **`DifferenceRead`:** `{value, status}`, where `status` is `ok`, `insufficient_data` (a best with too few sessions) or `no_data` (a volume load that is itself unknown), and `value` is null unless `ok`. The value is the rounded later value minus the rounded earlier value. It is descriptive: no significance test and no causal reading.
 - **`SessionBestsResponse`:** the records header (`exercise_id`, `exercise_name`, `as_of`, `window`, `window_start`, `model`), `training_model` and `groups[]`. Each group has `group` (as in records), `sessions[]` oldest first, one per workout with at least one counted set, and `excluded: {reason, sets}[]` with the records' exclusion reasons.
 - **`MuscleVolumeResponse`:**
   - `as_of`, `model` (`TrainingModelRead`) and `weeks[]`, oldest first: `{week_start, week_end, complete}`, Monday to Sunday. `complete` is false for the week of `as_of` before its Sunday.
@@ -96,10 +96,10 @@ The four training-analytics endpoints (`training.py`, V0.2b) are read-only and c
   - `totals`: `a` and `b` with `sessions`, `sets`, `sessions_per_week`, `sets_per_week` and `unassigned_sets`, and `difference` for `sessions_per_week` and `sets_per_week`.
   - `groups[]`, one per comparison key trained in either period: `group` (with `exercise_name`), then `a` and `b` with `sessions`, `sets`, `sets_per_week`, `sets_without_load`, `volume_load_kg`, `volume_load_per_week_kg`, `best_load`, `load_sessions`, `best_raw_e1rm`, `raw_sessions`, `best_rir_adjusted_e1rm` and `adjusted_sessions`. Each best is the highest session best in the period, and its `*_sessions` count is the number of sessions that had such a best. `difference` holds `sets_per_week`, `volume_load_per_week_kg`, `best_load_kg`, `best_raw_e1rm_kg` and `best_rir_adjusted_e1rm_kg`.
   - `muscles[]`: every vocabulary muscle in display order, with `muscle`, `name`, `group`, `a` and `b` (`sessions`, `direct_sets`, `weighted_sets`, `direct_sets_per_week`, `weighted_sets_per_week`) and `difference` for the two per-week values.
-  - A difference is `insufficient_data` unless both periods have at least `min_sessions_per_period` (2) sessions contributing to that metric.
+  - Differences of totals (sessions, sets and volume load, per week) are always `ok`, also from or to 0 sessions, except a volume load that is null in either period, which gives `no_data`. A difference of a best is `insufficient_data` unless both periods have at least `min_sessions_for_bests` (2) sessions with that best (DECISIONS 040).
 - **`TrainingOverviewResponse`:**
   - `as_of`, `current` (the 28 days ending on `as_of`), `previous` (the 28 days before), `model` and `strength_model`.
-  - `sessions` and `sets`: `{previous, current, difference}` with counted sets and the sessions that contain them.
+  - `sessions` and `sets`: `{previous, current, difference}` with counted sets and the sessions that contain them. The difference is always `ok`.
   - `top_muscles[]`: at most 5 muscles with weighted sets in the current period, most weighted sets first, each `{muscle, name, direct_sets, weighted_sets}`.
   - `recent[]`: at most 3 comparison keys with a session in the 365 days ending on `as_of`, most recent first. Sessions here follow the session-bests counting, so a key trained only with failed sets does not appear. Each entry is `{group, sessions, session}`, where `session` is the latest `SessionBestRead` and `sessions` counts that key's sessions in the look-back.
 - **Rounding:** kg values, weighted sets and per-week rates are rounded to 0.01 when the response is serialized. Whole counts stay integers.

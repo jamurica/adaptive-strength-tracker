@@ -5,7 +5,7 @@
 - Added training-analytics rules `ast-training-v1` in the pure package (DECISIONS 032–037, METHODOLOGY "V0.2b training analytics"):
   - session bests per workout and comparison group: best load (measured), best raw and RIR-adjusted e1RM (estimated, normal confidence only)
   - weekly direct and weighted sets per muscle from the current assignments, unassigned exercises reported, volume load per comparison group only and never summed
-  - a descriptive comparison of two periods, per week, with session counts and "insufficient data" below 2 sessions per period
+  - a descriptive comparison of two periods, per week, with session counts and "insufficient data" below 2 sessions per period (amended by the review fixes below)
   - dashboard indicators from the same rules
   - failed sets with at least one completed repetition count toward volume, never toward bests or e1RM (user decision, DECISIONS 034)
 - Added read-only `GET /api/v1/exercises/{id}/session-bests`, `/analytics/muscle-volume`, `/analytics/period-comparison` and `/analytics/overview`, computed on each request. The loaders moved to `observation_store.py`.
@@ -14,6 +14,13 @@
 - Fixed scrolling tables so screen-reader text in a cell cannot widen the page on narrow screens.
 - README setup uses a normally installed Node.js on PATH.
 - Versions: Python package 0.2.0a2, frontend 0.2.0-alpha.2. No database migration.
+- Fixes from the independent review (2026-12-15), rules now `ast-training-v2` (DECISIONS 040):
+  - In period comparison and on the dashboard, differences of sessions, sets and volume load are always given, also from or to 0 sessions (user decision). The 2-session threshold now applies only to best load and e1RM. The API field `min_sessions_per_period` is renamed `min_sessions_for_bests`.
+  - A volume-load difference that cannot be computed, because a set has no positive comparable load, is `no_data` ("No data") rather than `insufficient_data`.
+  - Reference dates too close to year 1 or 9999 for the selected window or weeks return 422 instead of 500 on records, strength, session bests, muscle volume and the overview. Preset periods and the strength chart's date axis now also handle years 1–99.
+  - The library button **Progress** is now **Strength chart**, as on the Records page.
+  - Dashboard: one loading status at a time, a note that **Sets logged** includes warm-ups and failed attempts, and clearer copy when no session is listed.
+  - Tests for keyboard access to the strength chart and for session bests of a merged exercise. SOURCES lists `@standard-schema/spec` (MIT).
 
 ## 0.2.0a1 · Personal records and strength estimation (V0.2a) · 2026-12-13
 
