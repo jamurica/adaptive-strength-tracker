@@ -12,8 +12,10 @@ export interface MarkerStyle {
 }
 
 /**
- * One data marker with a 2 px surface ring, so it stays legible where lines cross. Hollow markers
- * are filled with the surface. Recharts also calls this for missing values, which draw nothing.
+ * One data marker. Filled markers get a 2 px surface ring, so they stay legible where lines cross;
+ * hollow markers are filled with the surface instead and get no ring, so a hollow circle drawn over
+ * an equal diamond leaves the diamond's outline visible. The diamond is large enough that its edges
+ * clear the circle. Recharts also calls this for missing values, which draw nothing.
  */
 export function Marker({
   cx, cy, style, radius = 4.5,
@@ -21,7 +23,8 @@ export function Marker({
   if (cx == null || cy == null) return <g />
   const fill = style.filled ? style.color : chartTheme.surface
   if (style.shape === 'diamond') {
-    const r = radius * 1.3
+    // Edge midpoints lie at r / √2 ≈ 1.24 × radius, outside the circle's stroke (radius + 1).
+    const r = radius * 1.75
     const points = `${cx},${cy - r} ${cx + r},${cy} ${cx},${cy + r} ${cx - r},${cy}`
     return (
       <g>
@@ -32,17 +35,17 @@ export function Marker({
   }
   return (
     <g>
-      <circle cx={cx} cy={cy} r={radius + 2} fill={chartTheme.surface} />
+      {style.filled && <circle cx={cx} cy={cy} r={radius + 2} fill={chartTheme.surface} />}
       <circle cx={cx} cy={cy} r={radius} fill={fill} stroke={style.color} strokeWidth={2} />
     </g>
   )
 }
 
-/** A legend key: a short line in the series' style with its marker. */
-export function LegendKey({ style, dashed }: { style: MarkerStyle; dashed: boolean }) {
+/** A legend key: a short line in the series' style (solid without `dash`) with its marker. */
+export function LegendKey({ style, dash }: { style: MarkerStyle; dash?: string }) {
   return (
     <svg className="legend-key" width="36" height="16" viewBox="0 0 36 16" aria-hidden="true">
-      <line x1="2" y1="8" x2="34" y2="8" stroke={style.color} strokeWidth={2} strokeDasharray={dashed ? '6 4' : undefined} />
+      <line x1="2" y1="8" x2="34" y2="8" stroke={style.color} strokeWidth={2} strokeDasharray={dash} />
       <Marker cx={18} cy={8} style={style} radius={4} />
     </svg>
   )

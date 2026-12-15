@@ -1,10 +1,10 @@
 # Adaptive Strength Tracker
 
-AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.2.0a1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It also shows personal records and strength estimates for each exercise. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
+AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.2.0a2 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle and a comparison of two periods. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
 ## Run on Windows
 
-Install **Python 3.13** and **Node.js 24 LTS with npm**. Node.js 22.12 or newer within the 22 line is also supported by the frontend manifest. Open PowerShell in the repository root.
+Install **Python 3.13** and **Node.js 24 LTS with npm**, for example with the Windows installer from nodejs.org, which adds `node` and `npm` to PATH. Node.js 22.12 or newer within the 22 line is also supported by the frontend manifest. Open a new PowerShell in the repository root and check that `node --version` and `npm.cmd --version` answer.
 
 ```powershell
 py -3.13 -m venv .venv
@@ -14,7 +14,7 @@ npm.cmd --prefix frontend ci
 .\.venv\Scripts\python.exe -m ast_app.seed
 ```
 
-If `py -3.13` resolves to an inaccessible Microsoft Store alias, use the installed Python 3.13 executable to create the virtual environment. For example, `& "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe" -m venv .venv`. A virtual environment can be reused. For a portable Node distribution, prepend the directory containing `node.exe` and `npm.cmd` to PATH for each terminal session.
+If `py -3.13` resolves to an inaccessible Microsoft Store alias, use the installed Python 3.13 executable to create the virtual environment. For example, `& "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe" -m venv .venv`. A virtual environment can be reused.
 
 In the first terminal, run the API.
 
@@ -34,7 +34,7 @@ The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env`
 
 ### Upgrade a V0.1 database
 
-Version 0.2.0a1 adds no migration beyond 0.1.1. Stop the API, copy the database file as a backup, then migrate:
+Versions 0.2.0a1 and 0.2.0a2 add no migration beyond 0.1.1. Stop the API, copy the database file as a backup, then migrate:
 
 ```powershell
 Copy-Item .ast-local\ast.sqlite3 .ast-local\ast-before-0.1.1.sqlite3
@@ -59,6 +59,14 @@ The migration moves the free-text muscle labels of V0.1 into the new muscle voca
    - Warm-ups and failed attempts are listed as excluded. Sets that count but lack one result, for example without RIR, are listed with the reason.
    - For bodyweight, added-load and assisted exercises, loads follow body mass. A record that improved only because body mass changed, with the same recorded weight and repetitions, says **Body mass only** with both body masses.
    - Records are recalculated from your history each time, so edits and deletions apply immediately.
+7. Select **Progress** on an exercise, or **Strength chart** on its Records page, to see the best result of each workout over time, per combination of equipment, loading convention and execution.
+   - The best load is **measured**: a solid line with filled markers. The estimated 1RM, raw and RIR-adjusted, is **estimated**: dashed lines with hollow circles and diamonds. Only normal-confidence estimates are plotted.
+   - Hover or use the keyboard on the chart for the set behind a point and both formulas. **Data table** lists every plotted value.
+8. Open **Analytics** for training volume.
+   - **Muscle volume** shows direct sets (exercises where the muscle is primary) and weighted sets (assignment weights, by default 1.0 primary and 0.5 secondary) per muscle and Monday-start week. The current week is marked in progress. Select a muscle for its weekly chart and the volume load (load × repetitions) of each comparison group that trains it. Volume load is never added across groups.
+   - **Period comparison** compares two periods, the last 4 or 12 weeks with the same number of weeks before, or custom dates. Each value shows **n**, the number of sessions behind it. A difference needs at least 2 sessions in each period, otherwise it says **Insufficient data**. The comparison is descriptive: no significance test and no cause.
+   - Counted sets are completed sets and failed sets with at least one completed repetition. Failed sets never count as a best or an estimate.
+9. The **Dashboard** adds sessions and counted sets for the last 28 days against the 28 days before, the muscles with the most weighted sets and the latest sessions with their best load and estimate.
 
 ## CSV transfer
 

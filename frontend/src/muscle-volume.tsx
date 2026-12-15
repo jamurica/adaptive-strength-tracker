@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import type { TooltipContentProps } from 'recharts'
+import { Bar, BarChart, CartesianGrid, Rectangle, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import type { BarShapeProps, TooltipContentProps } from 'recharts'
 import { AnalyticsTabs } from './analytics-nav'
 import {
   formatNumber, loadGroupsFor, trainedMuscles, volumeLoadText, volumeSummary, weekLabel, weekRange,
@@ -66,15 +66,20 @@ function VolumeChart({ row, weeks, metric }: { row: MuscleVolumeRow; weeks: Trai
           stroke={chartTheme.axis} tick={tick} tickLine={false} axisLine={false}
         />
         <Tooltip isAnimationActive={false} cursor={{ fill: '#ffffff0d' }} content={({ active, payload }) => <VolumeTooltip active={active} payload={payload} />} />
-        <Bar dataKey="value" name={copy.metrics[metric]} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false}>
-          {/* The week in progress is drawn as an outline; the table and summary say so in words. */}
-          {bars.map((bar) => (
-            <Cell
-              key={bar.week.week_start} fill={bar.week.complete ? color : chartTheme.surface}
-              stroke={color} strokeWidth={bar.week.complete ? 0 : 2} strokeDasharray={bar.week.complete ? undefined : '4 3'}
-            />
-          ))}
-        </Bar>
+        <Bar
+          dataKey="value" name={copy.metrics[metric]} maxBarSize={24} isAnimationActive={false}
+          // The week in progress is drawn as an outline; the table and summary say so in words.
+          shape={(props: BarShapeProps) => {
+            const complete = bars[props.index]?.week.complete ?? true
+            return (
+              <Rectangle
+                x={props.x} y={props.y} width={props.width} height={props.height} radius={[4, 4, 0, 0]}
+                fill={complete ? color : chartTheme.surface} stroke={color}
+                strokeWidth={complete ? 0 : 2} strokeDasharray={complete ? undefined : '4 3'}
+              />
+            )
+          }}
+        />
       </BarChart>
     </ResponsiveContainer>
   )

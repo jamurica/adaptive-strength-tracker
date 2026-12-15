@@ -5,6 +5,19 @@
 - AST ships an original local starter exercise catalog with common English names, descriptive muscle tags and aliases. The seed records its provenance. Fixtures and Playwright sessions are synthetic. Interface icons are supplied by the installed Lucide package under its upstream license. [Lucide license](https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 - Free Exercise DB publishes exercise JSON and referenced image paths with a repository Unlicense. Review the pinned data snapshot, duplicate names, schema and individual image provenance before redistribution. AST includes no assets or exercise records from that source. [Dataset](https://github.com/yuhonas/free-exercise-db) · [Repository license](https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md)
 
+## Chart library (V0.2b)
+
+Recharts 3.11.3 was added with `npm install recharts@^3` on 2026-12-15 (DECISIONS 038). The licenses below were read from each installed package's `package.json`. All are permissive and need only the copyright notice and license text to be kept with redistributed copies, which the npm packages carry. [Recharts license](https://github.com/recharts/recharts/blob/main/LICENSE)
+
+| License | Packages |
+| --- | --- |
+| MIT | recharts, @reduxjs/toolkit, redux, react-redux, redux-thunk, reselect, immer, es-toolkit, eventemitter3, decimal.js-light, tiny-invariant, react-is, use-sync-external-store, @standard-schema/utils, @types/use-sync-external-store, @types/d3-array, @types/d3-color, @types/d3-ease, @types/d3-interpolate, @types/d3-path, @types/d3-scale, @types/d3-shape, @types/d3-time, @types/d3-timer |
+| ISC | d3-array, d3-color, d3-format, d3-interpolate, d3-path, d3-scale, d3-shape, d3-time, d3-time-format, d3-timer, internmap |
+| BSD-3-Clause | d3-ease |
+| MIT AND ISC AND BSD-3-Clause | victory-vendor (bundled d3 modules) |
+
+Chart accessibility follows WCAG 2.2 success criterion 1.4.1, Use of Color: color is never the only means of telling measured from estimated values or one series from another. [WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)
+
 ## Muscle vocabulary (V0.1.1)
 
 The AST muscle vocabulary in migration 0002 is an original list of 21 English names. AST used the free-exercise-db muscle list only to align names. No records, descriptions or images were copied. Findings from a review of the repository on 2026-12-13:

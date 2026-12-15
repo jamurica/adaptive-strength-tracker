@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0a2 · Training analytics views (V0.2b) · 2026-12-15
+
+- Added training-analytics rules `ast-training-v1` in the pure package (DECISIONS 032–037, METHODOLOGY "V0.2b training analytics"):
+  - session bests per workout and comparison group: best load (measured), best raw and RIR-adjusted e1RM (estimated, normal confidence only)
+  - weekly direct and weighted sets per muscle from the current assignments, unassigned exercises reported, volume load per comparison group only and never summed
+  - a descriptive comparison of two periods, per week, with session counts and "insufficient data" below 2 sessions per period
+  - dashboard indicators from the same rules
+  - failed sets with at least one completed repetition count toward volume, never toward bests or e1RM (user decision, DECISIONS 034)
+- Added read-only `GET /api/v1/exercises/{id}/session-bests`, `/analytics/muscle-volume`, `/analytics/period-comparison` and `/analytics/overview`, computed on each request. The loaders moved to `observation_store.py`.
+- Added a strength chart per exercise (Recharts 3, loaded on demand, DECISIONS 038). Measured and estimated values differ in line style, marker fill and marker shape as well as color, and the chart has a text summary and a data table.
+- Added **Analytics** with **Muscle volume** (muscles × weeks table, weekly chart, volume load per comparison group) and **Period comparison** (tables with n and insufficient data), and a training-analytics section on the dashboard.
+- Fixed scrolling tables so screen-reader text in a cell cannot widen the page on narrow screens.
+- README setup uses a normally installed Node.js on PATH.
+- Versions: Python package 0.2.0a2, frontend 0.2.0-alpha.2. No database migration.
+
 ## 0.2.0a1 · Personal records and strength estimation (V0.2a) · 2026-12-13
 
 - Added the pure analytics package `ast_app.analytics`, with no FastAPI, Pydantic or ORM imports. It contains:

@@ -21,20 +21,26 @@ const copy = messages.progress
 
 /**
  * Measured and estimated values differ in three channels besides color: line style (solid or
- * dashed), marker fill (filled or hollow) and, between the two estimates, marker shape.
+ * dashed), marker fill (filled or hollow) and, between the two estimates, marker shape and dash.
  */
-const seriesStyles: Record<StrengthSeries, MarkerStyle & { dashed: boolean }> = {
-  best_load: { color: chartTheme.series[0], shape: 'circle', filled: true, dashed: false },
-  best_raw_e1rm: { color: chartTheme.series[1], shape: 'circle', filled: false, dashed: true },
-  best_rir_adjusted_e1rm: { color: chartTheme.series[2], shape: 'diamond', filled: false, dashed: true },
+const seriesStyles: Record<StrengthSeries, MarkerStyle & { dash?: string }> = {
+  best_load: { color: chartTheme.series[0], shape: 'circle', filled: true },
+  best_raw_e1rm: { color: chartTheme.series[1], shape: 'circle', filled: false, dash: '6 4' },
+  best_rir_adjusted_e1rm: { color: chartTheme.series[2], shape: 'diamond', filled: false, dash: '2 3' },
 }
+
+/**
+ * Drawing order. With RIR 0 the raw and RIR-adjusted estimates are equal, so the smaller raw circle
+ * is drawn inside the larger adjusted diamond and both stay visible. Measured load is drawn last.
+ */
+const drawOrder: StrengthSeries[] = ['best_rir_adjusted_e1rm', 'best_raw_e1rm', 'best_load']
 
 function StrengthLegend({ series }: { series: StrengthSeries[] }) {
   return (
     <ul className="chart-legend" aria-label={copy.legend}>
       {series.map((key) => (
         <li key={key}>
-          <LegendKey style={seriesStyles[key]} dashed={seriesStyles[key].dashed} />
+          <LegendKey style={seriesStyles[key]} dash={seriesStyles[key].dash} />
           {copy.series[key]}
         </li>
       ))}
@@ -68,7 +74,7 @@ function StrengthTooltip({ active, payload, series }: Pick<TooltipContentProps, 
       <ul>
         {series.filter((key) => session[key] !== null).map((key) => (
           <li key={key}>
-            <LegendKey style={seriesStyles[key]} dashed={seriesStyles[key].dashed} />
+            <LegendKey style={seriesStyles[key]} dash={seriesStyles[key].dash} />
             <span>
               <span className="muted">{copy.series[key]}</span>
               <PointText point={session[key]} />
@@ -102,12 +108,12 @@ function StrengthChart({ sessions, series, label }: { sessions: SessionBest[]; s
           isAnimationActive={false} cursor={{ stroke: chartTheme.axis, strokeWidth: 1 }}
           content={({ active, payload }) => <StrengthTooltip active={active} payload={payload} series={series} />}
         />
-        {series.map((key) => {
+        {drawOrder.filter((key) => series.includes(key)).map((key) => {
           const style = seriesStyles[key]
           return (
             <Line
               key={key} dataKey={key} name={copy.series[key]} type="linear" connectNulls isAnimationActive={false}
-              stroke={style.color} strokeWidth={2} strokeDasharray={style.dashed ? '6 4' : undefined}
+              stroke={style.color} strokeWidth={2} strokeDasharray={style.dash}
               strokeLinejoin="round" strokeLinecap="round"
               dot={(props) => <Marker key={`${key}-${props.index}`} cx={props.cx} cy={props.cy} style={style} />}
               activeDot={(props) => <Marker cx={props.cx} cy={props.cy} style={style} radius={6} />}

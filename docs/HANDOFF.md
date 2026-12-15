@@ -10,6 +10,7 @@
 - **Review fixes, 2026-12-13:** the user closed finding 2 by keeping `ast-strength-v1` (DECISIONS 029). The user asked for finding 1 option (a), every nit, a separate body-measurement CSV export and import, the missing tests, full verification including the frontend, and one commit on `feat/v0.1.1-v0.2a` without merging to `main`. All of it is done and verified. See "Stage 2 · Review fixes" below. At that time `main` still pointed at `dd65503` and nothing was pushed.
 - **Merged, observed 2026-12-14:** `main` is at `cb5de29` (the V0.2a review fixes) and tracks `origin/main`, so the user merged and pushed V0.1.1 and V0.2a. Statements below that say "not merged" describe the state on 2026-12-13.
 - **V0.2b, 2026-12-14:** in progress on branch `feat/v0.2b`, created from `cb5de29`. See "Stage 3 · V0.2b" below.
+- **V0.2b, 2026-12-15:** implemented and verified on `feat/v0.2b` (backend, frontend, docs, versions 0.2.0a2 / 0.2.0-alpha.2). Not merged, not pushed. The independent review is pending; its checklist is under "Stage 3 · V0.2b".
 
 ## Inherited uncommitted V0.2 draft
 
@@ -455,6 +456,48 @@ Committed as `0800dec`.
 | `npx tsc --noEmit`, `npx eslint .` in `frontend/` | Passed, passed |
 | `npx playwright test` (whole suite) with `AST_E2E_BROWSER_CHANNEL=chrome` | 16 passed: analytics (3 tests), body, catalog, records (2), workout, each on desktop and mobile |
 
+Committed as `3770d59`.
+
+##### Final stage · docs, versions, full verification
+
+- **Docs:** DECISIONS 038 (Recharts, supplementing 008, lazy loading, three channels besides color); SOURCES "Chart library (V0.2b)" (the license table above and WCAG 1.4.1); ROADMAP (V0.2b as delivered, new row V0.2c muscle map, "Out of scope after V0.2b", next step); README (version, steps 7–9 for the strength chart, Analytics and the dashboard, Node.js from the normal installer on PATH; the portable-Node sentence was removed, and no file outside HANDOFF and the plan names `.tools/`); CHANGELOG 0.2.0a2; ARCHITECTURE (frontend pages and lazy loading).
+- **Versions:** 0.2.0a2 in `pyproject.toml` and `ast_app.__version__`; 0.2.0-alpha.2 in `frontend/package.json` and both root entries of `package-lock.json`.
+- **Findings in the final screenshots and keyboard probe** (temporary spec, deleted):
+  - Recharts focuses `svg.recharts-surface` (role `application`), and the arrow keys move the tooltip. My CSS hid the focus outline on that element; it now shows on `:focus-visible`.
+  - With RIR 0, the raw and RIR-adjusted session bests are equal, and the RIR-adjusted line hid the raw one completely. The raw series is now drawn over the adjusted one; hollow markers have no surface ring, the diamond is 1.75 × the radius so its outline clears the circle, and the two estimate lines use different dashes (`6 4` and `2 3`).
+  - Recharts 3.11.3 marks `Cell` as deprecated (removed in 4.0). The in-progress week's bar now uses the `shape` prop with `Rectangle` instead; a screenshot with sets in the week in progress shows the dashed outline. `.chart-canvas` lost its fixed 300 px height, which left a gap under the 260 px bar chart.
+  - The strength chart's column "Counted sets" used the records' counting, in which failed sets do not count, while "counted sets" in Analytics includes failed sets with repetitions. It is renamed "Sets for bests". The E2E assertion for that column was too weak (`toContainText('2')` matched "2026"); it now checks the cell: 3 sets on Jan 15 and 1 on Feb 1.
+- **Bundle:** main chunk 299.17 kB (gzip 89.98) at `cb5de29`, measured in a temporary worktree, and 315.68 kB (gzip 94.98) now. The 16.5 kB come from the dashboard section, the shared formatting and the copy. Recharts is in the lazy `charts` chunk (408.18 kB, gzip 118.01), shared by `progress` (29.57 kB) and `muscle-volume` (34.93 kB). No chunk-size warning.
+- **Timing** (one-off script in the session scratchpad, not kept): a temporary database with the starter catalog, 104 weekly body measurements and 416 workouts of 5 exercises × 5 sets = 10,400 sets over 104 weeks, with some failed sets and missing RIR. Seven in-process requests (FastAPI TestClient) per endpoint:
+
+| Endpoint | Median | Max | Response |
+| --- | --- | --- | --- |
+| `GET /exercises/{id}/records` (V0.2a, reference) | 75 ms | 127 ms | 231 KiB |
+| `GET /exercises/{id}/session-bests`, all time | 54 ms | 56 ms | 239 KiB |
+| `GET /analytics/muscle-volume`, 8 weeks | 28 ms | 67 ms | 23 KiB |
+| `GET /analytics/muscle-volume`, 52 weeks | 167 ms | 217 ms | 103 KiB |
+| `GET /analytics/period-comparison`, 12 vs 12 weeks | 124 ms | 191 ms | 39 KiB |
+| `GET /analytics/period-comparison`, 366 vs 366 days | 575 ms | 606 ms | 39 KiB |
+| `GET /analytics/overview` | 253 ms | 287 ms | 5 KiB |
+
+  All stay under 1 s on this history, so no cache was added (DECISIONS 013). The longest comparison is the slowest; it reads two years of observations. Re-measure if histories grow well beyond this size.
+
+**Final verification · 2026-12-15** (commands from the repository root; all ran after the last code change)
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 42 files already formatted |
+| `.\.venv\Scripts\python.exe -m pip check` | No broken requirements found |
+| `alembic upgrade head`, `alembic check`, `alembic current` with `AST_DATABASE_URL` on a scratch database (deleted afterwards) | No new upgrade operations; `0002_v011 (head)` |
+| `npm.cmd --prefix frontend run lint`, `npx tsc --noEmit` | Passed, passed |
+| `npm.cmd --prefix frontend run test` | 4 files, 21 tests passed |
+| `npm.cmd --prefix frontend run build` | Built, no chunk-size warning (sizes above) |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 16 passed |
+| Screenshots of the strength chart, muscle volume, period comparison and dashboard on desktop and mobile, and a keyboard probe of the chart (temporary spec, deleted) | Reviewed; findings above |
+
+pytest, Ruff, `pip check` and Alembic ran after the version bump. The later changes (focus outline, marker drawing, the "Sets for bests" label, the E2E assertion, `Cell` replaced, chart height) touched only the frontend, and every frontend check above ran after them.
+
 #### Known issues and notes
 
 - `GET /exercises/{id}/session-bests` has no merge test of its own. It uses the same `get_catalog_exercise` as records, whose merge test passes.
@@ -462,14 +505,46 @@ Committed as `0800dec`.
 - The overview's latest sessions use records counting. A key trained only with failed sets in the look-back does not appear there, although those sets count in the overview's set totals.
 - Muscle assignments are not versioned (DECISIONS 035).
 
+#### Commits on `feat/v0.2b` · not merged, not pushed
+
+| Commit | Content |
+| --- | --- |
+| `cec23af` | WIP: backend, METHODOLOGY, DECISIONS 032–037, plan |
+| `62dda4a` | ARCHITECTURE contracts |
+| `0800dec` | Checkpoint 1: Recharts, types, strength chart page |
+| `3770d59` | Checkpoint 2: muscle volume, period comparison, dashboard section |
+| Commit after `3770d59` | Docs, versions 0.2.0a2 / 0.2.0-alpha.2, final fixes and verification |
+
+#### Checklist for the independent review (separate session, read-only)
+
+Review `cb5de29..feat/v0.2b` against the plan, METHODOLOGY "V0.2b training analytics", DECISIONS 032–038 and the ARCHITECTURE contracts.
+
+1. **Definitions against code:** session bests use exactly the records' counted sets, loads and normal-confidence estimates (`analytics/sessions.py`); ties keep the first set; two workouts on one date are two sessions.
+2. **Counted-set rule (change 2):** failed sets with ≥ 1 repetition count toward direct and weighted sets, volume load (load × completed repetitions), sessions and the dashboard; never toward session bests, records or e1RM. `failed_attempt`, warm-ups, planned sets and 0-repetition sets are excluded. Check `analytics/volume.py` `volume_exclusion` and the tests.
+3. **Weights and weeks:** direct sets = primary only; weighted sets = stored weights (1.0 / 0.5 default, custom values); Monday-start weeks; the week of `as_of` is incomplete before Sunday; later sets ignored; unassigned exercises reported.
+4. **Volume load never summed** across comparison keys or into a muscle, in the API and in the UI (`muscle-volume.tsx` lists groups per muscle with their own totals). "No data" when a counted set lacks a positive load; 0 kg when there are no sets.
+5. **Sufficiency threshold:** a difference needs ≥ 2 contributing sessions in each period, per metric (for bests: sessions with that best). Check that the UI shows `n` next to every compared value.
+6. **No causal or evaluative wording:** "Difference (B − A)", never "improvement" or "progress" in comparison copy (`messages.ts` `compare`, `dash`). Note: the strength chart's link label "Progress" in the library is a page name.
+7. **Measured and estimated in three channels besides color:** solid vs dashed line, filled vs hollow markers, circle vs diamond and two dash patterns for the two estimates; legend text says "Measured" / "Estimated". The palette was validated against `#181d19` (`chart-theme.ts`).
+8. **Text alternatives and keyboard:** every chart has a figure caption summary and a "Data table" with all plotted values; Recharts' keyboard layer focuses the SVG surface with a visible `:focus-visible` outline; tables scroll in focusable labelled regions; the muscle buttons use `aria-pressed`.
+9. **Rounding:** API rounds kg, weighted sets and per-week rates to 0.01; a difference is the rounded B minus the rounded A. The UI does not re-derive any value.
+10. **Package purity:** `ast_app.analytics` imports only the standard library and `ast_app.domain` (`test_analytics.py` import test covers the new modules).
+11. **Recharts:** licenses (SOURCES), the lock file gained only Recharts and its dependencies, and the bundle: Recharts only in the lazy `charts` chunk; the main chunk grew 16.5 kB from app code (see above).
+12. **Scope:** no SVG muscle map, no current-strength estimate, EWMA, stimulus, balance, fatigue or recommendations; no migration; no cache.
+13. **Known points to judge:**
+    - The strength chart's "Sets for bests" differs from Analytics' "counted sets" by design; is the label clear enough?
+    - The overview's latest sessions follow session-bests counting, so a key trained only with failed sets in the look-back is missing there although its sets count in the tiles (see "Known issues and notes").
+    - Muscle volume lists every muscle with any direct or weighted set, so a muscle with only secondary sets shows 0 direct sets per week.
+    - Two `Loading…` statuses can appear together on the dashboard (dashboard and overview requests).
+
 ### Next executable step
 
-1. Read [plans/V0.2b.md](plans/V0.2b.md) and run `git status` on `feat/v0.2b`. The worktree should be clean after the checkpoint 2 commit.
-2. Remaining docs: DECISIONS 038 (Recharts), SOURCES (licenses above, WCAG 1.4.1), ROADMAP, README (new pages, normal Node.js), CHANGELOG 0.2.0a2. Versions 0.2.0a2 and 0.2.0-alpha.2.
-3. The full verification of the plan (pytest, Ruff, `pip check`, Alembic on a scratch database, ESLint, `tsc`, Vitest, build without chunk warning, Playwright, screenshots, endpoint timing on about 10,000 synthetic sets), the review checklist, then the final commit. No merge and no push.
+1. An independent read-only review of `cb5de29..feat/v0.2b` in a separate session, with the checklist above.
+2. Fix accepted findings, then the user decides on merging `feat/v0.2b` into `main` and pushing.
 
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.
-- On 2026-12-15 this machine had no normally installed Node.js. Earlier frontend checks (up to 2026-12-13) ran with a local Node 24.23.0 that the earlier agent left in the ignored `.tools/` directory. That directory is not a project requirement, and the user asked not to use it for V0.2b. The user will install Node.js 24 normally before the next session.
+- Node.js 24.24.0 with npm 11.21.3 is installed normally in `C:\Program Files\nodejs` (observed 2026-12-15) and was used for all V0.2b frontend checks. Earlier frontend checks (up to 2026-12-13) ran with a local Node 24.23.0 in the ignored `.tools/` directory, which is not a project requirement and was not used for V0.2b.
+- npm 11 warns that the existing `esbuild` install script is not covered by `allowScripts`. Builds and tests still pass.
 - The Starlette TestClient emits one HTTPX deprecation warning. pytest may also warn that it cannot write `.pytest_cache` on this checkout because of directory permissions left by the earlier sandbox. Neither warning affects results.

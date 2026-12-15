@@ -84,8 +84,9 @@ test('plots measured and estimated session bests with a legend and a data table'
   await expect(row('Jan 15, 2026')).toContainText('100 kg')
   await expect(row('Jan 15, 2026')).toContainText('from 95 kg × 8 effective reps')
   await expect(row('Jan 15, 2026')).toContainText('Epley 120.33 · Brzycki 117.93 · model divergence 2.4')
-  // The failed 110 kg set counts toward the 2 sets but gives no best load or estimate.
-  await expect(row('Feb 1, 2026')).toContainText('2')
+  await expect(row('Jan 15, 2026').getByRole('cell').first()).toHaveText('3')
+  // The failed 110 kg set is not used for session bests: 1 set, no 110 kg load or estimate.
+  await expect(row('Feb 1, 2026').getByRole('cell').first()).toHaveText('1')
   await expect(row('Feb 1, 2026')).toContainText('90 kg × 5 reps')
   await expect(row('Feb 1, 2026')).not.toContainText('110 kg')
   await expectNoHorizontalOverflow(page)

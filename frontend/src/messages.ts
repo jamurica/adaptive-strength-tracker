@@ -410,7 +410,8 @@ export const messages = {
     tableLabel: (group: string) => `Session bests: ${group}`,
     columns: {
       date: 'Date',
-      sets: 'Counted sets',
+      // The records' counted sets. Failed sets count toward volume but never here (DECISIONS 034).
+      sets: 'Sets for bests',
       best_load: 'Best load (measured)',
       best_raw_e1rm: 'Estimated 1RM',
       best_rir_adjusted_e1rm: 'Estimated 1RM, RIR-adjusted',
