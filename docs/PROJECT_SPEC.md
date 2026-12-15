@@ -43,10 +43,18 @@ Fixed-plan progression starts with double progression and conservative autoregul
 
 Goal forecasts assess measurability, starting point, required change and observed pace. Show plausible scenarios, scheduling and evidence gaps. Compare naive, moving-average, regression and smoothing baselines before state-space or Monte Carlo models. Use chronological validation before reporting uncertainty. Training profiles include Strength, Hypertrophy, Hybrid (default), Maintenance, Fat Loss Support and Return to Training. Profile inputs can change progression ranges, frequency, volume and objective terms. Body composition and injury risk require evidence beyond workout logs.
 
+### Multiple users (V0.6)
+
+- **Requirement:** AST supports separate user profiles. Each user sees and changes only their own data. That covers workouts with their exercises, sets and readiness, body measurements, equipment, gyms, records and every analytics result, dashboard figure, CSV export and import derived from them. Requests for another user's record behave as if it did not exist. Login and sessions arrive in V0.6. Until then, every table with user data carries `user_id`, and every query on personal data is limited to the owner (DECISIONS 039).
+- **Open decisions for V0.6:**
+  - **Shared or private catalog:** one shared exercise catalog, private user exercises, or a shared catalog with private additions. This decides how alias uniqueness, muscle-assignment weights (which change muscle-volume analytics), exercises created by a CSV import and merges that rewrite other users' workout references behave.
+  - **Administrative queue:** who sees and resolves provisional exercise requests, whether a request records its requester, and how its outcome reaches that user.
+  - **Roles:** which roles exist (for example user and administrator), which catalog and administration actions each may perform, and how the first administrator is created.
+
 ## Nonfunctional requirements
 
 - Modular monolith, typed REST/OpenAPI, Alembic migrations and referential integrity. Retain raw observations, provenance, nulls and stable identities. Keep business logic reusable by analytics and a later PWA. Use SQLite locally and maintain a PostgreSQL migration path.
-- Local one-person operation with a future owner-scoped model. Keep secrets, databases and exports private. Require authenticated and authorized access before public availability. Use no paid dependency or mandatory service.
+- Local one-person operation until V0.6, with personal data already owner-scoped (see "Multiple users (V0.6)"). Keep secrets, databases and exports private. Require authenticated and authorized access before public availability. Use no paid dependency or mandatory service.
 - English code, documentation and initial UI with centralized copy for localization. Responsive keyboard-accessible entry with meaningful labels, visible focus, contrast and readable activity feedback. Dashboard figures must derive from saved records.
 - Keep versioned experiments reproducible and synthetic data clearly labeled. See [METHODOLOGY.md](METHODOLOGY.md) and [research](../research/README.md).
 - Use pytest, frontend checks, Playwright and local CI-compatible commands. Maintain status, handoff and architectural decisions after each logical stage.

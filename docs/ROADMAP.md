@@ -11,7 +11,7 @@
 | V0.3 · Adaptive Progression | Fixed plans, double progression, conservative autoregulation, warm-ups, explanations and outcomes. Uses V0.2 comparable strength estimates and holds progression on recorded exercise discomfort. | Deterministic scenario tests, bounded available-load selection and traceable acceptance, modification or rejection |
 | V0.4 · Goal Forecasting | Goal definition, measurability, naive and trend forecasts, stagnation, effectiveness and adaptive schedule | Walk-forward baseline comparisons, evidence gates and useful output with sparse or inconsistent data |
 | V0.5 · Intelligent Training Planning | Estimated fatigue, readiness, deload, exercise substitution, adaptive plan optimization and profiles | Documented sensitivity, plausible stability across sessions and verified constraint satisfaction |
-| V0.6 · Application Polish and PWA | Installable online PWA, security, authenticated owner-scoped API and administration, backups, deployment and broader E2E | Auth/ownership and restore tests, deployment review and cross-device verification |
+| V0.6 · Application Polish and PWA | Installable online PWA, security, separate user profiles with authentication, an owner-scoped API in which each user sees only their own data (DECISIONS 039), administration, backups, deployment and broader E2E. Open decisions to settle first: a shared or private exercise catalog, the administrative queue for provisional exercises, and roles (PROJECT_SPEC "Multiple users (V0.6)"). | Auth/ownership tests with at least two users on every personal-data endpoint, analytics, dashboard and CSV export and import; restore tests, deployment review and cross-device verification |
 | V1.0 · Personalized Training System | Regularized personal models, model comparison (including the Epley n = 1 convention kept in `ast-strength-v1`, DECISIONS 029), advanced analytics and separate optional LLM integration | Walk-forward validation against simpler baselines and documented applicability and failure modes |
 
 ## Out of scope after V0.2b
@@ -24,4 +24,4 @@
 
 ## Next step
 
-V0.2b is implemented and verified on the branch `feat/v0.2b` (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)). Next: an independent review in a separate session, with the checklist in HANDOFF, then the user's decision on merging. V0.2c follows.
+V0.2b is implemented, verified and merged locally into `main` (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)). Next: an independent review in a separate session, with the checklist in HANDOFF, and fixes of accepted findings. V0.2c follows.

@@ -11,6 +11,8 @@
 - **Merged, observed 2026-12-14:** `main` is at `cb5de29` (the V0.2a review fixes) and tracks `origin/main`, so the user merged and pushed V0.1.1 and V0.2a. Statements below that say "not merged" describe the state on 2026-12-13.
 - **V0.2b, 2026-12-14:** in progress on branch `feat/v0.2b`, created from `cb5de29`. See "Stage 3 · V0.2b" below.
 - **V0.2b, 2026-12-15:** implemented and verified on `feat/v0.2b` (backend, frontend, docs, versions 0.2.0a2 / 0.2.0-alpha.2). Not merged, not pushed. The independent review is pending; its checklist is under "Stage 3 · V0.2b".
+- **Multi-user readiness audit, 2026-12-15:** read-only audit of owner scoping, with no code changed. The rule went into AGENTS.md and DECISIONS 039, and the requirement and open decisions into PROJECT_SPEC and ROADMAP V0.6. These doc edits are committed on `feat/v0.2b`. See "Multi-user readiness audit" below.
+- **Merge, 2026-12-15 (user decision):** the user asked to merge `feat/v0.2b` into `main` without waiting for the independent V0.2b review. The merge is a local fast-forward from `cb5de29`. Nothing was pushed. The review checklist under "Stage 3 · V0.2b" still applies. Its scope is now `cb5de29..main`, and findings are fixed on a new branch.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -539,8 +541,49 @@ Review `cb5de29..feat/v0.2b` against the plan, METHODOLOGY "V0.2b training analy
 
 ### Next executable step
 
-1. An independent read-only review of `cb5de29..feat/v0.2b` in a separate session, with the checklist above.
-2. Fix accepted findings, then the user decides on merging `feat/v0.2b` into `main` and pushing.
+1. `feat/v0.2b` was merged into `main` locally on 2026-12-15 at the user's request, before the review. Pushing `main` needs the user's explicit authorization.
+2. An independent read-only review of `cb5de29..main` in a separate session, with the checklist above. Fix accepted findings on a new branch.
+
+## Multi-user readiness audit · 2026-12-15
+
+One agent (Claude) worked alone, with no subagents. At the user's request it audited readiness for several users without implementing login, which belongs to V0.6. It read `models.py`, the migrations, every router, `observation_store.py`, `transfer.py` and the tests, and searched `backend/` and `tests/` for `user_id`, `LOCAL_USER_ID` and `owner`. The audit itself ran no checks and changed no code.
+
+### Tables
+
+| Table | Owner | Note |
+| --- | --- | --- |
+| `workouts`, `body_measurements`, `equipment`, `gyms` | `user_id` (FK `users`, not null) | Unique keys and the workout index include `user_id` |
+| `workout_exercises`, `workout_sets`, `readiness_logs` | Inherited from `workouts` | Every read in the code joins or loads through an owner-filtered `Workout` |
+| `exercises`, `exercise_aliases`, `exercise_muscles`, `exercise_requests` | None | Shared catalog. No creator or requester is recorded |
+| `muscles`, `users` | None | Reference data or the owner itself |
+
+Every personal-data endpoint filters by `LOCAL_USER_ID`. That covers workouts and the dashboard, body measurements, equipment and gyms, CSV export and import, and the analytics loaders `load_observations` and `load_body_mass` used by records, strength, session bests, muscle volume, period comparison and the overview. `get_workout`, `get_measurement` and `find_equipment` return 404 for another owner. With one owner, no data crosses owners today.
+
+### Gaps and proposed fixes (none applied, awaiting the user's decision)
+
+| # | Gap | Proposed fix |
+| --- | --- | --- |
+| 1 | The owner is the module constant `LOCAL_USER_ID`, imported in `body.py`, `equipment.py`, `workouts.py`, `observation_store.py` and `transfer.py`. It is not a request dependency. | Add a FastAPI dependency `current_user_id` that returns `LOCAL_USER_ID` for now, and pass `user_id` explicitly to helpers and loaders. V0.6 then replaces only the dependency. |
+| 2 | No test uses a second user. | Add a synthetic second owner with data in a fixture. Assert 404 or absence on every personal-data endpoint, in analytics, on the dashboard and in the CSV export. |
+| 3 | The database does not require same-owner references: `workout_exercises.equipment_id` and `equipment.gym_id` could point at another owner's row. Only `find_equipment` and `get_or_create_gym` prevent it. | Add a test now. Decide on composite `(user_id, id)` keys in V0.6. |
+| 4 | `observation_store.equipment_names` looks equipment up by ID only. | Add an `Equipment.user_id` filter as defense in depth. |
+| 5 | `transfer.export_csv` reads equipment with `session.get(Equipment, …)`, without an owner filter. Together with gap 3, it could export another owner's equipment. | Use `find_equipment`. |
+| 6 | CSV import: a workout, measurement or equipment ID owned by someone else gives 409 "identity is unavailable", which confirms that the ID exists (low risk, UUIDs). A colliding workout-exercise or set ID gives the generic `IntegrityError` 409. | Add tests now. Decide the response in V0.6. |
+| 7 | The catalog is global and open to every caller: creating exercises, editing muscle weights, adding and removing aliases, approving and merging. A weight edit changes everyone's muscle-volume analytics. A merge bumps the revision of every owner's affected workouts. Alias uniqueness is global. A CSV import adds pending exercises to the shared catalog. | Open decisions: shared or private catalog, and roles (PROJECT_SPEC "Multiple users (V0.6)"). |
+| 8 | No creator is recorded on `exercises` and no requester on `exercise_requests`. `GET /exercise-requests` lists everyone's requests. | A migration adding nullable `exercises.created_by_user_id` and `exercise_requests.requested_by_user_id`, backfilled with `LOCAL_USER_ID`. Depends on the open decision on the administrative queue. |
+| 9 | Minor: `AST_BODY_MASS_MAX_AGE_DAYS` is global and belongs in a future user profile. ARCHITECTURE "Write consistency and access" says the local user owns "workouts and equipment" and omits gyms and body measurements. | Move the setting to `user_profiles` in V0.6. Correct the ARCHITECTURE sentence. |
+
+### Docs changed
+
+- AGENTS.md: owner-scoping rule.
+- DECISIONS 039.
+- PROJECT_SPEC: section "Multiple users (V0.6)" and the nonfunctional line on owner scoping.
+- ROADMAP V0.6: the requirement, the open decisions and two-user ownership tests.
+- This file and PROJECT_STATUS.
+
+### Next executable step
+
+The user decides which of gaps 1–6, 8 and 9 to fix before V0.6, and when. Gaps 1, 2, 4 and 5 need no migration and fit a small stage after the V0.2b review. Gaps 7 and 8 wait for the V0.6 decisions.
 
 ## Environment notes
 

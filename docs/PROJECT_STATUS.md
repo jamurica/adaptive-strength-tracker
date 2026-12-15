@@ -1,6 +1,6 @@
 # Project status
 
-Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (`cb5de29`) are on `main`, which tracks `origin/main` (observed 2026-12-14) · V0.2b (0.2.0a2) implemented and verified on branch `feat/v0.2b`, independent review pending, not merged or pushed · 2026-12-15
+Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (`cb5de29`) are on `main`, which tracks `origin/main` (observed 2026-12-14) · V0.2b (0.2.0a2) implemented and verified, merged locally into `main` by fast-forward at the user's request on 2026-12-15, independent review pending, not pushed · 2026-12-15
 
 | State | Meaning |
 | --- | --- |
@@ -36,6 +36,7 @@ Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063
 | V0.2b · Strength chart page (Recharts, `progress.tsx`) | VERIFIED | 2026-12-15 with Node.js 24.24.0 installed normally: 16 Vitest passed (7 new in `analytics-format.test.ts`), ESLint and `tsc --noEmit` clean, `e2e/analytics.spec.ts` strength chart test passed on desktop and mobile. See HANDOFF.md, "Checkpoint 1". |
 | V0.2b · Muscle volume and period comparison pages, dashboard section | VERIFIED | 2026-12-15: 21 Vitest passed, ESLint and `tsc` clean, whole Playwright suite 16 passed, including the comparison (counts, `n`, insufficient data) and muscle volume tests on desktop and mobile. See HANDOFF.md, "Checkpoint 2". |
 | V0.2b · Docs and versions | VERIFIED | METHODOLOGY V0.2b section, DECISIONS 032–038, the plan file, ARCHITECTURE (endpoints, contracts, `observation_store`, frontend pages), SOURCES (Recharts licenses, WCAG 1.4.1), ROADMAP (V0.2c, deferred items), README (new pages, normally installed Node.js), CHANGELOG 0.2.0a2. Versions 0.2.0a2 and 0.2.0-alpha.2. |
+| Multi-user readiness audit (owner scoping, no login) | IMPLEMENTED | Read-only audit on 2026-12-15. The rule is in AGENTS.md and DECISIONS 039, and the requirement and open decisions in PROJECT_SPEC and ROADMAP V0.6. 9 gaps are listed in HANDOFF.md, "Multi-user readiness audit". None is fixed, pending the user's decision. Only docs changed, so no checks ran. |
 | V0.2c · Accessible SVG muscle map | NOT STARTED | Split out of V0.2b at the user's request. See ROADMAP.md |
 | V0.3–V1.0 | NOT STARTED | See ROADMAP.md |
 
