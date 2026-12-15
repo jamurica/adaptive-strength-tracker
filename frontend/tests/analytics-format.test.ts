@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
-  dayDomain, dayKey, dayNumber, dayTickFormat, dayTicks, estimateDetail, pointDetail, presentSeries, strengthPoints,
-  strengthSummary,
+  dayDomain, dayKey, dayNumber, dayTickFormat, dayTicks, differenceText, estimateDetail, loadGroupsFor, pointDetail,
+  presentSeries, presetPeriods, strengthPoints, strengthSummary, trainedMuscles, volumeLoadText, volumeSummary,
+  withSessions,
 } from '../src/analytics-format'
 import { exclusionLabel, groupTitle } from '../src/records-format'
-import type { ComparisonGroup, SessionBest, SessionPoint } from '../src/types'
+import type {
+  ComparisonGroup, LoadGroup, MuscleCounts, MuscleVolumeRow, SessionBest, SessionPoint, TrainingWeek,
+} from '../src/types'
 
 // Synthetic sessions: the V0.2a regression bench session (95 × 8 at RIR 0) and a later one.
 function point(changes: Partial<SessionPoint>): SessionPoint {
@@ -108,6 +111,78 @@ describe('strength chart formatting', () => {
     )
     expect(strengthSummary([sessions[0]])).toMatch(/^Strength chart with 1 session on Jan 15, 2026\./)
     expect(strengthSummary([])).toBe('No completed sets of this exercise in this period.')
+  })
+})
+
+describe('volume and period formatting', () => {
+  const weeks: TrainingWeek[] = [
+    { week_start: '2026-11-30', week_end: '2026-12-06', complete: true },
+    { week_start: '2026-12-07', week_end: '2026-12-13', complete: true },
+    { week_start: '2026-12-14', week_end: '2026-12-20', complete: false },
+  ]
+  const counts = (direct: number, weighted: number, sessions: number): MuscleCounts => (
+    { direct_sets: direct, weighted_sets: weighted, sessions }
+  )
+  const muscle = (slug: string, name: string, values: MuscleCounts[]): MuscleVolumeRow => ({
+    muscle: slug,
+    name,
+    group: 'chest',
+    view: 'front',
+    weeks: values,
+    total: values.reduce((sum, item) => counts(
+      sum.direct_sets + item.direct_sets, sum.weighted_sets + item.weighted_sets, sum.sessions + item.sessions,
+    ), counts(0, 0, 0)),
+  })
+  const chest = muscle('pectoralis-major', 'Chest', [counts(6, 6, 2), counts(0, 1.5, 1), counts(3, 3, 1)])
+  const neck = muscle('neck', 'Neck', [counts(0, 0, 0), counts(0, 0, 0), counts(0, 0, 0)])
+
+  it('builds presets from the reference date: B ends on it and A is as long, just before', () => {
+    expect(presetPeriods('2026-12-15', 4)).toEqual({
+      a_start: '2026-10-21', a_end: '2026-11-17', b_start: '2026-11-18', b_end: '2026-12-15',
+    })
+    // 12 weeks are 84 days each (Sep 23 + 83 days = Dec 15), across the end of daylight saving time.
+    expect(presetPeriods('2026-12-15', 12)).toEqual({
+      a_start: '2026-07-01', a_end: '2026-09-22', b_start: '2026-09-23', b_end: '2026-12-15',
+    })
+  })
+
+  it('lists only trained muscles and the comparison groups that train a muscle', () => {
+    expect(trainedMuscles([chest, neck])).toEqual([chest])
+    const group = (exercise: string, shares: LoadGroup['muscles']): LoadGroup => ({
+      group: {
+        exercise_id: exercise, exercise_name: exercise, equipment_id: null, equipment_name: null,
+        loading_convention: 'total', execution: 'bilateral', load_basis: 'recorded',
+      },
+      muscles: shares,
+      weeks: [],
+      total: { sets: 1, sessions: 1, sets_without_load: 0, volume_load_kg: 500 },
+    })
+    const bench = group('bench', [{ muscle: 'pectoralis-major', role: 'primary', weight: 1 }])
+    const row = group('row', [{ muscle: 'latissimus-dorsi', role: 'primary', weight: 1 }])
+    expect(loadGroupsFor([bench, row], 'pectoralis-major')).toEqual([bench])
+  })
+
+  it('shows volume load or why it is missing, never a partial sum', () => {
+    expect(volumeLoadText({ sets: 0, sessions: 0, sets_without_load: 0, volume_load_kg: 0 })).toBe('0 kg')
+    expect(volumeLoadText({ sets: 3, sessions: 1, sets_without_load: 0, volume_load_kg: 1580 })).toBe('1,580 kg')
+    expect(volumeLoadText({ sets: 3, sessions: 1, sets_without_load: 1, volume_load_kg: null }))
+      .toBe('No data: 1 set without a positive load')
+  })
+
+  it('summarizes a muscle by week and names the week in progress', () => {
+    expect(volumeSummary(chest, weeks, 'weighted_sets')).toBe(
+      'Weighted sets per week for Chest over 3 weeks: lowest 1.5, highest 6. The week of Dec 14 is in progress.',
+    )
+    expect(volumeSummary(chest, weeks.slice(0, 2).map((week) => ({ ...week })), 'direct_sets'))
+      .toBe('Direct sets per week for Chest over 2 weeks: lowest 0, highest 6.')
+  })
+
+  it('signs a difference B − A, or reports insufficient data', () => {
+    expect(differenceText({ value: 1.5, status: 'ok' }, 'count')).toBe('+1.5')
+    expect(differenceText({ value: -2.25, status: 'ok' }, 'kg')).toBe('-2.25 kg')
+    expect(differenceText({ value: 0, status: 'ok' }, 'kg')).toBe('0 kg')
+    expect(differenceText({ value: null, status: 'insufficient_data' }, 'kg')).toBe('Insufficient data')
+    expect(withSessions('3.5', 2)).toBe('3.5 (n = 2)')
   })
 })
 

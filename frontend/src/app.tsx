@@ -1,4 +1,4 @@
-import { CalendarDays, Dumbbell, LayoutDashboard, LibraryBig, Ruler, Settings2, Weight, X } from 'lucide-react'
+import { CalendarDays, ChartColumn, Dumbbell, LayoutDashboard, LibraryBig, Ruler, Settings2, Weight, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BodyMeasurementsPage } from './body'
 import { Administration, ExerciseLibrary } from './catalog'
@@ -13,11 +13,16 @@ import { WorkoutPage } from './workout'
 
 // Chart pages load Recharts on demand, so the main bundle does not grow (DECISIONS 038).
 const ProgressPage = lazy(() => import('./progress').then((module) => ({ default: module.ProgressPage })))
+const MuscleVolumePage = lazy(() => import('./muscle-volume').then((module) => ({ default: module.MuscleVolumePage })))
+const PeriodComparisonPage = lazy(
+  () => import('./period-comparison').then((module) => ({ default: module.PeriodComparisonPage })),
+)
 
 const navigation = [
   { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
   { href: links.history, label: messages.history, icon: CalendarDays },
   { href: links.library, label: messages.library, icon: LibraryBig },
+  { href: links.analyticsVolume, label: messages.analytics.title, icon: ChartColumn, section: '#/analytics/' },
   { href: links.equipment, label: messages.equipment, icon: Weight },
   { href: links.body, label: messages.bodyMeasurements, icon: Ruler },
   { href: links.administration, label: messages.administration, icon: Settings2 },
@@ -56,6 +61,8 @@ export function App() {
   if (route === links.dashboard) page = <Dashboard />
   else if (route === links.history) page = <TrainingHistory notify={setNotice} />
   else if (route === links.library) page = <ExerciseLibrary />
+  else if (route === links.analyticsVolume) page = <MuscleVolumePage />
+  else if (route === links.analyticsCompare) page = <PeriodComparisonPage />
   else if (route === links.equipment) page = <EquipmentPage notify={setNotice} />
   else if (route === links.body) page = <BodyMeasurementsPage notify={setNotice} />
   else if (route === links.administration) page = <Administration notify={setNotice} />
@@ -77,8 +84,8 @@ export function App() {
           <span>{messages.application}</span>
         </a>
         <nav className="navigation" aria-label={messages.mainNavigation}>
-          {navigation.map(({ href, label, icon: Icon }) => (
-            <a key={href} href={href} aria-current={route === href ? 'page' : undefined}>
+          {navigation.map(({ href, label, icon: Icon, section }) => (
+            <a key={href} href={href} aria-current={route === href || (section && route.startsWith(section)) ? 'page' : undefined}>
               <Icon size={19} aria-hidden="true" /><span>{label}</span>
             </a>
           ))}

@@ -433,6 +433,28 @@ User checkpoints for this session: (1) commit after the strength chart page with
 | `npm.cmd --prefix frontend run build` (before the last CSS fix) | Built. Main chunk 303.35 kB, `progress` chunk 430.53 kB with Recharts, no chunk warning |
 | `npx playwright test e2e/analytics.spec.ts` with `AST_E2E_BROWSER_CHANNEL=chrome` | 2 passed (desktop, mobile), after the overflow fix |
 
+Committed as `0800dec`.
+
+##### Checkpoint 2 · muscle volume, period comparison, dashboard
+
+- **New files:** `analytics-nav.tsx` (links between the two analytics views, `aria-current`), `muscle-volume.tsx` (route `#/analytics/volume`, lazy), `period-comparison.tsx` (route `#/analytics/compare`, lazy, tables only).
+- **Changed files:** `app.tsx` ("Analytics" navigation item, current for every `#/analytics/` route; two lazy routes), `dashboard.tsx` (section "Training analytics" from `GET /analytics/overview`), `analytics-format.ts` (presets, week labels, trained muscles, groups per muscle, volume load text, volume summary, signed differences, `n`), `messages.ts` (`analytics`, `volume`, `compare`, dashboard copy), `navigation.ts`, `styles.css`, `tests/analytics-format.test.ts` (7 → 12 cases), `e2e/analytics.spec.ts` (comparison and volume tests).
+- **Muscle volume:** reference date, 4–52 weeks, Direct or Weighted sets. A table of the muscles with counted sets × weeks, with the week in progress labelled and an "Exercises without muscles" row when there are unassigned sets; muscles without sets are named below. Selecting a muscle (a button with `aria-pressed`) shows its bar chart (one series, 24 px bars, the week in progress as a dashed outline), its data table, and the comparison groups that train it with their weekly volume load, never summed.
+- **Period comparison:** presets "Last 4 weeks and the 4 before" and "Last 12 weeks and the 12 before" from a reference date (B ends on it, A is as long and just before), or four custom dates. Tables for all training, each comparison group and the muscles, with `n` (sessions) next to each value and "Insufficient data" where the API says so. Best load is omitted for `bodyweight` groups. The copy says the comparison is descriptive, with no significance test and no cause.
+- **Dashboard:** sessions and counted sets in the last 28 days with the 28 days before and the difference, the top 5 muscles by weighted sets as CSS bars (no chart library on the dashboard), and the latest session of up to 3 comparison groups with best load (Measured) and best e1RM (Estimated), linked to the strength chart.
+- **Findings:**
+  - `sr-only` text in the week headers is absolutely positioned. `.table-scroll` was not a containing block, so that text escaped the scrolling region and widened the mobile page to 688 px on a 412 px viewport. Fixed with `position: relative` on `.table-scroll`; this applies to every scrolling table.
+  - The muscle button's `aria-label` replaced the row header's name; removed, the visible name and `aria-pressed` remain.
+  - The volume section and its table region had the same accessible name; the section is now "Muscles by week".
+  - Two expected values in my tests were wrong and the code right: 90 × 5 gives 103.13 (mean of 105 and 101.25), and 84 days ending 2026-12-15 start on 2026-09-23.
+- **Screenshots** (temporary spec, deleted): volume, comparison and dashboard on desktop and mobile. Wide comparison tables scroll within their region on mobile.
+
+| Command | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run test` | 4 files, 21 tests passed |
+| `npx tsc --noEmit`, `npx eslint .` in `frontend/` | Passed, passed |
+| `npx playwright test` (whole suite) with `AST_E2E_BROWSER_CHANNEL=chrome` | 16 passed: analytics (3 tests), body, catalog, records (2), workout, each on desktop and mobile |
+
 #### Known issues and notes
 
 - `GET /exercises/{id}/session-bests` has no merge test of its own. It uses the same `get_catalog_exercise` as records, whose merge test passes.
@@ -442,9 +464,9 @@ User checkpoints for this session: (1) commit after the strength chart page with
 
 ### Next executable step
 
-1. Read [plans/V0.2b.md](plans/V0.2b.md) and run `git status` on `feat/v0.2b`. The worktree should be clean after the checkpoint 1 commit.
-2. Write `frontend/src/muscle-volume.tsx` (route `#/analytics/volume`, lazy, bar chart from `charts.tsx`), `frontend/src/period-comparison.tsx` (route `#/analytics/compare`, tables only), the "Analytics" navigation item with tabs, and the dashboard section from `GET /analytics/overview`. Extend `analytics-format.ts`, its tests and `e2e/analytics.spec.ts`.
-3. Checkpoint 2 commit, then the full verification of the plan, the remaining docs and the version bump.
+1. Read [plans/V0.2b.md](plans/V0.2b.md) and run `git status` on `feat/v0.2b`. The worktree should be clean after the checkpoint 2 commit.
+2. Remaining docs: DECISIONS 038 (Recharts), SOURCES (licenses above, WCAG 1.4.1), ROADMAP, README (new pages, normal Node.js), CHANGELOG 0.2.0a2. Versions 0.2.0a2 and 0.2.0-alpha.2.
+3. The full verification of the plan (pytest, Ruff, `pip check`, Alembic on a scratch database, ESLint, `tsc`, Vitest, build without chunk warning, Playwright, screenshots, endpoint timing on about 10,000 synthetic sets), the review checklist, then the final commit. No merge and no push.
 
 ## Environment notes
 

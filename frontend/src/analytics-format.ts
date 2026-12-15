@@ -1,11 +1,18 @@
 import { formatDate } from './dates'
 import { locale, messages } from './messages'
 import { formatKg } from './records-format'
-import type { SessionBest, SessionPoint } from './types'
+import type {
+  Difference, LoadGroup, LoadTotals, MuscleCounts, MuscleVolumeRow, SessionBest, SessionPoint, TrainingWeek,
+} from './types'
 
 const copy = messages.progress
 const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
+const signedFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2, signDisplay: 'exceptZero' })
 const DAY_MS = 86_400_000
+
+export function formatNumber(value: number): string {
+  return numberFormat.format(value)
+}
 
 /** The three session bests, in legend order. Load is measured; the two e1RM series are estimated. */
 export const strengthSeries = ['best_load', 'best_raw_e1rm', 'best_rir_adjusted_e1rm'] as const
@@ -104,4 +111,71 @@ export function strengthSummary(sessions: SessionBest[]): string {
     ))
   }
   return parts.join(' ')
+}
+
+// Muscle volume, period comparison and dashboard.
+
+export type VolumeMetric = keyof Pick<MuscleCounts, 'direct_sets' | 'weighted_sets'>
+
+export function shiftDays(key: string, days: number): string {
+  return dayKey(dayNumber(key) + days)
+}
+
+/** Period B ends on the reference date; A is the same number of days just before B. */
+export function presetPeriods(asOf: string, weeks: number) {
+  const days = weeks * 7
+  const bStart = shiftDays(asOf, -(days - 1))
+  const aEnd = shiftDays(bStart, -1)
+  return { a_start: shiftDays(aEnd, -(days - 1)), a_end: aEnd, b_start: bStart, b_end: asOf }
+}
+
+export function weekLabel(week: TrainingWeek): string {
+  return formatDate(week.week_start, { month: 'short', day: 'numeric' })
+}
+
+export function weekRange(week: TrainingWeek): string {
+  return messages.volume.weekRange(formatDate(week.week_start), formatDate(week.week_end))
+}
+
+/** Muscles with a counted set in any week, in the API's display order. */
+export function trainedMuscles(rows: MuscleVolumeRow[]): MuscleVolumeRow[] {
+  return rows.filter((row) => row.total.direct_sets > 0 || row.total.weighted_sets > 0)
+}
+
+/** The comparison groups whose exercise is assigned to the muscle in any role. */
+export function loadGroupsFor(groups: LoadGroup[], muscle: string): LoadGroup[] {
+  return groups.filter((item) => item.muscles.some((share) => share.muscle === muscle))
+}
+
+/** Volume load of one group, or why it is missing. A group without sets has 0 kg. */
+export function volumeLoadText(totals: LoadTotals): string {
+  return totals.volume_load_kg === null
+    ? messages.analytics.noDataWithout(totals.sets_without_load)
+    : formatKg(totals.volume_load_kg)
+}
+
+export function volumeSummary(row: MuscleVolumeRow, weeks: TrainingWeek[], metric: VolumeMetric): string {
+  const values = row.weeks.map((item) => item[metric])
+  const label = messages.volume.metrics[metric]
+  const text = messages.volume.chartSummary(
+    label, row.name, weeks.length, numberFormat.format(Math.min(...values)), numberFormat.format(Math.max(...values)),
+  )
+  const open = weeks.find((week) => !week.complete)
+  return open ? `${text} ${messages.volume.inProgressNote(weekLabel(open))}` : text
+}
+
+/** A difference B − A with its sign, or "Insufficient data". Never an improvement or a cause. */
+export function differenceText(difference: Difference, unit: 'kg' | 'count'): string {
+  if (difference.status !== 'ok' || difference.value === null) return messages.analytics.insufficient
+  const value = signedFormat.format(difference.value)
+  return unit === 'kg' ? messages.records.kg(value) : value
+}
+
+/** A value with n, the number of sessions it comes from. */
+export function withSessions(value: string, sessions: number): string {
+  return messages.analytics.sessions(value, sessions)
+}
+
+export function optionalKg(value: number | null | undefined): string {
+  return value == null ? messages.analytics.none : formatKg(value)
 }

@@ -6,6 +6,8 @@ export const links = {
   library: '#/exercises',
   records: (id: string) => `#/exercises/${encodeURIComponent(id)}/records`,
   progress: (id: string) => `#/exercises/${encodeURIComponent(id)}/progress`,
+  analyticsVolume: '#/analytics/volume',
+  analyticsCompare: '#/analytics/compare',
   equipment: '#/equipment',
   body: '#/body',
   administration: '#/administration',

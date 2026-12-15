@@ -238,7 +238,8 @@ select {
 /* minmax(0, 1fr) stops a wide table inside <details> from widening the grid column past the screen. */
 .records-group { grid-template-columns: minmax(0, 1fr); }
 .records-group > :where(.table-scroll, .editor-details, .excluded-notes) { width: 100%; }
-.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: .625rem; }
+/* Positioned, so absolutely positioned screen-reader text in cells is clipped with the table. */
+.table-scroll { position: relative; overflow-x: auto; border: 1px solid var(--line); border-radius: .625rem; }
 .data-table { width: 100%; border-collapse: collapse; font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .data-table th, .data-table td { padding: .625rem .75rem; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
 .data-table thead th { border-top: 0; color: var(--muted); font-size: .8125rem; font-weight: 650; white-space: nowrap; }
@@ -273,6 +274,42 @@ select {
 .chart-tooltip li > span { display: grid; gap: .125rem; }
 .chart-tooltip .estimate-cell { white-space: normal; }
 
+.analytics-tabs { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.analytics-tabs a { display: inline-flex; align-items: center; padding: .5rem .875rem; min-height: 2.5rem; color: var(--muted); border-radius: .5rem; font-weight: 650; }
+.analytics-tabs a:hover { color: #fff; }
+.analytics-tabs a[aria-current] { background: #33452c; color: var(--accent-strong); }
+.history-controls > .segmented { flex-shrink: 0; }
+.week-open { display: block; color: #f0d7a4; font-size: .75rem; font-weight: 650; }
+.volume-table td, .volume-table thead th:not(:first-child) { text-align: right; }
+.volume-table tbody th .text-link { white-space: nowrap; }
+.volume-table .selected-row { background: #202b20; }
+.volume-table .selected-row th .text-link { text-decoration: underline; text-underline-offset: .25em; }
+.unassigned-row th, .unassigned-row td { color: #f0d7a4; }
+.records-group > :where(h3, .comparison-group) { width: 100%; }
+.comparison-group { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr); }
+.comparison-group h3 { font-size: 1rem; overflow-wrap: anywhere; }
+.period-list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; font-weight: 650; }
+
+.overview-panel { display: grid; gap: 1rem; padding: 1.125rem; }
+.overview-note { font-size: .875rem; max-width: 60rem; }
+.overview-panel .metric { background: var(--subtle); }
+.metric .metric-value { display: block; }
+.metric .metric-note { display: block; margin-top: .5rem; font-size: .875rem; font-weight: 450; letter-spacing: normal; color: var(--muted); }
+.overview-lower { display: grid; gap: 1.25rem; }
+.overview-block { display: grid; align-content: start; gap: .5rem; min-width: 0; }
+.overview-block h3 { font-size: 1rem; }
+.bar-list { list-style: none; padding: 0; display: grid; gap: .75rem; }
+.bar-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; font-size: .9375rem; }
+.bar-label { font-weight: 650; overflow-wrap: anywhere; }
+.bar-value { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.bar-track { grid-column: 1 / -1; height: .5rem; border-radius: 100vw; background: #263027; }
+.bar-fill { display: block; height: 100%; min-width: .5rem; border-radius: 100vw; background: var(--accent); }
+.recent-list li > div > .muted { font-size: .875rem; }
+.latest-bests { display: grid; gap: .25rem; text-align: right; flex-shrink: 0; }
+.latest-bests div { display: grid; justify-items: end; gap: .125rem; }
+.latest-bests dt { color: var(--muted); font-size: .8125rem; display: flex; align-items: center; gap: .375rem; }
+.latest-bests dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+
 .dialog {
   position: fixed; inset: 0; margin: auto;
   width: min(36rem, calc(100% - 1.5rem)); max-height: min(44rem, calc(100dvh - 1.5rem));
@@ -302,7 +339,8 @@ select {
   main { padding: 2rem clamp(1.5rem, 3.5vw, 3.5rem) 3rem; gap: 1.25rem; }
   .metric { padding: 1.25rem 1.5rem; }
   .dashboard-lower { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
-  .activity-panel, .recent-panel { padding: 1.25rem 1.5rem; }
+  .activity-panel, .recent-panel, .overview-panel { padding: 1.25rem 1.5rem; }
+  .overview-lower { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
   .editor-section, .exercise-editor { padding: 1.25rem; }
   .set-metrics { grid-template-columns: repeat(3, minmax(0, 8rem)) auto; justify-content: start; }
   .set-classification { grid-template-columns: repeat(2, minmax(0, 12.75rem)); justify-content: start; }

@@ -1,9 +1,11 @@
-import { Activity, CalendarDays, ClipboardList, Dumbbell, Plus } from 'lucide-react'
+import { Activity, CalendarDays, ChartColumn, ClipboardList, Dumbbell, Plus } from 'lucide-react'
+import { differenceText, formatNumber as formatAmount, optionalKg } from './analytics-format'
 import { dateKey, formatDate } from './dates'
 import { useResource } from './hooks'
 import { labels, locale, messages } from './messages'
 import { links } from './navigation'
-import type { DashboardData } from './types'
+import { groupTitle } from './records-format'
+import type { CountTile, DashboardData, TrainingOverviewData } from './types'
 import { PageHeader, ResourceFeedback } from './ui'
 
 const copy = messages.dash
@@ -47,8 +49,93 @@ function TrainingActivity({ weeks }: { weeks: DashboardData['weekly_activity'] }
   )
 }
 
+function CountMetric({ label, tile }: { label: string; tile: CountTile }) {
+  return (
+    <div className="panel metric">
+      <dt>{label}</dt>
+      <dd>
+        <span className="metric-value">{formatNumber.format(tile.current)}</span>
+        <span className="metric-note">{copy.previous(formatNumber.format(tile.previous))}</span>
+        <span className="metric-note">{copy.difference(differenceText(tile.difference, 'count'))}</span>
+      </dd>
+    </div>
+  )
+}
+
+/** Indicators from GET /analytics/overview, computed by the V0.2b rules (ast-training-v1). */
+function TrainingOverview({ data }: { data: TrainingOverviewData }) {
+  const maximum = Math.max(1, ...data.top_muscles.map((item) => item.weighted_sets))
+  return (
+    <section className="panel overview-panel" aria-labelledby="training-overview">
+      <header className="panel-heading">
+        <h2 id="training-overview"><ChartColumn size={20} aria-hidden="true" />{copy.analyticsTitle}</h2>
+        <a className="text-link" href={links.analyticsVolume}>{copy.openAnalytics}</a>
+      </header>
+      <p className="muted overview-note">
+        {copy.analyticsPeriod}. {messages.analytics.countedSets}{' '}
+        {messages.analytics.rules(data.model.version, data.strength_model.version)}
+      </p>
+      <dl className="metrics">
+        <CountMetric label={copy.sessionsTile} tile={data.sessions} />
+        <CountMetric label={copy.setsTile} tile={data.sets} />
+      </dl>
+      <div className="overview-lower">
+        <div className="overview-block">
+          <h3>{copy.topMuscles}</h3>
+          <p className="hint">{copy.topMusclesHint}</p>
+          {data.top_muscles.length === 0 ? <p className="muted empty-copy">{copy.noTopMuscles}</p> : (
+            <ul className="bar-list">
+              {data.top_muscles.map((item) => (
+                <li key={item.muscle}>
+                  <span className="bar-label">{item.name}</span>
+                  <span className="bar-value">{copy.topMuscleValue(formatAmount(item.weighted_sets), item.direct_sets)}</span>
+                  <span className="bar-track" aria-hidden="true">
+                    <span className="bar-fill" style={{ width: `${(item.weighted_sets / maximum) * 100}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="overview-block">
+          <h3>{copy.latest}</h3>
+          {data.recent.length === 0 ? <p className="muted empty-copy">{copy.noLatest}</p> : (
+            <ul className="recent-list">
+              {data.recent.map(({ group, sessions, session }) => (
+                <li key={[group.exercise_id, groupTitle(group)].join('|')}>
+                  <div>
+                    <a href={links.progress(group.exercise_id)}>{group.exercise_name}</a>
+                    <span className="muted">{groupTitle(group)}</span>
+                    <time dateTime={session.performed_on}>
+                      {formatDate(session.performed_on)} · {copy.latestSessions(sessions)}
+                    </time>
+                  </div>
+                  <dl className="latest-bests">
+                    {group.loading_convention !== 'bodyweight' && (
+                      <div>
+                        <dt>{copy.bestLoad} <span className="kind-badge measured">{messages.records.kind.measured}</span></dt>
+                        <dd>{optionalKg(session.best_load?.value_kg)}</dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>{copy.bestE1rm} <span className="kind-badge estimated">{messages.records.kind.estimated}</span></dt>
+                      <dd>{optionalKg(session.best_raw_e1rm?.value_kg)}</dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function Dashboard() {
-  const resource = useResource<DashboardData>(`/dashboard?as_of=${dateKey(new Date())}`)
+  const today = dateKey(new Date())
+  const resource = useResource<DashboardData>(`/dashboard?as_of=${today}`)
+  const overview = useResource<TrainingOverviewData>(`/analytics/overview?as_of=${today}`)
   const { data } = resource
   return (
     <>
@@ -97,6 +184,8 @@ export function Dashboard() {
           </div>
         </>
       )}
+      <ResourceFeedback {...overview} />
+      {overview.data && <TrainingOverview data={overview.data} />}
     </>
   )
 }
