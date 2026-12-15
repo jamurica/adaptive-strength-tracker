@@ -1,6 +1,6 @@
 # Project status
 
-Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (`cb5de29`) are on `main`, which tracks `origin/main` (observed 2026-12-14) · V0.2b in progress on branch `feat/v0.2b`: backend verified, frontend not started, WIP commit, not merged or pushed · 2026-12-14
+Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (`cb5de29`) are on `main`, which tracks `origin/main` (observed 2026-12-14) · V0.2b in progress on branch `feat/v0.2b`: backend verified, ARCHITECTURE updated, frontend not started (waiting for a normally installed Node.js 24), not merged or pushed · 2026-12-15
 
 | State | Meaning |
 | --- | --- |
@@ -33,8 +33,8 @@ Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063
 | V0.2b · Strength charts, muscle volume, period comparison and dashboard indicators | IN PROGRESS | Plan approved on 2026-12-14 with three user changes: [plans/V0.2b.md](plans/V0.2b.md). The session stopped at the user's request after the backend, with a WIP commit on `feat/v0.2b`. See HANDOFF.md, "Stage 3 · V0.2b". |
 | V0.2b · Pure package (session bests, muscle volume, periods, overview) | VERIFIED | `tests/test_training_analytics.py` 30 passed on 2026-12-14. It covers the regression session, failed sets counted in volume but never as session bests, week boundaries, unassigned exercises, volume load per key and never summed, insufficient data, per-week normalization and the overview. The import purity test covers the new modules. |
 | V0.2b · Read-only API (`training.py`, `observation_store.py`) | VERIFIED | `tests/test_training_api.py` 9 passed on 2026-12-14: four endpoints, rounding, 404 and 422, drafts ignored, recomputation after a set edit, a muscle-assignment change and a new body measurement. After the loader moved from `strength.py`, the 51 existing analytics and strength tests still pass. Full suite: 203 passed. Ruff check and format clean. |
-| V0.2b · Frontend (Recharts, chart, volume and comparison pages, dashboard section, Vitest, E2E) | NOT STARTED | Next step, see HANDOFF.md |
-| V0.2b · Docs | IN PROGRESS | Done: METHODOLOGY V0.2b section, DECISIONS 032–037, the plan file. Not done: ARCHITECTURE, ROADMAP, README, CHANGELOG, SOURCES, DECISIONS 038 (Recharts) and the version bump. |
+| V0.2b · Frontend (Recharts, chart, volume and comparison pages, dashboard section, Vitest, E2E) | NOT STARTED | Next step, see HANDOFF.md. Needs a normally installed Node.js 24 on PATH; none was found on 2026-12-15. |
+| V0.2b · Docs | IN PROGRESS | Done: METHODOLOGY V0.2b section, DECISIONS 032–037, the plan file, ARCHITECTURE (four endpoints, response contracts, `observation_store`; 2026-12-15). Not done: ROADMAP, README, CHANGELOG, SOURCES, DECISIONS 038 (Recharts) and the version bump. |
 | V0.2c · Accessible SVG muscle map | NOT STARTED | Split out of V0.2b at the user's request. See ROADMAP.md |
 | V0.3–V1.0 | NOT STARTED | See ROADMAP.md |
 

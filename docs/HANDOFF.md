@@ -367,7 +367,7 @@ The frontend was not changed, so ESLint, `tsc`, Vitest, the build and Playwright
 
 #### Not done yet
 
-- **ARCHITECTURE:** the contract of the four new endpoints and `observation_store`.
+- ~~**ARCHITECTURE:** the contract of the four new endpoints and `observation_store`.~~ Done on 2026-12-15, see below.
 - **Frontend** (the whole of it):
   - Recharts
   - `charts.tsx`, `analytics-format.ts`, `progress.tsx`, `muscle-volume.tsx`, `period-comparison.tsx`
@@ -383,6 +383,25 @@ The frontend was not changed, so ESLint, `tsc`, Vitest, the build and Playwright
 - **Versions:** 0.2.0a2 and 0.2.0-alpha.2.
 - **Final checks:** screenshots, the timing measurement, the review checklist and the final verification.
 
+#### Session · 2026-12-15 · ARCHITECTURE
+
+The session resumed from `cec23af` with a clean worktree. The user asked to stop before the frontend if Node.js was not normally installed, rather than use `.tools/`.
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 42 files already formatted |
+| `Get-Command node`, `Get-Command npm`; machine and user PATH; `C:\Program Files\nodejs`, `%LOCALAPPDATA%\Programs\nodejs`, nvm, fnm, Volta | Not found. No normally installed Node.js. |
+
+The frontend was therefore not started. At the user's request, this session did only the ARCHITECTURE step and committed it:
+- **Runtime boundaries:** `training.py` next to `strength.py`, and `observation_store.py` with its loaders.
+- **Endpoint table:** the four V0.2b endpoints with their parameters, 404 and 422.
+- **Contracts:** `TrainingModelRead`, `SessionPointRead`, `SessionBestRead`, `DifferenceRead`, `SessionBestsResponse`, `MuscleVolumeResponse`, `PeriodComparisonResponse` and `TrainingOverviewResponse`, taken from `backend/ast_app/training.py` and checked against the pure package (orders, null volume load, exclusion reasons, overview periods and look-back) and rounding.
+
+Only documentation changed, so no check was repeated after the edit.
+
+**Environment for the next session:** the user will install Node.js 24 normally, on PATH, before the next session. Check with `node --version` and `npm.cmd --version` before starting. Do not use `.tools/`.
+
 #### Known issues and notes
 
 - `GET /exercises/{id}/session-bests` has no merge test of its own. It uses the same `get_catalog_exercise` as records, whose merge test passes.
@@ -392,10 +411,10 @@ The frontend was not changed, so ESLint, `tsc`, Vitest, the build and Playwright
 
 ### Next executable step
 
-1. Read [plans/V0.2b.md](plans/V0.2b.md) and run `git status` on `feat/v0.2b`. The worktree should be clean after the WIP commit.
-2. Update `docs/ARCHITECTURE.md`. Add the four endpoints to the table and describe the response contracts of `SessionBestsResponse`, `MuscleVolumeResponse`, `PeriodComparisonResponse` and `TrainingOverviewResponse`. Take the models from `backend/ast_app/training.py` and mention `observation_store.py` under Runtime boundaries.
-3. Start the frontend:
-   1. Run `npm.cmd --prefix frontend install recharts` with a normally installed Node.js, and review the licenses of the new packages.
+1. Read [plans/V0.2b.md](plans/V0.2b.md) and run `git status` on `feat/v0.2b`. The worktree should be clean after the ARCHITECTURE commit of 2026-12-15.
+2. Confirm that Node.js 24 is normally installed: `node --version` and `npm.cmd --version` from a new PowerShell. If not, stop and tell the user. Do not use `.tools/`.
+3. Start the frontend. ARCHITECTURE already describes the contracts; use it for `types.ts`.
+   1. Run `npm.cmd --prefix frontend install recharts` with the normally installed Node.js, and review the licenses of the new packages.
    2. Add the response types to `frontend/src/types.ts`.
    3. Write `frontend/src/analytics-format.ts` with `frontend/tests/analytics-format.test.ts`.
    4. Write `frontend/src/progress.tsx`, the strength chart, then the other pages and the dashboard section.
@@ -403,5 +422,5 @@ The frontend was not changed, so ESLint, `tsc`, Vitest, the build and Playwright
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.
-- This machine has no system-wide Node.js. The checks in this session ran with a local Node 24.23.0 that the earlier agent left in the ignored `.tools/` directory. That directory is not a project requirement.
+- On 2026-12-15 this machine had no normally installed Node.js. Earlier frontend checks (up to 2026-12-13) ran with a local Node 24.23.0 that the earlier agent left in the ignored `.tools/` directory. That directory is not a project requirement, and the user asked not to use it for V0.2b. The user will install Node.js 24 normally before the next session.
 - The Starlette TestClient emits one HTTPX deprecation warning. pytest may also warn that it cannot write `.pytest_cache` on this checkout because of directory permissions left by the earlier sandbox. Neither warning affects results.
