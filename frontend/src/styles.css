@@ -253,6 +253,26 @@ select {
 .excluded-notes h3 { font-size: .9375rem; margin-bottom: .25rem; }
 .excluded-notes ul { padding-left: 1.25rem; color: var(--muted); font-size: .875rem; }
 
+.records-group > .chart-figure { width: 100%; }
+/* As for .records-group: the data table scrolls inside .table-scroll instead of widening the figure. */
+.chart-figure { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; margin: 0; }
+.chart-figure figcaption { font-size: .875rem; max-width: 48rem; }
+.chart-canvas { min-width: 0; height: 300px; }
+.chart-canvas .recharts-surface:focus { outline: none; }
+.chart-canvas .recharts-wrapper:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: .375rem 1.25rem; list-style: none; padding: 0; font-size: .875rem; color: var(--muted); }
+.chart-legend li { display: flex; align-items: center; gap: .5rem; }
+.legend-key { flex-shrink: 0; }
+.chart-tooltip {
+  display: grid; gap: .375rem; max-width: 18rem; padding: .625rem .75rem;
+  background: #121714; border: 1px solid var(--input-line); border-radius: .625rem;
+  font-size: .8125rem; box-shadow: 0 12px 30px #0008;
+}
+.chart-tooltip ul { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.chart-tooltip li { display: flex; align-items: flex-start; gap: .5rem; }
+.chart-tooltip li > span { display: grid; gap: .125rem; }
+.chart-tooltip .estimate-cell { white-space: normal; }
+
 .dialog {
   position: fixed; inset: 0; margin: auto;
   width: min(36rem, calc(100% - 1.5rem)); max-height: min(44rem, calc(100dvh - 1.5rem));

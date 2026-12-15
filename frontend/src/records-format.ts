@@ -1,11 +1,33 @@
-import { locale, messages } from './messages'
-import type { ComparisonGroup, ExclusionReason, PersonalRecord, SetStrength } from './types'
+import { labels, locale, messages } from './messages'
+import type { ComparisonGroup, Exclusion, ExclusionReason, PersonalRecord, SetStrength } from './types'
 
 const copy = messages.records
 const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
 
 export function formatKg(value: number): string {
   return copy.kg(numberFormat.format(value))
+}
+
+/** Identifies a comparison group within one exercise. */
+export function groupKey(group: ComparisonGroup): string {
+  return [group.equipment_id ?? '', group.loading_convention, group.execution].join('|')
+}
+
+/** Equipment, loading convention and execution, e.g. "Rack barbell · Total load · Bilateral". */
+export function groupTitle(group: ComparisonGroup): string {
+  return [
+    group.equipment_name ?? copy.noEquipment,
+    labels.convention[group.loading_convention],
+    labels.execution[group.execution],
+  ].join(' · ')
+}
+
+/** An exclusion line. With a recorded load, a missing body mass only blocks relative strength. */
+export function exclusionLabel(item: Exclusion, group: ComparisonGroup): string {
+  const label = item.reason === 'no_body_mass' && group.load_basis === 'recorded'
+    ? copy.noBodyMassRecorded
+    : copy.exclusion[item.reason]
+  return copy.exclusionCount(label, item.sets)
 }
 
 /** Row label. Repetition records name the recorded weight as it was logged in the group. */

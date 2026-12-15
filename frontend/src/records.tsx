@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { dateKey, formatDate } from './dates'
 import { useResource } from './hooks'
-import { labels, locale, messages } from './messages'
+import { locale, messages } from './messages'
 import { links } from './navigation'
-import { bodyMassOnlyNote, estimateGapText, missingEstimateReason, recordLabel } from './records-format'
-import type {
-  ComparisonGroup, E1RMEstimate, PersonalRecord, RecordUnit, RecordsData, RecordWindow, StrengthData,
-} from './types'
+import {
+  bodyMassOnlyNote, estimateGapText, exclusionLabel, groupKey, groupTitle, missingEstimateReason, recordLabel,
+} from './records-format'
+import type { E1RMEstimate, PersonalRecord, RecordUnit, RecordsData, RecordWindow, StrengthData } from './types'
 import { Options, PageHeader, ResourceFeedback } from './ui'
 
 const copy = messages.records
@@ -17,18 +17,6 @@ function formatValue(value: number, unit: RecordUnit) {
   if (unit === 'reps') return copy.reps(numberFormat.format(value), value)
   if (unit === 'ratio') return copy.ratio(ratioFormat.format(value))
   return copy.kg(numberFormat.format(value))
-}
-
-function groupKey(group: ComparisonGroup) {
-  return [group.equipment_id ?? '', group.loading_convention, group.execution].join('|')
-}
-
-function groupTitle(group: ComparisonGroup) {
-  return [
-    group.equipment_name ?? copy.noEquipment,
-    labels.convention[group.loading_convention],
-    labels.execution[group.execution],
-  ].join(' · ')
 }
 
 function EstimateCell({ estimate, gap }: { estimate: E1RMEstimate | null; gap: string | null }) {
@@ -90,6 +78,7 @@ export function RecordsPage({ exerciseId }: { exerciseId: string }) {
   return (
     <>
       <PageHeader title={data ? copy.title(data.exercise_name) : copy.loadingTitle}>
+        <a className="button secondary" href={links.progress(exerciseId)}>{copy.viewProgress}</a>
         <a className="button secondary" href={links.library}>{copy.backToLibrary}</a>
       </PageHeader>
       <div className="panel history-controls">
@@ -156,13 +145,7 @@ export function RecordsPage({ exerciseId }: { exerciseId: string }) {
                     <h3>{copy.excludedTitle}</h3>
                     <p className="hint">{copy.excludedNote}</p>
                     <ul>
-                      {excluded.map((item) => {
-                        // With a recorded load, a missing body mass only blocks relative strength.
-                        const label = item.reason === 'no_body_mass' && group.load_basis === 'recorded'
-                          ? copy.noBodyMassRecorded
-                          : copy.exclusion[item.reason]
-                        return <li key={item.reason}>{copy.exclusionCount(label, item.sets)}</li>
-                      })}
+                      {excluded.map((item) => <li key={item.reason}>{exclusionLabel(item, group)}</li>)}
                     </ul>
                   </div>
                 )}

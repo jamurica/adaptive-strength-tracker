@@ -296,3 +296,194 @@ export interface SetStrength {
 export interface StrengthData extends AnalysisHeader {
   groups: { group: ComparisonGroup; sets: SetStrength[]; excluded: Exclusion[] }[]
 }
+
+/** Training analytics rules (`ast-training-v1`), reported next to the strength model. */
+export interface TrainingModel {
+  version: string
+  min_sessions_per_period: number
+  min_period_days: number
+  max_period_days: number
+  max_weeks: number
+}
+
+/** One session best: `measured` for load, `estimated` for e1RM, which is model output. */
+export interface SessionPoint {
+  kind: RecordKind
+  value_kg: number
+  performed_on: string
+  workout_id: string
+  /** The first set on a tie. */
+  set_id: string
+  recorded_weight_kg: number | null
+  repetitions: number | null
+  body_mass_kg: number | null
+  estimate: E1RMEstimate | null
+}
+
+/** One workout within one comparison group. Only normal-confidence estimates are session bests. */
+export interface SessionBest {
+  workout_id: string
+  performed_on: string
+  counted_sets: number
+  best_load: SessionPoint | null
+  best_raw_e1rm: SessionPoint | null
+  best_rir_adjusted_e1rm: SessionPoint | null
+}
+
+export interface SessionBestsData extends AnalysisHeader {
+  training_model: TrainingModel
+  /** Sessions are oldest first. */
+  groups: { group: ComparisonGroup; sessions: SessionBest[]; excluded: Exclusion[] }[]
+}
+
+/** Comparison group with the exercise name, used where groups of several exercises are listed. */
+export interface NamedComparisonGroup extends ComparisonGroup {
+  exercise_name: string
+}
+
+/** Monday to Sunday. `complete` is false for the week of `as_of` before its Sunday. */
+export interface TrainingWeek {
+  week_start: string
+  week_end: string
+  complete: boolean
+}
+
+export interface MuscleCounts {
+  direct_sets: number
+  /** Sum of heuristic accounting weights, not measured activation. */
+  weighted_sets: number
+  sessions: number
+}
+
+export interface MuscleVolumeRow {
+  muscle: string
+  name: string
+  group: MuscleGroup
+  view: MuscleView
+  /** Aligned with `MuscleVolumeData.weeks`. */
+  weeks: MuscleCounts[]
+  total: MuscleCounts
+}
+
+/** Volume load is per comparison group only and never summed across groups or into a muscle. */
+export interface LoadTotals {
+  sets: number
+  sessions: number
+  sets_without_load: number
+  /** Null when a counted set lacks a positive comparable load; 0 when there are no sets. */
+  volume_load_kg: number | null
+}
+
+export interface LoadGroup {
+  group: NamedComparisonGroup
+  muscles: { muscle: string; role: MuscleRole; weight: number }[]
+  weeks: LoadTotals[]
+  total: LoadTotals
+}
+
+export interface MuscleVolumeData {
+  as_of: string
+  model: TrainingModel
+  weeks: TrainingWeek[]
+  muscles: MuscleVolumeRow[]
+  unassigned: { weeks: number[]; exercises: { exercise_id: string; exercise_name: string }[] }
+  load_groups: LoadGroup[]
+  excluded: Exclusion[]
+}
+
+export interface AnalysisPeriod {
+  start: string
+  end: string
+  days: number
+}
+
+/** Later minus earlier period. Descriptive only: no significance test and no implied cause. */
+export interface Difference {
+  value: number | null
+  status: 'ok' | 'insufficient_data'
+}
+
+export interface GroupPeriod {
+  sessions: number
+  sets: number
+  sets_per_week: number
+  sets_without_load: number
+  volume_load_kg: number | null
+  volume_load_per_week_kg: number | null
+  best_load: SessionPoint | null
+  load_sessions: number
+  best_raw_e1rm: SessionPoint | null
+  raw_sessions: number
+  best_rir_adjusted_e1rm: SessionPoint | null
+  adjusted_sessions: number
+}
+
+export interface GroupComparison {
+  group: NamedComparisonGroup
+  a: GroupPeriod
+  b: GroupPeriod
+  difference: {
+    sets_per_week: Difference
+    volume_load_per_week_kg: Difference
+    best_load_kg: Difference
+    best_raw_e1rm_kg: Difference
+    best_rir_adjusted_e1rm_kg: Difference
+  }
+}
+
+export interface MusclePeriod {
+  sessions: number
+  direct_sets: number
+  weighted_sets: number
+  direct_sets_per_week: number
+  weighted_sets_per_week: number
+}
+
+export interface MuscleComparison {
+  muscle: string
+  name: string
+  group: MuscleGroup
+  a: MusclePeriod
+  b: MusclePeriod
+  difference: { direct_sets_per_week: Difference; weighted_sets_per_week: Difference }
+}
+
+export interface TotalsPeriod {
+  sessions: number
+  sets: number
+  sessions_per_week: number
+  sets_per_week: number
+  unassigned_sets: number
+}
+
+export interface PeriodComparisonData {
+  a: AnalysisPeriod
+  b: AnalysisPeriod
+  model: TrainingModel
+  strength_model: StrengthModel
+  totals: {
+    a: TotalsPeriod
+    b: TotalsPeriod
+    difference: { sessions_per_week: Difference; sets_per_week: Difference }
+  }
+  groups: GroupComparison[]
+  muscles: MuscleComparison[]
+}
+
+export interface CountTile {
+  previous: number
+  current: number
+  difference: Difference
+}
+
+export interface TrainingOverviewData {
+  as_of: string
+  previous: AnalysisPeriod
+  current: AnalysisPeriod
+  model: TrainingModel
+  strength_model: StrengthModel
+  sessions: CountTile
+  sets: CountTile
+  top_muscles: { muscle: string; name: string; direct_sets: number; weighted_sets: number }[]
+  recent: { group: NamedComparisonGroup; sessions: number; session: SessionBest }[]
+}

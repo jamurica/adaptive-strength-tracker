@@ -1,4 +1,4 @@
-import { GitMerge, Plus, Search, Trophy, X } from 'lucide-react'
+import { ChartLine, GitMerge, Plus, Search, Trophy, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
@@ -81,6 +81,9 @@ export function ExerciseLibrary() {
               <div className="actions">
                 <a className="button secondary" href={links.records(exercise.id)} aria-label={messages.records.viewRecords(exercise.canonical_name)}>
                   <Trophy size={17} aria-hidden="true" />{messages.records.open}
+                </a>
+                <a className="button secondary" href={links.progress(exercise.id)} aria-label={messages.progress.viewProgress(exercise.canonical_name)}>
+                  <ChartLine size={17} aria-hidden="true" />{messages.progress.open}
                 </a>
               </div>
             </li>

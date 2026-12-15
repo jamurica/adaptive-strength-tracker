@@ -1,5 +1,5 @@
 import { CalendarDays, Dumbbell, LayoutDashboard, LibraryBig, Ruler, Settings2, Weight, X } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BodyMeasurementsPage } from './body'
 import { Administration, ExerciseLibrary } from './catalog'
 import { Dashboard } from './dashboard'
@@ -10,6 +10,9 @@ import { links } from './navigation'
 import { RecordsPage } from './records'
 import { Feedback, PageHeader } from './ui'
 import { WorkoutPage } from './workout'
+
+// Chart pages load Recharts on demand, so the main bundle does not grow (DECISIONS 038).
+const ProgressPage = lazy(() => import('./progress').then((module) => ({ default: module.ProgressPage })))
 
 const navigation = [
   { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
@@ -48,6 +51,7 @@ export function App() {
 
   const workoutMatch = /^#\/workouts\/([a-z0-9-]+)$/i.exec(route)
   const recordsMatch = /^#\/exercises\/([a-z0-9-]+)\/records$/i.exec(route)
+  const progressMatch = /^#\/exercises\/([a-z0-9-]+)\/progress$/i.exec(route)
   let page
   if (route === links.dashboard) page = <Dashboard />
   else if (route === links.history) page = <TrainingHistory notify={setNotice} />
@@ -58,6 +62,7 @@ export function App() {
   else if (route === links.workoutNew) page = <WorkoutPage key="new" notify={setNotice} />
   else if (workoutMatch) page = <WorkoutPage key={workoutMatch[1]} id={workoutMatch[1]} notify={setNotice} />
   else if (recordsMatch) page = <RecordsPage key={recordsMatch[1]} exerciseId={recordsMatch[1]} />
+  else if (progressMatch) page = <ProgressPage key={progressMatch[1]} exerciseId={progressMatch[1]} />
   else page = <PageHeader title={messages.missingPage}><a className="button secondary" href={links.dashboard}>{messages.backToDashboard}</a></PageHeader>
 
   return (
@@ -86,7 +91,7 @@ export function App() {
             <X size={18} aria-hidden="true" />
           </button>
         </div>}
-        {page}
+        <Suspense fallback={<p className="loading" role="status">{messages.loading}</p>}>{page}</Suspense>
       </main>
     </div>
   )

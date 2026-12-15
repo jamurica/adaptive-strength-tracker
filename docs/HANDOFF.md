@@ -402,6 +402,37 @@ Only documentation changed, so no check was repeated after the edit.
 
 **Environment for the next session:** the user will install Node.js 24 normally, on PATH, before the next session. Check with `node --version` and `npm.cmd --version` before starting. Do not use `.tools/`.
 
+#### Session · 2026-12-15 · frontend
+
+The session resumed from `62dda4a` with a clean worktree. Node.js is now normally installed (`C:\Program Files\nodejs`); `.tools/` is not used.
+
+| Command | Result |
+| --- | --- |
+| `node --version`, `npm.cmd --version` | v24.24.0, 11.21.3 |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 42 files already formatted |
+| `npm.cmd --prefix frontend run lint`, `npx tsc --noEmit`, `npm.cmd --prefix frontend run test` (before any change) | Passed, passed, 3 files and 9 tests passed |
+
+User checkpoints for this session: (1) commit after the strength chart page with Vitest, ESLint and `tsc`; (2) commit after the volume, comparison and dashboard parts; then the full verification, the remaining docs, the version bump and a final commit. No merge and no push.
+
+##### Checkpoint 1 · strength chart
+
+- **Recharts:** `npm.cmd --prefix frontend install recharts@^3` installed 3.11.3 and 36 transitive packages. The lock file only gained entries. npm reformatted the `engines` line in `package.json`; it was restored to one line. Licenses read from each package's `package.json`: MIT (recharts, redux, @reduxjs/toolkit, react-redux, redux-thunk, reselect, immer, es-toolkit, eventemitter3, decimal.js-light, tiny-invariant, react-is, use-sync-external-store, @standard-schema/utils, the @types/d3-* packages), ISC (d3-array, d3-color, d3-format, d3-interpolate, d3-path, d3-scale, d3-shape, d3-time, d3-time-format, d3-timer, internmap), BSD-3-Clause (d3-ease) and MIT AND ISC AND BSD-3-Clause (victory-vendor). To be recorded in SOURCES with DECISIONS 038. npm 11 warned that `esbuild`'s existing install script is not covered by `allowScripts`; the build still works.
+- **Palette:** the first three dark slots of the dataviz reference palette (`#338ced`, `#e76624`, `#00a888`) passed `validate_palette.js --mode dark --surface #181d19 --pairs all`: worst CVD ΔE 12.8, worst normal-vision ΔE 19.4, all at least 3:1. Recorded in `chart-theme.ts`.
+- **New files:** `chart-theme.ts` (kept out of `charts.tsx` because the React Refresh lint rule allows only primitive constant exports beside components), `charts.tsx` (`Marker`, `LegendKey`, `ChartFigure`), `analytics-format.ts`, `progress.tsx`, `tests/analytics-format.test.ts` (7 cases), `e2e/analytics.spec.ts` (strength chart test).
+- **Changed files:** `types.ts` (all V0.2b response types), `messages.ts` (`charts`, `progress`, `records.viewProgress`), `navigation.ts` (`links.progress`), `app.tsx` (route `#/exercises/{id}/progress`, loaded with `React.lazy` inside `Suspense`), `records.tsx` ("Strength chart" link; `groupKey`, `groupTitle` and the exclusion label moved to `records-format.ts` for reuse), `catalog.tsx` ("Progress" link on library cards), `styles.css`.
+- **Chart:** one kg axis, days on a linear time axis computed in UTC. Measured best load: solid line, filled circles. Raw e1RM: dashed line, hollow circles. RIR-adjusted e1RM: dashed line, hollow diamonds. The legend says "Measured: …" and "Estimated: …". The tooltip and the data table give the set behind each point and Epley, Brzycki and model divergence. The figure caption summarizes the span and each series' count, lowest and highest value. Series without a point are not drawn.
+- **Finding:** the opened data table widened the figure (page 1341 px on a 1280 px viewport); the E2E overflow check caught it. Fixed with `grid-template-columns: minmax(0, 1fr)` on `.chart-figure`, as for `.records-group` in V0.2a.
+- **Observed in screenshots** (temporary spec, deleted): where the raw and RIR-adjusted session bests are equal (the regression session, 119.13 kg), the diamond covers the hollow circle. The tooltip and table show both values. Left as is.
+
+| Command | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run test` | 4 files, 16 tests passed |
+| `npx tsc --noEmit` in `frontend/` | Passed |
+| `npm.cmd --prefix frontend run lint` | Passed |
+| `npm.cmd --prefix frontend run build` (before the last CSS fix) | Built. Main chunk 303.35 kB, `progress` chunk 430.53 kB with Recharts, no chunk warning |
+| `npx playwright test e2e/analytics.spec.ts` with `AST_E2E_BROWSER_CHANNEL=chrome` | 2 passed (desktop, mobile), after the overflow fix |
+
 #### Known issues and notes
 
 - `GET /exercises/{id}/session-bests` has no merge test of its own. It uses the same `get_catalog_exercise` as records, whose merge test passes.
@@ -411,13 +442,9 @@ Only documentation changed, so no check was repeated after the edit.
 
 ### Next executable step
 
-1. Read [plans/V0.2b.md](plans/V0.2b.md) and run `git status` on `feat/v0.2b`. The worktree should be clean after the ARCHITECTURE commit of 2026-12-15.
-2. Confirm that Node.js 24 is normally installed: `node --version` and `npm.cmd --version` from a new PowerShell. If not, stop and tell the user. Do not use `.tools/`.
-3. Start the frontend. ARCHITECTURE already describes the contracts; use it for `types.ts`.
-   1. Run `npm.cmd --prefix frontend install recharts` with the normally installed Node.js, and review the licenses of the new packages.
-   2. Add the response types to `frontend/src/types.ts`.
-   3. Write `frontend/src/analytics-format.ts` with `frontend/tests/analytics-format.test.ts`.
-   4. Write `frontend/src/progress.tsx`, the strength chart, then the other pages and the dashboard section.
+1. Read [plans/V0.2b.md](plans/V0.2b.md) and run `git status` on `feat/v0.2b`. The worktree should be clean after the checkpoint 1 commit.
+2. Write `frontend/src/muscle-volume.tsx` (route `#/analytics/volume`, lazy, bar chart from `charts.tsx`), `frontend/src/period-comparison.tsx` (route `#/analytics/compare`, tables only), the "Analytics" navigation item with tabs, and the dashboard section from `GET /analytics/overview`. Extend `analytics-format.ts`, its tests and `e2e/analytics.spec.ts`.
+3. Checkpoint 2 commit, then the full verification of the plan, the remaining docs and the version bump.
 
 ## Environment notes
 

@@ -368,5 +368,49 @@ export const messages = {
     aboveRange: (limit: number) => `more than ${limit} repetitions`,
     adjustedAboveRange: (limit: number) => `more than ${limit} repetitions with RIR`,
     noLoad: 'No data',
+    viewProgress: 'Strength chart',
+  },
+  charts: {
+    dataTable: 'Data table',
+  },
+  progress: {
+    title: (exercise: string) => `Strength chart · ${exercise}`,
+    loadingTitle: 'Strength chart',
+    open: 'Progress',
+    viewProgress: (exercise: string) => `Strength chart for ${exercise}`,
+    records: 'Records',
+    explanation: (strength: string, training: string) =>
+      `Each point is the best result of one workout within one comparison group. Best load is measured: the heaviest load of a counted set. Estimated 1RM values come from strength model ${strength} and are not measurements; only normal-confidence estimates are plotted. Rules ${training}.`,
+    empty: 'No completed sets of this exercise in this period.',
+    noPoints: 'No session in this group has a best load or a normal-confidence estimate in this period.',
+    bodyweightNote: 'Bodyweight only: there is no load series. Estimates use the matching body mass.',
+    series: {
+      best_load: 'Measured: best load',
+      best_raw_e1rm: 'Estimated: 1RM',
+      best_rir_adjusted_e1rm: 'Estimated: 1RM, RIR-adjusted',
+    },
+    legend: 'Legend',
+    chartLabel: (group: string) => `Strength over time: ${group}`,
+    tableLabel: (group: string) => `Session bests: ${group}`,
+    columns: {
+      date: 'Date',
+      sets: 'Counted sets',
+      best_load: 'Best load (measured)',
+      best_raw_e1rm: 'Estimated 1RM',
+      best_rir_adjusted_e1rm: 'Estimated 1RM, RIR-adjusted',
+    },
+    loadDetail: (weight: string, reps: number) => `${weight} × ${reps} ${reps === 1 ? 'rep' : 'reps'}`,
+    effectiveDetail: (weight: string, reps: number, mass: string) =>
+      `${weight} × ${reps} ${reps === 1 ? 'rep' : 'reps'}, body mass ${mass}`,
+    summary: (sessions: number, first: string, last: string) =>
+      sessions === 1
+        ? `Strength chart with 1 session on ${first}.`
+        : `Strength chart with ${sessions} sessions from ${first} to ${last}.`,
+    seriesRange: (series: string, points: number, low: string, high: string) =>
+      points === 1
+        ? `${series}: 1 point, ${low}.`
+        : `${series}: ${points} points, lowest ${low}, highest ${high}.`,
+    excludedTitle: 'Sets without a session best',
+    excludedNote: 'Excluded sets give no point. Sets with a note still count, but some of their results are unavailable.',
   },
 } as const
