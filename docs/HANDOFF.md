@@ -738,6 +738,32 @@ Baseline on 2026-12-20: 214 pytest passed, Ruff check and format clean (42 files
 
 The user reviews `5d2af48..chore/owner-scoping-and-demo` and decides on the merge and push. V0.2c (muscle map) follows on a new branch.
 
+## Known issue · P3 · test servers leave temporary folders, and an aborted run leaves servers · 2026-12-20
+
+Found while cleaning up after tests. Not fixed yet; no code was changed.
+
+**Observed on Windows** (Playwright 1.65.2, uvicorn 0.42.0, `e2e/body.spec.ts` on desktop with separate ports and temporary directory):
+
+| Case | Servers afterwards | Folder `ast-e2e-*` |
+| --- | --- | --- |
+| Normal run, 1 passed | None | Left behind with its database |
+| Only the Playwright process killed during startup | `serve-api.mjs` and both `serve_e2e.py` processes kept running, API still listening | Left behind |
+
+**Causes**
+
+1. Every run leaves a folder. `tests/serve_e2e.py` and `scripts/serve_demo.py` rely on `TemporaryDirectory`, which cleans up only when Python leaves the `with` block. On Windows Playwright ignores `gracefulShutdown` ("Graceful shutdown is not supported on Windows") and runs `taskkill /T /F`, so Python never gets there. The screenshot configuration reuses the same server entry and has the same problem.
+2. A graceful SIGTERM would not be enough either. After its shutdown uvicorn raises the captured signal again with the default handler, which ends the process inside the `with` block. Checked on Windows with `signal.raise_signal(SIGTERM)`: the folder stayed; with a SIGTERM handler that calls `sys.exit(0)`, installed before `uvicorn.run`, it was removed. Linux (CI) was not measured.
+3. Servers survive only when the Playwright process itself is killed (closed terminal, tool timeout, Task Manager), because then no teardown runs. Nothing tells `serve-api.mjs` or the Python server that their parent is gone.
+
+**Proposed fix**
+
+- Let the Playwright configurations own the folder: create it once per run, pass its path to the server (for example `AST_E2E_DATA_DIR`), and remove it after the servers have stopped. Check the order first: a `globalTeardown` may run before the web servers are stopped, and the open database would then block the removal on Windows. If so, use a small wrapper script around the Playwright command.
+- In both Python servers, install a SIGTERM handler that calls `sys.exit(0)` before `uvicorn.run`.
+- For aborted runs, let the Python server exit when its parent disappears, for example with a pipe on stdin from `serve-api.mjs` and a thread that stops the server at end of file. `serve-api.mjs` needs the same check against Playwright. As a fallback, remove `ast-e2e-*` and `ast-demo-*` folders older than one day at startup and ignore the ones that cannot be removed.
+- Done when a normal run, a failed run and a killed Playwright process leave no server and no new folder, on desktop, mobile and the screenshot run.
+
+**Two folders that could not be removed:** `%TEMP%\ast-e2e-wnew_o1v` and `%TEMP%\ast-e2e-wx1d5648`. No running process is left from AST tests, and Windows was restarted on 2026-12-20, after the folders were created on 2026-12-04, so a hung server does not explain them and another restart is not expected to help. The current user may not even read their permissions. The likely cause is that a sandbox account created them (`CodexSandboxOffline` and `CodexSandboxOnline` exist on this computer) with access for that account only; the owner could not be read, so this is not confirmed. They are harmless. Removing them needs an administrator, by the user's decision.
+
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.
