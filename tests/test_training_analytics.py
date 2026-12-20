@@ -550,4 +550,4 @@ def test_overview_tiles_top_muscles_and_latest_groups() -> None:
 
 def test_new_modules_are_covered_by_the_import_purity_test() -> None:
     names = {path.name for path in Path(analytics_package.__file__).parent.glob("*.py")}
-    assert {"sessions.py", "volume.py", "periods.py", "overview.py"} <= names
+    assert {"sessions.py", "volume.py", "periods.py", "overview.py", "muscle_map.py"} <= names

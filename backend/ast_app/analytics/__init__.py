@@ -6,11 +6,25 @@ imports FastAPI, Pydantic, SQLAlchemy or other application modules, which a test
 
 from ast_app.analytics.estimation import E1RMEstimate, SetStrength, brzycki, epley, estimate_e1rm
 from ast_app.analytics.model import (
+    BODY_REGIONS,
     DEFAULT_MODEL,
+    DEFAULT_MUSCLE_MAP_CONFIG,
     DEFAULT_TRAINING_CONFIG,
+    BodyRegion,
     Confidence,
     ModelConfig,
+    MuscleMapConfig,
     TrainingAnalyticsConfig,
+)
+from ast_app.analytics.muscle_map import (
+    EffortSplit,
+    MapPeriod,
+    MuscleMap,
+    RegionExercise,
+    RegionVolume,
+    VolumeLevel,
+    build_muscle_map,
+    volume_level,
 )
 from ast_app.analytics.observations import (
     NO_BODY_MASS,
@@ -68,19 +82,23 @@ from ast_app.analytics.volume import (
 )
 
 __all__ = [
+    "BODY_REGIONS",
     "DEFAULT_MODEL",
+    "DEFAULT_MUSCLE_MAP_CONFIG",
     "DEFAULT_TRAINING_CONFIG",
     "NO_BODY_MASS",
     "WHOLE_SET_EXCLUSIONS",
     "Analysis",
     "BodyMassMeasurement",
     "BodyMassSeries",
+    "BodyRegion",
     "ComparisonKey",
     "Confidence",
     "CountTile",
     "Difference",
     "DifferenceStatus",
     "E1RMEstimate",
+    "EffortSplit",
     "Exclusion",
     "GroupAnalysis",
     "GroupComparison",
@@ -89,8 +107,11 @@ __all__ = [
     "GroupSessions",
     "LoadBasis",
     "LoadTotals",
+    "MapPeriod",
     "ModelConfig",
     "MuscleComparison",
+    "MuscleMap",
+    "MuscleMapConfig",
     "MusclePeriod",
     "MuscleShare",
     "MuscleShareOfVolume",
@@ -105,6 +126,8 @@ __all__ = [
     "RecordEvidence",
     "RecordKind",
     "RecordMetric",
+    "RegionExercise",
+    "RegionVolume",
     "SessionBest",
     "SessionHistory",
     "SetLoad",
@@ -115,8 +138,10 @@ __all__ = [
     "TrainingAnalyticsConfig",
     "TrainingOverview",
     "TrainingWeek",
+    "VolumeLevel",
     "analyze",
     "brzycki",
+    "build_muscle_map",
     "compare_periods",
     "epley",
     "estimate_e1rm",
@@ -124,5 +149,6 @@ __all__ = [
     "set_load",
     "training_overview",
     "volume_exclusion",
+    "volume_level",
     "weekly_muscle_volume",
 ]

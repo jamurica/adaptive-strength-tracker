@@ -10,7 +10,7 @@ Identifiers are UUIDs represented by strings in the API and relational store. Da
 | exercises | Canonical name, category, pattern, equipment type, mechanics, execution, loading convention, description, source and lifecycle state. `unmapped_muscle_labels` keeps V0.1 muscle labels that migration 0002 could not map. A merged exercise retains its id and points to its surviving exercise. |
 | exercise_aliases | Exercise foreign key, spelling, normalized key, canonical flag. The normalized key is globally unique across searchable canonical names and aliases. |
 | exercise_requests | Provisional exercise FK, submitted name, state, surviving exercise FK when resolved and timestamps. |
-| muscles | Controlled vocabulary. Stable `slug`, display `name`, `muscle_group`, `view` (front, back or both, for a future body map) and display `position`. |
+| muscles | Controlled vocabulary. Stable `slug`, display `name`, `muscle_group`, `view` (front, back or both; a test checks the muscle map's regions against it) and display `position`. |
 | exercise_muscles | Exercise FK (cascade on delete) and muscle FK as the composite key, `role` (primary or secondary), `weight` in (0, 1], `position` within the role and optional `source_label`. |
 | gyms | Local owner, displayed name and normalized key. Equipment can belong to a gym. |
 | equipment | Local owner, optional gym FK, label, manufacturer, model, equipment type, ratio, available kg values, increment in kg, execution and loading convention. |

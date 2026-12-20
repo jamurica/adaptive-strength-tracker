@@ -8,6 +8,7 @@ export const links = {
   progress: (id: string) => `#/exercises/${encodeURIComponent(id)}/progress`,
   analyticsVolume: '#/analytics/volume',
   analyticsCompare: '#/analytics/compare',
+  analyticsMap: '#/analytics/map',
   equipment: '#/equipment',
   body: '#/body',
   administration: '#/administration',

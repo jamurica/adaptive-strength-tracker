@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased · Owner scoping and demo material · 2026-12-20
+## 0.2.0a3 · Muscle map (V0.2c) · 2026-12-20
+
+- Added **Analytics → Muscle map**: an original SVG figure, front and back, with 15 body regions colored by weighted sets per week, for the last 7 days (default), the current week or the last 28 days.
+  - A set counts once per region, with the largest weight among its muscles there (DECISIONS 042).
+  - Levels none, low, moderate and high at 0, under 10, 10–20 and over 20, configurable with `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE`. They are a volume heuristic, not a measure of overtraining, fatigue or recovery (DECISIONS 043).
+  - Each region shows its exercises, its muscles and a split of its sets by RIR (4 or less, over 4, not recorded), which does not change the color.
+  - Regions work with the keyboard, and a table lists the same numbers.
+- Added read-only `GET /api/v1/analytics/muscle-map` and the rules `ast-muscle-map-v1`. The counting rules `ast-training-v2` are unchanged.
+- Versions: Python package 0.2.0a3, frontend 0.2.0-alpha.3. No new dependency and no database migration.
+
+### Owner scoping and demo material
 
 - Added `scripts/seed_demo.py`, which creates a separate, reproducible demo database with a labeled synthetic training history (research/demo-data.md). It refuses to replace a database that holds anything else.
 - Added README screenshots on desktop and mobile from that data, and `npm run screenshots` to take them again (not part of CI).
@@ -8,7 +18,6 @@
 - Analytics equipment names and the workout CSV export now filter equipment by owner.
 - Tests with a second synthetic owner cover every personal-data endpoint, analytics, the dashboard and CSV export and import. Two known gaps, cross-owner references in the database and 409 for imported foreign identities, are covered by tests of the current behavior.
 - E2E tests use unique names, dates and years per repeat, so `--repeat-each` works. `AST_E2E_CLIENT_PORT` and `AST_E2E_API_PORT` let several E2E runs work at the same time.
-- No database migration and no version change.
 
 ## 0.2.0a2 · Training analytics views (V0.2b) · 2026-12-15
 

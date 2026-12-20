@@ -172,9 +172,54 @@ The dashboard repeats a few of these values, computed by the same rules (`overvi
 - the five muscles with the most weighted sets in the last 28 days, with their direct sets;
 - the latest session of the three most recently trained comparison keys within 365 days, with its best load (measured) and best e1RM (estimated).
 
+## V0.2c muscle map (rules `ast-muscle-map-v1`)
+
+The map shows weighted sets per week for 15 body regions. Which sets count, the assignment weights and the handling of missing assignments are those of "Which sets count toward volume" and "Weekly volume per muscle" above. The calculation is in `muscle_map.py`, and the regions and limits are in `MuscleMapConfig` (`model.py`).
+
+### Regions
+
+Every muscle of the 21-entry vocabulary belongs to exactly one region:
+
+| Region | Muscles |
+| --- | --- |
+| Shoulders | anterior, lateral and posterior deltoids, rotator cuff |
+| Traps and neck | trapezius, neck |
+| Glutes | glutes, abductors |
+| Quadriceps | quadriceps, hip flexors |
+| Chest, biceps, triceps, forearms, abdominals, lats, upper back, lower back, hamstrings, adductors, calves | one muscle each |
+
+The vocabulary has no obliques. The map therefore has no region for them, and the side of the trunk is a neutral part of the drawing. It does not mean that the obliques were not trained.
+
+### Value of a region
+
+Each counted set adds to a region the **largest weight among its muscles in that region**, not their sum (DECISIONS 042). A set with the anterior deltoids at 1.0 and the lateral deltoids at 0.5 adds 1.0 to the shoulders. A set with two secondary muscles at 0.5 adds 0.5. So one set never counts as more than one set, and a threshold means the same for a region with one muscle or with four. For a region with one muscle the value equals the muscle's weighted sets. The region details list the counts of each muscle; they do not add up to the region's value. The contributions of the exercises do.
+
+| Period | Days | Value per week |
+| --- | --- | --- |
+| Last 7 days (default) | The reference date and the 6 days before it | Sum |
+| Current week | Monday to the reference date | Sum so far, marked in progress before Sunday and never extrapolated |
+| Last 28 days | The reference date and the 27 days before it | Sum ÷ 4, with the sum next to it |
+
+### Levels
+
+| Level | Weighted sets per week | Color |
+| --- | --- | --- |
+| None | 0 | Transparent |
+| Low | Above 0 and below 10 | Yellow |
+| Moderate | 10 to 20, both included | Orange |
+| High | Above 20 | Red |
+
+The level is decided on the unrounded value, so 9.5 is low and 20.5 is high. `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE` change the two limits, and every response repeats the values used.
+
+**The levels are a heuristic for the amount of logged volume.** The limits are round numbers chosen for display, the same for every region and person. They do not measure overtraining, fatigue or recovery, and red is not a warning. Fatigue and readiness belong to V0.5 with their own definitions.
+
+### Effort split
+
+Next to the value, the map splits a region's counted sets by recorded RIR: 4 or less, over 4 and not recorded. The three parts are whole sets and add up to the region's counted sets. A missing RIR is its own part and never counts as 0, also for a failed set. The split does not change the value or the color: a set far from failure counts as much as a hard one. A mode that counts only hard sets is planned (ROADMAP).
+
 ## Planned muscle, fatigue and decisions
 
-The Exercise–Muscle matrix (stored since V0.1.1) assigns 1.0 for primary and 0.5 for secondary sets by default, and 0.0 for unassigned muscles. Coefficients need not sum to one. They allocate counts for comparison across days. Direct sets, weighted sets and volume load are defined above (V0.2b). Goal attainment, estimated stimulus, balance and fatigue are later work with their own definitions and legends. No EMG, hypertrophy or atrophy measurement is implied by these assignments.
+The Exercise–Muscle matrix (stored since V0.1.1) assigns 1.0 for primary and 0.5 for secondary sets by default, and 0.0 for unassigned muscles. Coefficients need not sum to one. They allocate counts for comparison across days. Direct sets, weighted sets and volume load are defined above (V0.2b), and body regions under V0.2c. Goal attainment, estimated stimulus, balance and fatigue are later work with their own definitions and legends. No EMG, hypertrophy or atrophy measurement is implied by these assignments.
 
 A candidate fatigue score for muscle m at time t is `F_m(t) = Σ L(j,m) × exp(−(t−t_j)/tau_m)`. Use time in days, positive configurable decay `tau_m` and a documented heuristic session contribution informed by sets, effort, RIR and performance. Assess readiness and workout spacing separately before combining signals. Report low, moderate, high or insufficient data. A sustained pattern can support a deload suggestion. A recorded exercise discomfort holds automatic progression for the affected exercise. This score measures no clinical state or injury likelihood.
 

@@ -1,4 +1,4 @@
-"""Read-only training analytics: session bests, weekly muscle volume, period comparison, overview.
+"""Read-only training analytics: session bests, muscle volume and map, period comparison, overview.
 
 The router loads plain observations from the current snapshot (``observation_store``), passes them
 to the pure ``ast_app.analytics`` package and serializes the result. Nothing is stored, so edits,
@@ -22,20 +22,26 @@ from ast_app.analytics import (
     Exclusion,
     GroupPeriod,
     LoadTotals,
+    MapPeriod,
+    MuscleMapConfig,
     MusclePeriod,
     MuscleShare,
     MuscleTotals,
     Period,
     RecordEvidence,
+    RegionVolume,
     SessionBest,
     TrainingAnalyticsConfig,
     TrainingOverview,
+    VolumeLevel,
+    build_muscle_map,
     compare_periods,
     session_bests,
     training_overview,
     weekly_muscle_volume,
 )
 from ast_app.analytics.model import DEFAULT_TRAINING_CONFIG
+from ast_app.analytics.muscle_map import days_before
 from ast_app.analytics.overview import overview_periods
 from ast_app.analytics.periods import check_periods
 from ast_app.catalog import get_catalog_exercise
@@ -184,6 +190,67 @@ class MuscleVolumeResponse(APIModel):
     muscles: list[MuscleRowRead]
     unassigned: UnassignedRead
     load_groups: list[LoadGroupRead]
+    excluded: list[ExclusionRead]
+
+
+class MapRulesRead(APIModel):
+    """Regions version, thresholds in weighted sets per week and the RIR limit of the split."""
+
+    version: str
+    moderate_from: float
+    high_above: float
+    effort_rir_limit: float
+
+
+class MapPeriodRead(APIModel):
+    kind: MapPeriod
+    start: date
+    end: date
+    days: int
+    complete: bool
+
+
+class EffortSplitRead(APIModel):
+    within_limit: int
+    above_limit: int
+    not_recorded: int
+
+
+class RegionMuscleRead(MuscleCountsRead):
+    muscle: str
+    name: str
+
+
+class RegionExerciseRead(ExerciseRef):
+    sets: int
+    weighted_sets: float
+
+
+class RegionRead(APIModel):
+    region: str
+    views: list[MuscleView]
+    level: VolumeLevel
+    sets: int
+    sessions: int
+    weighted_sets: float
+    weighted_sets_per_week: float
+    effort: EffortSplitRead
+    muscles: list[RegionMuscleRead]
+    exercises: list[RegionExerciseRead]
+
+
+class UnassignedTotalRead(APIModel):
+    sets: int
+    exercises: list[ExerciseRef]
+
+
+class MuscleMapResponse(APIModel):
+    as_of: date
+    period: MapPeriodRead
+    model: TrainingModelRead
+    map_rules: MapRulesRead
+    regions: list[RegionRead]
+    unassigned: UnassignedTotalRead
     excluded: list[ExclusionRead]
 
 
@@ -518,6 +585,98 @@ def muscle_volume(
             for group in volume.groups
         ],
         excluded=exclusions(volume.excluded),
+    )
+
+
+def region_read(
+    region: RegionVolume, muscles: dict[str, Muscle], exercises: dict[str, str]
+) -> RegionRead:
+    return RegionRead(
+        region=region.region.slug,
+        views=list(region.region.views),
+        level=region.level,
+        sets=region.sets,
+        sessions=region.sessions,
+        weighted_sets=rounded(region.weighted_sets),
+        weighted_sets_per_week=rounded(region.weighted_sets_per_week),
+        effort=EffortSplitRead(
+            within_limit=region.effort.within_limit,
+            above_limit=region.effort.above_limit,
+            not_recorded=region.effort.not_recorded,
+        ),
+        muscles=[
+            RegionMuscleRead(
+                muscle=slug, name=muscles[slug].name, **muscle_counts_read(totals).model_dump()
+            )
+            for slug, totals in region.muscles
+        ],
+        exercises=[
+            RegionExerciseRead(
+                exercise_id=item.exercise_id,
+                exercise_name=exercises[item.exercise_id],
+                sets=item.sets,
+                weighted_sets=rounded(item.weighted_sets),
+            )
+            for item in region.exercises
+        ],
+    )
+
+
+@router.get("/analytics/muscle-map")
+def muscle_map(
+    session: DatabaseSession,
+    settings: AppSettings,
+    user_id: CurrentUserId,
+    as_of: Annotated[date | None, Query()] = None,
+    period: Annotated[MapPeriod, Query()] = MapPeriod.LAST_7_DAYS,
+) -> MuscleMapResponse:
+    """Weighted sets per week and body region, each set counted once per region."""
+    reference = as_of or date.today()
+    require_calendar_span(reference, days_before=days_before(reference, period))
+    config = MuscleMapConfig(
+        moderate_from=settings.muscle_map_moderate_from,
+        high_above=settings.muscle_map_high_above,
+    )
+    vocabulary = {muscle.slug: muscle for muscle in load_muscles(session)}
+    since = reference - timedelta(days=days_before(reference, period))
+    result = build_muscle_map(
+        load_observations(session, user_id=user_id, as_of=reference, since=since),
+        load_muscle_assignments(session),
+        muscles=list(vocabulary),
+        as_of=reference,
+        kind=period,
+        config=config,
+    )
+    exercises = exercise_names(
+        session,
+        [item.exercise_id for region in result.regions for item in region.exercises]
+        + list(result.unassigned_exercises),
+    )
+    return MuscleMapResponse(
+        as_of=reference,
+        period=MapPeriodRead(
+            kind=result.kind,
+            start=result.period.start,
+            end=result.period.end,
+            days=result.period.days,
+            complete=result.complete,
+        ),
+        model=training_model_read(CONFIG),
+        map_rules=MapRulesRead(
+            version=config.version,
+            moderate_from=float(config.moderate_from),
+            high_above=float(config.high_above),
+            effort_rir_limit=float(config.effort_rir_limit),
+        ),
+        regions=[region_read(region, vocabulary, exercises) for region in result.regions],
+        unassigned=UnassignedTotalRead(
+            sets=result.unassigned_sets,
+            exercises=[
+                ExerciseRef(exercise_id=item, exercise_name=exercises[item])
+                for item in result.unassigned_exercises
+            ],
+        ),
+        excluded=exclusions(result.excluded),
     )
 
 

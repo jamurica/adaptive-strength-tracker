@@ -18,6 +18,10 @@ Recharts 3.11.3 was added with `npm install recharts@^3` on 2026-12-15 (DECISION
 
 Chart accessibility follows WCAG 2.2 success criterion 1.4.1, Use of Color: color is never the only means of telling measured from estimated values or one series from another. [WCAG 1.4.1](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html)
 
+## Muscle map figure (V0.2c)
+
+The figure in `frontend/src/body-shapes.ts` is an original AST drawing, written by hand as SVG paths on 2026-12-20 (by Claude, approved by the user). No third-party drawing, anatomy atlas, icon set or component was copied or traced, so no external license applies. It is deliberately schematic: 15 regions, not individual muscles, and not an anatomical reference. The level colors were chosen for AST and checked for color-vision deficiencies and contrast. As for the charts, color is never the only channel (WCAG 1.4.1).
+
 ## Muscle vocabulary (V0.1.1)
 
 The AST muscle vocabulary in migration 0002 is an original list of 21 English names. AST used the free-exercise-db muscle list only to align names. No records, descriptions or images were copied. Findings from a review of the repository on 2026-12-13:

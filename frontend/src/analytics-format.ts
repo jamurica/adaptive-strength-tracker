@@ -1,8 +1,11 @@
+import type { RegionState } from './body-figure'
+import type { BodyRegion } from './body-shapes'
 import { formatDate } from './dates'
-import { locale, messages } from './messages'
+import { labels, locale, messages } from './messages'
 import { formatKg } from './records-format'
 import type {
-  Difference, LoadGroup, LoadTotals, MuscleCounts, MuscleVolumeRow, SessionBest, SessionPoint, TrainingWeek,
+  Difference, EffortSplit, LoadGroup, LoadTotals, MapPeriod, MapRegion, MapRules, MuscleCounts, MuscleVolumeRow,
+  SessionBest, SessionPoint, TrainingWeek, VolumeLevel,
 } from './types'
 
 const copy = messages.progress
@@ -185,4 +188,44 @@ export function withSessions(value: string, sessions: number): string {
 
 export function optionalKg(value: number | null | undefined): string {
   return value == null ? messages.analytics.none : formatKg(value)
+}
+
+// Muscle map.
+
+/** The levels with the thresholds of the response, lowest first. */
+export function mapLegend(rules: MapRules): { level: VolumeLevel; text: string }[] {
+  const [from, above] = [formatNumber(rules.moderate_from), formatNumber(rules.high_above)]
+  return [
+    { level: 'none', text: messages.map.legend.none },
+    { level: 'low', text: messages.map.legend.low(from) },
+    { level: 'moderate', text: messages.map.legend.moderate(from, above) },
+    { level: 'high', text: messages.map.legend.high(above) },
+  ]
+}
+
+export function effortParts(effort: EffortSplit, rules: MapRules): { label: string; sets: number }[] {
+  const limit = formatNumber(rules.effort_rir_limit)
+  return [
+    { label: messages.map.effort.within(limit), sets: effort.within_limit },
+    { label: messages.map.effort.above(limit), sets: effort.above_limit },
+    { label: messages.map.effort.missing, sets: effort.not_recorded },
+  ]
+}
+
+/** Accessible name of a region: its value and level in words, never color alone. */
+export function regionLabel(row: MapRegion): string {
+  return messages.map.regionLabel(
+    labels.bodyRegion[row.region], formatNumber(row.weighted_sets_per_week), labels.volumeLevel[row.level].toLowerCase(),
+  )
+}
+
+export function regionStates(rows: MapRegion[]): Record<BodyRegion, RegionState> {
+  return Object.fromEntries(
+    rows.map((row) => [row.region, { level: row.level, label: regionLabel(row) }]),
+  ) as Record<BodyRegion, RegionState>
+}
+
+export function mapPeriodText(period: MapPeriod): string {
+  const range = messages.map.range(formatDate(period.start), formatDate(period.end))
+  return period.kind === '28' ? `${range} ${messages.map.average(period.days / 7)}` : range
 }

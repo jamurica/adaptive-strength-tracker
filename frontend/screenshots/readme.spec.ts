@@ -90,6 +90,19 @@ test('muscle volume', async ({ page }, testInfo) => {
   await capture(page, testInfo, 'muscle-volume')
 })
 
+test('muscle map', async ({ page }, testInfo) => {
+  await resize(page, testInfo, 1240)
+  await page.goto('/#/analytics/map')
+  const front = page.getByRole('group', { name: 'Body regions, front view', exact: true })
+  const shoulders = front.getByRole('button', { name: /^Shoulders/ })
+  await shoulders.locator('path').first().click()
+  await expect(page.getByRole('region', { name: 'Region details: Shoulders', exact: true })).toBeVisible()
+  if (testInfo.project.name === 'mobile') await scrollTo(page.getByRole('region', { name: 'Weighted sets by body region' }))
+  // Leave the region, so that its tooltip does not cover the figure.
+  await shoulders.blur()
+  await capture(page, testInfo, 'muscle-map')
+})
+
 test('period comparison', async ({ page }, testInfo) => {
   await resize(page, testInfo, 1250)
   await page.goto('/#/analytics/compare')

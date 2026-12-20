@@ -14,6 +14,8 @@ import { WorkoutPage } from './workout'
 // Chart pages load Recharts on demand, so the main bundle does not grow (DECISIONS 038).
 const ProgressPage = lazy(() => import('./progress').then((module) => ({ default: module.ProgressPage })))
 const MuscleVolumePage = lazy(() => import('./muscle-volume').then((module) => ({ default: module.MuscleVolumePage })))
+// The map carries its own drawing and needs no chart library.
+const MuscleMapPage = lazy(() => import('./muscle-map').then((module) => ({ default: module.MuscleMapPage })))
 const PeriodComparisonPage = lazy(
   () => import('./period-comparison').then((module) => ({ default: module.PeriodComparisonPage })),
 )
@@ -62,6 +64,7 @@ export function App() {
   else if (route === links.history) page = <TrainingHistory notify={setNotice} />
   else if (route === links.library) page = <ExerciseLibrary />
   else if (route === links.analyticsVolume) page = <MuscleVolumePage />
+  else if (route === links.analyticsMap) page = <MuscleMapPage />
   else if (route === links.analyticsCompare) page = <PeriodComparisonPage />
   else if (route === links.equipment) page = <EquipmentPage notify={setNotice} />
   else if (route === links.body) page = <BodyMeasurementsPage notify={setNotice} />

@@ -9,6 +9,7 @@ import type { VolumeMetric } from './analytics-format'
 import { chartTheme } from './chart-theme'
 import { ChartFigure } from './charts'
 import { dateKey } from './dates'
+import { ExcludedNotes } from './excluded-notes'
 import { useResource } from './hooks'
 import { labels, messages } from './messages'
 import { links } from './navigation'
@@ -254,23 +255,7 @@ export function MuscleVolumePage() {
               {untrained.length > 0 && rows.length > 0 && (
                 <p className="hint">{copy.untrained(untrained.map((row) => row.name).join(', '))}</p>
               )}
-              {data.excluded.length > 0 && (
-                <div className="excluded-notes">
-                  <h3>{copy.excludedTitle}</h3>
-                  <ul>
-                    {data.excluded.map((item) => (
-                      <li key={item.reason}>
-                        {copy.exclusionCount(
-                          item.reason in copy.exclusion
-                            ? copy.exclusion[item.reason as keyof typeof copy.exclusion]
-                            : messages.records.exclusion[item.reason],
-                          item.sets,
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
+              <ExcludedNotes excluded={data.excluded} />
             </section>
           )}
           {current && <MuscleDetail data={data} row={current} metric={metric} />}

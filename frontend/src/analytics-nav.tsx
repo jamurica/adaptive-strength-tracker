@@ -7,6 +7,7 @@ const copy = messages.analytics
 export function AnalyticsTabs({ current }: { current: string }) {
   const tabs = [
     { href: links.analyticsVolume, label: copy.volumeTab },
+    { href: links.analyticsMap, label: copy.mapTab },
     { href: links.analyticsCompare, label: copy.compareTab },
   ]
   return (

@@ -1,6 +1,6 @@
 # Adaptive Strength Tracker
 
-AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.2.0a2 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle and a comparison of two periods. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
+AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.2.0a3 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
 ## Screenshots
 
@@ -14,6 +14,7 @@ AST is a local strength-training journal and a foundation for explainable adapti
 | [![Personal records, synthetic demo data](docs/images/records-desktop.png)](docs/images/records-desktop.png) | **Personal records.** Records per equipment, loading convention and execution, marked as measured or estimated, with the previous best. |
 | [![Strength chart, synthetic demo data](docs/images/strength-chart-desktop.png)](docs/images/strength-chart-desktop.png) | **Strength chart.** The best result of each workout: measured load, estimated 1RM and RIR-adjusted estimate. Lighter deload weeks and a two-week break are visible. |
 | [![Muscle volume, synthetic demo data](docs/images/muscle-volume-desktop.png)](docs/images/muscle-volume-desktop.png) | **Muscle volume.** Direct or weighted sets per muscle and week, with a chart and the volume load of each exercise for the selected muscle. |
+| [![Muscle map, synthetic demo data](docs/images/muscle-map-desktop.png)](docs/images/muscle-map-desktop.png) | **Muscle map.** Weighted sets per week for 15 body regions, with the exercises, muscles and effort behind the selected region. The colors are a rough guide to volume, not to fatigue or recovery. |
 | [![Period comparison, synthetic demo data](docs/images/period-comparison-desktop.png)](docs/images/period-comparison-desktop.png) | **Period comparison.** Two periods side by side with the number of sessions behind each value. Descriptive, without a significance test. |
 
 The same pages on a phone-sized screen (*synthetic demo data*):
@@ -25,6 +26,7 @@ The same pages on a phone-sized screen (*synthetic demo data*):
   <img src="docs/images/records-mobile.png" alt="Personal records on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/strength-chart-mobile.png" alt="Strength chart on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/muscle-volume-mobile.png" alt="Muscle volume on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/muscle-map-mobile.png" alt="Muscle map on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/period-comparison-mobile.png" alt="Period comparison on a narrow screen, synthetic demo data" width="200">
 </p>
 
@@ -72,7 +74,7 @@ Start the frontend in a second terminal as above. Close the first terminal, or r
 
 ### Upgrade a V0.1 database
 
-Versions 0.2.0a1 and 0.2.0a2 add no migration beyond 0.1.1. Stop the API, copy the database file as a backup, then migrate:
+Versions 0.2.0a1 to 0.2.0a3 add no migration beyond 0.1.1. Stop the API, copy the database file as a backup, then migrate:
 
 ```powershell
 Copy-Item .ast-local\ast.sqlite3 .ast-local\ast-before-0.1.1.sqlite3
@@ -102,6 +104,8 @@ The migration moves the free-text muscle labels of V0.1 into the new muscle voca
    - Hover or use the keyboard on the chart for the set behind a point and both formulas. **Data table** lists every plotted value.
 8. Open **Analytics** for training volume.
    - **Muscle volume** shows direct sets (exercises where the muscle is primary) and weighted sets (assignment weights, by default 1.0 primary and 0.5 secondary) per muscle and Monday-start week. The current week is marked in progress. Select a muscle for its weekly chart and the volume load (load × repetitions) of each comparison group that trains it. Volume load is never added across groups.
+   - **Muscle map** colors 15 body regions, front and back, by weighted sets per week: none, low (under 10), moderate (10 to 20) or high (over 20). Choose the last 7 days, the current week or the last 28 days as a weekly average. Point at a region, tap it or move to it with Tab for its numbers, including how many sets had an RIR of 4 or less. Select it for its exercises and muscles. A table below lists the same numbers. A set counts once per region, with the largest weight among its muscles there.
+     - The colors are a rough guide to volume. They do not show overtraining, fatigue or recovery. Change the limits with `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE` in `.env`.
    - **Period comparison** compares two periods, the last 4 or 12 weeks with the same number of weeks before, or custom dates. Each value shows **n**, the number of sessions behind it. Sessions, sets and volume load are always compared. A best (best load or estimated 1RM) is compared only with at least 2 sessions with that best in each period, otherwise it says **Insufficient data**. A volume load that cannot be computed, for example without body mass, says **No data**. The comparison is descriptive: no significance test and no cause.
    - Counted sets are completed sets and failed sets with at least one completed repetition. Failed sets never count as a best or an estimate.
 9. The **Dashboard** adds sessions and counted sets for the last 28 days against the 28 days before, the muscles with the most weighted sets and the latest sessions with their best load and estimate.

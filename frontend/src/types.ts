@@ -1,3 +1,5 @@
+import type { BodyRegion, BodyView } from './body-shapes'
+
 export type EquipmentType =
   | 'barbell' | 'dumbbell' | 'kettlebell' | 'machine' | 'cable'
   | 'bodyweight' | 'band' | 'other' | 'unknown'
@@ -389,6 +391,60 @@ export interface MuscleVolumeData {
   muscles: MuscleVolumeRow[]
   unassigned: { weeks: number[]; exercises: { exercise_id: string; exercise_name: string }[] }
   load_groups: LoadGroup[]
+  excluded: Exclusion[]
+}
+
+export type VolumeLevel = 'none' | 'low' | 'moderate' | 'high'
+export type MapPeriodKind = '7' | 'week' | '28'
+
+/** Map rules (`ast-muscle-map-v1`): thresholds in weighted sets per week and the RIR limit. */
+export interface MapRules {
+  version: string
+  moderate_from: number
+  high_above: number
+  effort_rir_limit: number
+}
+
+/** Counted sets by recorded RIR. The parts add up to the region's sets and never change its level. */
+export interface EffortSplit {
+  within_limit: number
+  above_limit: number
+  not_recorded: number
+}
+
+export interface MapRegion {
+  region: BodyRegion
+  views: BodyView[]
+  level: VolumeLevel
+  sets: number
+  sessions: number
+  /** Each set adds the largest weight of its muscles in the region. */
+  weighted_sets: number
+  weighted_sets_per_week: number
+  effort: EffortSplit
+  /** Per muscle; these do not add up to the region's value. */
+  muscles: (MuscleCounts & { muscle: string; name: string })[]
+  /** Largest contribution first; these add up to the region's weighted sets. */
+  exercises: { exercise_id: string; exercise_name: string; sets: number; weighted_sets: number }[]
+}
+
+/** `complete` is false only for a current week before its Sunday. */
+export interface MapPeriod {
+  kind: MapPeriodKind
+  start: string
+  end: string
+  days: number
+  complete: boolean
+}
+
+export interface MuscleMapData {
+  as_of: string
+  period: MapPeriod
+  model: TrainingModel
+  map_rules: MapRules
+  /** Every region, in display order. */
+  regions: MapRegion[]
+  unassigned: { sets: number; exercises: { exercise_id: string; exercise_name: string }[] }
   excluded: Exclusion[]
 }
 

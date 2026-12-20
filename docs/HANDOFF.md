@@ -16,7 +16,7 @@
 - **V0.2b review and fixes, 2026-12-15:** a read-only review of `cb5de29..main` found no P1, 2 P2 and 6 P3 findings. The user accepted all of them and chose option (a) for P2-2. All 8 are fixed and verified on `fix/v0.2b-review` (rules `ast-training-v2`, DECISIONS 040). At the user's request they are committed there, merged into `main` by fast-forward and pushed, and the branch is deleted. One known P3 issue remains: E2E tests are not isolated under `--repeat-each`. See "Stage 3 · V0.2b · Independent review and fixes".
 
 - **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits. Later observed on `main` and `origin/main` (`08d42f8`), so the user merged and pushed them. See "Maintenance · owner scoping and demo material" below.
-- **V0.2c, 2026-12-20:** in progress on `feat/v0.2c-muscle-map`, created from `08d42f8`. See "Stage 4 · V0.2c" below.
+- **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -765,7 +765,7 @@ Found while cleaning up after tests. Not fixed yet; no code was changed.
 
 **Two folders that could not be removed:** `%TEMP%\ast-e2e-wnew_o1v` and `%TEMP%\ast-e2e-wx1d5648`. No running process is left from AST tests, and Windows was restarted on 2026-12-20, after the folders were created on 2026-12-04, so a hung server does not explain them and another restart is not expected to help. The current user may not even read their permissions. The likely cause is that a sandbox account created them (`CodexSandboxOffline` and `CodexSandboxOnline` exist on this computer) with access for that account only; the owner could not be read, so this is not confirmed. They are harmless. Removing them needs an administrator, by the user's decision.
 
-## Stage 4 · V0.2c · muscle map · in progress · 2026-12-20
+## Stage 4 · V0.2c · muscle map · verified · 2026-12-20
 
 One agent (Claude) works alone, with no subagents. Base commit `08d42f8`, branch `feat/v0.2c-muscle-map`, clean worktree at the start. The approved plan, with the user's decisions, is [plans/V0.2c.md](plans/V0.2c.md).
 
@@ -777,15 +777,53 @@ One agent (Claude) works alone, with no subagents. Base commit `08d42f8`, branch
 | `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 47 files already formatted |
 | `npm.cmd --prefix frontend run lint`, `run test`, `run build` | Passed, 21 passed, built without chunk warning (main chunk 316.30 kB) |
 
-### Next executable step
-
-The user approved the figure on 2026-12-20. Build steps 4–8 of the plan.
-
 ### Checkpoint · figure drawn and approved by the user
 
-- New `frontend/src/body-shapes.ts` (region IDs and original paths) and `frontend/src/body-figure.tsx` (one view as an SVG whose regions are buttons), with styles in `styles.css`. No page uses them yet. About 6 KB of source.
+- New `frontend/src/body-shapes.ts` (region IDs and original paths) and `frontend/src/body-figure.tsx` (one view as an SVG whose regions are buttons), with styles in `styles.css`. About 6 KB of source.
 - Level colors `#f5d75c`, `#e87c1e` and `#c92f3d` on `#181d19`: `validate_palette.js --mode dark --pairs all` passed chroma, color-vision separation (worst ΔE 15.2), normal vision (17.6) and contrast (at least 3:1). It failed only its lightness band for categorical colors, because of the yellow. Accepted: the levels are ordered, their lightness falls from low to high, and the level is always given in words too.
 - Screenshots with made-up levels on desktop and mobile were taken outside the repository and reviewed. ESLint on both files, `tsc` and the build passed.
+
+### Delivered after the checkpoint
+
+| Area | Files |
+| --- | --- |
+| Pure package | New `analytics/muscle_map.py` (`build_muscle_map`, `volume_level`, `days_before`). `model.py`: `BodyRegion`, `BODY_REGIONS` (the only mapping) and `MuscleMapConfig` (`ast-muscle-map-v1`). |
+| API and settings | `training.py`: `GET /analytics/muscle-map`. `config.py`: `muscle_map_moderate_from`, `muscle_map_high_above` and the check of their order. `.env.example`. |
+| Backend tests | New `tests/test_muscle_map.py`; the endpoint added to `test_owner_scoping.py` and `test_training_api.py` (422) |
+| Frontend | New `muscle-map.tsx`, `excluded-notes.tsx` (shared with `muscle-volume.tsx`); `body-figure.tsx` (tooltip link, Escape), `analytics-format.ts`, `analytics-nav.tsx`, `app.tsx`, `navigation.ts`, `messages.ts`, `types.ts`, `styles.css` |
+| Frontend tests | New `tests/muscle-map.test.ts` and `e2e/muscle-map.spec.ts`; `screenshots/readme.spec.ts` |
+| Docs and versions | METHODOLOGY V0.2c, DECISIONS 042–045, ARCHITECTURE, ROADMAP, SOURCES, DATA_DICTIONARY, README, CHANGELOG; 0.2.0a3 and 0.2.0-alpha.3 |
+
+### Findings while implementing
+
+- The middle of a region's box is not always inside the region: between the shoulders it is the neck. Tests therefore click one path of a region.
+- The tooltip could fall below the window for low regions. It now moves above the region when there is less than 320 px below. It is measured in the next frame, because focus can still scroll the page.
+- The second column of weights in the details was cut off on desktop, and so were the last columns of the 28-day table. Their headers wrap now.
+- The screenshots of history (mobile), strength chart (mobile) and workout editor (desktop) came out with 4 to 74 slightly different pixels. This is rendering noise, so the committed versions were kept.
+
+### Verification · 2026-12-20, after the last code change
+
+| Check | Result |
+| --- | --- |
+| pytest, five groups of files at the same time | 276 passed (248 before plus 28), 1 known warning per group |
+| `ruff check` / `ruff format --check` on `backend scripts tests`, `pip check` | All checks passed / 49 files already formatted / no broken requirements |
+| Alembic `upgrade head`, `check`, `current` on a scratch database | No new upgrade operations; `0002_v011 (head)` |
+| ESLint, `tsc --noEmit` (in the build), Vitest | Passed, passed, 5 files and 26 tests passed |
+| Build | No chunk warning. `muscle-map` 11.28 kB (gzip 3.90), without an import of `charts`. Main chunk 319.96 kB (316.30 before). |
+| Playwright with `AST_E2E_BROWSER_CHANNEL=chrome`, both projects in one run as in CI | 20 passed |
+| `e2e/muscle-map.spec.ts` with `--repeat-each=3`, desktop and mobile | 6 + 6 passed |
+| Screenshot run, desktop and mobile | 8 + 8 passed; map, muscle volume and period comparison reviewed |
+
+### Known limitations
+
+- No independent review yet, and CI has not run, because nothing was pushed.
+- The response time of the new endpoint was not measured. It reads at most 28 days of observations, while muscle volume reads up to 52 weeks (167 ms on 10,400 synthetic sets, V0.2b).
+- The adductors are a narrow target on a phone. The table selects the same regions.
+- The demo history has no abdominal or trapezius exercises, so those regions are empty in the screenshots, and no region is high.
+
+### Next executable step
+
+The user reviews `08d42f8..feat/v0.2c-muscle-map` and decides on an independent review, the merge and the push. V0.3 follows on a new branch.
 
 ## Environment notes
 

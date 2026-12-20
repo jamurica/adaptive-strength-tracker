@@ -174,6 +174,7 @@ def test_session_bests_of_a_merged_exercise_return_404_and_move_to_the_target(
         # The week of 9999-12-31 would end in the year 10000.
         ("/analytics/muscle-volume", {"as_of": "9999-12-31", "weeks": 1}),
         ("/analytics/overview", {"as_of": "0001-01-10"}),
+        ("/analytics/muscle-map", {"as_of": "0001-01-10", "period": "28"}),
         ("/exercises/{id}/session-bests", {"as_of": "0001-01-10", "window": "365"}),
         ("/exercises/{id}/records", {"as_of": "0001-01-10", "window": "365"}),
         ("/exercises/{id}/strength", {"as_of": "0001-01-10", "window": "30"}),

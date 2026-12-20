@@ -1,8 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import { detailLines, regionShapes, silhouette } from './body-shapes'
 import type { BodyRegion, BodyView } from './body-shapes'
-
-export type VolumeLevel = 'none' | 'low' | 'moderate' | 'high'
+import type { VolumeLevel } from './types'
 
 export interface RegionState {
   level: VolumeLevel
@@ -15,9 +14,12 @@ interface BodyFigureProps {
   label: string
   regions: Record<BodyRegion, RegionState>
   selected: BodyRegion | null
+  previewed: BodyRegion | null
+  /** ID of the tooltip that describes the previewed region. */
+  tooltipId: string
   onSelect: (region: BodyRegion) => void
-  /** The region under the pointer or with keyboard focus, or null when it is left. */
-  onPreview: (region: BodyRegion | null) => void
+  /** The region under the pointer or with keyboard focus and its element, or null when it is left. */
+  onPreview: (region: BodyRegion | null, element?: Element) => void
 }
 
 const mirror = 'scale(-1 1)'
@@ -27,8 +29,11 @@ function Halves({ path }: { path: string }) {
 }
 
 /** One view of the figure. Each region is a button; both body halves belong to it. */
-export function BodyFigure({ view, label, regions, selected, onSelect, onPreview }: BodyFigureProps) {
-  const activate = (event: KeyboardEvent, region: BodyRegion) => {
+export function BodyFigure({
+  view, label, regions, selected, previewed, tooltipId, onSelect, onPreview,
+}: BodyFigureProps) {
+  const handleKey = (event: KeyboardEvent, region: BodyRegion) => {
+    if (event.key === 'Escape') onPreview(null)
     if (event.key !== 'Enter' && event.key !== ' ') return
     event.preventDefault()
     onSelect(region)
@@ -43,9 +48,10 @@ export function BodyFigure({ view, label, regions, selected, onSelect, onPreview
         <g
           key={region} className="body-region" data-region={region} data-level={regions[region].level}
           role="button" tabIndex={0} aria-label={regions[region].label} aria-pressed={selected === region}
-          onClick={() => onSelect(region)} onKeyDown={(event) => activate(event, region)}
-          onFocus={() => onPreview(region)} onBlur={() => onPreview(null)}
-          onPointerEnter={() => onPreview(region)} onPointerLeave={() => onPreview(null)}
+          aria-describedby={previewed === region ? tooltipId : undefined}
+          onClick={() => onSelect(region)} onKeyDown={(event) => handleKey(event, region)}
+          onFocus={(event) => onPreview(region, event.currentTarget)} onBlur={() => onPreview(null)}
+          onPointerEnter={(event) => onPreview(region, event.currentTarget)} onPointerLeave={() => onPreview(null)}
         >
           <Halves path={path} />
         </g>

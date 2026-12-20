@@ -1,4 +1,4 @@
-"""Versioned parameters for strength estimation and personal records.
+"""Versioned parameters for strength estimation, training analytics and the muscle map.
 
 Change ``version`` whenever a parameter or formula changes, so stored or exported results can be
 traced to the rules that produced them.
@@ -7,6 +7,8 @@ traced to the rules that produced them.
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
+
+from ast_app.domain import MuscleView
 
 
 class Confidence(StrEnum):
@@ -84,3 +86,73 @@ class TrainingAnalyticsConfig:
 
 
 DEFAULT_TRAINING_CONFIG = TrainingAnalyticsConfig()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BodyRegion:
+    """A part of the muscle map: one or more vocabulary muscles, drawn on one or both views."""
+
+    slug: str
+    muscles: tuple[str, ...]
+    views: tuple[MuscleView, ...]
+
+
+FRONT, BACK = MuscleView.FRONT, MuscleView.BACK
+
+# The only mapping of muscles to regions. Every vocabulary muscle belongs to exactly one region. The
+# vocabulary has no obliques, so the map has no region for them (DECISIONS 042).
+BODY_REGIONS = (
+    BodyRegion(slug="chest", muscles=("pectorals",), views=(FRONT,)),
+    BodyRegion(
+        slug="shoulders",
+        muscles=("anterior_deltoids", "lateral_deltoids", "posterior_deltoids", "rotator_cuff"),
+        views=(FRONT, BACK),
+    ),
+    BodyRegion(slug="biceps", muscles=("biceps",), views=(FRONT,)),
+    BodyRegion(slug="triceps", muscles=("triceps",), views=(BACK,)),
+    BodyRegion(slug="forearms", muscles=("forearms",), views=(FRONT, BACK)),
+    BodyRegion(slug="abdominals", muscles=("abdominals",), views=(FRONT,)),
+    BodyRegion(slug="lats", muscles=("lats",), views=(BACK,)),
+    BodyRegion(slug="upper_back", muscles=("upper_back",), views=(BACK,)),
+    BodyRegion(slug="traps_neck", muscles=("trapezius", "neck"), views=(FRONT, BACK)),
+    BodyRegion(slug="lower_back", muscles=("spinal_erectors",), views=(BACK,)),
+    BodyRegion(slug="glutes", muscles=("glutes", "abductors"), views=(BACK,)),
+    BodyRegion(slug="quadriceps", muscles=("quadriceps", "hip_flexors"), views=(FRONT,)),
+    BodyRegion(slug="hamstrings", muscles=("hamstrings",), views=(BACK,)),
+    BodyRegion(slug="adductors", muscles=("adductors",), views=(FRONT,)),
+    BodyRegion(slug="calves", muscles=("calves",), views=(BACK,)),
+)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MuscleMapConfig:
+    """Versioned regions, color thresholds and effort limit of the muscle map.
+
+    The thresholds are weighted sets per week: none at 0, low below ``moderate_from``, moderate up to
+    and including ``high_above``, high beyond it. They can be overridden in the settings, so every
+    response repeats the values used. Change ``version`` when a default or the mapping changes.
+    """
+
+    version: str = "ast-muscle-map-v1"
+    regions: tuple[BodyRegion, ...] = BODY_REGIONS
+    moderate_from: Decimal = Decimal(10)
+    high_above: Decimal = Decimal(20)
+    # Sets are split into RIR at most this value, above it and not recorded. No effect on levels.
+    effort_rir_limit: Decimal = Decimal(4)
+
+    def __post_init__(self) -> None:
+        if not 0 < self.moderate_from <= self.high_above:
+            raise ValueError("Map thresholds must satisfy 0 < moderate_from <= high_above.")
+        slugs = [region.slug for region in self.regions]
+        if len(set(slugs)) != len(slugs):
+            raise ValueError("Each map region must appear once.")
+        muscles = [muscle for region in self.regions for muscle in region.muscles]
+        if len(set(muscles)) != len(muscles):
+            raise ValueError("A muscle can belong to only one map region.")
+
+    @property
+    def region_by_muscle(self) -> dict[str, BodyRegion]:
+        return {muscle: region for region in self.regions for muscle in region.muscles}
+
+
+DEFAULT_MUSCLE_MAP_CONFIG = MuscleMapConfig()

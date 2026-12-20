@@ -209,6 +209,10 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
         ("/dashboard", {"as_of": AS_OF}),
         *per_exercise,
         ("/analytics/muscle-volume", {"as_of": AS_OF}),
+        *(
+            ("/analytics/muscle-map", {"as_of": DAY, "period": period})
+            for period in ("7", "week", "28")
+        ),
         (
             "/analytics/period-comparison",
             {
@@ -275,7 +279,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 25
+    assert len(scoped) == 26
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -350,6 +354,13 @@ def test_lists_dashboard_and_analytics_count_only_own_data(
     assert (comparison["totals"]["b"]["sessions"], comparison["totals"]["b"]["sets"]) == (1, 4)
     volume = viewer.get("/analytics/muscle-volume", as_of=AS_OF)
     assert sum(group["total"]["sets"] for group in volume["load_groups"]) == 4
+    regions = viewer.get("/analytics/muscle-map", as_of=AS_OF, period="28")["regions"]
+    trained = {
+        exercise["exercise_id"]: exercise["sets"]
+        for region in regions
+        for exercise in region["exercises"]
+    }
+    assert sum(trained.values()) == 4
     # Only one owner trained the squat.
     squat = viewer.get(f"/exercises/{exercises[SQUAT]}/session-bests", as_of=AS_OF)
     assert bool(squat["groups"]) == (viewer.label == "Synthetic second owner")
