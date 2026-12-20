@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased · Owner scoping · 2026-12-20
+
+- The owner of personal data is now a request dependency (`identity.current_user_id`), passed explicitly to every query, helper and analytics loader (DECISIONS 041). It still returns the one local owner; there is no login and no change in behavior for a single user.
+- Analytics equipment names and the workout CSV export now filter equipment by owner.
+- Tests with a second synthetic owner cover every personal-data endpoint, analytics, the dashboard and CSV export and import. Two known gaps, cross-owner references in the database and 409 for imported foreign identities, are covered by tests of the current behavior.
+- E2E tests use unique names, dates and years per repeat, so `--repeat-each` works. `AST_E2E_CLIENT_PORT` and `AST_E2E_API_PORT` let several E2E runs work at the same time.
+- No database migration and no version change.
+
 ## 0.2.0a2 · Training analytics views (V0.2b) · 2026-12-15
 
 - Added training-analytics rules `ast-training-v1` in the pure package (DECISIONS 032–037, METHODOLOGY "V0.2b training analytics"):

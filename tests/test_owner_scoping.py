@@ -1,0 +1,538 @@
+"""Two synthetic owners in one database: neither sees or changes the other's data (DECISIONS 039)."""
+
+import csv
+import io
+from collections.abc import Callable, Iterator
+from copy import deepcopy
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import uuid4
+
+import ast_app
+import pytest
+from ast_app.config import Settings
+from ast_app.database import make_engine
+from ast_app.identity import current_user_id
+from ast_app.main import create_app
+from ast_app.models import Equipment, WorkoutExercise
+from fastapi.dependencies.models import Dependant
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+API = "/api/v1"
+DAY = "2026-11-20"
+AS_OF = "2026-11-25"
+WORKOUT_CSV = "/transfer/workouts.csv"
+BODY_CSV = "/transfer/body-measurements.csv"
+CSV_HEADERS = {"Content-Type": "text/csv"}
+BENCH = "Barbell Bench Press"
+SQUAT = "Barbell Back Squat"
+PULL_UP = "Pull-Up"
+
+# Endpoints without personal data: process health, the shared catalog and the muscle vocabulary.
+# The access rules of the shared catalog are an open decision for V0.6 (DECISIONS 039).
+UNSCOPED = {
+    ("GET", "/health"),
+    ("GET", "/muscles"),
+    ("GET", "/exercises"),
+    ("POST", "/exercises"),
+    ("GET", "/exercise-requests"),
+    ("POST", "/exercise-requests"),
+    ("POST", "/exercise-requests/{request_id}/approve"),
+    ("PUT", "/exercises/{exercise_id}/muscles"),
+    ("POST", "/exercises/{exercise_id}/aliases"),
+    ("DELETE", "/exercises/{exercise_id}/aliases/{alias_id}"),
+    ("POST", "/exercises/{source_id}/merge"),
+}
+
+
+@dataclass
+class Owner:
+    client: TestClient
+    label: str
+    equipment: dict
+    workout: dict
+    measurement: dict
+
+    def get(self, path: str, **params: object) -> dict | list:
+        response = self.client.get(f"{API}{path}", params=params)
+        assert response.status_code == 200, (path, response.text)
+        return response.json()
+
+    def private_values(self) -> set[str]:
+        """Identities and texts that must never reach the other owner."""
+        return {
+            self.label,
+            self.equipment["id"],
+            self.equipment["gym_id"],
+            self.workout["id"],
+            self.measurement["id"],
+            *(entry["id"] for entry in self.workout["exercises"]),
+            *(item["id"] for entry in self.workout["exercises"] for item in entry["sets"]),
+        }
+
+
+@pytest.fixture
+def exercises(client: TestClient, run_seed: Callable[[], int]) -> dict[str, str]:
+    assert run_seed() > 0
+    return {
+        item["canonical_name"]: item["id"]
+        for item in client.get(f"{API}/exercises", params={"limit": 200}).json()
+    }
+
+
+def created(client: TestClient, path: str, payload: dict) -> dict:
+    response = client.post(f"{API}{path}", json=payload)
+    assert response.status_code == 201, (path, response.text)
+    return response.json()
+
+
+def working(weight: float | None, reps: int) -> dict:
+    return {
+        "set_type": "working",
+        "status": "completed",
+        "weight_kg": weight,
+        "repetitions": reps,
+        "rir": 1,
+    }
+
+
+def add_owner(
+    client: TestClient,
+    exercises: dict[str, str],
+    *,
+    label: str,
+    weight: float,
+    body_mass: float,
+    other_exercise: str,
+) -> Owner:
+    """One session with equipment. Both owners share names of equipment and gym, and the dates."""
+    equipment = created(
+        client,
+        "/equipment",
+        {
+            "name": "Synthetic shared-name bar",
+            "gym_name": "Synthetic shared-name gym",
+            "manufacturer": label,
+            "equipment_type": "barbell",
+            "loading_convention": "total",
+            "execution": "bilateral",
+        },
+    )
+    measurement = created(
+        client,
+        "/body-measurements",
+        {"measured_on": DAY, "body_mass_kg": body_mass, "notes": label},
+    )
+    workout = created(
+        client,
+        "/workouts",
+        {
+            "title": label,
+            "performed_on": DAY,
+            "status": "completed",
+            "readiness": {"energy": 3},
+            "exercises": [
+                {
+                    "exercise_id": exercises[BENCH],
+                    "equipment_id": equipment["id"],
+                    "loading_convention": "total",
+                    "execution": "bilateral",
+                    "discomfort": 1,
+                    "sets": [working(weight, 5), working(weight, 4)],
+                },
+                {
+                    "exercise_id": exercises[PULL_UP],
+                    "loading_convention": "bodyweight",
+                    "execution": "bilateral",
+                    "sets": [working(None, 8)],
+                },
+                {
+                    "exercise_id": exercises[other_exercise],
+                    "loading_convention": "total",
+                    "execution": "bilateral",
+                    "sets": [working(weight, 5)],
+                },
+            ],
+        },
+    )
+    return Owner(client, label, equipment, workout, measurement)
+
+
+def add_local_owner(client: TestClient, exercises: dict[str, str]) -> Owner:
+    return add_owner(
+        client,
+        exercises,
+        label="Synthetic local owner",
+        weight=100,
+        body_mass=80,
+        other_exercise=BENCH,
+    )
+
+
+def add_second_owner(client: TestClient, exercises: dict[str, str]) -> Owner:
+    return add_owner(
+        client,
+        exercises,
+        label="Synthetic second owner",
+        weight=212.5,
+        body_mass=111,
+        other_exercise=SQUAT,
+    )
+
+
+@pytest.fixture(params=["local", "second"])
+def owners(
+    request: pytest.FixtureRequest,
+    client: TestClient,
+    other_client: TestClient,
+    exercises: dict[str, str],
+) -> tuple[Owner, Owner]:
+    """The viewer and the foreign owner, in both directions."""
+    local, second = add_local_owner(client, exercises), add_second_owner(other_client, exercises)
+    return (local, second) if request.param == "local" else (second, local)
+
+
+def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
+    """Every collection, dashboard, analytics and export endpoint with personal data."""
+    per_exercise = [
+        (f"/exercises/{exercises[name]}/{view}", {"as_of": AS_OF, "window": window})
+        for name in (BENCH, PULL_UP, SQUAT)
+        for view in ("records", "strength", "session-bests")
+        for window in ("all", "30")
+    ]
+    return [
+        ("/workouts", {}),
+        ("/equipment", {}),
+        ("/body-measurements", {}),
+        ("/dashboard", {"as_of": AS_OF}),
+        *per_exercise,
+        ("/analytics/muscle-volume", {"as_of": AS_OF}),
+        (
+            "/analytics/period-comparison",
+            {
+                "a_start": "2026-10-19",
+                "a_end": "2026-11-15",
+                "b_start": "2026-11-16",
+                "b_end": "2026-12-13",
+            },
+        ),
+        ("/analytics/overview", {"as_of": AS_OF}),
+        (WORKOUT_CSV, {}),
+        (BODY_CSV, {}),
+    ]
+
+
+def snapshot(client: TestClient, reads: list[tuple[str, dict]]) -> dict[str, str]:
+    result = {}
+    for path, params in reads:
+        response = client.get(f"{API}{path}", params=params)
+        assert response.status_code == 200, (path, response.text)
+        result[f"{path} {params}"] = response.text
+    return result
+
+
+def own_records(owner: Owner) -> dict[str, dict]:
+    """The owner's records, read back through the API."""
+    return {
+        path: owner.get(path)
+        for path in (
+            f"/workouts/{owner.workout['id']}",
+            f"/body-measurements/{owner.measurement['id']}",
+        )
+    } | {"/equipment": owner.get("/equipment")}
+
+
+def workout_update(workout: dict, **changes: object) -> dict:
+    fields = ("title", "performed_on", "status", "notes", "readiness", "revision")
+    entries = [
+        {
+            key: value
+            for key, value in entry.items()
+            if key not in {"exercise_name", "equipment_name"}
+        }
+        for entry in deepcopy(workout["exercises"])
+    ]
+    return {name: workout[name] for name in fields} | {"exercises": entries} | changes
+
+
+def iter_dependencies(dependant: Dependant) -> Iterator[object]:
+    for item in dependant.dependencies:
+        yield item.call
+        yield from iter_dependencies(item)
+
+
+def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Settings) -> None:
+    unscoped = set()
+    scoped = set()
+    for route in create_app(settings).routes:
+        if not isinstance(route, APIRoute):
+            continue
+        calls = set(iter_dependencies(route.dependant))
+        for method in route.methods:
+            endpoint = (method, route.path.removeprefix(API))
+            (scoped if current_user_id in calls else unscoped).add(endpoint)
+    # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
+    assert unscoped == UNSCOPED
+    assert len(scoped) == 25
+
+
+def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
+    package = Path(ast_app.__file__).parent
+    users = {
+        path.relative_to(package).as_posix()
+        for path in package.rglob("*.py")
+        if "LOCAL_USER_ID" in path.read_text(encoding="utf-8")
+    }
+    assert users == {"identity.py", "models.py"}
+
+
+def test_a_second_owner_changes_no_response_of_the_first(
+    client: TestClient, other_client: TestClient, exercises: dict[str, str]
+) -> None:
+    reads = personal_reads(exercises)
+    add_local_owner(client, exercises)
+    before = snapshot(client, reads)
+    second = add_second_owner(other_client, exercises)
+    assert snapshot(client, reads) == before
+    # The second owner's data is really there, for the second owner only.
+    foreign = snapshot(other_client, reads)
+    assert second.workout["id"] in foreign["/workouts {}"]
+    assert all(foreign[key] != text for key, text in before.items())
+
+
+def test_no_list_analytics_dashboard_or_export_reveals_foreign_data(
+    owners: tuple[Owner, Owner], exercises: dict[str, str]
+) -> None:
+    viewer, foreign = owners
+    for key, text in snapshot(viewer.client, personal_reads(exercises)).items():
+        leaked = {value for value in foreign.private_values() if value in text}
+        assert not leaked, (key, leaked)
+
+
+def test_lists_dashboard_and_analytics_count_only_own_data(
+    owners: tuple[Owner, Owner], exercises: dict[str, str]
+) -> None:
+    viewer, foreign = owners
+    assert [item["id"] for item in viewer.get("/workouts")] == [viewer.workout["id"]]
+    assert [item["id"] for item in viewer.get("/equipment")] == [viewer.equipment["id"]]
+    assert [item["id"] for item in viewer.get("/body-measurements")] == [viewer.measurement["id"]]
+
+    dashboard = viewer.get("/dashboard", as_of=AS_OF)
+    assert (dashboard["completed_workouts"], dashboard["logged_sets"]) == (1, 4)
+    assert [item["id"] for item in dashboard["recent_workouts"]] == [viewer.workout["id"]]
+    assert sum(week["workouts"] for week in dashboard["weekly_activity"]) == 1
+
+    weight = viewer.workout["exercises"][0]["sets"][0]["weight_kg"]
+    body_mass = viewer.measurement["body_mass_kg"]
+    bench = viewer.get(f"/exercises/{exercises[BENCH]}/records", as_of=AS_OF)
+    heaviest = {
+        record["value"]
+        for group in bench["groups"]
+        for record in group["records"]
+        if record["metric"] == "weight"
+    }
+    assert heaviest == {weight}
+    pull_up = viewer.get(f"/exercises/{exercises[PULL_UP]}/strength", as_of=AS_OF)
+    [pull_up_set] = pull_up["groups"][0]["sets"]
+    assert pull_up_set["body_mass_kg"] == body_mass
+
+    overview = viewer.get("/analytics/overview", as_of=AS_OF)
+    assert (overview["sessions"]["current"], overview["sets"]["current"]) == (1, 4)
+    comparison = viewer.get(
+        "/analytics/period-comparison",
+        a_start="2026-10-19",
+        a_end="2026-11-15",
+        b_start="2026-11-16",
+        b_end="2026-12-13",
+    )
+    assert (comparison["totals"]["b"]["sessions"], comparison["totals"]["b"]["sets"]) == (1, 4)
+    volume = viewer.get("/analytics/muscle-volume", as_of=AS_OF)
+    assert sum(group["total"]["sets"] for group in volume["load_groups"]) == 4
+    # Only one owner trained the squat.
+    squat = viewer.get(f"/exercises/{exercises[SQUAT]}/session-bests", as_of=AS_OF)
+    assert bool(squat["groups"]) == (viewer.label == "Synthetic second owner")
+    assert foreign.get("/workouts") != viewer.get("/workouts")
+
+
+def test_foreign_records_are_not_found_and_stay_unchanged(owners: tuple[Owner, Owner]) -> None:
+    viewer, foreign = owners
+    before = own_records(foreign)
+    measurement = {"measured_on": "2026-11-21", "body_mass_kg": 70}
+    equipment = {"name": "Synthetic takeover bar", "equipment_type": "barbell"}
+
+    def responses(workout_id: str, measurement_id: str, equipment_id: str) -> list[tuple]:
+        workout_path = f"{API}/workouts/{workout_id}"
+        measurement_path = f"{API}/body-measurements/{measurement_id}"
+        calls = [
+            ("GET", workout_path, None),
+            ("PUT", workout_path, workout_update(foreign.workout, title="Synthetic takeover")),
+            ("DELETE", workout_path, None),
+            ("POST", f"{workout_path}/copy", {"performed_on": DAY}),
+            ("GET", measurement_path, None),
+            ("PUT", measurement_path, measurement),
+            ("DELETE", measurement_path, None),
+            ("PUT", f"{API}/equipment/{equipment_id}", equipment),
+        ]
+        result = []
+        for method, url, body in calls:
+            response = viewer.client.request(method, url, json=body)
+            result.append((method, response.status_code, response.json()))
+        return result
+
+    attempted = responses(foreign.workout["id"], foreign.measurement["id"], foreign.equipment["id"])
+    assert [status for _method, status, _body in attempted] == [404] * 8
+    # The answer is the same as for an ID that does not exist, so it confirms nothing.
+    assert attempted == responses(str(uuid4()), str(uuid4()), str(uuid4()))
+    assert own_records(foreign) == before
+
+
+def test_a_workout_cannot_use_foreign_equipment(owners: tuple[Owner, Owner]) -> None:
+    viewer, foreign = owners
+    payload = workout_update(viewer.workout)
+    payload["exercises"][0]["equipment_id"] = foreign.equipment["id"]
+    path = f"{API}/workouts/{viewer.workout['id']}"
+    response = viewer.client.put(path, json=payload)
+    assert (response.status_code, response.json()) == (404, {"detail": "Equipment not found."})
+
+    del payload["revision"]
+    for entry in payload["exercises"]:
+        del entry["id"]
+        for item in entry["sets"]:
+            del item["id"]
+    response = viewer.client.post(f"{API}/workouts", json=payload)
+    assert (response.status_code, response.json()) == (404, {"detail": "Equipment not found."})
+    assert viewer.get(f"/workouts/{viewer.workout['id']}") == viewer.workout
+
+
+# Audit gap 3 (HANDOFF "Multi-user readiness audit"): current behavior, to be decided in V0.6.
+
+
+def test_the_database_accepts_a_foreign_equipment_reference(
+    settings: Settings, owners: tuple[Owner, Owner], exercises: dict[str, str]
+) -> None:
+    """Only the API prevents a cross-owner reference. Analytics and the export hide its content."""
+    viewer, foreign = owners
+    secret = "Synthetic private device"
+    engine = make_engine(settings)
+    try:
+        with Session(engine) as session, session.begin():
+            session.get(Equipment, foreign.equipment["id"]).name = secret
+            entry = session.get(WorkoutExercise, viewer.workout["exercises"][0]["id"])
+            entry.equipment_id = foreign.equipment["id"]
+    finally:
+        engine.dispose()
+
+    for path, params in personal_reads(exercises):
+        text = viewer.client.get(f"{API}{path}", params=params).text
+        assert secret not in text and foreign.label not in text, path
+    records = viewer.get(f"/exercises/{exercises[BENCH]}/records", as_of=AS_OF)
+    [group] = [item["group"] for item in records["groups"] if item["group"]["equipment_id"]]
+    assert (group["equipment_id"], group["equipment_name"]) == (foreign.equipment["id"], None)
+
+    # The export omits the reference but keeps the entry and its sets, so the file still imports.
+    content = viewer.client.get(f"{API}{WORKOUT_CSV}").text
+    rows = list(csv.DictReader(io.StringIO(content, newline="")))
+    entry_id = viewer.workout["exercises"][0]["id"]
+    [exported] = [
+        row
+        for row in rows
+        if row["record"] == "exercise" and row["workout_exercise_id"] == entry_id
+    ]
+    assert exported["equipment_id"] == exported["equipment_name"] == ""
+    assert sum(row["record"] == "set" for row in rows) == 4
+    workout_path = f"{API}/workouts/{viewer.workout['id']}"
+    assert viewer.client.delete(workout_path).status_code == 204
+    imported = viewer.client.post(f"{API}{WORKOUT_CSV}", content=content, headers=CSV_HEADERS)
+    assert imported.json() == {"created": 1, "skipped": 0}
+
+
+def test_a_stored_foreign_reference_is_shown_by_direct_reads(
+    settings: Settings, owners: tuple[Owner, Owner]
+) -> None:
+    """Workout and equipment reads follow the stored relationship without an owner check."""
+    viewer, foreign = owners
+    engine = make_engine(settings)
+    try:
+        with Session(engine) as session, session.begin():
+            device = session.get(Equipment, foreign.equipment["id"])
+            device.name = "Synthetic private device"
+            device.gym.name = "Synthetic private gym"
+            entry = session.get(WorkoutExercise, viewer.workout["exercises"][0]["id"])
+            entry.equipment_id = device.id
+            session.get(Equipment, viewer.equipment["id"]).gym_id = device.gym_id
+    finally:
+        engine.dispose()
+    workout = viewer.get(f"/workouts/{viewer.workout['id']}")
+    assert workout["exercises"][0]["equipment_name"] == "Synthetic private device"
+    [equipment] = viewer.get("/equipment")
+    assert equipment["gym_name"] == "Synthetic private gym"
+
+
+# Audit gap 6: current behavior, to be decided in V0.6.
+
+
+def replace_ids(content: str, kept: set[str], known: set[str]) -> str:
+    """Give every known identity except the kept ones a new UUID."""
+    for identifier in known - kept:
+        content = content.replace(identifier, str(uuid4()))
+    return content
+
+
+@pytest.mark.parametrize(
+    ("kept", "detail"),
+    [
+        ("workout", "An imported workout identity is unavailable."),
+        ("equipment", "An imported equipment identity is unavailable."),
+        ("entry", "The change conflicts with existing data."),
+        ("set", "The change conflicts with existing data."),
+    ],
+)
+def test_importing_a_foreign_workout_identity_conflicts_and_writes_nothing(
+    owners: tuple[Owner, Owner], kept: str, detail: str
+) -> None:
+    """The 409 confirms that the ID exists, unlike the 404 of a lookup."""
+    viewer, foreign = owners
+    identity = {
+        "workout": foreign.workout["id"],
+        "equipment": foreign.equipment["id"],
+        "entry": foreign.workout["exercises"][0]["id"],
+        "set": foreign.workout["exercises"][0]["sets"][0]["id"],
+    }[kept]
+    content = foreign.client.get(f"{API}{WORKOUT_CSV}").text
+    known = foreign.private_values() - {foreign.label}
+    content = replace_ids(content, {identity}, known).replace(
+        "Synthetic shared-name bar", "Synthetic imported bar"
+    )
+    before = own_records(foreign), viewer.get("/workouts"), viewer.get("/equipment")
+    response = viewer.client.post(f"{API}{WORKOUT_CSV}", content=content, headers=CSV_HEADERS)
+    assert (response.status_code, response.json()) == (409, {"detail": detail})
+    assert (own_records(foreign), viewer.get("/workouts"), viewer.get("/equipment")) == before
+
+    # The same file with only new identities imports, so the conflict came from the kept ID.
+    renamed = replace_ids(content, set(), {identity})
+    response = viewer.client.post(f"{API}{WORKOUT_CSV}", content=renamed, headers=CSV_HEADERS)
+    assert response.json() == {"created": 1, "skipped": 0}
+
+
+def test_importing_a_foreign_measurement_identity_conflicts_and_writes_nothing(
+    owners: tuple[Owner, Owner],
+) -> None:
+    viewer, foreign = owners
+    content = foreign.client.get(f"{API}{BODY_CSV}").text.replace(DAY, "2026-11-01")
+    before = own_records(foreign), viewer.get("/body-measurements")
+    response = viewer.client.post(f"{API}{BODY_CSV}", content=content, headers=CSV_HEADERS)
+    assert (response.status_code, response.json()) == (
+        409,
+        {"detail": "An imported body measurement identity is unavailable."},
+    )
+    assert (own_records(foreign), viewer.get("/body-measurements")) == before
+
+
+def test_importing_an_own_export_skips_known_identities(owners: tuple[Owner, Owner]) -> None:
+    viewer, _foreign = owners
+    for path in (WORKOUT_CSV, BODY_CSV):
+        content = viewer.client.get(f"{API}{path}").content
+        response = viewer.client.post(f"{API}{path}", content=content, headers=CSV_HEADERS)
+        assert response.json() == {"created": 0, "skipped": 1}

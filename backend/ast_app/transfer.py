@@ -16,7 +16,8 @@ from starlette.concurrency import run_in_threadpool
 from ast_app import body, catalog, equipment, workouts
 from ast_app.database import get_session
 from ast_app.domain import CIRCUMFERENCE_FIELDS
-from ast_app.models import LOCAL_USER_ID, BodyMeasurement, Equipment, Workout
+from ast_app.identity import CurrentUserId
+from ast_app.models import BodyMeasurement, Equipment, Workout
 from ast_app.schemas import BodyMeasurementInput, EquipmentInput, NameInput, WorkoutInput
 
 router = APIRouter(prefix="/transfer", tags=["Data transfer"])
@@ -382,7 +383,7 @@ def parse_body_csv(content: bytes) -> list[CsvMeasurement]:
     return imported
 
 
-def apply_body_import(session: Session, content: bytes) -> ImportResult:
+def apply_body_import(session: Session, content: bytes, user_id: str) -> ImportResult:
     """Add measurements with new IDs and skip existing ones. Any rejected row aborts the import."""
     parsed = parse_body_csv(content)
     created = skipped = 0
@@ -390,7 +391,7 @@ def apply_body_import(session: Session, content: bytes) -> ImportResult:
         for item in parsed:
             existing = session.get(BodyMeasurement, item.id)
             if existing is not None:
-                if existing.user_id != LOCAL_USER_ID:
+                if existing.user_id != user_id:
                     raise HTTPException(
                         409, "An imported body measurement identity is unavailable."
                     )
@@ -398,7 +399,7 @@ def apply_body_import(session: Session, content: bytes) -> ImportResult:
                 continue
             same_date = session.scalar(
                 select(BodyMeasurement.id).where(
-                    BodyMeasurement.user_id == LOCAL_USER_ID,
+                    BodyMeasurement.user_id == user_id,
                     BodyMeasurement.measured_on == item.payload.measured_on,
                 )
             )
@@ -409,7 +410,7 @@ def apply_body_import(session: Session, content: bytes) -> ImportResult:
                     f"CSV line {item.line}. Another body measurement already exists for "
                     f"{item.payload.measured_on.isoformat()}. Edit or delete it, or remove the row.",
                 )
-            measurement = BodyMeasurement(id=item.id, user_id=LOCAL_USER_ID)
+            measurement = BodyMeasurement(id=item.id, user_id=user_id)
             for name, value in item.payload.model_dump().items():
                 setattr(measurement, name, value)
             session.add(measurement)
@@ -417,12 +418,12 @@ def apply_body_import(session: Session, content: bytes) -> ImportResult:
     return ImportResult(created=created, skipped=skipped)
 
 
-def export_body_csv(session: Session) -> str:
+def export_body_csv(session: Session, *, user_id: str) -> str:
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=BODY_CSV_FIELDS)
     writer.writeheader()
     # Oldest date first, so the file reads like a log.
-    for measurement in reversed(body.list_measurement_entities(session)):
+    for measurement in reversed(body.list_measurement_entities(session, user_id=user_id)):
         writer.writerow(
             {
                 "version": BODY_CSV_VERSION,
@@ -435,7 +436,9 @@ def export_body_csv(session: Session) -> str:
     return output.getvalue()
 
 
-def resolve_reference(session: Session, reference: ExerciseReference) -> tuple[str, str | None]:
+def resolve_reference(
+    session: Session, reference: ExerciseReference, *, user_id: str
+) -> tuple[str, str | None]:
     exercise = catalog.resolve_exercise(session, reference.exercise_id)
     if exercise is None:
         exercise = catalog.find_exact_exercise(session, reference.exercise_name)
@@ -449,14 +452,14 @@ def resolve_reference(session: Session, reference: ExerciseReference) -> tuple[s
         existing = session.get(Equipment, equipment_id)
         if existing is None:
             equipment.create_equipment(
-                session, reference.equipment_input, equipment_id=equipment_id
+                session, reference.equipment_input, user_id=user_id, equipment_id=equipment_id
             )
-        elif existing.user_id != LOCAL_USER_ID:
+        elif existing.user_id != user_id:
             raise HTTPException(409, "An imported equipment identity is unavailable.")
     return exercise.id, equipment_id
 
 
-def apply_import(session: Session, content: bytes) -> ImportResult:
+def apply_import(session: Session, content: bytes, user_id: str) -> ImportResult:
     parsed = parse_csv(content)
     created = skipped = 0
     with session.begin():
@@ -467,24 +470,26 @@ def apply_import(session: Session, content: bytes) -> ImportResult:
                 raise invalid_csv(item.line, error) from error
             existing = session.get(Workout, item.id)
             if existing is not None:
-                if existing.user_id != LOCAL_USER_ID:
+                if existing.user_id != user_id:
                     raise HTTPException(409, "An imported workout identity is unavailable.")
                 skipped += 1
                 continue
             for entry, reference in zip(payload.exercises, item.references, strict=True):
-                exercise_id, equipment_id = resolve_reference(session, reference)
+                exercise_id, equipment_id = resolve_reference(session, reference, user_id=user_id)
                 entry.exercise_id = UUID(exercise_id)
                 entry.equipment_id = UUID(equipment_id) if equipment_id else None
-            workouts.create_workout(session, payload, workout_id=item.id, preserve_child_ids=True)
+            workouts.create_workout(
+                session, payload, user_id=user_id, workout_id=item.id, preserve_child_ids=True
+            )
             created += 1
     return ImportResult(created=created, skipped=skipped)
 
 
-def export_csv(session: Session) -> str:
+def export_csv(session: Session, *, user_id: str) -> str:
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=CSV_FIELDS)
     writer.writeheader()
-    equipment_cache: dict[str, dict[str, Any]] = {}
+    equipment_cache: dict[str, dict[str, Any] | None] = {}
 
     def write_record(record: str, shared: dict[str, str], values: dict[str, Any]) -> None:
         writer.writerow(
@@ -494,7 +499,7 @@ def export_csv(session: Session) -> str:
             }
         )
 
-    for workout in workouts.list_workout_entities(session):
+    for workout in workouts.list_workout_entities(session, user_id=user_id):
         value = workouts.workout_response(workout).model_dump(mode="json")
         shared = {"version": CSV_VERSION, "workout_id": value["id"]}
         write_record(
@@ -514,14 +519,20 @@ def export_csv(session: Session) -> str:
             equipment_values = {}
             if equipment_id is not None:
                 if equipment_id not in equipment_cache:
-                    device = session.get(Equipment, equipment_id)
-                    equipment_cache[equipment_id] = equipment.equipment_response(device).model_dump(
-                        mode="json"
+                    device = equipment.find_equipment(session, equipment_id, user_id=user_id)
+                    equipment_cache[equipment_id] = (
+                        equipment.equipment_response(device).model_dump(mode="json")
+                        if device is not None
+                        else None
                     )
-                equipment_values = {
-                    column: equipment_cache[equipment_id][name]
-                    for column, name in EQUIPMENT_FIELDS.items()
-                }
+                device_values = equipment_cache[equipment_id]
+                if device_values is None:
+                    # Another owner's equipment: the row keeps the sets and omits the reference.
+                    equipment_id = None
+                else:
+                    equipment_values = {
+                        column: device_values[name] for column, name in EQUIPMENT_FIELDS.items()
+                    }
             write_record(
                 "exercise",
                 entry_fields,
@@ -580,24 +591,28 @@ async def read_csv_body(request: Request) -> bytes:
 
 
 @router.get("/workouts.csv", response_class=Response, responses=CSV_RESPONSE)
-def export_workouts(session: DatabaseSession) -> Response:
-    return csv_attachment(export_csv(session), "ast-workouts.csv")
+def export_workouts(session: DatabaseSession, user_id: CurrentUserId) -> Response:
+    return csv_attachment(export_csv(session, user_id=user_id), "ast-workouts.csv")
 
 
 @router.post("/workouts.csv", response_model=ImportResult, openapi_extra=CSV_REQUEST_BODY)
-async def import_workouts(request: Request, session: DatabaseSession) -> ImportResult:
+async def import_workouts(
+    request: Request, session: DatabaseSession, user_id: CurrentUserId
+) -> ImportResult:
     content = await read_csv_body(request)
-    return await run_in_threadpool(apply_import, session, content)
+    return await run_in_threadpool(apply_import, session, content, user_id)
 
 
 @router.get("/body-measurements.csv", response_class=Response, responses=CSV_RESPONSE)
-def export_body_measurements(session: DatabaseSession) -> Response:
+def export_body_measurements(session: DatabaseSession, user_id: CurrentUserId) -> Response:
     """AST body-measurement CSV v1, oldest date first."""
-    return csv_attachment(export_body_csv(session), "ast-body-measurements.csv")
+    return csv_attachment(export_body_csv(session, user_id=user_id), "ast-body-measurements.csv")
 
 
 @router.post("/body-measurements.csv", response_model=ImportResult, openapi_extra=CSV_REQUEST_BODY)
-async def import_body_measurements(request: Request, session: DatabaseSession) -> ImportResult:
+async def import_body_measurements(
+    request: Request, session: DatabaseSession, user_id: CurrentUserId
+) -> ImportResult:
     """Import AST body-measurement CSV v1. Existing measurement IDs are skipped."""
     content = await read_csv_body(request)
-    return await run_in_threadpool(apply_body_import, session, content)
+    return await run_in_threadpool(apply_body_import, session, content, user_id)

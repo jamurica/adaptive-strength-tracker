@@ -98,6 +98,8 @@ $env:AST_E2E_BROWSER_CHANNEL = 'chrome'
 npm.cmd --prefix frontend run test:e2e
 ```
 
+To check for flaky tests, add `-- --repeat-each=3`. To run two suites at the same time, set `AST_E2E_CLIENT_PORT` and `AST_E2E_API_PORT` to free ports in each terminal, and give each run its own `-- --output=` directory.
+
 ## Project reference
 
 - [Project specification](docs/PROJECT_SPEC.md) and [architecture and API](docs/ARCHITECTURE.md)

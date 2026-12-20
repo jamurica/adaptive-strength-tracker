@@ -7,13 +7,16 @@ from alembic import command
 from alembic.config import Config
 from ast_app.config import Settings
 from ast_app.database import make_engine
+from ast_app.identity import current_user_id
 from ast_app.main import create_app
+from ast_app.models import User
 from ast_app.seed import seed_catalog
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "/api/v1"
+OTHER_USER_ID = "00000000-0000-4000-8000-000000000002"
 
 
 @pytest.fixture
@@ -48,6 +51,24 @@ def client_factory() -> Iterator[Callable[[Settings], TestClient]]:
 @pytest.fixture
 def client(settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as session:
+        yield session
+
+
+@pytest.fixture
+def other_client(settings: Settings) -> Iterator[TestClient]:
+    """A client for a second, synthetic owner in the same database as ``client``.
+
+    Only the ``current_user_id`` dependency differs, as it will after login is added in V0.6.
+    """
+    engine = make_engine(settings)
+    try:
+        with Session(engine) as session, session.begin():
+            session.add(User(id=OTHER_USER_ID))
+    finally:
+        engine.dispose()
+    application = create_app(settings)
+    application.dependency_overrides[current_user_id] = lambda: OTHER_USER_ID
+    with TestClient(application, base_url="http://127.0.0.1") as session:
         yield session
 
 

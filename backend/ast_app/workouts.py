@@ -11,8 +11,8 @@ from ast_app.catalog import resolve_exercise
 from ast_app.database import get_session
 from ast_app.domain import SetStatus, WorkoutStatus
 from ast_app.equipment import find_equipment
+from ast_app.identity import CurrentUserId
 from ast_app.models import (
-    LOCAL_USER_ID,
     Equipment,
     Exercise,
     ReadinessLog,
@@ -52,21 +52,21 @@ def workout_response(workout: Workout) -> WorkoutRead:
     return WorkoutRead.model_validate(workout)
 
 
-def list_workout_entities(session: Session) -> list[Workout]:
+def list_workout_entities(session: Session, *, user_id: str) -> list[Workout]:
     return list(
         session.scalars(
             select(Workout)
-            .where(Workout.user_id == LOCAL_USER_ID)
+            .where(Workout.user_id == user_id)
             .options(*WORKOUT_RELATIONS)
             .order_by(*WORKOUT_ORDER)
         )
     )
 
 
-def get_workout(session: Session, workout_id: UUID | str) -> Workout:
+def get_workout(session: Session, workout_id: UUID | str, *, user_id: str) -> Workout:
     workout = session.scalar(
         select(Workout)
-        .where(Workout.id == str(workout_id), Workout.user_id == LOCAL_USER_ID)
+        .where(Workout.id == str(workout_id), Workout.user_id == user_id)
         .options(*WORKOUT_RELATIONS)
     )
     if workout is None:
@@ -96,7 +96,9 @@ def recorded_discomfort(
     return result
 
 
-def workout_summaries(session: Session, *, limit: int | None = None) -> list[WorkoutSummary]:
+def workout_summaries(
+    session: Session, *, user_id: str, limit: int | None = None
+) -> list[WorkoutSummary]:
     query = (
         select(
             Workout.id,
@@ -108,7 +110,7 @@ def workout_summaries(session: Session, *, limit: int | None = None) -> list[Wor
         )
         .outerjoin(WorkoutExercise, WorkoutExercise.workout_id == Workout.id)
         .outerjoin(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
-        .where(Workout.user_id == LOCAL_USER_ID)
+        .where(Workout.user_id == user_id)
         .group_by(Workout.id)
         .order_by(*WORKOUT_ORDER)
         .limit(limit)
@@ -197,7 +199,7 @@ def apply_exercises(
             raise HTTPException(404, "Exercise not found.")
         equipment = None
         if item.equipment_id is not None:
-            equipment = find_equipment(session, item.equipment_id)
+            equipment = find_equipment(session, item.equipment_id, user_id=workout.user_id)
             if equipment is None:
                 raise HTTPException(404, "Equipment not found.")
 
@@ -245,12 +247,13 @@ def create_workout(
     session: Session,
     payload: WorkoutInput,
     *,
+    user_id: str,
     workout_id: UUID | str | None = None,
     preserve_child_ids: bool = False,
 ) -> Workout:
     workout = Workout(
         id=str(workout_id) if workout_id is not None else None,
-        user_id=LOCAL_USER_ID,
+        user_id=user_id,
     )
     apply_workout(session, workout, payload, preserve_child_ids=preserve_child_ids)
     session.add(workout)
@@ -271,26 +274,30 @@ def reserve_positions(session: Session, workout: Workout, payload: WorkoutInput)
 
 
 @router.get("/workouts")
-def list_workouts(session: DatabaseSession) -> list[WorkoutSummary]:
-    return workout_summaries(session)
+def list_workouts(session: DatabaseSession, user_id: CurrentUserId) -> list[WorkoutSummary]:
+    return workout_summaries(session, user_id=user_id)
 
 
 @router.post("/workouts", status_code=201)
-def post_workout(payload: WorkoutInput, session: DatabaseSession) -> WorkoutRead:
-    workout = create_workout(session, payload)
+def post_workout(
+    payload: WorkoutInput, session: DatabaseSession, user_id: CurrentUserId
+) -> WorkoutRead:
+    workout = create_workout(session, payload, user_id=user_id)
     result = workout_response(workout)
     session.commit()
     return result
 
 
 @router.get("/workouts/{workout_id}")
-def read_workout(workout_id: UUID, session: DatabaseSession) -> WorkoutRead:
-    return workout_response(get_workout(session, workout_id))
+def read_workout(workout_id: UUID, session: DatabaseSession, user_id: CurrentUserId) -> WorkoutRead:
+    return workout_response(get_workout(session, workout_id, user_id=user_id))
 
 
 @router.put("/workouts/{workout_id}")
-def put_workout(workout_id: UUID, payload: WorkoutUpdate, session: DatabaseSession) -> WorkoutRead:
-    workout = get_workout(session, workout_id)
+def put_workout(
+    workout_id: UUID, payload: WorkoutUpdate, session: DatabaseSession, user_id: CurrentUserId
+) -> WorkoutRead:
+    workout = get_workout(session, workout_id, user_id=user_id)
     if workout.revision != payload.revision:
         raise HTTPException(409, "The workout changed. Reload it and try again.")
     reserve_positions(session, workout, payload)
@@ -303,8 +310,8 @@ def put_workout(workout_id: UUID, payload: WorkoutUpdate, session: DatabaseSessi
 
 
 @router.delete("/workouts/{workout_id}", status_code=204)
-def delete_workout(workout_id: UUID, session: DatabaseSession) -> Response:
-    workout = get_workout(session, workout_id)
+def delete_workout(workout_id: UUID, session: DatabaseSession, user_id: CurrentUserId) -> Response:
+    workout = get_workout(session, workout_id, user_id=user_id)
     session.delete(workout)
     session.commit()
     return Response(status_code=204)
@@ -312,9 +319,9 @@ def delete_workout(workout_id: UUID, session: DatabaseSession) -> Response:
 
 @router.post("/workouts/{workout_id}/copy", status_code=201)
 def copy_workout(
-    workout_id: UUID, payload: WorkoutCopyInput, session: DatabaseSession
+    workout_id: UUID, payload: WorkoutCopyInput, session: DatabaseSession, user_id: CurrentUserId
 ) -> WorkoutRead:
-    source = get_workout(session, workout_id)
+    source = get_workout(session, workout_id, user_id=user_id)
     # A copy plans a new session: observations such as discomfort and set status are reset.
     exercises = [
         WorkoutExerciseInput(
@@ -347,6 +354,7 @@ def copy_workout(
             notes=source.notes,
             exercises=exercises,
         ),
+        user_id=user_id,
     )
     result = workout_response(workout)
     session.commit()
@@ -354,30 +362,32 @@ def copy_workout(
 
 
 @router.get("/dashboard", tags=["Dashboard"])
-def dashboard(session: DatabaseSession, as_of: CalendarDate | None = None) -> Dashboard:
+def dashboard(
+    session: DatabaseSession, user_id: CurrentUserId, as_of: CalendarDate | None = None
+) -> Dashboard:
     day = as_of if as_of is not None else date.today()
     weekly_offset = day.weekday() + 49
     if day.toordinal() <= weekly_offset:
         raise HTTPException(422, "Choose an as-of date with eight calendar weeks of coverage.")
     first_week = day - timedelta(days=weekly_offset)
-    local_workouts = Workout.user_id == LOCAL_USER_ID
+    own_workouts = Workout.user_id == user_id
     completed_workouts = Workout.status == WorkoutStatus.COMPLETED
 
     totals = dict(
         session.execute(
-            select(Workout.status, func.count()).where(local_workouts).group_by(Workout.status)
+            select(Workout.status, func.count()).where(own_workouts).group_by(Workout.status)
         ).all()
     )
     logged_sets = session.scalar(
         select(func.count(WorkoutSet.id))
         .join(WorkoutExercise, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
         .join(Workout, WorkoutExercise.workout_id == Workout.id)
-        .where(local_workouts, completed_workouts, WorkoutSet.status != SetStatus.PLANNED)
+        .where(own_workouts, completed_workouts, WorkoutSet.status != SetStatus.PLANNED)
     )
     week_totals: Counter[date] = Counter()
     performed_on = session.scalars(
         select(Workout.performed_on).where(
-            local_workouts, completed_workouts, Workout.performed_on.between(first_week, day)
+            own_workouts, completed_workouts, Workout.performed_on.between(first_week, day)
         )
     )
     for workout_day in performed_on:
@@ -387,7 +397,7 @@ def dashboard(session: DatabaseSession, as_of: CalendarDate | None = None) -> Da
         completed_workouts=totals.get(WorkoutStatus.COMPLETED, 0),
         draft_workouts=totals.get(WorkoutStatus.DRAFT, 0),
         logged_sets=logged_sets or 0,
-        recent_workouts=workout_summaries(session, limit=5),
+        recent_workouts=workout_summaries(session, user_id=user_id, limit=5),
         weekly_activity=[
             WeeklyActivity(week_start=week, workouts=week_totals[week]) for week in weeks
         ],

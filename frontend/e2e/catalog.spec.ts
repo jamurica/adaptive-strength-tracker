@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { runLabel } from './isolation'
 
 test('reviews a logged provisional exercise and resolves its new alias', async ({ page }, testInfo) => {
-  const suffix = `${testInfo.project.name} ${testInfo.retry + 1}`
+  const suffix = runLabel(testInfo)
   const title = `Synthetic catalog session (${suffix})`
   const original = `Synthetic Pendulum Reach (${suffix})`
   const canonical = `Synthetic Pivot Reach (${suffix})`

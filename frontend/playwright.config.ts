@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const clientPort = 5517
-const apiPort = 8510
+// Set both ports to run several suites at the same time, each with its own servers, database and Vite cache.
+const clientPort = Number(process.env.AST_E2E_CLIENT_PORT || 5517)
+const apiPort = Number(process.env.AST_E2E_API_PORT || 8510)
+const viteCache = process.env.AST_E2E_CLIENT_PORT ? `node_modules/.vite-e2e-${clientPort}` : ''
 const clientOrigin = `http://127.0.0.1:${clientPort}`
 const apiOrigin = `http://127.0.0.1:${apiPort}`
 
@@ -38,7 +40,7 @@ export default defineConfig({
       command: `node ./node_modules/vite/bin/vite.js --port ${clientPort}`,
       url: clientOrigin,
       reuseExistingServer: false,
-      env: { VITE_API_PROXY_TARGET: apiOrigin },
+      env: { VITE_API_PROXY_TARGET: apiOrigin, AST_VITE_CACHE_DIR: viteCache },
     },
   ],
 })

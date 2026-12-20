@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
+import { runLabel, runSlot } from './isolation'
 
 const API = '/api/v1'
 const benchName = 'Barbell Bench Press'
@@ -17,9 +18,8 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 test('shows measured and estimated records for a synthetic bench session', async ({ page }, testInfo) => {
-  // Each project and retry uses its own equipment, so its comparison group starts empty even though
-  // all projects share one test database.
-  const equipmentName = `Synthetic records barbell (${testInfo.project.name} ${testInfo.retry + 1})`
+  // Each execution uses its own equipment, so its comparison group starts empty.
+  const equipmentName = `Synthetic records barbell (${runLabel(testInfo)})`
   const request = page.request
   const [bench] = (await (await request.get(`${API}/exercises`, { params: { q: benchName } })).json() as
     { id: string; canonical_name: string }[]).filter((item) => item.canonical_name === benchName)
@@ -98,11 +98,10 @@ test('shows measured and estimated records for a synthetic bench session', async
 })
 
 test('marks a weighted record that improved only through body mass', async ({ page }, testInfo) => {
-  // Body measurements are shared by all projects, so each project and retry uses its own months.
-  const year = 2025 - testInfo.retry
-  const month = testInfo.project.name === 'mobile' ? '07' : '04'
-  const day = (value: number) => `${year}-${month}-${String(value).padStart(2, '0')}`
-  const equipmentName = `Synthetic dip belt (${testInfo.project.name} ${testInfo.retry + 1})`
+  // Body measurements have one row per date, so each execution uses April of its own year.
+  const year = 2025 - runSlot(testInfo)
+  const day = (value: number) => `${year}-04-${String(value).padStart(2, '0')}`
+  const equipmentName = `Synthetic dip belt (${runLabel(testInfo)})`
   const exerciseName = 'Weighted Pull-Up'
   const request = page.request
   const [exercise] = (await (await request.get(`${API}/exercises`, { params: { q: exerciseName } })).json() as

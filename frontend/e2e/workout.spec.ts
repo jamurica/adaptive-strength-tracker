@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { runLabel } from './isolation'
 
 async function expectNoHorizontalOverflow(page: Page) {
   const viewport = page.viewportSize()
@@ -15,7 +16,7 @@ function historyEntry(page: Page, title: string) {
 }
 
 test('logs, edits, copies and transfers a synthetic workout', async ({ page }, testInfo) => {
-  const suffix = `${testInfo.project.name} ${testInfo.retry + 1}`
+  const suffix = runLabel(testInfo)
   const title = `Synthetic bench session (${suffix})`
   const equipmentName = `Synthetic barbell (${suffix})`
   const copyTitle = `Synthetic follow-up session (${suffix})`

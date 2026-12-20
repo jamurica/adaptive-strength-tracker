@@ -1,8 +1,8 @@
 """Read-only database queries that turn stored data into plain analytics inputs.
 
 The pure package ``ast_app.analytics`` never reads the database. The analytics routers call
-these functions to build its inputs from the current snapshot: completed workouts only, the local
-owner only, and body measurements with a body mass.
+these functions to build its inputs from the current snapshot: completed workouts only and body
+measurements with a body mass. Loaders of personal data take the owner's ``user_id``.
 """
 
 from collections import defaultdict
@@ -29,7 +29,6 @@ from ast_app.domain import (
     WorkoutStatus,
 )
 from ast_app.models import (
-    LOCAL_USER_ID,
     BodyMeasurement,
     Equipment,
     Exercise,
@@ -49,6 +48,7 @@ def to_decimal(value: float | None) -> Decimal | None:
 def load_observations(
     session: Session,
     *,
+    user_id: str,
     as_of: date,
     exercise_id: str | None = None,
     since: date | None = None,
@@ -59,7 +59,7 @@ def load_observations(
     decides which sets count for which result.
     """
     conditions = [
-        Workout.user_id == LOCAL_USER_ID,
+        Workout.user_id == user_id,
         Workout.status == WorkoutStatus.COMPLETED,
         Workout.performed_on <= as_of,
     ]
@@ -95,10 +95,10 @@ def load_observations(
     ]
 
 
-def load_body_mass(session: Session, max_age_days: int) -> BodyMassSeries:
+def load_body_mass(session: Session, max_age_days: int, *, user_id: str) -> BodyMassSeries:
     rows = session.execute(
         select(BodyMeasurement.measured_on, BodyMeasurement.body_mass_kg).where(
-            BodyMeasurement.user_id == LOCAL_USER_ID, BodyMeasurement.body_mass_kg.is_not(None)
+            BodyMeasurement.user_id == user_id, BodyMeasurement.body_mass_kg.is_not(None)
         )
     ).all()
     return BodyMassSeries(
@@ -140,9 +140,14 @@ def exercise_names(session: Session, ids: Iterable[str]) -> dict[str, str]:
     return dict(rows.tuples().all())
 
 
-def equipment_names(session: Session, ids: Iterable[str | None]) -> dict[str, str]:
+def equipment_names(session: Session, ids: Iterable[str | None], *, user_id: str) -> dict[str, str]:
+    """Names of the owner's equipment. An ID that belongs to another owner gets no name."""
     wanted = {item for item in ids if item}
     if not wanted:
         return {}
-    rows = session.execute(select(Equipment.id, Equipment.name).where(Equipment.id.in_(wanted)))
+    rows = session.execute(
+        select(Equipment.id, Equipment.name).where(
+            Equipment.id.in_(wanted), Equipment.user_id == user_id
+        )
+    )
     return dict(rows.tuples().all())

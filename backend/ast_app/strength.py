@@ -32,6 +32,7 @@ from ast_app.catalog import get_catalog_exercise
 from ast_app.config import Settings
 from ast_app.database import get_session
 from ast_app.domain import Execution, LoadingConvention
+from ast_app.identity import CurrentUserId
 from ast_app.observation_store import equipment_names, load_body_mass, load_observations
 from ast_app.schemas import APIModel
 
@@ -203,20 +204,28 @@ def require_window(as_of: date, window: Window) -> None:
 
 
 def run_analysis(
-    session: Session, settings: Settings, exercise_id: UUID, as_of: date | None, window: Window
+    session: Session,
+    settings: Settings,
+    exercise_id: UUID,
+    as_of: date | None,
+    window: Window,
+    *,
+    user_id: str,
 ) -> tuple[str, str, Analysis, dict[str, str]]:
     exercise = get_catalog_exercise(session, exercise_id)
     reference = as_of or date.today()
     require_window(reference, window)
     config = strength_model(settings)
     analysis = analyze(
-        load_observations(session, as_of=reference, exercise_id=exercise.id),
+        load_observations(session, user_id=user_id, as_of=reference, exercise_id=exercise.id),
         as_of=reference,
         window_days=window_days(window),
-        body_mass=load_body_mass(session, config.body_mass_max_age_days),
+        body_mass=load_body_mass(session, config.body_mass_max_age_days, user_id=user_id),
         config=config,
     )
-    names = equipment_names(session, (group.key.equipment_id for group in analysis.groups))
+    names = equipment_names(
+        session, (group.key.equipment_id for group in analysis.groups), user_id=user_id
+    )
     return exercise.id, exercise.canonical_name, analysis, names
 
 
@@ -354,12 +363,13 @@ def exercise_records(
     exercise_id: UUID,
     session: DatabaseSession,
     settings: Annotated[Settings, Depends(get_settings)],
+    user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     window: Window = "all",
 ) -> RecordsResponse:
     """Personal records per comparison group. Estimated records are marked ``kind: estimated``."""
     exercise_id_text, name, analysis, names = run_analysis(
-        session, settings, exercise_id, as_of, window
+        session, settings, exercise_id, as_of, window, user_id=user_id
     )
     return RecordsResponse(
         **header(exercise_id_text, name, analysis, window),
@@ -379,12 +389,13 @@ def exercise_strength(
     exercise_id: UUID,
     session: DatabaseSession,
     settings: Annotated[Settings, Depends(get_settings)],
+    user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     window: Window = "all",
 ) -> StrengthResponse:
     """Per-set raw and RIR-adjusted e1RM estimates, newest training date first."""
     exercise_id_text, name, analysis, names = run_analysis(
-        session, settings, exercise_id, as_of, window
+        session, settings, exercise_id, as_of, window, user_id=user_id
     )
     return StrengthResponse(
         **header(exercise_id_text, name, analysis, window),

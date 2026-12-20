@@ -15,6 +15,8 @@
 - **Merge, 2026-12-15 (user decision):** the user asked to merge `feat/v0.2b` into `main` without waiting for the independent V0.2b review. The merge is a local fast-forward from `cb5de29`. Nothing was pushed. The review checklist under "Stage 3 · V0.2b" still applies. Its scope is now `cb5de29..main`, and findings are fixed on a new branch.
 - **V0.2b review and fixes, 2026-12-15:** a read-only review of `cb5de29..main` found no P1, 2 P2 and 6 P3 findings. The user accepted all of them and chose option (a) for P2-2. All 8 are fixed and verified on `fix/v0.2b-review` (rules `ast-training-v2`, DECISIONS 040). At the user's request they are committed there, merged into `main` by fast-forward and pushed, and the branch is deleted. One known P3 issue remains: E2E tests are not isolated under `--repeat-each`. See "Stage 3 · V0.2b · Independent review and fixes".
 
+- **Owner scoping and demo material, 2026-12-20:** in progress on `chore/owner-scoping-and-demo`, created from `5d2af48`. See "Maintenance · owner scoping and demo material" below.
+
 ## Inherited uncommitted V0.2 draft
 
 On 2026-12-13 the worktree contained an interrupted, uncommitted V0.2 draft from 2026-12-04:
@@ -560,7 +562,9 @@ One agent (Claude) worked alone, with no subagents. At the user's request it aud
 
 Every personal-data endpoint filters by `LOCAL_USER_ID`. That covers workouts and the dashboard, body measurements, equipment and gyms, CSV export and import, and the analytics loaders `load_observations` and `load_body_mass` used by records, strength, session bests, muscle volume, period comparison and the overview. `get_workout`, `get_measurement` and `find_equipment` return 404 for another owner. With one owner, no data crosses owners today.
 
-### Gaps and proposed fixes (none applied, awaiting the user's decision)
+### Gaps and proposed fixes
+
+Update 2026-12-20: gaps 1, 2, 4, 5 and the ARCHITECTURE sentence of 9 are fixed, and 3 and 6 have tests of the current behavior. The decisions on 3, 6, 7 and 8 and the profile setting of 9 stay for V0.6. See "Maintenance · owner scoping and demo material".
 
 | # | Gap | Proposed fix |
 | --- | --- | --- |
@@ -584,7 +588,7 @@ Every personal-data endpoint filters by `LOCAL_USER_ID`. That covers workouts an
 
 ### Next executable step
 
-The user decides which of gaps 1–6, 8 and 9 to fix before V0.6, and when. Gaps 1, 2, 4 and 5 need no migration and fit a small stage after the V0.2b review. Gaps 7 and 8 wait for the V0.6 decisions.
+Done on 2026-12-20 for the gaps that need no migration. The rest waits for the V0.6 decisions.
 
 ## Stage 3 · V0.2b · Independent review and fixes · 2026-12-15
 
@@ -660,13 +664,50 @@ Alembic was not run, because no migration was added.
 
 - **P3 · E2E tests are not isolated under `--repeat-each`** (found while verifying P3-4, accepted by the user as a known issue). The specs create equipment with fixed names, for example per project, in the one temporary database of a run, so a repeat within the same run gets 409 "Equipment at this location already uses that name." and every repeated test fails. Separate runs pass, because each starts a fresh database. Fix when convenient, for example with names made unique per run or per repeat (`testInfo.repeatEachIndex`, a run ID or a timestamp), so that flakiness checks can use `--repeat-each`.
 
-### Next executable step
+**Fixed on 2026-12-20**, see "Maintenance · owner scoping and demo material".
 
-The multi-user gaps (see "Multi-user readiness audit"), which wait for the user's choice, or V0.2c. Before either, the E2E isolation issue above can be fixed in a small change.
+## Maintenance · owner scoping and demo material · in progress · 2026-12-20
+
+One agent (Claude) works alone, with no subagents. Base commit `5d2af48`, branch `chore/owner-scoping-and-demo`, clean worktree at the start. The user approved two stages, each with its own commit, without merge or push. V0.2c and V0.3 are not started.
+
+- **Stage A:** audit gaps 1, 2, 4, 5 and 9 (documentation sentence only), tests that document gaps 3 and 6, and E2E isolation under `--repeat-each`. No migration. Gaps 7 and 8 stay open for V0.6.
+- **Stage B:** synthetic demo database script, screenshot script and a README "Screenshots" section. No feature change.
+
+Baseline on 2026-12-20: 214 pytest passed, Ruff check and format clean (42 files).
+
+### Stage A · owner scoping and E2E isolation · verified
+
+| Item | Change |
+| --- | --- |
+| Gap 1 | New `backend/ast_app/identity.py` with the dependency `current_user_id` and the alias `CurrentUserId`. All 25 personal-data endpoints take it and pass `user_id` as a keyword to queries, helpers and loaders. Helpers that hold an owned row use its `user_id`. `LOCAL_USER_ID` is read only in `identity.py` (DECISIONS 041). |
+| Gap 2 | Fixture `other_client` in `tests/conftest.py` (second synthetic owner through a dependency override) and `tests/test_owner_scoping.py`, 27 tests. Both owners use the same dates, equipment name and gym name, and most tests run in both directions. |
+| Gap 3 | Tests only. The database accepts a workout entry that points at another owner's device, or a device in another owner's gym. `GET /workouts/{id}` then shows that device's name and `GET /equipment` that gym's name. Analytics and the CSV export do not show the device. |
+| Gap 4 | `observation_store.equipment_names` filters by owner. |
+| Gap 5 | `transfer.export_csv` uses `find_equipment`. A foreign reference is omitted and the entry and its sets are kept. |
+| Gap 6 | Tests only. A foreign workout, equipment or measurement ID in an import gives 409 "identity is unavailable"; a foreign exercise-entry or set ID gives the generic 409. Nothing is written. |
+| Gap 9 | ARCHITECTURE "Write consistency and access" names everything the owner owns. Moving `AST_BODY_MASS_MAX_AGE_DAYS` to a profile stays in V0.6. |
+| E2E (P3) | `frontend/e2e/isolation.ts`: `runLabel` for names and `runSlot` for dates and years, unique per project, repeat and retry. Playwright ports can be overridden, and such a run uses its own Vite cache (`AST_VITE_CACHE_DIR`). |
+
+**Check of the tests:** on copies of the repository, each of these owner filters was removed on its own: equipment names, export equipment, observations, body mass, dashboard. Each removal made 2 to 7 of the 27 tests fail.
+
+**Verification · 2026-12-20**, after the last code change. The parts ran at the same time, as independent processes.
+
+| Check | Result |
+| --- | --- |
+| pytest, five groups of files | 241 passed (214 before plus 27) |
+| `ruff check` / `ruff format --check` on `backend tests`, `pip check` | All checks passed / 44 files already formatted / no broken requirements |
+| `alembic upgrade head`, `check`, `current` on a scratch database | No new upgrade operations; `0002_v011 (head)` |
+| ESLint, `tsc --noEmit`, Vitest, build | Passed, passed, 21 passed, built without chunk warning |
+| Playwright with `AST_E2E_BROWSER_CHANNEL=chrome`, desktop and mobile as two runs | 8 + 8 passed |
+| Playwright with both projects in one run and one database (before the Vite cache setting was added) | 16 passed |
+| Playwright with `--repeat-each=3`, desktop and mobile in one database per run | 30 passed (body, catalog, records, workout) and 18 passed (analytics) |
+
+**Found on the way:** Vite servers started at the same time must not share `node_modules/.vite`. Three parallel runs did, and one failed completely with `EPERM` on a rename. That is why a run on its own port now has its own cache.
 
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.
 - Node.js 24.24.0 with npm 11.21.3 is installed normally in `C:\Program Files\nodejs` (observed 2026-12-15) and was used for all V0.2b frontend checks. Earlier frontend checks (up to 2026-12-13) ran with a local Node 24.23.0 in the ignored `.tools/` directory, which is not a project requirement and was not used for V0.2b.
+- Vitest fails with "Cannot read properties of undefined (reading 'config')" when the working directory has a lower-case drive letter (`g:\`), as Git Bash can give. A normal PowerShell uses `G:\` and passes (observed 2026-12-20).
 - npm 11 warns that the existing `esbuild` install script is not covered by `allowScripts`. Builds and tests still pass.
 - The Starlette TestClient emits one HTTPX deprecation warning. pytest may also warn that it cannot write `.pytest_cache` on this checkout because of directory permissions left by the earlier sandbox. Neither warning affects results.

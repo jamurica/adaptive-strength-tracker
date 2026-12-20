@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test'
+import { runSlot } from './isolation'
 
 test('records, edits and deletes a synthetic body measurement', async ({ page }, testInfo) => {
-  // Each project uses its own date because both projects share one test database.
-  const day = String(10 + testInfo.retry * 2 + (testInfo.project.name === 'mobile' ? 1 : 0))
-  const measuredOn = `2026-03-${day}`
-  const shownDate = `Mar ${day}, 2026`
+  // Body measurements have one row per date, so each execution uses its own date from Mar 10, 2026.
+  const date = new Date(Date.UTC(2026, 2, 10 + runSlot(testInfo)))
+  const measuredOn = date.toISOString().slice(0, 10)
+  const shownDate = date.toLocaleDateString('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  })
   const entry = page.getByRole('listitem').filter({
     has: page.getByRole('heading', { name: shownDate, exact: true }),
   })

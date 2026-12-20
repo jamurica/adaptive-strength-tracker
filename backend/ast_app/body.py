@@ -13,17 +13,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ast_app.database import get_session
-from ast_app.models import LOCAL_USER_ID, BodyMeasurement, utc_now
+from ast_app.identity import CurrentUserId
+from ast_app.models import BodyMeasurement, utc_now
 from ast_app.schemas import BodyMeasurementInput, BodyMeasurementRead
 
 router = APIRouter(prefix="/body-measurements", tags=["Body measurements"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
 
 
-def get_measurement(session: Session, measurement_id: UUID) -> BodyMeasurement:
+def get_measurement(session: Session, measurement_id: UUID, *, user_id: str) -> BodyMeasurement:
     measurement = session.scalar(
         select(BodyMeasurement).where(
-            BodyMeasurement.id == str(measurement_id), BodyMeasurement.user_id == LOCAL_USER_ID
+            BodyMeasurement.id == str(measurement_id), BodyMeasurement.user_id == user_id
         )
     )
     if measurement is None:
@@ -36,7 +37,7 @@ def apply_measurement(
 ) -> None:
     duplicate = session.scalar(
         select(BodyMeasurement.id).where(
-            BodyMeasurement.user_id == LOCAL_USER_ID,
+            BodyMeasurement.user_id == measurement.user_id,
             BodyMeasurement.measured_on == payload.measured_on,
         )
     )
@@ -46,27 +47,32 @@ def apply_measurement(
         setattr(measurement, field, value)
 
 
-def list_measurement_entities(session: Session) -> list[BodyMeasurement]:
+def list_measurement_entities(session: Session, *, user_id: str) -> list[BodyMeasurement]:
     return list(
         session.scalars(
             select(BodyMeasurement)
-            .where(BodyMeasurement.user_id == LOCAL_USER_ID)
+            .where(BodyMeasurement.user_id == user_id)
             .order_by(BodyMeasurement.measured_on.desc())
         )
     )
 
 
 @router.get("")
-def list_measurements(session: DatabaseSession) -> list[BodyMeasurementRead]:
-    """Measurements for the local owner, newest training date first."""
-    return [BodyMeasurementRead.model_validate(row) for row in list_measurement_entities(session)]
+def list_measurements(
+    session: DatabaseSession, user_id: CurrentUserId
+) -> list[BodyMeasurementRead]:
+    """Measurements of the current owner, newest training date first."""
+    return [
+        BodyMeasurementRead.model_validate(row)
+        for row in list_measurement_entities(session, user_id=user_id)
+    ]
 
 
 @router.post("", status_code=201)
 def post_measurement(
-    payload: BodyMeasurementInput, session: DatabaseSession
+    payload: BodyMeasurementInput, session: DatabaseSession, user_id: CurrentUserId
 ) -> BodyMeasurementRead:
-    measurement = BodyMeasurement(user_id=LOCAL_USER_ID)
+    measurement = BodyMeasurement(user_id=user_id)
     apply_measurement(session, measurement, payload)
     session.add(measurement)
     session.flush()
@@ -76,15 +82,22 @@ def post_measurement(
 
 
 @router.get("/{measurement_id}")
-def read_measurement(measurement_id: UUID, session: DatabaseSession) -> BodyMeasurementRead:
-    return BodyMeasurementRead.model_validate(get_measurement(session, measurement_id))
+def read_measurement(
+    measurement_id: UUID, session: DatabaseSession, user_id: CurrentUserId
+) -> BodyMeasurementRead:
+    return BodyMeasurementRead.model_validate(
+        get_measurement(session, measurement_id, user_id=user_id)
+    )
 
 
 @router.put("/{measurement_id}")
 def put_measurement(
-    measurement_id: UUID, payload: BodyMeasurementInput, session: DatabaseSession
+    measurement_id: UUID,
+    payload: BodyMeasurementInput,
+    session: DatabaseSession,
+    user_id: CurrentUserId,
 ) -> BodyMeasurementRead:
-    measurement = get_measurement(session, measurement_id)
+    measurement = get_measurement(session, measurement_id, user_id=user_id)
     apply_measurement(session, measurement, payload)
     measurement.updated_at = utc_now()
     session.flush()
@@ -94,7 +107,9 @@ def put_measurement(
 
 
 @router.delete("/{measurement_id}", status_code=204)
-def delete_measurement(measurement_id: UUID, session: DatabaseSession) -> Response:
-    session.delete(get_measurement(session, measurement_id))
+def delete_measurement(
+    measurement_id: UUID, session: DatabaseSession, user_id: CurrentUserId
+) -> Response:
+    session.delete(get_measurement(session, measurement_id, user_id=user_id))
     session.commit()
     return Response(status_code=204)

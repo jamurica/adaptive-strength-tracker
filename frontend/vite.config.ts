@@ -9,5 +9,7 @@ export default defineConfig(({ mode }) => {
   const { VITE_API_PROXY_TARGET = 'http://127.0.0.1:8000' } = loadEnv(mode, root)
   const proxy = { '/api': { target: VITE_API_PROXY_TARGET, changeOrigin: true } }
   const server = { host: '127.0.0.1', port: 5173, strictPort: true, proxy }
-  return { plugins: [react(), tailwindcss()], server, preview: server }
+  // Unset by default. E2E runs on their own port set it, because Vite servers cannot share a cache.
+  const cacheDir = process.env.AST_VITE_CACHE_DIR || undefined
+  return { plugins: [react(), tailwindcss()], cacheDir, server, preview: server }
 })

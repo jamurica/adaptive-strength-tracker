@@ -42,6 +42,7 @@ from ast_app.catalog import get_catalog_exercise
 from ast_app.config import Settings
 from ast_app.database import get_session
 from ast_app.domain import MuscleGroup, MuscleRole, MuscleView
+from ast_app.identity import CurrentUserId
 from ast_app.models import Muscle
 from ast_app.observation_store import (
     equipment_names,
@@ -394,6 +395,7 @@ def exercise_session_bests(
     exercise_id: UUID,
     session: DatabaseSession,
     settings: AppSettings,
+    user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     window: Window = "all",
 ) -> SessionBestsResponse:
@@ -403,13 +405,15 @@ def exercise_session_bests(
     require_window(reference, window)
     model = strength_model(settings)
     history = session_bests(
-        load_observations(session, as_of=reference, exercise_id=exercise.id),
+        load_observations(session, user_id=user_id, as_of=reference, exercise_id=exercise.id),
         as_of=reference,
         window_days=window_days(window),
-        body_mass=load_body_mass(session, model.body_mass_max_age_days),
+        body_mass=load_body_mass(session, model.body_mass_max_age_days, user_id=user_id),
         config=model,
     )
-    names = equipment_names(session, (group.key.equipment_id for group in history.groups))
+    names = equipment_names(
+        session, (group.key.equipment_id for group in history.groups), user_id=user_id
+    )
     return SessionBestsResponse(
         **header(exercise.id, exercise.canonical_name, history, window),
         training_model=training_model_read(CONFIG),
@@ -449,6 +453,7 @@ def share_read(share: MuscleShare) -> MuscleShareRead:
 def muscle_volume(
     session: DatabaseSession,
     settings: AppSettings,
+    user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     weeks: Annotated[int, Query(ge=1, le=CONFIG.max_weeks)] = 8,
 ) -> MuscleVolumeResponse:
@@ -464,19 +469,19 @@ def muscle_volume(
     vocabulary = load_muscles(session)
     assignments = load_muscle_assignments(session)
     volume = weekly_muscle_volume(
-        load_observations(session, as_of=reference, since=first_day),
+        load_observations(session, user_id=user_id, as_of=reference, since=first_day),
         assignments,
         muscles=[muscle.slug for muscle in vocabulary],
         as_of=reference,
         weeks=weeks,
-        body_mass=load_body_mass(session, settings.body_mass_max_age_days),
+        body_mass=load_body_mass(session, settings.body_mass_max_age_days, user_id=user_id),
         config=CONFIG,
     )
     keys = [group.key for group in volume.groups]
     exercises = exercise_names(
         session, [key.exercise_id for key in keys] + list(volume.unassigned_exercises)
     )
-    equipment = equipment_names(session, (key.equipment_id for key in keys))
+    equipment = equipment_names(session, (key.equipment_id for key in keys), user_id=user_id)
     by_slug: dict[str, Muscle] = {muscle.slug: muscle for muscle in vocabulary}
     return MuscleVolumeResponse(
         as_of=reference,
@@ -556,6 +561,7 @@ def parse_periods(a_start: date, a_end: date, b_start: date, b_end: date) -> tup
 def period_comparison(
     session: DatabaseSession,
     settings: AppSettings,
+    user_id: CurrentUserId,
     a_start: Annotated[date, Query()],
     a_end: Annotated[date, Query()],
     b_start: Annotated[date, Query()],
@@ -566,18 +572,18 @@ def period_comparison(
     model = strength_model(settings)
     vocabulary = load_muscles(session)
     comparison = compare_periods(
-        load_observations(session, as_of=b.end, since=a.start),
+        load_observations(session, user_id=user_id, as_of=b.end, since=a.start),
         load_muscle_assignments(session),
         muscles=[muscle.slug for muscle in vocabulary],
         a=a,
         b=b,
-        body_mass=load_body_mass(session, model.body_mass_max_age_days),
+        body_mass=load_body_mass(session, model.body_mass_max_age_days, user_id=user_id),
         model=model,
         config=CONFIG,
     )
     keys = [group.key for group in comparison.groups]
     exercises = exercise_names(session, (key.exercise_id for key in keys))
-    equipment = equipment_names(session, (key.equipment_id for key in keys))
+    equipment = equipment_names(session, (key.equipment_id for key in keys), user_id=user_id)
     by_slug = {muscle.slug: muscle for muscle in vocabulary}
     totals = comparison.totals
     return PeriodComparisonResponse(
@@ -666,11 +672,11 @@ def period_comparison(
 
 
 def overview_read(
-    overview: TrainingOverview, vocabulary: list[Muscle], session: Session
+    overview: TrainingOverview, vocabulary: list[Muscle], session: Session, *, user_id: str
 ) -> TrainingOverviewResponse:
     keys = [item.key for item in overview.recent]
     exercises = exercise_names(session, (key.exercise_id for key in keys))
-    equipment = equipment_names(session, (key.equipment_id for key in keys))
+    equipment = equipment_names(session, (key.equipment_id for key in keys), user_id=user_id)
     names = {muscle.slug: muscle.name for muscle in vocabulary}
     return TrainingOverviewResponse(
         as_of=overview.as_of,
@@ -716,6 +722,7 @@ def overview_read(
 def analytics_overview(
     session: DatabaseSession,
     settings: AppSettings,
+    user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
 ) -> TrainingOverviewResponse:
     """Dashboard indicators: the last 28 days against the 28 days before, top muscles, latest."""
@@ -729,12 +736,14 @@ def analytics_overview(
     model = strength_model(settings)
     vocabulary = load_muscles(session)
     overview = training_overview(
-        load_observations(session, as_of=reference, since=min(previous.start, look_back)),
+        load_observations(
+            session, user_id=user_id, as_of=reference, since=min(previous.start, look_back)
+        ),
         load_muscle_assignments(session),
         muscles=[muscle.slug for muscle in vocabulary],
         as_of=reference,
-        body_mass=load_body_mass(session, model.body_mass_max_age_days),
+        body_mass=load_body_mass(session, model.body_mass_max_age_days, user_id=user_id),
         model=model,
         config=CONFIG,
     )
-    return overview_read(overview, vocabulary, session)
+    return overview_read(overview, vocabulary, session, user_id=user_id)

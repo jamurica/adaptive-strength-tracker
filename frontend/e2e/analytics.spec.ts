@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
+import { runLabel, runSlot } from './isolation'
 
 const API = '/api/v1'
 const benchName = 'Barbell Bench Press'
@@ -27,9 +28,8 @@ const workingSet = (weight: number, reps: number, changes: object = {}) => ({
 })
 
 test('plots measured and estimated session bests with a legend and a data table', async ({ page }, testInfo) => {
-  // Each project and retry uses its own equipment, so its comparison group starts empty even though
-  // all projects share one test database.
-  const equipmentName = `Synthetic chart barbell (${testInfo.project.name} ${testInfo.retry + 1})`
+  // Each execution uses its own equipment, so its comparison group starts empty.
+  const equipmentName = `Synthetic chart barbell (${runLabel(testInfo)})`
   const request = page.request
   const bench = await exerciseId(request, benchName)
   const equipment = await created<{ id: string }>(await request.post(`${API}/equipment`, {
@@ -117,8 +117,8 @@ test('plots measured and estimated session bests with a legend and a data table'
 })
 
 /**
- * Totals and muscles cover all training, and all projects share one test database. Each project and
- * retry therefore trains in its own non-leap year, which no other test uses.
+ * Totals and muscles cover all training in the shared test database. Each execution therefore trains in
+ * its own odd, so non-leap, year, which no other test uses in January and February.
  *
  * Period A (28 days): bench 3 × 100 kg × 5 on day 7 and day 14 of January.
  * Period B (28 days): bench 3 × 105 kg × 5 and squat 2 × 100 kg × 5 on Feb 4; bench 3 × 105 kg × 5
@@ -148,13 +148,10 @@ async function seedPeriods(page: Page, year: number, suffix: string) {
   return `Synthetic period barbell (${suffix})`
 }
 
-function periodYear(testInfo: { project: { name: string }; retry: number }, first = 2021) {
-  return first - (testInfo.project.name === 'mobile' ? 2 : 0) - 4 * testInfo.retry
-}
-
 test('compares two periods: totals always, bests only with enough sessions', async ({ page }, testInfo) => {
-  const year = periodYear(testInfo)
-  const equipmentName = await seedPeriods(page, year, `${testInfo.project.name} ${testInfo.retry + 1}`)
+  // 2021, 2019 and so on; the volume test counts upwards from 2035.
+  const year = 2021 - 2 * runSlot(testInfo)
+  const equipmentName = await seedPeriods(page, year, runLabel(testInfo))
 
   await page.goto('/')
   await page.getByRole('link', { name: 'Analytics', exact: true }).click()
@@ -201,19 +198,19 @@ test('compares two periods: totals always, bests only with enough sessions', asy
 })
 
 test('shows weekly muscle volume and volume load per comparison group', async ({ page }, testInfo) => {
-  // Years of its own, apart from the comparison test's.
-  const year = periodYear(testInfo, 2035)
-  const equipmentName = await seedPeriods(page, year, `volume ${testInfo.project.name} ${testInfo.retry + 1}`)
+  const year = 2035 + 2 * runSlot(testInfo)
+  const equipmentName = await seedPeriods(page, year, `volume ${runLabel(testInfo)}`)
   await page.goto('/#/analytics/volume')
   await expect(page.getByRole('heading', { name: 'Muscle volume', level: 1 })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Analytics' }))
     .toHaveAttribute('aria-current', 'page')
-  // Feb 12 is a Monday to Saturday in 2035, 2033, 2031 and 2029.
-  await page.getByLabel('Reference date', { exact: true }).fill(`${year}-02-12`)
+  // The day after the last session, or a day later when that is a Sunday, which would complete the week.
+  const referenceDay = new Date(Date.UTC(year, 1, 12)).getUTCDay() === 0 ? 13 : 12
+  await page.getByLabel('Reference date', { exact: true }).fill(`${year}-02-${referenceDay}`)
 
   const table = page.getByRole('region', { name: 'Direct sets per muscle and week', exact: true })
   const row = (name: string) => table.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) })
-  // The reference date is a weekday, so its week is in progress.
+  // The reference date is not a Sunday, so its week is in progress.
   await expect(table.getByText('in progress', { exact: true })).toBeVisible()
   // Bench 6 sets in A and 7 in B (including the failed set); squat 2 sets, primary for quadriceps.
   await expect(row('Pectorals').getByRole('cell').last()).toHaveText('13')
