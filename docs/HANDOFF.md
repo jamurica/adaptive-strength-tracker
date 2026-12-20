@@ -15,7 +15,8 @@
 - **Merge, 2026-12-15 (user decision):** the user asked to merge `feat/v0.2b` into `main` without waiting for the independent V0.2b review. The merge is a local fast-forward from `cb5de29`. Nothing was pushed. The review checklist under "Stage 3 · V0.2b" still applies. Its scope is now `cb5de29..main`, and findings are fixed on a new branch.
 - **V0.2b review and fixes, 2026-12-15:** a read-only review of `cb5de29..main` found no P1, 2 P2 and 6 P3 findings. The user accepted all of them and chose option (a) for P2-2. All 8 are fixed and verified on `fix/v0.2b-review` (rules `ast-training-v2`, DECISIONS 040). At the user's request they are committed there, merged into `main` by fast-forward and pushed, and the branch is deleted. One known P3 issue remains: E2E tests are not isolated under `--repeat-each`. See "Stage 3 · V0.2b · Independent review and fixes".
 
-- **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits, not merged, not pushed. See "Maintenance · owner scoping and demo material" below.
+- **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits. Later observed on `main` and `origin/main` (`08d42f8`), so the user merged and pushed them. See "Maintenance · owner scoping and demo material" below.
+- **V0.2c, 2026-12-20:** in progress on `feat/v0.2c-muscle-map`, created from `08d42f8`. See "Stage 4 · V0.2c" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -763,6 +764,28 @@ Found while cleaning up after tests. Not fixed yet; no code was changed.
 - Done when a normal run, a failed run and a killed Playwright process leave no server and no new folder, on desktop, mobile and the screenshot run.
 
 **Two folders that could not be removed:** `%TEMP%\ast-e2e-wnew_o1v` and `%TEMP%\ast-e2e-wx1d5648`. No running process is left from AST tests, and Windows was restarted on 2026-12-20, after the folders were created on 2026-12-04, so a hung server does not explain them and another restart is not expected to help. The current user may not even read their permissions. The likely cause is that a sandbox account created them (`CodexSandboxOffline` and `CodexSandboxOnline` exist on this computer) with access for that account only; the owner could not be read, so this is not confirmed. They are harmless. Removing them needs an administrator, by the user's decision.
+
+## Stage 4 · V0.2c · muscle map · in progress · 2026-12-20
+
+One agent (Claude) works alone, with no subagents. Base commit `08d42f8`, branch `feat/v0.2c-muscle-map`, clean worktree at the start. The approved plan, with the user's decisions, is [plans/V0.2c.md](plans/V0.2c.md).
+
+### Baseline · 2026-12-20
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 248 passed, 1 HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 47 files already formatted |
+| `npm.cmd --prefix frontend run lint`, `run test`, `run build` | Passed, 21 passed, built without chunk warning (main chunk 316.30 kB) |
+
+### Next executable step
+
+The user approved the figure on 2026-12-20. Build steps 4–8 of the plan.
+
+### Checkpoint · figure drawn and approved by the user
+
+- New `frontend/src/body-shapes.ts` (region IDs and original paths) and `frontend/src/body-figure.tsx` (one view as an SVG whose regions are buttons), with styles in `styles.css`. No page uses them yet. About 6 KB of source.
+- Level colors `#f5d75c`, `#e87c1e` and `#c92f3d` on `#181d19`: `validate_palette.js --mode dark --pairs all` passed chroma, color-vision separation (worst ΔE 15.2), normal vision (17.6) and contrast (at least 3:1). It failed only its lightness band for categorical colors, because of the yellow. Accepted: the levels are ordered, their lightness falls from low to high, and the level is always given in words too.
+- Screenshots with made-up levels on desktop and mobile were taken outside the repository and reviewed. ESLint on both files, `tsc` and the build passed.
 
 ## Environment notes
 
