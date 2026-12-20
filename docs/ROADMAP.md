@@ -24,4 +24,4 @@
 
 ## Next step
 
-V0.2b is implemented, verified and merged locally into `main` (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)). Next: an independent review in a separate session, with the checklist in HANDOFF, and fixes of accepted findings. V0.2c follows.
+V0.2b is implemented, reviewed and merged into `main`. Owner scoping and the demo material are on `chore/owner-scoping-and-demo` and wait for review and merge (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)). V0.2c follows.

@@ -1,0 +1,100 @@
+import { statSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { expect, test } from '@playwright/test'
+import type { Locator, Page, TestInfo } from '@playwright/test'
+
+// DEFAULT_END in scripts/seed_demo.py. The browser clock stands still on this day, so the pages'
+// default dates match the demo history whenever the script runs.
+const demoDay = '2026-12-16'
+const maxBytes = 300 * 1024
+
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  await expect(page.locator('.loading')).toHaveCount(0)
+  await page.mouse.move(0, 0)
+  const path = fileURLToPath(new URL(`../../docs/images/${name}-${testInfo.project.name}.png`, import.meta.url))
+  await page.screenshot({ path, animations: 'disabled' })
+  expect(statSync(path).size, `${path} is too large`).toBeLessThan(maxBytes)
+}
+
+/** Desktop images with more content use a taller window, so the sidebar still fills the height. */
+async function resize(page: Page, testInfo: TestInfo, height: number) {
+  if (testInfo.project.name === 'desktop') await page.setViewportSize({ width: 1280, height })
+}
+
+/** Scroll so that the element starts just below the top edge of the window. */
+async function scrollTo(locator: Locator) {
+  await locator.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 16))
+}
+
+async function exerciseId(page: Page, name: string) {
+  const response = await page.request.get('/api/v1/exercises', { params: { q: name } })
+  const exercises = await response.json() as { id: string; canonical_name: string }[]
+  return exercises.find((item) => item.canonical_name === name)!.id
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${demoDay}T12:00:00Z`))
+})
+
+test('dashboard', async ({ page }, testInfo) => {
+  await page.goto('/')
+  const overview = page.locator('.overview-panel')
+  await expect(overview).toBeVisible()
+  await resize(page, testInfo, await page.evaluate(() => document.documentElement.scrollHeight))
+  if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.metrics').first())
+  await capture(page, testInfo, 'dashboard')
+})
+
+test('workout editor', async ({ page }, testInfo) => {
+  const response = await page.request.get('/api/v1/workouts')
+  const workouts = await response.json() as { id: string; title: string; status: string }[]
+  const workout = workouts.find((item) => item.status === 'completed' && item.title.endsWith('Upper A'))!
+  await resize(page, testInfo, 1360)
+  await page.goto(`/#/workouts/${workout.id}`)
+  const heading = page.getByRole('heading', { name: 'Barbell Bench Press', exact: true })
+  await expect(heading).toBeVisible()
+  await scrollTo(heading)
+  await capture(page, testInfo, 'workout-editor')
+})
+
+test('history', async ({ page }, testInfo) => {
+  await page.goto('/#/history')
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click()
+  await expect(page.locator('.history-row').first()).toBeVisible()
+  if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.history-controls'))
+  await capture(page, testInfo, 'history')
+})
+
+test('records', async ({ page }, testInfo) => {
+  await page.goto(`/#/exercises/${await exerciseId(page, 'Barbell Bench Press')}/records`)
+  const table = page.locator('.records-group').first()
+  await expect(table).toBeVisible()
+  if (testInfo.project.name === 'mobile') await scrollTo(table)
+  await capture(page, testInfo, 'records')
+})
+
+test('strength chart', async ({ page }, testInfo) => {
+  await page.goto(`/#/exercises/${await exerciseId(page, 'Barbell Bench Press')}/progress`)
+  await expect(page.locator('.recharts-line')).toHaveCount(3)
+  await scrollTo(page.locator(testInfo.project.name === 'mobile' ? '.records-group' : '.history-controls').first())
+  await capture(page, testInfo, 'strength-chart')
+})
+
+test('muscle volume', async ({ page }, testInfo) => {
+  await resize(page, testInfo, 1900)
+  await page.goto('/#/analytics/volume')
+  const table = page.getByRole('region', { name: 'Direct sets per muscle and week', exact: true })
+  await table.getByRole('button', { name: 'Quadriceps', exact: true }).click()
+  await expect(page.locator('.recharts-bar').first()).toBeVisible()
+  if (testInfo.project.name === 'mobile') await scrollTo(page.getByRole('heading', { name: /^Quadriceps/ }))
+  await capture(page, testInfo, 'muscle-volume')
+})
+
+test('period comparison', async ({ page }, testInfo) => {
+  await resize(page, testInfo, 1250)
+  await page.goto('/#/analytics/compare')
+  const totals = page.locator('.records-group').first()
+  await expect(totals).toBeVisible()
+  if (testInfo.project.name === 'mobile') await scrollTo(totals)
+  await capture(page, testInfo, 'period-comparison')
+})

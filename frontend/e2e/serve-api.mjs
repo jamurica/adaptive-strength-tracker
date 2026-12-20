@@ -7,7 +7,9 @@ const virtualEnvPath = fileURLToPath(
   new URL(process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python', root),
 )
 const python = process.env.AST_E2E_PYTHON || (existsSync(virtualEnvPath) ? virtualEnvPath : 'python')
-const server = spawn(python, ['tests/serve_e2e.py'], { cwd: root, stdio: 'inherit' })
+// The screenshot configuration passes scripts/serve_demo.py instead.
+const script = process.argv[2] ?? 'tests/serve_e2e.py'
+const server = spawn(python, [script], { cwd: root, stdio: 'inherit' })
 
 server.on('error', (error) => {
   console.error(error.message)

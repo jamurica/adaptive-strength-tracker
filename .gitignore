@@ -223,6 +223,8 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Adaptive Strength Tracker local runtime and private data
+# The demo database (scripts/seed_demo.py) is generated, so only the script is tracked.
+ast-demo.sqlite3
 .tools/
 node_modules/
 playwright-report/

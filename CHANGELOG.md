@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased · Owner scoping · 2026-12-20
+## Unreleased · Owner scoping and demo material · 2026-12-20
 
+- Added `scripts/seed_demo.py`, which creates a separate, reproducible demo database with a labeled synthetic training history (research/demo-data.md). It refuses to replace a database that holds anything else.
+- Added README screenshots on desktop and mobile from that data, and `npm run screenshots` to take them again (not part of CI).
 - The owner of personal data is now a request dependency (`identity.current_user_id`), passed explicitly to every query, helper and analytics loader (DECISIONS 041). It still returns the one local owner; there is no login and no change in behavior for a single user.
 - Analytics equipment names and the workout CSV export now filter equipment by owner.
 - Tests with a second synthetic owner cover every personal-data endpoint, analytics, the dashboard and CSV export and import. Two known gaps, cross-owner references in the database and 409 for imported foreign identities, are covered by tests of the current behavior.

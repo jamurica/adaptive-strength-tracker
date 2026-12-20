@@ -2,6 +2,32 @@
 
 AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.2.0a2 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle and a comparison of two periods. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
+## Screenshots
+
+*Synthetic demo data.* No value comes from a real person; [research/demo-data.md](research/demo-data.md) describes how the history is generated.
+
+| View | What it shows |
+| --- | --- |
+| [![Dashboard, synthetic demo data](docs/images/dashboard-desktop.png)](docs/images/dashboard-desktop.png) | **Dashboard.** Training activity, the last 28 days against the 28 before, the most trained muscles and the latest sessions. |
+| [![Workout editor, synthetic demo data](docs/images/workout-editor-desktop.png)](docs/images/workout-editor-desktop.png) | **Workout editor.** Each set has a load, repetitions, RIR in half steps, a type and a status. Equipment and loading convention belong to the exercise entry. |
+| [![Training history, synthetic demo data](docs/images/history-desktop.png)](docs/images/history-desktop.png) | **Training history.** A list or a calendar with drafts and completed sessions, and CSV import and export. |
+| [![Personal records, synthetic demo data](docs/images/records-desktop.png)](docs/images/records-desktop.png) | **Personal records.** Records per equipment, loading convention and execution, marked as measured or estimated, with the previous best. |
+| [![Strength chart, synthetic demo data](docs/images/strength-chart-desktop.png)](docs/images/strength-chart-desktop.png) | **Strength chart.** The best result of each workout: measured load, estimated 1RM and RIR-adjusted estimate. Lighter deload weeks and a two-week break are visible. |
+| [![Muscle volume, synthetic demo data](docs/images/muscle-volume-desktop.png)](docs/images/muscle-volume-desktop.png) | **Muscle volume.** Direct or weighted sets per muscle and week, with a chart and the volume load of each exercise for the selected muscle. |
+| [![Period comparison, synthetic demo data](docs/images/period-comparison-desktop.png)](docs/images/period-comparison-desktop.png) | **Period comparison.** Two periods side by side with the number of sessions behind each value. Descriptive, without a significance test. |
+
+The same pages on a phone-sized screen (*synthetic demo data*):
+
+<p>
+  <img src="docs/images/dashboard-mobile.png" alt="Dashboard on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/workout-editor-mobile.png" alt="Workout editor on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/history-mobile.png" alt="Training history on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/records-mobile.png" alt="Personal records on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/strength-chart-mobile.png" alt="Strength chart on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/muscle-volume-mobile.png" alt="Muscle volume on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/period-comparison-mobile.png" alt="Period comparison on a narrow screen, synthetic demo data" width="200">
+</p>
+
 ## Run on Windows
 
 Install **Python 3.13** and **Node.js 24 LTS with npm**, for example with the Windows installer from nodejs.org, which adds `node` and `npm` to PATH. Node.js 22.12 or newer within the 22 line is also supported by the frontend manifest. Open a new PowerShell in the repository root and check that `node --version` and `npm.cmd --version` answer.
@@ -31,6 +57,18 @@ npm.cmd --prefix frontend run dev
 Open [the tracker](http://127.0.0.1:5173). The API publishes [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) and [Swagger UI](http://127.0.0.1:8000/docs). The tracker uses loopback services and local data. Swagger UI's interactive assets use FastAPI's default CDN.
 
 The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env` when you need overrides. Restart both servers after changing the proxy or origin configuration. The starter catalog contains exercise definitions. Your history starts empty.
+
+### Try the demo data
+
+To look around without entering data, create a separate database with about five months of synthetic training. It never touches your own database, and Git ignores it.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\seed_demo.py --end-date (Get-Date -Format yyyy-MM-dd)
+$env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
+.\.venv\Scripts\python.exe -m uvicorn ast_app.main:app --host 127.0.0.1 --port 8000
+```
+
+Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](research/demo-data.md).
 
 ### Upgrade a V0.1 database
 
@@ -83,8 +121,8 @@ Body measurements have their own file. Use the import and export controls in **B
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m alembic check
-.\.venv\Scripts\python.exe -m ruff check backend tests
-.\.venv\Scripts\python.exe -m ruff format --check backend tests
+.\.venv\Scripts\python.exe -m ruff check backend scripts tests
+.\.venv\Scripts\python.exe -m ruff format --check backend scripts tests
 .\.venv\Scripts\python.exe -m pytest
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run test
@@ -99,6 +137,8 @@ npm.cmd --prefix frontend run test:e2e
 ```
 
 To check for flaky tests, add `-- --repeat-each=3`. To run two suites at the same time, set `AST_E2E_CLIENT_PORT` and `AST_E2E_API_PORT` to free ports in each terminal, and give each run its own `-- --output=` directory.
+
+To take the README screenshots again, run `npm.cmd --prefix frontend run screenshots` with the same browser setting. It serves a temporary demo database and writes `docs/images/`. It is not part of CI.
 
 ## Project reference
 

@@ -15,7 +15,7 @@
 - **Merge, 2026-12-15 (user decision):** the user asked to merge `feat/v0.2b` into `main` without waiting for the independent V0.2b review. The merge is a local fast-forward from `cb5de29`. Nothing was pushed. The review checklist under "Stage 3 · V0.2b" still applies. Its scope is now `cb5de29..main`, and findings are fixed on a new branch.
 - **V0.2b review and fixes, 2026-12-15:** a read-only review of `cb5de29..main` found no P1, 2 P2 and 6 P3 findings. The user accepted all of them and chose option (a) for P2-2. All 8 are fixed and verified on `fix/v0.2b-review` (rules `ast-training-v2`, DECISIONS 040). At the user's request they are committed there, merged into `main` by fast-forward and pushed, and the branch is deleted. One known P3 issue remains: E2E tests are not isolated under `--repeat-each`. See "Stage 3 · V0.2b · Independent review and fixes".
 
-- **Owner scoping and demo material, 2026-12-20:** in progress on `chore/owner-scoping-and-demo`, created from `5d2af48`. See "Maintenance · owner scoping and demo material" below.
+- **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits, not merged, not pushed. See "Maintenance · owner scoping and demo material" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -666,7 +666,7 @@ Alembic was not run, because no migration was added.
 
 **Fixed on 2026-12-20**, see "Maintenance · owner scoping and demo material".
 
-## Maintenance · owner scoping and demo material · in progress · 2026-12-20
+## Maintenance · owner scoping and demo material · 2026-12-20
 
 One agent (Claude) works alone, with no subagents. Base commit `5d2af48`, branch `chore/owner-scoping-and-demo`, clean worktree at the start. The user approved two stages, each with its own commit, without merge or push. V0.2c and V0.3 are not started.
 
@@ -675,7 +675,7 @@ One agent (Claude) works alone, with no subagents. Base commit `5d2af48`, branch
 
 Baseline on 2026-12-20: 214 pytest passed, Ruff check and format clean (42 files).
 
-### Stage A · owner scoping and E2E isolation · verified
+### Stage A · owner scoping and E2E isolation · verified, committed as `1f1d154`
 
 | Item | Change |
 | --- | --- |
@@ -703,6 +703,40 @@ Baseline on 2026-12-20: 214 pytest passed, Ruff check and format clean (42 files
 | Playwright with `--repeat-each=3`, desktop and mobile in one database per run | 30 passed (body, catalog, records, workout) and 18 passed (analytics) |
 
 **Found on the way:** Vite servers started at the same time must not share `node_modules/.vite`. Three parallel runs did, and one failed completely with `EPERM` on a rename. That is why a run on its own port now has its own cache.
+
+### Stage B · demo database and screenshots · verified, committed after `1f1d154`
+
+| Area | Files |
+| --- | --- |
+| Demo data | `scripts/seed_demo.py` (pure generator, writing through migrations, Pydantic inputs and the application's write functions), `research/demo-data.md` (model and manifest), `tests/test_seed_demo.py` (7) |
+| Screenshots | `scripts/serve_demo.py` (temporary demo database and API), `frontend/playwright.screenshots.config.ts`, `frontend/screenshots/readme.spec.ts`, npm script `screenshots`, 14 images in `docs/images/` (7 views, desktop and mobile) |
+| Shared setup | `frontend/e2e/serve-api.mjs` takes the Python script as an optional argument, `tsconfig.json` includes `screenshots`, and CI and README run Ruff on `scripts` too |
+| Docs | README "Screenshots" and "Try the demo data", research/README, CHANGELOG, ROADMAP next step |
+
+- The default output is `.ast-local/ast-demo.sqlite3`, ignored by Git. The script refuses the configured working database and any file whose workouts or measurements lack the demo label, also with `--replace`. It builds a partial file first and then moves it into place.
+- The browser clock is fixed to the last demo day (2026-12-16), so the images do not depend on the date of the run. The day is written in both `seed_demo.py` (`DEFAULT_END`) and `readme.spec.ts` (`demoDay`); change both together.
+- The screenshots are not part of CI. Each image must stay under 300 KiB; the spec checks it.
+
+**Verification · 2026-12-20**, after the last code change, in independent parallel parts:
+
+| Check | Result |
+| --- | --- |
+| pytest, six groups of files | 248 passed (241 plus 7) |
+| `ruff check` / `ruff format --check` on `backend scripts tests`, `pip check` | All checks passed / 47 files already formatted / no broken requirements |
+| Alembic `upgrade head`, `check`, `current` on a scratch database | No new upgrade operations; `0002_v011 (head)` |
+| ESLint, `tsc --noEmit`, Vitest, build | Passed, passed, 21 passed, built without chunk warning |
+| Playwright, desktop and mobile as two runs, then both in one run as in CI | 8 + 8 passed, then 16 passed |
+| `playwright test --config playwright.screenshots.config.ts`, desktop and mobile | 7 + 7 passed, images reviewed |
+| README demo commands in PowerShell with today's end date | Database created, API served it, dashboard and overview filled |
+
+### Open points
+
+- V0.6 decisions: same-owner references in the database (gap 3), the 409 for imported foreign identities (gap 6), the shared catalog (7), requesters (8) and the body-mass setting in a profile (9).
+- CI has not run on this branch, because nothing was pushed.
+
+### Next executable step
+
+The user reviews `5d2af48..chore/owner-scoping-and-demo` and decides on the merge and push. V0.2c (muscle map) follows on a new branch.
 
 ## Environment notes
 

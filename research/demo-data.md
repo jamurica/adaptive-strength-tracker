@@ -1,0 +1,26 @@
+# Synthetic demo data
+
+`scripts/seed_demo.py` generates the training history in the README screenshots. It is synthetic: no value comes from a real person or a dataset, and it must not be used as evidence about strength, estimation error or training. It exists to show the application with a plausible amount of data.
+
+| Manifest | Value |
+| --- | --- |
+| Label | Every workout title starts with "Synthetic". Every workout and body measurement carries the note "Synthetic demo data. Not a real training log." Devices are named "Demo …" in the "Synthetic demo gym". |
+| Seed and end date | `20261216` and 2026-12-16 (`--seed`, `--end-date`) |
+| Span | 22 calendar weeks, up to 4 sessions per week, 74 completed workouts with the default seed, one planned draft and 39 body measurements |
+| Units | kg, cm, RIR in steps of 0.5 |
+| Identities | UUID version 5 from the training date and position, so they do not depend on the run |
+
+## How the values are made
+
+1. **Latent maximum.** Each of 13 exercises has a starting one-repetition maximum and a gain of 9–15% over the plan, which flattens with time. For pull-ups the maximum includes body mass.
+2. **Plan.** Weeks have a target RIR from 3 down to 1, then a deload at 90% of the load with fewer sets. Two weeks in October have no training. Strength then starts 5% lower and recovers over 3 weeks. About 7% of the sessions are missed.
+3. **Load.** The planned load follows from the maximum, the target repetitions and the target RIR with the Epley formula, rounded to the increment of the device. Bodyweight pull-ups progress in repetitions instead.
+4. **Performance.** The maximum of a day varies by a normal term (1.5%, limited to two standard deviations), and each set adds fatigue. When fewer repetitions are possible than planned, the set ends early or is recorded as failed.
+5. **Recording.** RIR is noted with an error (0.3) and is missing in about 18% of the sets. Warm-ups have no RIR. Bench tests add heavy singles and failed attempts. Some sessions have readiness values or exercise discomfort.
+6. **Body mass** rises slowly from about 82 to 84 kg with daily variation of 0.35 kg and is measured twice a week outside the break.
+
+Because loads are derived with Epley, the estimates of AST, which average Epley and Brzycki, fit this history better than they would fit real data. Do not evaluate the strength model on it.
+
+## Reproduce
+
+The same seed and end date give the same CSV exports, and `tests/test_seed_demo.py` checks this. Only creation times differ. Data is written through migrations and the validation and write functions of the application, never with raw SQL. Usage is described in the [README](../README.md#try-the-demo-data).
