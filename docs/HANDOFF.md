@@ -19,6 +19,7 @@
 - **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
 - **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, then fast-forwarded into `main` and pushed at the user's request (see "Integration" under "Stage 4 · V0.2c · review and fixes"), after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
 - **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. The working database was backed up and seeded with them, and the user's corrections were applied to both. Fast-forwarded into `main` and pushed at the user's request; the branch is deleted. See "Maintenance · starter catalog additions" below.
+- **V0.3, 2026-12-21:** plan approved, in progress on `feat/v0.3-progression` from `57bea76`. See "Stage 5 · V0.3" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -998,6 +999,33 @@ Working database, at the user's request:
 | API on `127.0.0.1:8410` against the working database, `PUT /exercises/{id}/muscles` for the three pulldowns with their assignments plus forearms secondary | 200 each, same IDs; lats primary 1.0, upper back, biceps and forearms secondary 0.5. The server process was then stopped by its ID |
 | One transaction: `UPDATE exercises SET category = 'Bodyweight' WHERE id = <ID of captains-chair-leg-raise> AND category = 'Strength'` | 1 row changed |
 | Read-only check | `integrity_check` ok, `foreign_key_check` empty; 56 exercises, 167 muscle assignments, no workouts, sets, measurements or equipment. All 56 catalog entries match the database under the ID derived from their slug: name, category, pattern, equipment type, mechanics, execution, loading convention and muscle roles |
+
+## Stage 5 · V0.3 · Adaptive Progression · in progress · 2026-12-21
+
+One agent (Claude) works sequentially, with no subagents. Base commit `57bea76` (clean, in sync with `origin/main`), branch `feat/v0.3-progression`. The plan was approved after three rounds of user changes: [plans/V0.3.md](plans/V0.3.md). No merge and no push without the user's request.
+
+### Baseline · 2026-12-21
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 295 passed, 1 HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 51 files already formatted |
+| `npm.cmd --prefix frontend run lint`, `run test` | Passed, 5 files and 27 tests passed |
+
+### Checkpoints
+
+| # | Content | State |
+| --- | --- | --- |
+| 0 | Branch, baseline, plan, status and handoff | Committed |
+| 1 | Pure package, scenario tests, METHODOLOGY, DECISIONS | Not started |
+| 2 | Migration 0003, router, API, owner and migration tests, ARCHITECTURE, DATA_DICTIONARY | Not started |
+| 3 | Walk-forward replay and report | Not started |
+| 4 | Frontend: Next session, print, history, Vitest, Playwright | Not started |
+| 5 | Docs, versions 0.3.0a1, screenshots, full verification | Not started |
+
+### Next executable step
+
+Checkpoint 1: `ProgressionConfig` in `analytics/model.py`, new `loads.py`, `progression.py` and `outcomes.py`, and their tests.
 
 ## Environment notes
 
