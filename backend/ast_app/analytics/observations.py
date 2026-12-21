@@ -92,6 +92,10 @@ class SetObservation:
     rir: Decimal | None
     # Exercise position and set position within the workout, for stable ordering only.
     order: tuple[int, int] = (0, 0)
+    # Independent failure flag of the set and the exercise's discomfort (0–5) in this workout.
+    # Null means not recorded. Only progression reads them (V0.3).
+    muscular_failure: bool | None = None
+    discomfort: int | None = None
 
 
 def key_order(key: ComparisonKey) -> tuple[str, str, str, str]:

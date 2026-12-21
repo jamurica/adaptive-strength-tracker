@@ -1017,15 +1017,36 @@ One agent (Claude) works sequentially, with no subagents. Base commit `57bea76` 
 | # | Content | State |
 | --- | --- | --- |
 | 0 | Branch, baseline, plan, status and handoff | Committed |
-| 1 | Pure package, scenario tests, METHODOLOGY, DECISIONS | Not started |
+| 1 | Pure package, scenario tests, METHODOLOGY, DECISIONS | Committed, see below |
 | 2 | Migration 0003, router, API, owner and migration tests, ARCHITECTURE, DATA_DICTIONARY | Not started |
 | 3 | Walk-forward replay and report | Not started |
 | 4 | Frontend: Next session, print, history, Vitest, Playwright | Not started |
 | 5 | Docs, versions 0.3.0a1, screenshots, full verification | Not started |
 
+### Checkpoint 1 · pure package
+
+- `analytics/model.py`: `ProgressionConfig` (`ast-progression-v1`), with `payload()` and `payload_hash()` for `model_versions`; `BARBELL_BENCH_PRESS_ID` from the slug, as in `seed.py`.
+- `analytics/observations.py`: optional `muscular_failure` and `discomfort` on `SetObservation`. Existing analytics ignore them.
+- New `analytics/loads.py`: candidates, minimum step, harder, easier, round down, assistance mirrored.
+- New `analytics/progression.py`: sessions, rhythm T, rules 1–8 with the gap override, warm-ups, reason codes, `next_session` and `snapshot`.
+- New `analytics/outcomes.py`: next session, decision, result.
+- Tests: `tests/test_progression.py` (36) and `tests/test_progression_outcomes.py` (9). The outcome tests import helpers from `test_progression.py`.
+- Docs: METHODOLOGY "V0.3 adaptive progression"; DECISIONS 047–052.
+
+Choices made while implementing, within the plan:
+- A workout counts as a session of a group only with at least one working set.
+- The bodyweight decline uses its own action `hold_decline`.
+- No heavier candidate at the top gives `top_no_load` with `no_heavier_load`. This also covers assistance at 0.
+- The snapshot lists the last 3 sessions. `input_workout_ids` holds those and any session dated on the reference date.
+
+| Command (2026-12-21) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 340 passed (295 + 36 + 9), 1 known warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 56 files already formatted |
+
 ### Next executable step
 
-Checkpoint 1: `ProgressionConfig` in `analytics/model.py`, new `loads.py`, `progression.py` and `outcomes.py`, and their tests.
+Checkpoint 2: migration `0003_v03`, ORM models, loaders, router `progression.py`, merge handling, API, owner and migration tests, ARCHITECTURE and DATA_DICTIONARY.
 
 ## Environment notes
 

@@ -1,12 +1,15 @@
-"""Versioned parameters for strength estimation, training analytics and the muscle map.
+"""Versioned parameters for strength estimation, training analytics, the muscle map and progression.
 
 Change ``version`` whenever a parameter or formula changes, so stored or exported results can be
 traced to the rules that produced them.
 """
 
+import hashlib
+import json
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
+from uuid import NAMESPACE_URL, uuid5
 
 from ast_app.domain import MuscleView
 
@@ -168,3 +171,122 @@ class MuscleMapConfig:
 
 
 DEFAULT_MUSCLE_MAP_CONFIG = MuscleMapConfig()
+
+
+def _exercise_id(slug: str) -> str:
+    """The catalog ID of a starter exercise, derived from its slug as in ``ast_app.seed``."""
+    return str(uuid5(NAMESPACE_URL, f"urn:ast:exercise:{slug}"))
+
+
+BARBELL_BENCH_PRESS_ID = _exercise_id("barbell-bench-press")
+# Default dumbbell ladder per hand (user decision): 1 kg steps to 10 kg, then 2 kg steps to 50 kg.
+DUMBBELL_LADDER_KG = tuple(Decimal(value) for value in (*range(1, 11), *range(12, 51, 2)))
+KETTLEBELL_LADDER_KG = tuple(Decimal(value) for value in (*range(4, 17, 2), *range(20, 49, 4)))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProgressionConfig:
+    """Versioned rules of the next-session targets (double progression, Mode A).
+
+    Change ``version`` when a rule or limit changes. ``model_versions`` stores the payload of each
+    version with its hash, so a changed payload under an old version is refused.
+    """
+
+    version: str = "ast-progression-v1"
+    # Repetition ranges: the user's setting, else a default per exercise, else the general default.
+    default_rep_range: tuple[int, int] = (8, 10)
+    exercise_rep_ranges: tuple[tuple[str, int, int], ...] = ((BARBELL_BENCH_PRESS_ID, 5, 8),)
+    max_repetitions: int = 20
+    min_sessions: int = 2
+    # Rhythm T: median of the last gaps between distinct training dates, or the default.
+    rhythm_gaps: int = 3
+    min_rhythm_gaps: int = 2
+    default_rhythm_days: int = 7
+    # Active group: days since the last session <= max(active_days, active_factor x T).
+    active_days: int = 42
+    active_factor: Decimal = Decimal(3)
+    # Gap: days > max(gap_days, gap_factor x T), no load increase. Break: days > max(break_days,
+    # break_factor x T), recalibration at (1 - break_reduction).
+    gap_days: int = 14
+    gap_factor: Decimal = Decimal("1.5")
+    break_days: int = 28
+    break_factor: Decimal = Decimal(2)
+    break_reduction: Decimal = Decimal("0.10")
+    decline_reduction: Decimal = Decimal("0.05")
+    # Far outside the range: median repetitions >= upper + margin, or <= lower - margin.
+    far_above_margin: int = 2
+    far_below_margin: int = 3
+    discomfort_hold_from: int = 2
+    target_rir: Decimal = Decimal(2)
+    # Caution: the top reached with every set at RIR <= this value (or failure) holds the load once.
+    effort_caution_rir: Decimal = Decimal(1)
+    # Recalibration aims at the lower bound plus this many repetitions in reserve.
+    recalibration_reserve_reps: int = 2
+    set_count_sessions: int = 3
+    # Load candidates without device settings: a grid step, or a ladder for these types.
+    default_grid_step_kg: Decimal = Decimal("2.5")
+    dumbbell_ladder_kg: tuple[Decimal, ...] = DUMBBELL_LADDER_KG
+    kettlebell_ladder_kg: tuple[Decimal, ...] = KETTLEBELL_LADDER_KG
+    # Minimum change of a load (user decision): barbell, dumbbell light and heavy, everything else.
+    barbell_min_step_kg: Decimal = Decimal("2.5")
+    dumbbell_light_min_step_kg: Decimal = Decimal(1)
+    dumbbell_light_up_to_kg: Decimal = Decimal(10)
+    dumbbell_heavy_min_step_kg: Decimal = Decimal(2)
+    other_min_step_kg: Decimal = Decimal(2)
+    # Warm-ups for heavy barbell exercises: (share of the target, repetitions).
+    warm_up_min_load_kg: Decimal = Decimal(40)
+    warm_up_sets: tuple[tuple[Decimal, int], ...] = ((Decimal("0.50"), 5), (Decimal("0.70"), 3))
+    warm_up_heavy_from_kg: Decimal = Decimal(100)
+    warm_up_heavy_set: tuple[Decimal, int] = (Decimal("0.85"), 1)
+    warm_up_step_kg: Decimal = Decimal("2.5")
+    bar_kg: Decimal = Decimal(20)
+    # Outcome: equal load within this tolerance; "modified" within this share of the target.
+    outcome_load_tolerance_kg: Decimal = Decimal("0.01")
+    outcome_modified_share: Decimal = Decimal("0.10")
+
+    def __post_init__(self) -> None:
+        ranges = [self.default_rep_range, *(item[1:] for item in self.exercise_rep_ranges)]
+        if any(not 1 <= low < high <= self.max_repetitions for low, high in ranges):
+            raise ValueError("Repetition ranges must satisfy 1 <= lower < upper <= maximum.")
+        if self.min_sessions < 2:
+            raise ValueError("Progression compares at least two sessions.")
+        if not 1 <= self.min_rhythm_gaps <= self.rhythm_gaps or self.default_rhythm_days < 1:
+            raise ValueError("The rhythm needs at least one gap and a positive default.")
+        if not 0 < self.gap_days < self.break_days <= self.active_days:
+            raise ValueError("Day limits must satisfy 0 < gap < break <= active.")
+        if not 0 < self.gap_factor <= self.break_factor <= self.active_factor:
+            raise ValueError("Rhythm factors must satisfy 0 < gap <= break <= active.")
+        if not all(0 < share < 1 for share in (self.break_reduction, self.decline_reduction)):
+            raise ValueError("Reductions must lie between 0 and 1.")
+        steps = (
+            self.default_grid_step_kg,
+            self.barbell_min_step_kg,
+            self.dumbbell_light_min_step_kg,
+            self.dumbbell_heavy_min_step_kg,
+            self.other_min_step_kg,
+            self.warm_up_step_kg,
+        )
+        if any(step <= 0 for step in steps):
+            raise ValueError("Steps must be positive.")
+        for ladder in (self.dumbbell_ladder_kg, self.kettlebell_ladder_kg):
+            if not ladder or list(ladder) != sorted(set(ladder)) or ladder[0] <= 0:
+                raise ValueError("A ladder must be positive, sorted and without repeats.")
+
+    def payload(self) -> dict[str, object]:
+        """Every parameter as plain JSON values, in a stable order, for storage and hashing."""
+        return {name: _plain(getattr(self, name)) for name in self.__dataclass_fields__}
+
+    def payload_hash(self) -> str:
+        text = json.dumps(self.payload(), sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _plain(value: object) -> object:
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, tuple):
+        return [_plain(item) for item in value]
+    return value
+
+
+DEFAULT_PROGRESSION_CONFIG = ProgressionConfig()

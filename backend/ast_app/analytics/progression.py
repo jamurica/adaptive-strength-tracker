@@ -1,0 +1,929 @@
+"""Next-session targets by double progression with conservative rules (``ast-progression-v1``).
+
+For one comparison group, the rules read the group's sessions up to a reference date and return a
+target (load, sets, repetition range and aim, target RIR, warm-ups) with reason codes. The rules
+are in METHODOLOGY "V0.3 adaptive progression". In short, the first match wins:
+
+1. fewer than two sessions: insufficient data;
+2. discomfort of 2 or more in the last session: hold;
+3. a break longer than max(28, 2 × T) days, T being the group's rhythm: recalibrate at 90 %;
+3a. a gap longer than max(14, 1.5 × T) days: the rules below without a load increase;
+4. a changed range with the last session outside it, or history far outside the range: recalibrate
+   from the estimated one-repetition maximum;
+5. every working set at the top of the range: more load (held once when each set had RIR <= 1);
+6. two sessions in a row below the range at the same load: about 5 % less load;
+7. one session below the range: hold;
+8. otherwise: one more repetition, up to the top.
+
+Repetitions decide; RIR only makes a rule more careful, and a missing RIR never counts as 0.
+"""
+
+import statistics
+from collections import Counter
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import ROUND_FLOOR, Decimal
+from enum import StrEnum
+
+from ast_app.analytics.estimation import brzycki, epley, estimate_e1rm
+from ast_app.analytics.loads import (
+    DeviceProfile,
+    LoadChoice,
+    LoadScale,
+    at_or_easier,
+    easier,
+    harder,
+    is_harder,
+    load_scale,
+    min_step,
+)
+from ast_app.analytics.model import (
+    DEFAULT_MODEL,
+    DEFAULT_PROGRESSION_CONFIG,
+    Confidence,
+    ModelConfig,
+    ProgressionConfig,
+)
+from ast_app.analytics.observations import (
+    BODY_MASS_CONVENTIONS,
+    NO_BODY_MASS,
+    BodyMassMeasurement,
+    BodyMassSeries,
+    ComparisonKey,
+    Exclusion,
+    SetObservation,
+    group_by_key,
+    observation_order,
+    set_load,
+)
+from ast_app.domain import EquipmentType, LoadingConvention, Mechanics, SetStatus, SetType
+
+WORKING_TYPES = frozenset({SetType.WORKING, SetType.AMRAP})
+JUDGED_STATUSES = frozenset({SetStatus.COMPLETED, SetStatus.FAILED})
+ParamValue = int | str | bool | Decimal | None
+
+
+class Action(StrEnum):
+    UNAVAILABLE = "unavailable"
+    INSUFFICIENT_DATA = "insufficient_data"
+    HOLD_DISCOMFORT = "hold_discomfort"
+    RECALIBRATE_BREAK = "recalibrate_break"
+    RECALIBRATE = "recalibrate"
+    HOLD_EFFORT = "hold_effort"
+    INCREASE_LOAD = "increase_load"
+    TOP_NO_LOAD = "top_no_load"
+    DECREASE_LOAD = "decrease_load"
+    HOLD_DECLINE = "hold_decline"
+    HOLD_SINGLE_WEAKER = "hold_single_weaker"
+    INCREASE_REPS = "increase_reps"
+    HOLD_AFTER_GAP = "hold_after_gap"
+
+
+# Actions without a target.
+NO_TARGET = frozenset({Action.UNAVAILABLE, Action.INSUFFICIENT_DATA})
+
+
+class RangeSource(StrEnum):
+    USER = "user"
+    EXERCISE_DEFAULT = "exercise_default"
+    DEFAULT = "default"
+
+
+@dataclass(frozen=True, slots=True)
+class RepRange:
+    low: int
+    high: int
+    source: RangeSource = RangeSource.DEFAULT
+
+    @property
+    def bounds(self) -> tuple[int, int]:
+        return self.low, self.high
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ExerciseProfile:
+    """Catalog metadata that the rules read: the default equipment type and the mechanics."""
+
+    equipment_type: EquipmentType = EquipmentType.UNKNOWN
+    mechanics: Mechanics = Mechanics.UNKNOWN
+
+
+UNKNOWN_EXERCISE = ExerciseProfile()
+
+
+@dataclass(frozen=True, slots=True)
+class Reason:
+    """A reason code with parameters. The interface turns it into text, so copy stays local."""
+
+    code: str
+    params: tuple[tuple[str, ParamValue], ...] = ()
+
+    @property
+    def values(self) -> dict[str, ParamValue]:
+        return dict(self.params)
+
+
+def reason(code: str, **params: ParamValue) -> Reason:
+    return Reason(code, tuple(params.items()))
+
+
+@dataclass(frozen=True, slots=True)
+class WarmUp:
+    load_kg: Decimal
+    repetitions: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Target:
+    """Load in the recorded convention (None for bodyweight), sets, range, aim and target RIR."""
+
+    load_kg: Decimal | None
+    sets: int
+    rep_low: int
+    rep_high: int
+    target_reps: int
+    target_rir: Decimal
+    warm_ups: tuple[WarmUp, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Session:
+    """One workout of the group with at least one working set."""
+
+    workout_id: str
+    performed_on: date
+    # Every set of the group in this workout, in recorded order.
+    sets: tuple[SetObservation, ...]
+    working: tuple[SetObservation, ...]
+    # The recorded weight most working sets share (the larger one on a tie); None for bodyweight.
+    working_load: Decimal | None
+    # The working sets at the working load: the sets the rules judge.
+    at_load: tuple[SetObservation, ...]
+    discomfort: int | None
+
+    @property
+    def repetitions(self) -> tuple[int, ...]:
+        return tuple(item.repetitions for item in self.at_load)
+
+    @property
+    def median_repetitions(self) -> Decimal:
+        return statistics.median(Decimal(value) for value in self.repetitions)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Rhythm:
+    """The group's usual spacing T and the thresholds derived from it."""
+
+    gaps: tuple[int, ...]
+    days: Decimal
+    gap_after: Decimal
+    break_after: Decimal
+    active_until: Decimal
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Estimate:
+    """The e1RM behind a recalibration: median raw ensemble of the last session's sets."""
+
+    e1rm_kg: Decimal
+    confidence: Confidence
+    sets: int
+    repetitions: int
+    load_kg: Decimal
+    body_mass: BodyMassMeasurement | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Recommendation:
+    key: ComparisonKey
+    as_of: date
+    version: str
+    action: Action
+    target: Target | None
+    reasons: tuple[Reason, ...]
+    rep_range: RepRange
+    previous_range: tuple[int, int] | None
+    # Newest first: every session of the group up to as_of.
+    sessions: tuple[Session, ...]
+    rhythm: Rhythm
+    days_since_last: int | None
+    active: bool
+    scale: LoadScale | None = None
+    min_step_kg: Decimal | None = None
+    estimate: Estimate | None = None
+    body_mass: BodyMassMeasurement | None = None
+    ignored_rir_sets: tuple[str, ...] = field(default=())
+
+    @property
+    def last_session(self) -> Session | None:
+        return self.sessions[0] if self.sessions else None
+
+    @property
+    def input_workout_ids(self) -> tuple[str, ...]:
+        """Workouts the rules read: the latest sessions and every session on the reference date.
+
+        The outcome is the first later session of the group that is not one of these.
+        """
+        latest = self.sessions[:3]
+        same_day = [item for item in self.sessions if item.performed_on >= self.as_of]
+        ordered = dict.fromkeys(item.workout_id for item in (*latest, *same_day))
+        return tuple(ordered)
+
+
+def resolve_rep_range(
+    exercise_id: str,
+    user_ranges: Mapping[str, tuple[int, int]],
+    config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
+) -> RepRange:
+    """The user's range for the exercise, else its configured default, else the general one."""
+    if exercise_id in user_ranges:
+        low, high = user_ranges[exercise_id]
+        return RepRange(low, high, RangeSource.USER)
+    for configured, low, high in config.exercise_rep_ranges:
+        if configured == exercise_id:
+            return RepRange(low, high, RangeSource.EXERCISE_DEFAULT)
+    low, high = config.default_rep_range
+    return RepRange(low, high, RangeSource.DEFAULT)
+
+
+def usable_rir(observation: SetObservation) -> Decimal | None:
+    """The recorded RIR when it is valid and agrees with the failure flag, else None."""
+    rir = observation.rir
+    if rir is None:
+        return None
+    if not Decimal(0) <= rir <= 10 or rir * 2 != (rir * 2).to_integral_value():
+        return None
+    if observation.muscular_failure and rir > 0:
+        return None
+    return rir
+
+
+def rir_ignored(observation: SetObservation) -> bool:
+    return observation.rir is not None and usable_rir(observation) is None
+
+
+def low_effort_reserve(observation: SetObservation, limit: Decimal) -> bool | None:
+    """True when the set ended at RIR <= limit or at failure, None when effort is unknown."""
+    if observation.muscular_failure:
+        return True
+    rir = usable_rir(observation)
+    return None if rir is None else rir <= limit
+
+
+def _working_load(working: Iterable[SetObservation]) -> Decimal | None:
+    counts = Counter(item.weight_kg for item in working if item.weight_kg is not None)
+    if not counts:
+        return None
+    return max(counts, key=lambda weight: (counts[weight], weight))
+
+
+def build_sessions(observations: Iterable[SetObservation], as_of: date) -> tuple[Session, ...]:
+    """Sessions of one group up to as_of, newest first. Each needs at least one working set."""
+    by_workout: dict[str, list[SetObservation]] = {}
+    for observation in sorted(observations, key=observation_order):
+        if observation.performed_on > as_of:
+            continue
+        by_workout.setdefault(observation.workout_id, []).append(observation)
+    sessions = []
+    for workout_id, sets in by_workout.items():
+        working = tuple(
+            item
+            for item in sets
+            if item.set_type in WORKING_TYPES and item.status in JUDGED_STATUSES
+        )
+        if not working:
+            continue
+        load = _working_load(working)
+        at_load = working if load is None else tuple(i for i in working if i.weight_kg == load)
+        discomfort = [item.discomfort for item in sets if item.discomfort is not None]
+        sessions.append(
+            Session(
+                workout_id=workout_id,
+                performed_on=sets[0].performed_on,
+                sets=tuple(sets),
+                working=working,
+                working_load=load,
+                at_load=at_load,
+                discomfort=max(discomfort) if discomfort else None,
+            )
+        )
+    sessions.sort(key=lambda item: (item.performed_on, item.workout_id), reverse=True)
+    return tuple(sessions)
+
+
+def group_rhythm(sessions: Iterable[Session], as_of: date, config: ProgressionConfig) -> Rhythm:
+    """T: the median of the last gaps between distinct training dates before as_of."""
+    dates = sorted({item.performed_on for item in sessions if item.performed_on < as_of})
+    gaps = tuple((later - earlier).days for earlier, later in zip(dates, dates[1:], strict=False))
+    recent = gaps[-config.rhythm_gaps :] if gaps else ()
+    if len(recent) < config.min_rhythm_gaps:
+        days = Decimal(config.default_rhythm_days)
+    else:
+        days = statistics.median(Decimal(gap) for gap in recent)
+    return Rhythm(
+        gaps=recent,
+        days=days,
+        gap_after=max(Decimal(config.gap_days), config.gap_factor * days),
+        break_after=max(Decimal(config.break_days), config.break_factor * days),
+        active_until=max(Decimal(config.active_days), config.active_factor * days),
+    )
+
+
+def typical_sets(sessions: tuple[Session, ...], config: ProgressionConfig) -> int:
+    """The most common count of judged sets in the latest sessions; the latest on a tie."""
+    recent = sessions[: config.set_count_sessions]
+    counts = Counter(len(item.at_load) for item in recent)
+    best = max(counts.values())
+    for item in recent:
+        if counts[len(item.at_load)] == best:
+            return len(item.at_load)
+    raise AssertionError("unreachable")
+
+
+def _ensemble_factor(repetitions: Decimal) -> Decimal:
+    one = Decimal(1)
+    return (epley(one, repetitions) + brzycki(one, repetitions)) / 2
+
+
+@dataclass(slots=True)
+class _Context:
+    key: ComparisonKey
+    as_of: date
+    rep_range: RepRange
+    sessions: tuple[Session, ...]
+    scale: LoadScale
+    exercise: ExerciseProfile
+    body_mass: BodyMassSeries
+    config: ProgressionConfig
+    strength: ModelConfig
+    reasons: list[Reason]
+    previous_range: tuple[int, int] | None = None
+    estimate: Estimate | None = None
+    used_mass: BodyMassMeasurement | None = None
+
+    @property
+    def last(self) -> Session:
+        return self.sessions[0]
+
+    @property
+    def previous(self) -> Session:
+        return self.sessions[1]
+
+    @property
+    def load(self) -> Decimal | None:
+        return self.last.working_load
+
+    @property
+    def convention(self) -> LoadingConvention:
+        return self.key.loading_convention
+
+    @property
+    def step(self) -> Decimal:
+        return min_step(self.scale.equipment_type, self.load or Decimal(0), self.config)
+
+    def top(self, session: Session) -> bool:
+        return all(value >= self.rep_range.high for value in session.repetitions)
+
+    def below(self, session: Session) -> bool:
+        reps = session.repetitions
+        return sum(value < self.rep_range.low for value in reps) * 2 >= len(reps)
+
+    def far_above(self, session: Session) -> bool:
+        return session.median_repetitions >= self.rep_range.high + self.config.far_above_margin
+
+    def far_below(self, session: Session) -> bool:
+        return session.median_repetitions <= self.rep_range.low - self.config.far_below_margin
+
+    def inside(self, session: Session) -> bool:
+        low, high = self.rep_range.bounds
+        return all(low <= value <= high for value in session.repetitions)
+
+    def mass(self) -> BodyMassMeasurement | None:
+        """Body mass of the last session, used to convert effective loads back to recorded ones."""
+        return self.body_mass.on(self.last.performed_on)
+
+    def effective(self, recorded: Decimal, mass: Decimal) -> Decimal:
+        if self.convention == LoadingConvention.ADDED:
+            return mass + recorded
+        if self.convention == LoadingConvention.ASSISTANCE:
+            return mass - recorded
+        return recorded
+
+    def recorded(self, effective: Decimal, mass: Decimal) -> Decimal:
+        if self.convention == LoadingConvention.ADDED:
+            return effective - mass
+        if self.convention == LoadingConvention.ASSISTANCE:
+            return mass - effective
+        return effective
+
+    def reduced(self, share: Decimal) -> LoadChoice:
+        """The working load reduced by a share of its comparable load, at least one step."""
+        load = self.load
+        assert load is not None
+        if self.convention in BODY_MASS_CONVENTIONS:
+            measurement = self.mass()
+            if measurement is None:
+                self.reasons.append(reason("no_body_mass_step", step_kg=self.step))
+                return easier(self.scale, load, load, self.step)
+            self.used_mass = measurement
+            wanted_effective = self.effective(load, measurement.body_mass_kg) * (1 - share)
+            wanted = self.recorded(wanted_effective, measurement.body_mass_kg)
+        else:
+            wanted = load * (1 - share)
+        return easier(self.scale, load, wanted, self.step)
+
+    def estimate_load(self) -> LoadChoice | None:
+        """The load for the lower bound plus a reserve, from the last session's raw e1RM."""
+        estimates = []
+        missing_mass = False
+        for observation in self.last.at_load:
+            if observation.repetitions < 1:
+                continue
+            load = set_load(observation, self.body_mass)
+            if load.load_kg is None:
+                missing_mass = missing_mass or load.unavailable == Exclusion.NO_BODY_MASS
+                continue
+            found = estimate_e1rm(load.load_kg, Decimal(observation.repetitions), self.strength)
+            if found is not None:
+                estimates.append((found, load.body_mass))
+        if not estimates:
+            why = "no_body_mass" if missing_mass else "above_estimation_range"
+            self.reasons.append(reason("no_estimate", why=why))
+            return None
+        e1rm = statistics.median(item.ensemble_kg for item, _ in estimates)
+        low_confidence = any(item.confidence == Confidence.LOW for item, _ in estimates)
+        aim = self.rep_range.low + self.config.recalibration_reserve_reps
+        wanted_effective = e1rm / _ensemble_factor(Decimal(aim))
+        mass = estimates[0][1]
+        self.estimate = Estimate(
+            e1rm_kg=e1rm,
+            confidence=Confidence.LOW if low_confidence else Confidence.NORMAL,
+            sets=len(estimates),
+            repetitions=aim,
+            load_kg=wanted_effective,
+            body_mass=mass,
+        )
+        self.reasons.append(
+            reason(
+                "e1rm_estimate",
+                e1rm_kg=e1rm,
+                sets=len(estimates),
+                repetitions=aim,
+                confidence=self.estimate.confidence.value,
+            )
+        )
+        if self.convention in BODY_MASS_CONVENTIONS:
+            assert mass is not None
+            self.used_mass = mass
+            wanted = self.recorded(wanted_effective, mass.body_mass_kg)
+        else:
+            wanted = wanted_effective
+        return at_or_easier(self.scale, wanted)
+
+    def note(self, choice: LoadChoice) -> None:
+        if choice.note == "below_smallest_available":
+            self.reasons.append(reason("below_smallest_available", load_kg=choice.load_kg))
+
+
+def _warm_ups(ctx: _Context, load: Decimal | None) -> tuple[WarmUp, ...]:
+    config = ctx.config
+    if (
+        load is None
+        or ctx.scale.equipment_type != EquipmentType.BARBELL
+        or ctx.exercise.mechanics != Mechanics.COMPOUND
+        or ctx.convention != LoadingConvention.TOTAL
+        or load < config.warm_up_min_load_kg
+    ):
+        return ()
+    scheme = list(config.warm_up_sets)
+    if load >= config.warm_up_heavy_from_kg:
+        scheme.append(config.warm_up_heavy_set)
+    sets: list[WarmUp] = []
+    step = config.warm_up_step_kg
+    for share, repetitions in scheme:
+        value = (load * share / step).to_integral_value(rounding=ROUND_FLOOR) * step
+        value = max(value, config.bar_kg)
+        if value >= load or any(item.load_kg == value for item in sets):
+            continue
+        sets.append(WarmUp(value, repetitions))
+    return tuple(sets)
+
+
+def recommend_next(
+    key: ComparisonKey,
+    observations: Iterable[SetObservation],
+    *,
+    as_of: date,
+    rep_range: RepRange,
+    exercise: ExerciseProfile = UNKNOWN_EXERCISE,
+    device: DeviceProfile | None = None,
+    previous_range: tuple[int, int] | None = None,
+    body_mass: BodyMassSeries = NO_BODY_MASS,
+    config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
+    strength: ModelConfig = DEFAULT_MODEL,
+) -> Recommendation:
+    """The next-session target of one group from its observations up to as_of."""
+    own = [item for item in observations if item.key == key]
+    if len({item.set_id for item in own}) != len(own):
+        raise ValueError("Each set observation must appear once.")
+    sessions = build_sessions(own, as_of)
+    rhythm = group_rhythm(sessions, as_of, config)
+    days = (as_of - sessions[0].performed_on).days if sessions else None
+    ignored = tuple(
+        item.set_id for session in sessions for item in session.working if rir_ignored(item)
+    )
+    base = {
+        "key": key,
+        "as_of": as_of,
+        "version": config.version,
+        "rep_range": rep_range,
+        "previous_range": previous_range,
+        "sessions": sessions,
+        "rhythm": rhythm,
+        "days_since_last": days,
+        "active": days is not None and days <= rhythm.active_until,
+        "ignored_rir_sets": ignored,
+    }
+    if key.loading_convention == LoadingConvention.UNKNOWN:
+        return Recommendation(
+            action=Action.UNAVAILABLE, target=None, reasons=(reason("unknown_convention"),), **base
+        )
+    if len(sessions) < config.min_sessions:
+        found = reason(
+            "insufficient_sessions", sessions=len(sessions), required=config.min_sessions
+        )
+        return Recommendation(
+            action=Action.INSUFFICIENT_DATA, target=None, reasons=(found,), **base
+        )
+    history = (item.weight_kg for s in sessions for item in s.working if item.weight_kg is not None)
+    scale = load_scale(
+        convention=key.loading_convention,
+        exercise_type=exercise.equipment_type,
+        device=device,
+        history_kg=history,
+        config=config,
+    )
+    ctx = _Context(
+        key=key,
+        as_of=as_of,
+        rep_range=rep_range,
+        sessions=sessions,
+        scale=scale,
+        exercise=exercise,
+        body_mass=body_mass,
+        config=config,
+        strength=strength,
+        reasons=[],
+        previous_range=previous_range,
+    )
+    if ignored:
+        ctx.reasons.append(reason("rir_ignored", sets=len(ignored)))
+    action, load, aim, sets = _decide(ctx, days or 0, rhythm)
+    if action in NO_TARGET:
+        return Recommendation(
+            action=action,
+            target=None,
+            reasons=tuple(ctx.reasons),
+            scale=scale,
+            estimate=ctx.estimate,
+            body_mass=ctx.used_mass,
+            **base,
+        )
+    target = Target(
+        load_kg=load,
+        sets=sets,
+        rep_low=rep_range.low,
+        rep_high=rep_range.high,
+        target_reps=aim,
+        target_rir=config.target_rir,
+        warm_ups=_warm_ups(ctx, load),
+    )
+    return Recommendation(
+        action=action,
+        target=target,
+        reasons=tuple(ctx.reasons),
+        scale=scale,
+        min_step_kg=ctx.step if ctx.load is not None else None,
+        estimate=ctx.estimate,
+        body_mass=ctx.used_mass,
+        **base,
+    )
+
+
+Decision = tuple[Action, Decimal | None, int, int]
+
+
+def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
+    config = ctx.config
+    last = ctx.last
+    high = ctx.rep_range.high
+    typical = typical_sets(ctx.sessions, config)
+    lowest = min(last.repetitions)
+    if last.discomfort is not None and last.discomfort >= config.discomfort_hold_from:
+        ctx.reasons.append(
+            reason(
+                "discomfort_hold",
+                discomfort=last.discomfort,
+                threshold=config.discomfort_hold_from,
+            )
+        )
+        return Action.HOLD_DISCOMFORT, ctx.load, max(lowest, 1), len(last.at_load)
+    rhythm_reason = reason(
+        "break_days",
+        days=days,
+        rhythm_days=rhythm.days,
+        gap_after=rhythm.gap_after,
+        break_after=rhythm.break_after,
+    )
+    if days > rhythm.break_after:
+        ctx.reasons.append(rhythm_reason)
+        return _after_break(ctx, typical)
+    in_gap = days > rhythm.gap_after
+    action, load, aim, sets = _progress(ctx, typical, lowest)
+    if not in_gap:
+        return action, load, aim, sets
+    ctx.reasons.insert(0, rhythm_reason)
+    if action in {Action.INCREASE_LOAD, Action.INCREASE_REPS}:
+        held_aim = high if ctx.top(last) else min(high, lowest + 1)
+        return Action.HOLD_AFTER_GAP, ctx.load, held_aim, sets
+    if (
+        action == Action.RECALIBRATE
+        and load is not None
+        and ctx.load is not None
+        and is_harder(ctx.scale, load, ctx.load)
+    ):
+        ctx.reasons.append(reason("capped_at_working_load", load_kg=ctx.load))
+        return action, ctx.load, aim, sets
+    return action, load, aim, sets
+
+
+def _after_break(ctx: _Context, typical: int) -> Decision:
+    config = ctx.config
+    low = ctx.rep_range.low
+    if ctx.load is None:
+        return Action.RECALIBRATE_BREAK, None, low, typical
+    last = ctx.last
+    choice: LoadChoice | None = None
+    if ctx.far_above(last) or ctx.far_below(last):
+        estimated = ctx.estimate_load()
+        if estimated is not None and estimated.load_kg is not None:
+            mass = ctx.used_mass.body_mass_kg if ctx.used_mass else None
+            effective = (
+                ctx.effective(estimated.load_kg, mass) if mass is not None else estimated.load_kg
+            )
+            wanted_effective = effective * (1 - config.break_reduction)
+            wanted = ctx.recorded(wanted_effective, mass) if mass is not None else wanted_effective
+            choice = at_or_easier(ctx.scale, wanted)
+            ctx.reasons.append(
+                reason("break_reduction", share=config.break_reduction, base="estimate")
+            )
+    if choice is None:
+        choice = ctx.reduced(config.break_reduction)
+        ctx.reasons.append(reason("break_reduction", share=config.break_reduction, base="load"))
+    ctx.note(choice)
+    if choice.load_kg is None:
+        ctx.reasons.append(reason("no_lighter_load", load_kg=ctx.load))
+        return Action.RECALIBRATE_BREAK, ctx.load, low, typical
+    return Action.RECALIBRATE_BREAK, choice.load_kg, low, typical
+
+
+def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
+    config = ctx.config
+    last, previous = ctx.last, ctx.previous
+    low, high = ctx.rep_range.bounds
+    bodyweight = ctx.load is None
+    same_load = previous.working_load == last.working_load
+    if not bodyweight:
+        recalibrate = _recalibration_reason(ctx)
+        if recalibrate is not None:
+            ctx.reasons.append(recalibrate)
+            choice = ctx.estimate_load()
+            if choice is None:
+                return Action.INSUFFICIENT_DATA, None, low, typical
+            ctx.note(choice)
+            if choice.load_kg is None:
+                ctx.reasons.append(reason("no_lighter_load", load_kg=ctx.load))
+                return Action.RECALIBRATE, ctx.load, low, typical
+            return Action.RECALIBRATE, choice.load_kg, low, typical
+    sets_reason = reason("sets_typical", sets=typical, sessions=min(len(ctx.sessions), 3))
+    if ctx.top(last):
+        ctx.reasons.append(reason("top_reached", high=high, sets=len(last.at_load)))
+        efforts = [low_effort_reserve(item, config.effort_caution_rir) for item in last.at_load]
+        cautious = all(value is True for value in efforts)
+        previous_top = same_load and ctx.top(previous)
+        if cautious and not previous_top:
+            ctx.reasons += [
+                reason("effort_caution", rir_limit=config.effort_caution_rir),
+                sets_reason,
+            ]
+            return Action.HOLD_EFFORT, ctx.load, high, typical
+        if cautious:
+            ctx.reasons.append(reason("effort_caution_repeated"))
+        if bodyweight:
+            ctx.reasons += [reason("bodyweight_top"), sets_reason]
+            return Action.TOP_NO_LOAD, None, high, typical
+        assert ctx.load is not None
+        choice = harder(ctx.scale, ctx.load, ctx.step)
+        if choice.load_kg is None:
+            ctx.reasons += [reason("no_heavier_load", load_kg=ctx.load), sets_reason]
+            return Action.TOP_NO_LOAD, ctx.load, high, typical
+        ctx.reasons += [
+            reason("next_load", from_kg=ctx.load, to_kg=choice.load_kg, min_step_kg=ctx.step),
+            sets_reason,
+        ]
+        return Action.INCREASE_LOAD, choice.load_kg, low, typical
+    if ctx.below(last) and ctx.below(previous) and same_load:
+        reduced_sets = min(typical, len(last.at_load))
+        ctx.reasons.append(reason("sustained_decline", low=low, share=config.decline_reduction))
+        sets_note = (
+            reason("sets_reduced", sets=reduced_sets) if reduced_sets < typical else sets_reason
+        )
+        if bodyweight:
+            ctx.reasons.append(sets_note)
+            return Action.HOLD_DECLINE, None, low, reduced_sets
+        choice = ctx.reduced(config.decline_reduction)
+        if choice.load_kg is None:
+            ctx.reasons += [reason("no_lighter_load", load_kg=ctx.load), sets_note]
+            return Action.HOLD_DECLINE, ctx.load, low, reduced_sets
+        ctx.reasons.append(sets_note)
+        return Action.DECREASE_LOAD, choice.load_kg, low, reduced_sets
+    if ctx.below(last):
+        ctx.reasons += [reason("single_weaker_session", low=low), sets_reason]
+        return Action.HOLD_SINGLE_WEAKER, ctx.load, low, typical
+    at_load = 0
+    for session in ctx.sessions:
+        if session.working_load != last.working_load:
+            break
+        at_load += 1
+    aim = min(high, lowest + 1)
+    ctx.reasons += [reason("add_reps", aim=aim, high=high, sessions_at_load=at_load), sets_reason]
+    return Action.INCREASE_REPS, ctx.load, aim, typical
+
+
+def _recalibration_reason(ctx: _Context) -> Reason | None:
+    last, previous = ctx.last, ctx.previous
+    low, high = ctx.rep_range.bounds
+    previous_range = ctx.previous_range
+    if previous_range is not None and previous_range != (low, high) and not ctx.inside(last):
+        return reason(
+            "range_changed",
+            previous_low=previous_range[0],
+            previous_high=previous_range[1],
+            low=low,
+            high=high,
+        )
+    if ctx.far_above(last):
+        return reason("history_above_range", median=last.median_repetitions, high=high)
+    if ctx.far_below(last) and ctx.far_below(previous):
+        return reason("history_below_range", median=last.median_repetitions, low=low)
+    return None
+
+
+def next_session(
+    observations: Iterable[SetObservation],
+    *,
+    as_of: date,
+    exercises: Mapping[str, ExerciseProfile],
+    devices: Mapping[str, DeviceProfile],
+    user_ranges: Mapping[str, tuple[int, int]],
+    previous_ranges: Mapping[ComparisonKey, tuple[int, int]],
+    body_mass: BodyMassSeries = NO_BODY_MASS,
+    config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
+    strength: ModelConfig = DEFAULT_MODEL,
+) -> tuple[Recommendation, ...]:
+    """Targets for every active group: last session within max(42, 3 × T) days of as_of."""
+    found = []
+    for key, own in group_by_key(observations, start=None, end=as_of).items():
+        recommendation = recommend_next(
+            key,
+            own,
+            as_of=as_of,
+            rep_range=resolve_rep_range(key.exercise_id, user_ranges, config),
+            exercise=exercises.get(key.exercise_id, UNKNOWN_EXERCISE),
+            device=devices.get(key.equipment_id) if key.equipment_id else None,
+            previous_range=previous_ranges.get(key),
+            body_mass=body_mass,
+            config=config,
+            strength=strength,
+        )
+        if recommendation.active:
+            found.append(recommendation)
+    return tuple(found)
+
+
+def _plain(value: object) -> object:
+    """JSON-ready value: decimals as normalized strings, enums as their values."""
+    if isinstance(value, Decimal):
+        text = format(value.normalize(), "f")
+        return text
+    if isinstance(value, StrEnum):
+        return value.value
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, (tuple, list)):
+        return [_plain(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _plain(item) for key, item in value.items()}
+    return value
+
+
+def reasons_payload(reasons: Iterable[Reason]) -> list[dict[str, object]]:
+    return [{"code": item.code, "params": _plain(item.values)} for item in reasons]
+
+
+def target_payload(target: Target | None) -> dict[str, object] | None:
+    if target is None:
+        return None
+    return _plain(
+        {
+            "load_kg": target.load_kg,
+            "sets": target.sets,
+            "rep_low": target.rep_low,
+            "rep_high": target.rep_high,
+            "target_reps": target.target_reps,
+            "target_rir": target.target_rir,
+            "warm_ups": [
+                {"load_kg": item.load_kg, "repetitions": item.repetitions}
+                for item in target.warm_ups
+            ],
+        }
+    )  # type: ignore[return-value]
+
+
+def _set_payload(observation: SetObservation) -> dict[str, object]:
+    return {
+        "set_id": observation.set_id,
+        "set_type": observation.set_type,
+        "status": observation.status,
+        "weight_kg": observation.weight_kg,
+        "repetitions": observation.repetitions,
+        "rir": observation.rir,
+        "muscular_failure": observation.muscular_failure,
+    }
+
+
+def _session_payload(session: Session) -> dict[str, object]:
+    return {
+        "workout_id": session.workout_id,
+        "performed_on": session.performed_on,
+        "discomfort": session.discomfort,
+        "working_load_kg": session.working_load,
+        "sets": [_set_payload(item) for item in session.sets],
+    }
+
+
+def snapshot(recommendation: Recommendation) -> dict[str, object]:
+    """Everything the rules read and decided, as plain JSON values, for storage and audit."""
+    key = recommendation.key
+    rhythm = recommendation.rhythm
+    scale = recommendation.scale
+    estimate = recommendation.estimate
+    mass = recommendation.body_mass
+    payload = {
+        "version": recommendation.version,
+        "as_of": recommendation.as_of,
+        "key": {
+            "exercise_id": key.exercise_id,
+            "equipment_id": key.equipment_id,
+            "loading_convention": key.loading_convention,
+            "execution": key.execution,
+        },
+        "rep_range": {
+            "low": recommendation.rep_range.low,
+            "high": recommendation.rep_range.high,
+            "source": recommendation.rep_range.source,
+        },
+        "previous_range": recommendation.previous_range,
+        "rhythm": {
+            "gaps": rhythm.gaps,
+            "days": rhythm.days,
+            "gap_after": rhythm.gap_after,
+            "break_after": rhythm.break_after,
+            "active_until": rhythm.active_until,
+            "days_since_last": recommendation.days_since_last,
+        },
+        "loads": scale.candidates_payload() if scale is not None else None,
+        "min_step_kg": recommendation.min_step_kg,
+        "body_mass": (
+            {"measured_on": mass.measured_on, "body_mass_kg": mass.body_mass_kg} if mass else None
+        ),
+        "estimate": (
+            {
+                "e1rm_kg": estimate.e1rm_kg,
+                "confidence": estimate.confidence,
+                "sets": estimate.sets,
+                "repetitions": estimate.repetitions,
+                "load_kg": estimate.load_kg,
+            }
+            if estimate
+            else None
+        ),
+        "input_workout_ids": recommendation.input_workout_ids,
+        "sessions": [_session_payload(item) for item in recommendation.sessions[:3]],
+        "ignored_rir_sets": recommendation.ignored_rir_sets,
+        "action": recommendation.action,
+        "target": target_payload(recommendation.target),
+        "reasons": reasons_payload(recommendation.reasons),
+    }
+    return _plain(payload)  # type: ignore[return-value]

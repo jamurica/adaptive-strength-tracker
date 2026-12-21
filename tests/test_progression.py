@@ -1,0 +1,700 @@
+"""Pure progression rules ast-progression-v1: deterministic scenarios on synthetic sets."""
+
+import json
+import random
+from datetime import date, timedelta
+from decimal import Decimal as D
+
+import pytest
+from ast_app.analytics import (
+    Action,
+    BodyMassMeasurement,
+    BodyMassSeries,
+    ComparisonKey,
+    DeviceProfile,
+    ExerciseProfile,
+    ProgressionConfig,
+    RangeSource,
+    RepRange,
+    SetObservation,
+    next_session,
+    recommend_next,
+    resolve_rep_range,
+    snapshot,
+)
+from ast_app.analytics.loads import (
+    at_or_easier,
+    easier,
+    harder,
+    load_scale,
+    min_step,
+)
+from ast_app.analytics.model import BARBELL_BENCH_PRESS_ID, DEFAULT_PROGRESSION_CONFIG
+from ast_app.analytics.progression import group_rhythm
+from ast_app.domain import (
+    EquipmentType,
+    Execution,
+    LoadingConvention,
+    Mechanics,
+    SetStatus,
+    SetType,
+)
+
+START = date(2026, 10, 5)
+RANGE = RepRange(8, 10)
+CONFIG = DEFAULT_PROGRESSION_CONFIG
+BARBELL = ExerciseProfile(equipment_type=EquipmentType.BARBELL, mechanics=Mechanics.COMPOUND)
+TOTAL = LoadingConvention.TOTAL
+
+
+def group(
+    convention: LoadingConvention = TOTAL,
+    equipment: str | None = None,
+    exercise: str = "exercise-a",
+) -> ComparisonKey:
+    return ComparisonKey(
+        exercise_id=exercise,
+        equipment_id=equipment,
+        loading_convention=convention,
+        execution=Execution.BILATERAL,
+    )
+
+
+def session(
+    day: date,
+    load: str | None,
+    reps: list[int],
+    *,
+    key: ComparisonKey | None = None,
+    rir: list[str | None] | None = None,
+    failure: list[bool | None] | None = None,
+    discomfort: int | None = None,
+    workout: str | None = None,
+    extra: tuple[tuple[SetType, SetStatus, str | None, int], ...] = (),
+) -> list[SetObservation]:
+    """Working sets at one load, then optional extra sets (type, status, load, reps)."""
+    key = key or group()
+    workout = workout or f"w-{day.isoformat()}-{key.equipment_id}-{key.loading_convention}"
+    sets = []
+    for index, count in enumerate(reps):
+        sets.append(
+            SetObservation(
+                key=key,
+                workout_id=workout,
+                set_id=f"{workout}-{index}",
+                performed_on=day,
+                set_type=SetType.WORKING,
+                status=SetStatus.COMPLETED,
+                weight_kg=D(load) if load is not None else None,
+                repetitions=count,
+                rir=D(rir[index]) if rir and rir[index] is not None else None,
+                order=(0, index),
+                muscular_failure=failure[index] if failure else None,
+                discomfort=discomfort,
+            )
+        )
+    for offset, (set_type, status, weight, count) in enumerate(extra, start=len(reps)):
+        sets.append(
+            SetObservation(
+                key=key,
+                workout_id=workout,
+                set_id=f"{workout}-{offset}",
+                performed_on=day,
+                set_type=set_type,
+                status=status,
+                weight_kg=D(weight) if weight is not None else None,
+                repetitions=count,
+                rir=None,
+                order=(0, offset),
+                discomfort=discomfort,
+            )
+        )
+    return sets
+
+
+def weekly(*specs: tuple[str | None, list[int]], key: ComparisonKey | None = None, **kwargs):
+    """One session a week from START, each (load, reps)."""
+    sets = []
+    for week, (load, reps) in enumerate(specs):
+        sets += session(START + timedelta(weeks=week), load, reps, key=key, **kwargs)
+    return sets
+
+
+def last_day(sets: list[SetObservation]) -> date:
+    return max(item.performed_on for item in sets)
+
+
+def recommend(sets, *, days: int = 2, key: ComparisonKey | None = None, **kwargs):
+    kwargs.setdefault("rep_range", RANGE)
+    kwargs.setdefault("exercise", BARBELL)
+    return recommend_next(key or group(), sets, as_of=last_day(sets) + timedelta(days), **kwargs)
+
+
+def codes(recommendation) -> list[str]:
+    return [item.code for item in recommendation.reasons]
+
+
+def target_tuple(recommendation):
+    target = recommendation.target
+    return target.load_kg, target.target_reps, target.sets
+
+
+# Progress and stagnation
+
+
+def test_regular_double_progression() -> None:
+    sets = weekly(("80", [8, 8, 8]), ("80", [9, 9, 8]))
+    first = recommend(sets)
+    assert first.action == Action.INCREASE_REPS
+    assert target_tuple(first) == (D(80), 9, 3)
+    assert (first.target.rep_low, first.target.rep_high, first.target.target_rir) == (8, 10, D(2))
+
+    sets += session(START + timedelta(weeks=2), "80", [10, 10, 10])
+    second = recommend(sets)
+    assert second.action == Action.INCREASE_LOAD
+    assert target_tuple(second) == (D("82.5"), 8, 3)
+    assert codes(second)[:2] == ["top_reached", "next_load"]
+    assert [(w.load_kg, w.repetitions) for w in second.target.warm_ups] == [
+        (D(40), 5),
+        (D("57.5"), 3),
+    ]
+
+
+def test_stagnation_holds_the_load_and_asks_for_one_more_repetition() -> None:
+    sets = weekly(*[("80", [9, 9, 8])] * 4)
+    result = recommend(sets)
+    assert result.action == Action.INCREASE_REPS
+    assert target_tuple(result) == (D(80), 9, 3)
+    assert result.reasons[0].values == {"aim": 9, "high": 10, "sessions_at_load": 4}
+
+
+# Decline
+
+
+def test_one_weaker_session_changes_nothing() -> None:
+    result = recommend(weekly(("80", [9, 9, 9]), ("80", [7, 6, 6])))
+    assert result.action == Action.HOLD_SINGLE_WEAKER
+    assert target_tuple(result) == (D(80), 8, 3)
+
+
+def test_sustained_decline_cuts_about_five_percent_once_per_load() -> None:
+    sets = weekly(("80", [9, 9, 9]), ("80", [7, 7, 6]), ("80", [7, 6, 6]))
+    first = recommend(sets)
+    assert first.action == Action.DECREASE_LOAD
+    # 80 x 0.95 = 76, at most 77.5 (one step below), on the 2.5 kg grid: 75.
+    assert target_tuple(first) == (D(75), 8, 3)
+
+    # Below at 75 after below at 80: different loads, so no second cut yet.
+    sets += session(START + timedelta(weeks=3), "75", [7, 7, 7])
+    assert recommend(sets).action == Action.HOLD_SINGLE_WEAKER
+
+    sets += session(START + timedelta(weeks=4), "75", [7, 6, 6])
+    second = recommend(sets)
+    assert second.action == Action.DECREASE_LOAD
+    # 75 x 0.95 = 71.25 -> 70.
+    assert target_tuple(second) == (D(70), 8, 3)
+
+
+def test_sustained_decline_follows_fewer_sets_but_never_adds_sets() -> None:
+    sets = weekly(("80", [9, 9, 9]), ("80", [7, 7, 6]), ("80", [7, 6]))
+    result = recommend(sets)
+    assert result.action == Action.DECREASE_LOAD
+    assert result.target.sets == 2
+    assert "sets_reduced" in codes(result)
+
+
+# Equipment
+
+
+def test_equipment_change_starts_a_new_group() -> None:
+    old = group(equipment="device-a")
+    new = group(equipment="device-b")
+    sets = weekly(("80", [9, 9, 8]), ("80", [9, 9, 9]), key=old)
+    sets += session(START + timedelta(weeks=2), "60", [10, 10, 10], key=new)
+    found = next_session(
+        sets,
+        as_of=START + timedelta(weeks=2, days=1),
+        exercises={"exercise-a": BARBELL},
+        devices={},
+        user_ranges={},
+        previous_ranges={},
+    )
+    by_device = {item.key.equipment_id: item.action for item in found}
+    assert by_device == {"device-a": Action.INCREASE_REPS, "device-b": Action.INSUFFICIENT_DATA}
+
+
+def test_machines_with_different_ratios_and_increments_stay_separate() -> None:
+    first = group(equipment="ratio-1")
+    second = group(equipment="ratio-2")
+    sets = weekly(("50", [10, 10, 10]), ("50", [10, 10, 10]), key=first)
+    sets += weekly(("50", [10, 10, 10]), ("50", [10, 10, 10]), key=second)
+    found = next_session(
+        sets,
+        as_of=START + timedelta(weeks=1, days=2),
+        exercises={},
+        devices={
+            "ratio-1": DeviceProfile(equipment_type=EquipmentType.MACHINE, load_increment_kg=D(5)),
+            "ratio-2": DeviceProfile(
+                equipment_type=EquipmentType.MACHINE, load_increment_kg=D("1.25")
+            ),
+        },
+        user_ranges={},
+        previous_ranges={},
+    )
+    loads = {item.key.equipment_id: item.target.load_kg for item in found}
+    # Minimum step 2 kg for machines: 52 or more, on each device's own grid. No conversion.
+    assert loads == {"ratio-1": D(55), "ratio-2": D("52.5")}
+
+
+# Gaps and breaks relative to the group's rhythm
+
+
+def test_weekly_group_gap_and_break_thresholds() -> None:
+    sets = weekly(*[("80", [9, 9, 8])] * 4)
+    assert recommend(sets, days=14).action == Action.INCREASE_REPS
+    for days in (15, 28):
+        held = recommend(sets, days=days)
+        assert held.action == Action.HOLD_AFTER_GAP
+        assert target_tuple(held) == (D(80), 9, 3)
+        assert held.reasons[0].code == "break_days"
+        assert held.reasons[0].values == {
+            "days": days,
+            "rhythm_days": D(7),
+            "gap_after": D(14),
+            "break_after": D(28),
+        }
+    broken = recommend(sets, days=29)
+    assert broken.action == Action.RECALIBRATE_BREAK
+    # 80 x 0.90 = 72, rounded down: 70.
+    assert target_tuple(broken) == (D(70), 8, 3)
+
+
+def test_group_trained_every_four_weeks_is_judged_by_its_own_rhythm() -> None:
+    days = (0, 28, 39, 68)
+    sets = []
+    for offset in days:
+        sets += session(START + timedelta(days=offset), "80", [9, 9, 8])
+    rhythm = group_rhythm(recommend(sets).sessions, last_day(sets) + timedelta(days=1), CONFIG)
+    assert (rhythm.gaps, rhythm.days) == ((28, 11, 29), D(28))
+    assert recommend(sets, days=29).action == Action.INCREASE_REPS
+    assert recommend(sets, days=42).action == Action.INCREASE_REPS
+    assert recommend(sets, days=43).action == Action.HOLD_AFTER_GAP
+    assert recommend(sets, days=56).action == Action.HOLD_AFTER_GAP
+    broken = recommend(sets, days=57)
+    assert broken.action == Action.RECALIBRATE_BREAK
+    assert broken.active
+    assert snapshot(broken)["rhythm"] == {
+        "gaps": [28, 11, 29],
+        "days": "28",
+        "gap_after": "42",
+        "break_after": "56",
+        "active_until": "84",
+        "days_since_last": 57,
+    }
+
+
+def test_fewer_than_two_gaps_use_the_default_rhythm() -> None:
+    sets = weekly(("80", [9, 9, 8]))
+    sets += session(START + timedelta(days=40), "80", [9, 9, 8])
+    result = recommend(sets, days=15)
+    assert result.rhythm.days == D(7)
+    assert result.rhythm.gaps == (40,)
+    assert result.action == Action.HOLD_AFTER_GAP
+
+
+def test_rhythm_ignores_same_day_workouts_and_sessions_on_the_reference_date() -> None:
+    sets = session(START, "80", [9, 9, 8])
+    sets += session(START + timedelta(days=20), "80", [9, 9, 8], workout="w-a")
+    sets += session(START + timedelta(days=20), "80", [9, 9, 8], workout="w-b")
+    sets += session(START + timedelta(days=21), "80", [9, 9, 8])
+    # Distinct dates give gaps 20 and 1, so T = 10.5; a gap of 0 would make it 1.
+    assert recommend(sets, days=1).rhythm.days == D("10.5")
+
+    on_reference = session(START, "80", [9, 9, 8]) + session(
+        START + timedelta(days=10), "80", [9, 9, 8]
+    )
+    on_reference += session(START + timedelta(days=20), "80", [9, 9, 8])
+    # The session on the reference date is not used for T: one gap, so the default.
+    assert recommend(on_reference, days=0).rhythm.days == D(7)
+
+
+def test_active_window_follows_the_rhythm() -> None:
+    weekly_sets = weekly(*[("80", [9, 9, 8])] * 4)
+
+    def listed(sets, days: int) -> bool:
+        found = next_session(
+            sets,
+            as_of=last_day(sets) + timedelta(days),
+            exercises={},
+            devices={},
+            user_ranges={},
+            previous_ranges={},
+        )
+        return bool(found)
+
+    assert listed(weekly_sets, 42)
+    assert not listed(weekly_sets, 43)
+    monthly = []
+    for offset in (0, 28, 39, 68):
+        monthly += session(START + timedelta(days=offset), "80", [9, 9, 8])
+    assert listed(monthly, 57)
+
+
+def test_gap_override_keeps_reps_progress_cuts_and_caps_recalibration() -> None:
+    top = recommend(weekly(("80", [9, 9, 9]), ("80", [10, 10, 10])), days=15)
+    assert top.action == Action.HOLD_AFTER_GAP
+    assert target_tuple(top) == (D(80), 10, 3)
+
+    decline = recommend(weekly(("80", [9, 9, 9]), ("80", [7, 7, 6]), ("80", [7, 6, 6])), days=15)
+    assert decline.action == Action.DECREASE_LOAD
+    assert decline.target.load_kg == D(75)
+    assert decline.reasons[0].code == "break_days"
+
+    above = recommend(weekly(("60", [12, 12, 12]), ("60", [12, 12, 12])), days=15)
+    assert above.action == Action.RECALIBRATE
+    assert above.target.load_kg == D(60)
+    assert "capped_at_working_load" in codes(above)
+
+
+# Minimum step and available loads
+
+
+def scale(
+    exercise_type: EquipmentType,
+    *,
+    convention: LoadingConvention = TOTAL,
+    device: DeviceProfile | None = None,
+    history: tuple[str, ...] = (),
+):
+    return load_scale(
+        convention=convention,
+        exercise_type=exercise_type,
+        device=device,
+        history_kg=[D(item) for item in history],
+        config=CONFIG,
+    )
+
+
+def step_up(found, load: str) -> D | None:
+    step = min_step(found.equipment_type, D(load), CONFIG)
+    return harder(found, D(load), step).load_kg
+
+
+def test_minimum_step_beats_a_nearby_history_load() -> None:
+    cable = scale(EquipmentType.CABLE, history=("29.5", "30"))
+    assert step_up(cable, "29.5") == D("32.5")
+    assert step_up(scale(EquipmentType.MACHINE, history=("81.4",)), "81.4") == D(85)
+    assert step_up(scale(EquipmentType.BARBELL), "100") == D("102.5")
+    dumbbells = scale(EquipmentType.DUMBBELL)
+    assert step_up(dumbbells, "9") == D(10)
+    assert step_up(dumbbells, "10") == D(12)
+    assert step_up(dumbbells, "12") == D(14)
+
+
+def test_history_loads_join_default_ladders_but_not_device_lists() -> None:
+    assert step_up(scale(EquipmentType.DUMBBELL, history=("21", "23")), "21") == D(23)
+    listed = DeviceProfile(
+        equipment_type=EquipmentType.MACHINE,
+        available_loads_kg=(D(5), D(10), D(15), D("22.5")),
+    )
+    found = scale(EquipmentType.MACHINE, device=listed, history=("16",))
+    assert found.loads_kg == (D(5), D(10), D(15), D("22.5"))
+    assert step_up(found, "15") == D("22.5")
+    assert step_up(found, "22.5") is None
+    increment = DeviceProfile(equipment_type=EquipmentType.MACHINE, load_increment_kg=D("1.25"))
+    assert step_up(scale(EquipmentType.CABLE, device=increment), "50") == D("52.5")
+
+
+def test_cuts_are_at_least_one_minimum_step_and_round_down() -> None:
+    barbell = scale(EquipmentType.BARBELL)
+    assert easier(barbell, D(80), D(79), D("2.5")).load_kg == D("77.5")
+    assert easier(barbell, D(80), D(76), D("2.5")).load_kg == D(75)
+    below = at_or_easier(barbell, D(1))
+    assert (below.load_kg, below.note) == (D("2.5"), "below_smallest_available")
+
+
+def test_assistance_mirrors_every_direction() -> None:
+    assisted = scale(EquipmentType.MACHINE, convention=LoadingConvention.ASSISTANCE)
+    assert step_up(assisted, "20") == D("17.5")
+    assert step_up(assisted, "2") == D(0)
+    assert step_up(assisted, "0") is None
+    assert easier(assisted, D(20), D(19), D(2)).load_kg == D("22.5")
+    assert at_or_easier(assisted, D("21.2")).load_kg == D("22.5")
+
+
+# RIR
+
+
+def test_missing_rir_is_never_zero() -> None:
+    without = recommend(weekly(("80", [9, 9, 9]), ("80", [10, 10, 10])))
+    with_none = recommend(weekly(("80", [9, 9, 9]), ("80", [10, 10, 10]), rir=[None, None, None]))
+    assert without.action == with_none.action == Action.INCREASE_LOAD
+    one_missing = recommend(weekly(("80", [9, 9, 9]), ("80", [10, 10, 10]), rir=["1", "1", None]))
+    assert one_missing.action == Action.INCREASE_LOAD
+
+
+def test_top_at_rir_one_or_failure_holds_once() -> None:
+    sets = weekly(("80", [9, 9, 9]), ("80", [10, 10, 10]), rir=["1", "0.5", "0"])
+    held = recommend(sets)
+    assert held.action == Action.HOLD_EFFORT
+    assert target_tuple(held) == (D(80), 10, 3)
+    sets += session(START + timedelta(weeks=2), "80", [10, 10, 10], rir=["0", "0", "0"])
+    released = recommend(sets)
+    assert released.action == Action.INCREASE_LOAD
+    assert "effort_caution_repeated" in codes(released)
+
+    failure = weekly(("80", [9, 9, 9]), ("80", [10, 10, 10]), failure=[True, True, True])
+    assert recommend(failure).action == Action.HOLD_EFFORT
+
+
+def test_invalid_or_contradictory_rir_is_ignored() -> None:
+    invalid = recommend(weekly(("80", [9, 9, 9]), ("80", [10, 10, 10]), rir=["1", "1", "2.3"]))
+    assert invalid.action == Action.INCREASE_LOAD
+    assert "rir_ignored" in codes(invalid)
+    assert len(invalid.ignored_rir_sets) == 2
+
+    contradictory = recommend(
+        weekly(
+            ("80", [9, 9, 9]),
+            ("80", [10, 10, 10]),
+            rir=["2", "2", "2"],
+            failure=[True, True, True],
+        )
+    )
+    # RIR 2 on a failed set is ignored, and the failure flag counts as low effort.
+    assert contradictory.action == Action.HOLD_EFFORT
+    assert "rir_ignored" in codes(contradictory)
+
+
+# History
+
+
+def test_no_history_and_a_single_session() -> None:
+    nothing = recommend_next(group(), [], as_of=START, rep_range=RANGE)
+    assert nothing.action == Action.INSUFFICIENT_DATA
+    assert not nothing.active
+    assert (
+        next_session([], as_of=START, exercises={}, devices={}, user_ranges={}, previous_ranges={})
+        == ()
+    )
+    single = recommend(session(START, "80", [9, 9, 8]))
+    assert single.action == Action.INSUFFICIENT_DATA
+    assert single.target is None
+    assert single.reasons[0].values == {"sessions": 1, "required": 2}
+
+
+def test_failed_maximum_attempt_is_ignored() -> None:
+    attempt = ((SetType.FAILED_ATTEMPT, SetStatus.FAILED, "110", 0),)
+    sets = weekly(("80", [9, 9, 9]), ("80", [10, 10, 10]), extra=attempt)
+    result = recommend(sets)
+    assert result.action == Action.INCREASE_LOAD
+    assert result.last_session.working_load == D(80)
+    assert len(result.last_session.at_load) == 3
+
+
+def test_warm_ups_and_back_off_sets_are_not_judged() -> None:
+    extra = (
+        (SetType.WARM_UP, SetStatus.COMPLETED, "40", 5),
+        (SetType.BACK_OFF, SetStatus.COMPLETED, "60", 6),
+    )
+    result = recommend(weekly(("80", [9, 9, 8]), ("80", [9, 9, 9]), extra=extra))
+    assert target_tuple(result) == (D(80), 10, 3)
+
+
+def test_unknown_convention_is_unavailable() -> None:
+    key = group(LoadingConvention.UNKNOWN)
+    result = recommend(weekly(("80", [9, 9, 8]), ("80", [9, 9, 9]), key=key), key=key)
+    assert result.action == Action.UNAVAILABLE
+    assert result.target is None
+
+
+# Body-mass conventions
+
+
+def mass(kg: str = "80") -> BodyMassSeries:
+    return BodyMassSeries([BodyMassMeasurement(START, D(kg))], max_age_days=60)
+
+
+def test_bodyweight_progresses_in_repetitions_only() -> None:
+    key = group(LoadingConvention.BODYWEIGHT)
+    reps = recommend(weekly((None, [8, 8, 8]), (None, [9, 8, 8]), key=key), key=key)
+    assert (reps.action, reps.target.load_kg, reps.target.target_reps) == (
+        Action.INCREASE_REPS,
+        None,
+        9,
+    )
+    top = recommend(weekly((None, [9, 9, 9]), (None, [10, 10, 10]), key=key), key=key)
+    assert (top.action, top.target.target_reps) == (Action.TOP_NO_LOAD, 10)
+    assert "bodyweight_top" in codes(top)
+    decline = recommend(weekly((None, [9, 9]), (None, [7, 6]), (None, [7, 5]), key=key), key=key)
+    assert (decline.action, decline.target.target_reps) == (Action.HOLD_DECLINE, 8)
+
+
+def test_added_load_steps_on_the_added_kg() -> None:
+    key = group(LoadingConvention.ADDED)
+    profile = ExerciseProfile(equipment_type=EquipmentType.BODYWEIGHT)
+    top = recommend(
+        weekly(("10", [9, 9, 9]), ("10", [10, 10, 10]), key=key), key=key, exercise=profile
+    )
+    assert top.target.load_kg == D("12.5")
+    declining = weekly(("10", [9, 9, 9]), ("10", [7, 7, 6]), ("10", [7, 6, 6]), key=key)
+    with_mass = recommend(declining, key=key, exercise=profile, body_mass=mass())
+    # Effective 90 x 0.95 = 85.5, so 5.5 kg added, rounded down to 5.
+    assert with_mass.target.load_kg == D(5)
+    assert with_mass.body_mass.body_mass_kg == D(80)
+    without = recommend(declining, key=key, exercise=profile)
+    assert without.target.load_kg == D("7.5")
+    assert "no_body_mass_step" in codes(without)
+
+
+def test_assistance_progress_means_less_assistance() -> None:
+    key = group(LoadingConvention.ASSISTANCE)
+    profile = ExerciseProfile(equipment_type=EquipmentType.MACHINE)
+    top = recommend(
+        weekly(("20", [9, 9, 9]), ("20", [10, 10, 10]), key=key), key=key, exercise=profile
+    )
+    assert (top.action, top.target.load_kg) == (Action.INCREASE_LOAD, D("17.5"))
+    declining = weekly(("20", [9, 9, 9]), ("20", [7, 7, 6]), ("20", [7, 6, 6]), key=key)
+    # Effective 60 x 0.95 = 57, so 23 kg assistance, rounded up to 25.
+    assert recommend(declining, key=key, exercise=profile, body_mass=mass()).target.load_kg == D(25)
+    assert recommend(declining, key=key, exercise=profile).target.load_kg == D("22.5")
+    floor = recommend(
+        weekly(("0", [9, 9, 9]), ("0", [10, 10, 10]), key=key), key=key, exercise=profile
+    )
+    assert (floor.action, floor.target.load_kg) == (Action.TOP_NO_LOAD, D(0))
+    assert "no_heavier_load" in codes(floor)
+
+
+# Discomfort
+
+
+def test_discomfort_of_two_holds_the_group() -> None:
+    sets = weekly(("80", [9, 9, 9]))
+    sets += session(START + timedelta(weeks=1), "80", [10, 10, 9], discomfort=2)
+    held = recommend(sets)
+    assert held.action == Action.HOLD_DISCOMFORT
+    assert target_tuple(held) == (D(80), 9, 3)
+    assert held.reasons[0].values == {"discomfort": 2, "threshold": 2}
+
+    mild = weekly(("80", [9, 9, 9]))
+    mild += session(START + timedelta(weeks=1), "80", [10, 10, 10], discomfort=1)
+    assert recommend(mild).action == Action.INCREASE_LOAD
+
+    earlier = session(START, "80", [9, 9, 9], discomfort=3)
+    earlier += session(START + timedelta(weeks=1), "80", [10, 10, 10])
+    assert recommend(earlier).action == Action.INCREASE_LOAD
+
+
+# Recalibration
+
+
+def test_sets_of_twelve_recalibrate_into_eight_to_ten() -> None:
+    result = recommend(weekly(("60", [12, 12, 12]), ("60", [12, 12, 12])))
+    assert result.action == Action.RECALIBRATE
+    # e1RM 85.2 (Epley 84, Brzycki 86.4); the load for 10 repetitions is 63.9, so 62.5.
+    assert target_tuple(result) == (D("62.5"), 8, 3)
+    assert result.estimate.e1rm_kg == D("85.2")
+    assert result.estimate.confidence == "low"
+    assert codes(result)[:2] == ["history_above_range", "e1rm_estimate"]
+
+
+def test_changed_range_recalibrates_unless_the_last_session_fits_it() -> None:
+    sets = weekly(("80", [9, 9, 8]), ("80", [9, 9, 9]))
+    changed = recommend(sets, rep_range=RepRange(10, 12, RangeSource.USER), previous_range=(8, 10))
+    assert changed.action == Action.RECALIBRATE
+    # e1RM 103.43 from 80 x 9; the load for 12 repetitions is 72.84, so 72.5.
+    assert target_tuple(changed) == (D("72.5"), 10, 3)
+    assert changed.reasons[0].values == {
+        "previous_low": 8,
+        "previous_high": 10,
+        "low": 10,
+        "high": 12,
+    }
+    fits = recommend(sets, rep_range=RepRange(9, 12, RangeSource.USER), previous_range=(8, 10))
+    assert fits.action == Action.INCREASE_REPS
+
+
+def test_recalibration_without_an_estimate_is_insufficient_data() -> None:
+    key = group(LoadingConvention.ADDED)
+    result = recommend(weekly(("10", [13, 13, 13]), ("10", [13, 13, 13]), key=key), key=key)
+    assert result.action == Action.INSUFFICIENT_DATA
+    assert result.reasons[-1].values == {"why": "no_body_mass"}
+
+
+# Warm-ups, sets and ranges
+
+
+def test_warm_ups_only_for_heavy_barbell_compound_lifts() -> None:
+    heavy = recommend(weekly(("97.5", [9, 9, 9]), ("97.5", [10, 10, 10])))
+    assert heavy.target.load_kg == D(100)
+    assert [(w.load_kg, w.repetitions) for w in heavy.target.warm_ups] == [
+        (D(50), 5),
+        (D(70), 3),
+        (D(85), 1),
+    ]
+    light = recommend(weekly(("35", [9, 9, 9]), ("35", [10, 10, 10])))
+    assert light.target.load_kg == D("37.5")
+    assert light.target.warm_ups == ()
+    isolation = ExerciseProfile(equipment_type=EquipmentType.BARBELL, mechanics=Mechanics.ISOLATION)
+    curl = recommend(weekly(("40", [9, 9, 9]), ("40", [9, 9, 9])), exercise=isolation)
+    assert curl.target.warm_ups == ()
+    dumbbell = ExerciseProfile(equipment_type=EquipmentType.DUMBBELL, mechanics=Mechanics.COMPOUND)
+    press = recommend(weekly(("40", [9, 9, 9]), ("40", [9, 9, 9])), exercise=dumbbell)
+    assert press.target.warm_ups == ()
+
+
+def test_set_count_is_the_most_common_recent_count() -> None:
+    assert (
+        recommend(weekly(("80", [9, 9, 9]), ("80", [9, 9, 9]), ("80", [9, 9, 9, 9]))).target.sets
+        == 3
+    )
+    assert (
+        recommend(weekly(("80", [9, 9, 9, 9]), ("80", [9, 9, 9, 9]), ("80", [9, 9, 9]))).target.sets
+        == 4
+    )
+    assert (
+        recommend(weekly(("80", [9, 9]), ("80", [9, 9, 9, 9]), ("80", [9, 9, 9]))).target.sets == 3
+    )
+
+
+def test_rep_ranges_from_the_user_the_exercise_or_the_default() -> None:
+    assert resolve_rep_range(BARBELL_BENCH_PRESS_ID, {}) == RepRange(
+        5, 8, RangeSource.EXERCISE_DEFAULT
+    )
+    assert resolve_rep_range(BARBELL_BENCH_PRESS_ID, {BARBELL_BENCH_PRESS_ID: (6, 10)}) == RepRange(
+        6, 10, RangeSource.USER
+    )
+    assert resolve_rep_range("other", {}) == RepRange(8, 10, RangeSource.DEFAULT)
+    with pytest.raises(ValueError):
+        ProgressionConfig(default_rep_range=(10, 8))
+
+
+# Determinism and the snapshot
+
+
+def test_same_inputs_in_any_order_give_the_same_snapshot() -> None:
+    sets = weekly(("80", [9, 9, 9]), ("80", [10, 10, 10]), rir=["2", None, "1.5"])
+    expected = snapshot(recommend(sets))
+    shuffled = list(sets)
+    random.Random(7).shuffle(shuffled)
+    assert snapshot(recommend(shuffled)) == expected
+    text = json.dumps(expected, sort_keys=True)
+    assert json.loads(text) == expected
+    assert expected["target"] == {
+        "load_kg": "82.5",
+        "sets": 3,
+        "rep_low": 8,
+        "rep_high": 10,
+        "target_reps": 8,
+        "target_rir": "2",
+        "warm_ups": [{"load_kg": "40", "repetitions": 5}, {"load_kg": "57.5", "repetitions": 3}],
+    }
+    assert expected["version"] == "ast-progression-v1"
+    assert len(expected["sessions"]) == 2
+    assert expected["loads"]["source"] == "default_grid"
+
+
+def test_config_payload_hash_is_stable_and_changes_with_a_parameter() -> None:
+    assert ProgressionConfig().payload_hash() == CONFIG.payload_hash()
+    assert ProgressionConfig(target_rir=D(1)).payload_hash() != CONFIG.payload_hash()
+    json.dumps(CONFIG.payload())

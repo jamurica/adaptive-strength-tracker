@@ -219,13 +219,112 @@ The level is decided on the value as it is shown: weighted sets per week rounded
 
 Next to the value, the map splits a region's counted sets by recorded RIR: 4 or less, over 4 and not recorded. The three parts are whole sets and add up to the region's counted sets. A missing RIR is its own part and never counts as 0, also for a failed set. The split does not change the value or the color: a set far from failure counts as much as a hard one. A mode that counts only hard sets is planned (ROADMAP).
 
+## V0.3 adaptive progression (rules `ast-progression-v1`)
+
+For every comparison group trained recently, AST proposes the next session's target: load, sets, repetition range and aim, target RIR and, for heavy barbell lifts, warm-ups. Each target comes with reason codes, so the rule that produced it can always be read back. No language model is involved. This is Mode A: there is no training plan, and AST never chooses or swaps exercises. The rules are in the pure package (`loads.py`, `progression.py`, `outcomes.py`), and their parameters in `ProgressionConfig` (`model.py`). Strength estimates follow `ast-strength-v1` unchanged.
+
+### Definitions
+
+- **Group and session:** the comparison key of V0.2a (exercise, equipment or none, loading convention, execution). A session is one completed workout of the group with at least one working set.
+- **Working sets:** type `working` or `amrap`, status `completed` or `failed`. A failed set counts with its completed repetitions, also 0. Warm-ups, back-off, drop and planned sets and `failed_attempt` sets are not judged. A failed maximum attempt therefore never sets the working load and never counts as a decline.
+- **Working load W:** the recorded weight that most working sets share, the larger one on a tie. Only the working sets at W are judged. The `bodyweight` convention has no W.
+- **Repetition range [L, U]:** the user's range for the exercise, else a default per exercise (Barbell Bench Press 5–8), else 8–10. Ranges satisfy 1 ≤ L < U ≤ 20.
+- **States of the last session S1** (S2 is the one before):
+  - *top:* every judged set has at least U repetitions;
+  - *below:* at least half have fewer than L;
+  - *far above:* median repetitions ≥ U + 2;
+  - *far below:* median repetitions ≤ L − 3.
+- **Rhythm T:** the median of the last (up to) 3 gaps in days between the group's distinct training dates before the reference date. With fewer than 2 gaps, T = 7. Two workouts on one date give no gap of 0.
+- **Active group:** at most max(42, 3 × T) days from S1 to the reference date. Only active groups are listed.
+- **Sets:** the most common count of judged sets in the last 3 sessions, the latest on a tie. Never more than that.
+- **Target RIR:** 2 for every target.
+
+### Rules
+
+The first rule that applies decides.
+
+| # | Condition | Action | Target |
+| --- | --- | --- | --- |
+| 1 | Fewer than 2 sessions | `insufficient_data` | None |
+| 2 | Exercise discomfort ≥ 2 in S1 | `hold_discomfort` | S1's load, sets and lowest repetitions |
+| 3 | More than max(28, 2 × T) days since S1 | `recalibrate_break` | 90 % of W (or of the e1RM load when S1 was far outside the range), aim L |
+| 3a | More than max(14, 1.5 × T) days since S1 | Rules 4–8 without a load increase | See "Gaps" below |
+| 4 | Range changed since the last saved target and S1 not inside it; S1 far above; or S1 and S2 far below | `recalibrate` | e1RM load, aim L |
+| 5 | S1 top | `increase_load`, `hold_effort` or `top_no_load` | The next load, aim L; see "Effort" |
+| 6 | S1 and S2 below at the same W | `decrease_load` | About 5 % less, aim L |
+| 7 | S1 below | `hold_single_weaker` | W, aim L |
+| 8 | Otherwise | `increase_reps` | W, aim min(U, lowest repetitions + 1) |
+
+- **Decline:** one weaker session changes nothing. Two weak sessions in a row at the same load cut it by about 5 %, rounded down. Because both sessions must share W, a cut is followed by two more weak sessions at the new load before the next cut. On such a decline the set count follows S1 downward when S1 had fewer sets. It never rises.
+- **Stagnation:** sessions inside the range without a new top keep the load and ask for one more repetition. The reason counts the sessions at this load.
+- **Effort:** RIR is optional. Every rule works on repetitions, and a missing RIR is never 0. When every judged set of a top session has a recorded RIR ≤ 1 or a failure flag, the load is held once (`hold_effort`, user decision). It rises when the next session reaches the top again, whatever its RIR. A set without RIR turns the caution off. A RIR outside 0–10 or off the 0.5 grid, or a RIR above 0 on a set flagged as failure, is ignored and reported (`rir_ignored`). The failure flag itself counts as low reserve.
+- **Gaps and breaks** (user decision): thresholds follow the group's rhythm, so an exercise trained every 3–4 weeks is not held or cut every time.
+  - A *gap* is more than max(14, 1.5 × T) days. In a gap the normal rules apply, but a load or repetition increase becomes `hold_after_gap`: same load, aim U after a top session, else one more repetition. Cuts still apply, and a recalibration is capped at W.
+  - A *break* is more than max(28, 2 × T) days and restarts at 90 %.
+  - The reason `break_days` gives the days, T and both thresholds.
+  - Weekly group: 15 days is a gap, 29 a break. Group with gaps of 28, 11 and 29 days (T = 28): 43 days is a gap, 57 a break.
+- **Recalibration:** used after a range change, for history far outside the range, and as a break base.
+  - AST takes the median raw ensemble e1RM of S1's judged sets. Low confidence (up to 15 repetitions) is accepted and stated. The raw estimate treats RIR as 0, which errs low.
+  - The load is the one that gives L + 2 repetitions under the inverse of the ensemble, rounded down to an available load. Example: 60 kg × 12 gives an e1RM of 85.2 kg and 62.5 kg for 8–10.
+  - Without an estimate (more than 15 repetitions, or no body mass for a body-mass convention), the result is `insufficient_data`.
+- **Discomfort** of 2 or more in S1 holds the group with a neutral note. It is a self-report and AST gives no medical advice.
+- **Body-mass conventions:**
+  - Bodyweight sets progress in repetitions only. At the top, the note says that an added-load variant is a separate exercise; AST does not switch exercises.
+  - `added` steps the added kilograms.
+  - `assistance` progresses by less assistance, and every rounding goes toward more assistance.
+  - Cuts of 5 % and 10 % apply to the effective load (body mass ± the recorded value). Without a body mass, a cut is one minimum step.
+
+### Available loads
+
+| Source | Candidates |
+| --- | --- |
+| Device with a list of loads | That list only |
+| Device with an increment | Multiples of the increment, plus loads recorded in the group |
+| Dumbbells, no device setting | 1–10 kg by 1 kg, 12–50 kg by 2 kg (user decision), plus recorded loads |
+| Kettlebells, no device setting | 4–16 kg by 2 kg, 20–48 kg by 4 kg, plus recorded loads |
+| Anything else | Multiples of 2.5 kg, plus recorded loads |
+
+A change of load is at least the **minimum step** of the equipment type (user decision):
+- 2.5 kg for barbells;
+- 1 kg for dumbbells up to 10 kg and 2 kg above;
+- 2 kg for everything else.
+
+An increase takes the smallest candidate ≥ W + step, so a recorded 30 kg cannot follow 29.5 kg on a cable: the target is 32.5 kg. A cut takes the largest candidate ≤ min(wanted, W − step). Without a candidate in that direction the load is held with a note.
+
+### Warm-ups
+
+Only for compound barbell exercises with the `total` convention and a target of at least 40 kg: 50 % × 5 and 70 % × 3, plus 85 % × 1 from 100 kg. Each is rounded down to 2.5 kg and is at least the 20 kg bar.
+
+### Saved targets and outcomes
+
+The "Next session" page computes targets on request and stores nothing. **Save targets** stores each target with:
+- the rules version;
+- the reference date;
+- the reason codes;
+- a snapshot of its inputs: the last sessions with every set, the range and its source, the load candidates, T, the body mass and the e1RM used.
+
+The outcome of a saved target is the group's first session dated on or after the save date whose workout was not an input:
+
+| Decision | Rule |
+| --- | --- |
+| Followed | Same load (within 0.01 kg; always for bodyweight) and same number of sets |
+| Modified | Load within 10 % of the target, or another number of sets |
+| Not followed | Load further away |
+
+- **Result:** at the target load the result is met, partly met or missed (every, some or no judged set reached the aim). At another load it is not comparable.
+- **Manual decision:** the user can set the decision by hand. The computed one is kept.
+- **Live evaluation:** outcomes are evaluated live, like every other analysis (DECISIONS 013).
+- **Storage:** an outcome is stored when the user saves new targets or marks a decision.
+
+**Limits:** these are conservative rules of thumb for one person's log, not a validated training model. The walk-forward replay in `research/` measures how often a rule agrees with what was done next on synthetic data; it cannot show that the rule improves training.
+
 ## Planned muscle, fatigue and decisions
 
 The Exercise–Muscle matrix (stored since V0.1.1) assigns 1.0 for primary and 0.5 for secondary sets by default, and 0.0 for unassigned muscles. Coefficients need not sum to one. They allocate counts for comparison across days. Direct sets, weighted sets and volume load are defined above (V0.2b), and body regions under V0.2c. Goal attainment, estimated stimulus, balance and fatigue are later work with their own definitions and legends. No EMG, hypertrophy or atrophy measurement is implied by these assignments.
 
-A candidate fatigue score for muscle m at time t is `F_m(t) = Σ L(j,m) × exp(−(t−t_j)/tau_m)`. Use time in days, positive configurable decay `tau_m` and a documented heuristic session contribution informed by sets, effort, RIR and performance. Assess readiness and workout spacing separately before combining signals. Report low, moderate, high or insufficient data. A sustained pattern can support a deload suggestion. A recorded exercise discomfort holds automatic progression for the affected exercise. This score measures no clinical state or injury likelihood.
+A candidate fatigue score for muscle m at time t is `F_m(t) = Σ L(j,m) × exp(−(t−t_j)/tau_m)`. Use time in days, positive configurable decay `tau_m` and a documented heuristic session contribution informed by sets, effort, RIR and performance. Assess readiness and workout spacing separately before combining signals. Report low, moderate, high or insufficient data. A sustained pattern can support a deload suggestion. A recorded exercise discomfort of 2 or more holds progression for the affected group (V0.3). This score measures no clinical state or injury likelihood.
 
-Double progression starts by increasing reps inside a fixed range. Increase load only after comparable successful sessions satisfy the upper target and effort criteria, rounding to an available increment. Maintain, decrease or recalibrate with conservative rules and explicit sparse-data handling. Store preceding observations and a versioned decision explanation. For adaptive selection, measure how often solutions meet equipment, time, volume, balance and continuity constraints. For goal forecasts, compare simple chronological baselines before more complex models and report scenarios or insufficient data.
+Fixed-plan progression is defined in "V0.3 adaptive progression" above. For adaptive selection, measure how often solutions meet equipment, time, volume, balance and continuity constraints. For goal forecasts, compare simple chronological baselines before more complex models and report scenarios or insufficient data.
 
 ## Validation and research
 
