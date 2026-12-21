@@ -12,8 +12,9 @@ from types import ModuleType
 import pytest
 from ast_app.analytics import snapshot
 from ast_app.config import ROOT_DIR, Settings
+from ast_app.domain import Execution
 from fastapi.testclient import TestClient
-from test_progression import START, session
+from test_progression import START, group, session
 
 API = "/api/v1"
 MANIFEST = {"input": "Synthetic test history", "base commit (HEAD)": "test"}
@@ -94,6 +95,27 @@ def test_the_report_is_deterministic_and_counts_every_action(replay: ModuleType)
     assert "| 7 | 4 |" in report
     assert "Synthetic Press · no device · total" in report
     assert "periodized" not in report
+
+
+def test_groups_differing_only_in_execution_are_replayed_apart(replay: ModuleType) -> None:
+    # Found on a real database after the merge: sorting compared ComparisonKey objects.
+    both = group()
+    one_arm = replace(both, execution=Execution.UNILATERAL)
+    sets = history() + [
+        item
+        for week in range(3)
+        for item in session(START + timedelta(weeks=week, days=1), "30", [10, 10], key=one_arm)
+    ]
+    steps = replay.replay(sets, replay.Inputs())
+    assert {step.key for step in steps} == {both, one_arm}
+    text = replay.render(steps, replay.Inputs(), MANIFEST)
+    assert "exercise-a · no device · total · bilateral" in text
+    assert "exercise-a · no device · total · unilateral" in text
+    shuffled = list(sets)
+    random.Random(3).shuffle(shuffled)
+    assert (
+        replay.render(replay.replay(shuffled, replay.Inputs()), replay.Inputs(), MANIFEST) == text
+    )
 
 
 def test_a_database_is_replayed_read_only(

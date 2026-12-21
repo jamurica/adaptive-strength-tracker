@@ -1204,7 +1204,19 @@ User decisions with the fixes: default range 5–8 also for Barbell Back Squat a
 
 ### Integration and the working database (user request, 2026-12-22)
 
-After the commits: fast-forward `feat/v0.3-progression` into `main`, push `main`, delete the branch. Then a checked backup of `.ast-local/ast.sqlite3` with `scripts/backup_db.py` to `G:\backup_repo\ast`, `alembic upgrade head` on it, integrity and workout count (35) checks, and a read-only replay into `.ast-local/progression-replay-own.md`, which stays out of Git. The outcome is recorded below once done.
+- **Commits and merge:** `35518f2` (fixes) and `7c1109c` (replay report regenerated on `35518f2`, two runs identical apart from the commit line). `main` fast-forwarded from `57bea76` to `7c1109c` and pushed to `origin/main`; `feat/v0.3-progression` deleted (it was never pushed).
+- **Working database** (`.ast-local/ast.sqlite3`, no API or dev server running, `AST_DATABASE_URL` unset): before, `0002_v011`, 35 workouts, `integrity_check` ok. `scripts/backup_db.py --to G:\backup_repo\ast` wrote `ast-backup-20261222-001221.sqlite3` (471,040 bytes, integrity ok); opened read-only, it shows `0002_v011` and 35 workouts. `alembic upgrade head` gave `0003_v03 (head)`; after it: 35 workouts, `integrity_check` ok, `foreign_key_check` empty, the four new tables empty.
+- **Replay of the working database:** the first run failed with `TypeError: '<' not supported between instances of 'ComparisonKey'`. The real history has two groups of one exercise without a device that differ only in execution; `replay()` sorted keys by exercise and equipment and then compared the keys themselves. The report's per-group label also lacked the execution, so such groups would have shared a label and been ordered by hash. Fixed on `main` in the working tree, **not committed**: sorting by `key_order`, the execution in the label, and a regression test (`test_groups_differing_only_in_execution_are_replayed_apart`). The committed demo report predates the label change, so it must be regenerated with the fix. With the fix the replay ran read-only (SHA-256 of the database unchanged) and wrote `.ast-local/progression-replay-own.md` (Git-ignored, not committed). Its figures stay out of the repository.
+
+| Command (2026-12-22, fix in the working tree) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 380 passed, 1 known warning |
+| `pytest tests/test_progression_replay.py` | 10 passed |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 65 files already formatted |
+
+### Next executable step
+
+With the user's approval: commit the replay fix on `main`, regenerate `research/progression-replay.md` on that commit (clean tree), commit it and push `main`. Afterwards the user may set personal repetition ranges for exercises trained above 8–10 (see the replay of the working database) and start saving targets.
 
 ## Environment notes
 

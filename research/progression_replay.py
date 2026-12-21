@@ -49,6 +49,7 @@ from ast_app.analytics import (
     recommend_next,
     resolve_rep_range,
 )
+from ast_app.analytics.observations import key_order
 from ast_app.analytics.progression import UNKNOWN_EXERCISE, build_sessions
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.database import database_url
@@ -109,7 +110,8 @@ def replay(
     for item in observations:
         by_key[item.key].append(item)
     steps: list[Step] = []
-    for key in sorted(by_key, key=lambda item: (item.exercise_id, item.equipment_id or "", item)):
+    # Groups of one exercise and device differ by convention or execution; key_order orders them.
+    for key in sorted(by_key, key=key_order):
         own = by_key[key]
         days = sorted({session.performed_on for session in build_sessions(own, date.max)})
         for day in days:
@@ -164,7 +166,7 @@ def within_step(step: Step) -> bool | None:
 def group_label(key: ComparisonKey, inputs: Inputs) -> str:
     name = inputs.exercise_names.get(key.exercise_id, key.exercise_id)
     device = inputs.equipment_names.get(key.equipment_id or "", "no device")
-    return f"{name} · {device} · {key.loading_convention.value}"
+    return f"{name} · {device} · {key.loading_convention.value} · {key.execution.value}"
 
 
 def number(value: Decimal) -> str:
@@ -276,7 +278,9 @@ def render(
     )
     lines += ["", "## Per group", ""]
     rows = []
-    for key in sorted({step.key for step in steps}, key=lambda item: group_label(item, inputs)):
+    for key in sorted(
+        {step.key for step in steps}, key=lambda item: (group_label(item, inputs), key_order(item))
+    ):
         own = [step for step in steps if step.key == key]
         counted = Counter(step.recommendation.action for step in own)
         done = [step.outcome for step in own if step.outcome]
