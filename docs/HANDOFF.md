@@ -17,7 +17,7 @@
 
 - **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits. Later observed on `main` and `origin/main` (`08d42f8`), so the user merged and pushed them. See "Maintenance · owner scoping and demo material" below.
 - **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
-- **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, after a system crash on 2026-12-20 that damaged nothing. The first backup and the weekly task wait for the user's folder and approval. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
+- **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -902,14 +902,26 @@ No cache is needed (DECISIONS 013).
 
 A mistake of mine during the run: a background command lost its variables, so one Playwright run wrote `e2e.log` and `e2e-full` to the Git installation folder (`G:\Git`) and failed to start a browser. Both were deleted; the run was repeated correctly (above).
 
+### First backup and weekly task · 2026-12-21
+
+The user chose a backup folder outside the repository and approved the task. The folder is on the user's machine and is not recorded in the repository; the task's action shows it.
+
+| Step | Result |
+| --- | --- |
+| Folder | Created, it did not exist |
+| `scripts/backup_db.py --to <folder> --keep 8` | Exit 0, one copy of 241,664 bytes. `PRAGMA integrity_check` on the copy: ok; revision `0002_v011`; 30 exercises, no workouts, sets or measurements |
+| `Register-ScheduledTask`, the command in README with that folder | Task "AST weekly database backup", state Ready: `pythonw.exe scripts\backup_db.py --to <folder> --keep 8` in the repository folder, user's account, interactive logon, limited rights, Sundays at 20:00, start when available, 10-minute limit. Next run 2026-12-27 20:00. |
+| `Start-ScheduledTask`, then `Get-ScheduledTaskInfo` | `LastTaskResult` 0. A second copy appeared, 32 seconds after the first; `integrity_check` ok |
+
+The task runs from this working tree with its `.venv`. Moving the repository or deleting `.venv` breaks it; `LastTaskResult` then is not 0. README says how to check, run and remove it.
+
 ### Open
 
-- The first backup and the weekly task need the backup folder from the user; the task is registered only after the user approves the exact command.
 - An independent review in a separate session, CI after a push, and the merge are the user's decisions.
 
 ### Next executable step
 
-The user names the backup folder and approves the task. Then: run `scripts/backup_db.py --to <folder> --keep 8`, check the copy with `PRAGMA integrity_check`, register the task and record the outcome here.
+The user reviews `08d42f8..feat/v0.2c-muscle-map` and decides on an independent review, the merge and the push. V0.3 follows on a new branch.
 
 ## Environment notes
 

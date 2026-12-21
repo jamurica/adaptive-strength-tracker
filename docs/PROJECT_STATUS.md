@@ -47,7 +47,7 @@ Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063
 | V0.2c · Page, keyboard and table | VERIFIED | `e2e/muscle-map.spec.ts`, 2 tests on desktop and mobile, also with `--repeat-each=3` (12 passed). README screenshots retaken and reviewed. |
 | V0.2c · Review findings P2-1, P3-1 to P3-3 and the legend nit | VERIFIED | On 2026-12-21: 294 pytest, Ruff, `pip check`, Alembic check, ESLint, `tsc`, 27 Vitest, build, Playwright 21 passed and 1 skipped, map spec three times 15 passed and 3 skipped. See HANDOFF.md, "Stage 4 · V0.2c · review and fixes". The review was done by the implementing session, not independently. |
 | Demo with every map level | VERIFIED | `tests/test_seed_demo.py` checks all four levels in the last 7 days; 16 screenshots retaken, the map reviewed on desktop and mobile. |
-| Backup script and working database | IN PROGRESS | `scripts/backup_db.py` with 8 tests VERIFIED. Working database created on 2026-12-21 (catalog only, integrity ok). The first backup and the weekly task wait for the user's folder and approval. |
+| Backup script and working database | VERIFIED | `scripts/backup_db.py` with 8 tests. Working database created on 2026-12-21 (catalog only, integrity ok). First backup checked with `integrity_check`; weekly Task Scheduler task registered, run once by hand with `LastTaskResult` 0 and a second checked copy (2026-12-21). |
 | V0.3–V1.0 | NOT STARTED | See ROADMAP.md |
 
 CI is configured in the worktree. The checked scenarios and environment details are recorded in [HANDOFF.md](HANDOFF.md).
