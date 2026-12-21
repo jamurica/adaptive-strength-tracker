@@ -18,8 +18,12 @@ interface BodyFigureProps {
   /** ID of the tooltip that describes the previewed region. */
   tooltipId: string
   onSelect: (region: BodyRegion) => void
-  /** The region under the pointer or with keyboard focus and its element, or null when it is left. */
+  /** The region under the pointer or with keyboard focus and its element, or null to hide it at once. */
   onPreview: (region: BodyRegion | null, element?: Element) => void
+  /** The pointer entered a region. The page may wait a moment before it replaces an open tooltip. */
+  onEnter: (region: BodyRegion, element: Element) => void
+  /** The pointer left a region. The page may keep the tooltip a moment, so the pointer can reach it. */
+  onLeave: () => void
 }
 
 const mirror = 'scale(-1 1)'
@@ -30,7 +34,7 @@ function Halves({ path }: { path: string }) {
 
 /** One view of the figure. Each region is a button; both body halves belong to it. */
 export function BodyFigure({
-  view, label, regions, selected, previewed, tooltipId, onSelect, onPreview,
+  view, label, regions, selected, previewed, tooltipId, onSelect, onPreview, onEnter, onLeave,
 }: BodyFigureProps) {
   const handleKey = (event: KeyboardEvent, region: BodyRegion) => {
     if (event.key === 'Escape') onPreview(null)
@@ -51,7 +55,7 @@ export function BodyFigure({
           aria-describedby={previewed === region ? tooltipId : undefined}
           onClick={() => onSelect(region)} onKeyDown={(event) => handleKey(event, region)}
           onFocus={(event) => onPreview(region, event.currentTarget)} onBlur={() => onPreview(null)}
-          onPointerEnter={(event) => onPreview(region, event.currentTarget)} onPointerLeave={() => onPreview(null)}
+          onPointerEnter={(event) => onEnter(region, event.currentTarget)} onPointerLeave={onLeave}
         >
           <Halves path={path} />
         </g>

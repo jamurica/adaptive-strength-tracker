@@ -13,10 +13,15 @@ or recovery. The effort split by RIR is reported next to it and never changes it
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 
-from ast_app.analytics.model import DEFAULT_MUSCLE_MAP_CONFIG, BodyRegion, MuscleMapConfig
+from ast_app.analytics.model import (
+    DEFAULT_MUSCLE_MAP_CONFIG,
+    MAP_VALUE_STEP,
+    BodyRegion,
+    MuscleMapConfig,
+)
 from ast_app.analytics.observations import NO_BODY_MASS, Exclusion, SetObservation
 from ast_app.analytics.periods import Period
 from ast_app.analytics.volume import (
@@ -58,13 +63,23 @@ def days_before(as_of: date, period: MapPeriod) -> int:
     return 7 * PERIOD_WEEKS[period] - 1
 
 
+def shown_value(weekly_sets: Decimal) -> Decimal:
+    """Weighted sets per week as responses show them, rounded half up to 0.01."""
+    return weekly_sets.quantize(MAP_VALUE_STEP, rounding=ROUND_HALF_UP)
+
+
 def volume_level(weekly_sets: Decimal, config: MuscleMapConfig) -> VolumeLevel:
-    """The level of an unrounded number of weighted sets per week."""
-    if weekly_sets <= 0:
+    """The level of a number of weighted sets per week, decided on the value as shown.
+
+    So the shown number and the legend never disagree: 9.996 is shown as 10 and is moderate, and a
+    value shown as 0 is none (DECISIONS 043).
+    """
+    shown = shown_value(weekly_sets)
+    if shown <= 0:
         return VolumeLevel.NONE
-    if weekly_sets < config.moderate_from:
+    if shown < config.moderate_from:
         return VolumeLevel.LOW
-    if weekly_sets <= config.high_above:
+    if shown <= config.high_above:
         return VolumeLevel.MODERATE
     return VolumeLevel.HIGH
 

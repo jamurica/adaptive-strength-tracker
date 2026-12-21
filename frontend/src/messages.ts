@@ -522,6 +522,8 @@ export const messages = {
       none: 'None: 0',
       low: (from: string) => `Low: under ${from}`,
       moderate: (from: string, above: string) => `Moderate: ${from} to ${above}`,
+      // When both limits are equal, only that value is moderate.
+      moderateAt: (value: string) => `Moderate: ${value}`,
       high: (above: string) => `High: over ${above}`,
     },
     heuristic: 'The colors are a rough guide to training volume. They do not show overtraining, fatigue or recovery.',
@@ -530,7 +532,6 @@ export const messages = {
     selectHint: 'Select a region on the figure or in the table to see its exercises and muscles.',
     columns: {
       perWeek: 'Weighted sets per week',
-      total: (days: number) => `Weighted sets in ${days} days`,
       weighted: 'Weighted sets',
       direct: 'Direct sets',
       level: 'Level',
@@ -547,6 +548,9 @@ export const messages = {
     exercisesTitle: 'Exercises',
     exercisesLabel: (region: string) => `Exercises: ${region}`,
     noExercises: 'No counted sets in this period.',
+    // A total of the whole period, for columns and rows of sums over more than a week.
+    inPeriod: (label: string, days: number) => `${label} in ${days} days`,
+    byExercise: (label: string) => `${label} by exercise`,
     exerciseValue: (exercise: string, sets: string) => `${exercise}: ${sets}`,
     moreExercises: (count: number) => `and ${count} more`,
     muscle: 'Muscle',

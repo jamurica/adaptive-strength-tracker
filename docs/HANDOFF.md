@@ -17,6 +17,7 @@
 
 - **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits. Later observed on `main` and `origin/main` (`08d42f8`), so the user merged and pushed them. See "Maintenance · owner scoping and demo material" below.
 - **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
+- **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, after a system crash on 2026-12-20 that damaged nothing. The first backup and the weekly task wait for the user's folder and approval. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -816,14 +817,99 @@ One agent (Claude) works alone, with no subagents. Base commit `08d42f8`, branch
 
 ### Known limitations
 
-- No independent review yet, and CI has not run, because nothing was pushed.
-- The response time of the new endpoint was not measured. It reads at most 28 days of observations, while muscle volume reads up to 52 weeks (167 ms on 10,400 synthetic sets, V0.2b).
+- CI has not run, because nothing was pushed.
 - The adductors are a narrow target on a phone. The table selects the same regions.
-- The demo history has no abdominal or trapezius exercises, so those regions are empty in the screenshots, and no region is high.
+- The response time and the demo are covered in "Stage 4 · V0.2c · review and fixes" below.
+
+#### Checklist for the independent review (separate session, read-only)
+
+Review `08d42f8..feat/v0.2c-muscle-map` against [plans/V0.2c.md](plans/V0.2c.md), METHODOLOGY "V0.2c muscle map", DECISIONS 042–046 and the ARCHITECTURE contract of `MuscleMapResponse`.
+
+1. **Mapping:** each of the 21 vocabulary muscles is in exactly one of the 15 regions, and only `BODY_REGIONS` holds the mapping. The drawing (`body-shapes.ts`) has exactly those regions and views. A vocabulary that differs from the mapping is an error, not a silent gap.
+2. **Value per set:** each counted set adds the largest weight among its muscles in a region, never their sum. A region with one muscle equals that muscle's weighted sets in muscle volume, and the contributions of the exercises add up to the region.
+3. **Counting:** which sets count is the V0.2b rule `ast-training-v2` (`counted_in_range`). Warm-ups, failed attempts, planned sets and sets with 0 repetitions are left out and listed.
+4. **Periods:** the last 7 days are the default; the current week runs from Monday to the reference date and is never extrapolated; 28 days are divided by 4. Check the first and last day of each, and the 422 at the ends of the calendar.
+5. **Levels:** decided on the value rounded half up to 0.01, as shown (DECISIONS 043, amended). Boundaries 0.005, 9.995 and 20.005. Limits come from the settings with at most two decimal places, and their order is checked at startup. With equal limits the legend says "Moderate: 10".
+6. **Effort split:** RIR 4 or less, over 4 and not recorded add up to the counted sets, a missing RIR is never 0, and the split never changes the value or the level.
+7. **Wording:** the legend, METHODOLOGY and README call the levels a volume heuristic, not a measure of overtraining, fatigue or recovery, and red is not a warning.
+8. **Access:** regions are buttons named with their value and level in words. Tab, Enter, Space and Escape work. The tooltip stays in the window and can be hovered (WCAG 1.4.13, DECISIONS 046). The table lists the same numbers. Over 28 days every sum says "in 28 days". Color is never the only channel.
+9. **Owner scoping:** the endpoint takes `CurrentUserId`, and `test_owner_scoping.py` shows that another owner's sets never appear, for all three periods.
+10. **Package and bundle:** `ast_app.analytics` imports only the standard library and `ast_app.domain`. The map is a lazy chunk without Recharts, well under 100 KB.
+11. **Response time:** see the measurement below. Re-measure if histories grow well beyond it.
+12. **Scope:** no migration and no new dependency; versions 0.2.0a3 and 0.2.0-alpha.3; documents consistent with the code.
+13. **Demo and backup:** the demo stays labeled and reproducible, adds the dumbbell shrug only through the application's function, and shows every level. `scripts/backup_db.py` never overwrites, checks each copy, deletes only its own copies with `--keep`, and refuses a folder in the repository.
 
 ### Next executable step
 
-The user reviews `08d42f8..feat/v0.2c-muscle-map` and decides on an independent review, the merge and the push. V0.3 follows on a new branch.
+See "Stage 4 · V0.2c · review and fixes" below.
+
+## Stage 4 · V0.2c · review and fixes · 2026-12-21
+
+### Check after the system crash
+
+The computer stopped responding on 2026-12-20 after `dd0dcee` was committed at 20:03 (Kernel-Power 41, restart at 20:13). On 2026-12-21, before any change:
+
+| Check | Result |
+| --- | --- |
+| `git fsck --full`, `git status`, branches | Only dangling objects from earlier `git add`; clean tree; `main` = `08d42f8` = `origin/main`, `feat/v0.2c-muscle-map` = `dd0dcee`; no lock files or interrupted operations |
+| Local databases | No working database existed (see 2026-12-13 above: an empty file from `alembic check` was deleted). The 7 old check databases in `.ast-local` pass `integrity_check` and `foreign_key_check` on copies. |
+| `pip check`, `npm ls --depth=0` | No broken requirements; all 20 packages present |
+| Processes | No AST test server left |
+| pytest, Ruff, ESLint, `tsc`, Vitest, build, Playwright | 276, passed, passed, passed, 26, identical to the build before the crash, 20 passed |
+
+### Review (read-only, `08d42f8..dd0dcee`)
+
+Done by the session that wrote V0.2c, so it is not fully independent. There was no checklist yet; it followed the plan and the V0.2b checklist. No P1.
+
+| ID | Priority | Finding | Resolution (user accepted all on 2026-12-21) |
+| --- | --- | --- | --- |
+| P2-1 | P2 | Over 28 days the exercise contributions (tooltip, details) and the muscle counts were period sums, labeled only "Weighted sets" or "Direct sets" next to the value per week. Demo: chest 7.25 per week, tooltip "Barbell Bench Press: 21". | Every sum over 28 days says "in 28 days" (columns, rows, tooltip heading). E2E checks the labels for 7 and 28 days. |
+| P3-1 | P3 | The level was decided before rounding, so 9.9975 (39.99 over 28 days with a weight of 0.33) was shown as 10 and was low. | The level is decided on the value rounded half up to 0.01. Limits have at most two decimal places. METHODOLOGY, DECISIONS 043 and the boundary tests updated. |
+| P3-2 | P3 | The tooltip disappeared when the pointer moved toward it (WCAG 1.4.13). | The map tooltip takes the pointer and stays 300 ms; a region crossed on the way waits as long. The Recharts tooltips are accepted as they are (DECISIONS 046). |
+| P3-3 | P3 | No V0.2c checklist in HANDOFF, and an outdated note that the response time was not measured. | Checklist added under "Stage 4 · V0.2c"; the note replaced by the measurement below. |
+| Nit | – | With equal limits the legend said "Moderate: 10 to 10". | It says "Moderate: 10". |
+
+**Response time** (in-process TestClient, 7 requests after a warm-up, median / maximum, synthetic databases outside the repository):
+
+| Database | 7 days | Current week | 28 days | Muscle volume, 8 weeks |
+| --- | --- | --- | --- | --- |
+| Demo: 1,062 sets, 542 in 28 days | 13 / 19 ms | 13 / 87 ms | 22 / 23 ms | 34 / 38 ms |
+| Demo copied eightfold in SQL: 8,496 sets, 4,336 in 28 days | 37 / 41 ms | 27 / 93 ms | 92 / 148 ms | 178 / 269 ms |
+
+No cache is needed (DECISIONS 013).
+
+### Fixes and additions
+
+- **Backend:** `shown_value` and `MAP_VALUE_STEP`; `volume_level` uses the shown value; `MuscleMapConfig` and the settings refuse limits with more than two decimal places; the API returns the shown value.
+- **Frontend:** `periodTotal` labels sums over 28 days; the tooltip has a heading for its exercise list; `BodyFigure` reports pointer enter and leave separately, and the page keeps the tooltip 300 ms and delays a switch while a tooltip is open. Found by the new E2E test: with the tooltip above the chest, the way to it crosses the traps region, whose tooltip replaced the open one.
+- **Demo:** the last block rotates accessories (knee raises and dumbbell shrugs for calf raises, hip thrusts for leg curls), and its last week adds rows and face pulls. The last 7 days show every level: calves none, upper back high (21). The dumbbell shrug is added through `create_exercise` with the source "Synthetic demo data"; `starter.json` is unchanged. Same seed; 73 completed workouts instead of 74.
+- **Backup:** new `scripts/backup_db.py` (SQLite backup API, date and time in the name, reserved name so nothing is overwritten, `integrity_check` before the final name, `--keep`, refuses a folder in the repository except `.ast-local`) and `tests/test_backup_db.py`. README describes it and a weekly task in Windows Task Scheduler.
+- **Working database:** created on 2026-12-21 at the user's request in `.ast-local/ast.sqlite3` with `alembic upgrade head` and `python -m ast_app.seed`: revision `0002_v011`, 30 starter exercises, 21 muscles, 1 local user, no workouts, measurements or equipment; `integrity_check` ok. No demo or test data.
+- Removed at the user's request: `%TEMP%\ast-e2e-_lujdxz_`.
+
+### Verification · 2026-12-21, after the last code change
+
+| Check | Result |
+| --- | --- |
+| pytest, four groups of files at the same time | 294 passed (276 + 9 map + 8 backup + 1 demo) |
+| `ruff check`, `ruff format --check` on `backend scripts tests`, `pip check` | Passed, 51 files formatted, no broken requirements |
+| Alembic `upgrade head`, `check`, `current` on a scratch database | No new upgrade operations; `0002_v011 (head)` |
+| ESLint, `tsc --noEmit`, Vitest | Passed, passed, 27 passed |
+| Build (to a scratch folder) | No chunk warning. `muscle-map` 11.88 kB (gzip 4.11), main chunk 320.15 kB |
+| Playwright, desktop and mobile in one run | 21 passed, 1 skipped (hover needs a mouse, desktop only) |
+| `e2e/muscle-map.spec.ts --repeat-each=3` | 15 passed, 3 skipped (the hover test on mobile) |
+| Screenshots, desktop and mobile | 16 passed. Reviewed: map desktop and mobile, dashboard, muscle volume, strength chart and period comparison on desktop. Three images are pixel-identical to the old ones. |
+
+A mistake of mine during the run: a background command lost its variables, so one Playwright run wrote `e2e.log` and `e2e-full` to the Git installation folder (`G:\Git`) and failed to start a browser. Both were deleted; the run was repeated correctly (above).
+
+### Open
+
+- The first backup and the weekly task need the backup folder from the user; the task is registered only after the user approves the exact command.
+- An independent review in a separate session, CI after a push, and the merge are the user's decisions.
+
+### Next executable step
+
+The user names the backup folder and approves the task. Then: run `scripts/backup_db.py --to <folder> --keep 8`, check the copy with `PRAGMA integrity_check`, register the task and record the outcome here.
 
 ## Environment notes
 

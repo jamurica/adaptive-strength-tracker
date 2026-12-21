@@ -26,6 +26,7 @@ from ast_app.analytics import (
     volume_level,
     weekly_muscle_volume,
 )
+from ast_app.analytics.muscle_map import shown_value
 from ast_app.config import Settings
 from ast_app.domain import (
     Execution,
@@ -144,6 +145,8 @@ def test_the_drawing_has_exactly_the_regions_and_views_of_the_mapping() -> None:
     [
         {"moderate_from": D(0)},
         {"moderate_from": D(21)},
+        {"moderate_from": D("9.995")},
+        {"high_above": D("20.001")},
         {"regions": (BODY_REGIONS[0], BODY_REGIONS[0])},
         {
             "regions": (
@@ -225,17 +228,40 @@ def test_a_region_with_one_muscle_equals_its_weekly_weighted_sets() -> None:
     ("value", "level"),
     [
         ("0", VolumeLevel.NONE),
+        # Shown as 0, so none, although a set was counted.
+        ("0.004", VolumeLevel.NONE),
+        ("0.005", VolumeLevel.LOW),
         ("0.5", VolumeLevel.LOW),
         ("9.5", VolumeLevel.LOW),
         ("9.99", VolumeLevel.LOW),
+        ("9.994", VolumeLevel.LOW),
+        # Shown as 10.
+        ("9.995", VolumeLevel.MODERATE),
         ("10", VolumeLevel.MODERATE),
         ("20", VolumeLevel.MODERATE),
+        ("20.004", VolumeLevel.MODERATE),
+        ("20.005", VolumeLevel.HIGH),
         ("20.01", VolumeLevel.HIGH),
         ("20.5", VolumeLevel.HIGH),
     ],
 )
 def test_levels_at_the_default_thresholds(value: str, level: VolumeLevel) -> None:
     assert volume_level(D(value), DEFAULT_MUSCLE_MAP_CONFIG) == level
+
+
+def test_the_level_follows_the_value_as_shown() -> None:
+    # In 28 days, 39 sets at 1.0 and 3 at 0.33: 39.99 / 4 = 9.9975 per week, shown as 10.
+    assignments = ASSIGNMENTS | {"fly": (MuscleShare("pectorals", SECONDARY, D("0.33")),)}
+    sets = [
+        lift("bench", on=THURSDAY - timedelta(days=index % 28), workout=f"w{index}")
+        for index in range(39)
+    ] + [lift("fly") for _ in range(3)]
+    month = build_muscle_map(
+        sets, assignments, muscles=VOCABULARY, as_of=THURSDAY, kind=MapPeriod.LAST_28_DAYS
+    )
+    chest = region(month, "chest")
+    assert (chest.weighted_sets, chest.weighted_sets_per_week) == (D("39.99"), D("9.9975"))
+    assert (shown_value(chest.weighted_sets_per_week), chest.level) == (D(10), VolumeLevel.MODERATE)
 
 
 def test_levels_follow_configured_thresholds() -> None:
@@ -436,4 +462,8 @@ def test_thresholds_come_from_the_settings(
 
     monkeypatch.setenv("AST_MUSCLE_MAP_HIGH_ABOVE", "2")
     with pytest.raises(ValidationError, match="AST_MUSCLE_MAP_HIGH_ABOVE"):
+        Settings(database_url=settings.database_url)
+    # Values are compared as shown, to 0.01, so a limit has at most two decimal places.
+    monkeypatch.setenv("AST_MUSCLE_MAP_HIGH_ABOVE", "20.005")
+    with pytest.raises(ValidationError, match="decimal places"):
         Settings(database_url=settings.database_url)

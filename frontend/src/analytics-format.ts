@@ -198,7 +198,12 @@ export function mapLegend(rules: MapRules): { level: VolumeLevel; text: string }
   return [
     { level: 'none', text: messages.map.legend.none },
     { level: 'low', text: messages.map.legend.low(from) },
-    { level: 'moderate', text: messages.map.legend.moderate(from, above) },
+    {
+      level: 'moderate',
+      text: rules.moderate_from === rules.high_above
+        ? messages.map.legend.moderateAt(from)
+        : messages.map.legend.moderate(from, above),
+    },
     { level: 'high', text: messages.map.legend.high(above) },
   ]
 }
@@ -223,6 +228,11 @@ export function regionStates(rows: MapRegion[]): Record<BodyRegion, RegionState>
   return Object.fromEntries(
     rows.map((row) => [row.region, { level: row.level, label: regionLabel(row) }]),
   ) as Record<BodyRegion, RegionState>
+}
+
+/** The label of a sum over the period. Over 28 days it says so, next to the values per week. */
+export function periodTotal(label: string, period: MapPeriod): string {
+  return period.kind === '28' ? messages.map.inPeriod(label, period.days) : label
 }
 
 export function mapPeriodText(period: MapPeriod): string {

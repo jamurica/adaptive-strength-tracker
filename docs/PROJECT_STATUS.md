@@ -1,6 +1,6 @@
 # Project status
 
-Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (`cb5de29`) are on `main`, which tracks `origin/main` (observed 2026-12-14) · V0.2b (0.2.0a2) implemented and verified, merged into `main` by fast-forward at the user's request on 2026-12-15 and pushed · independent review done, its fixes verified, merged into `main` by fast-forward and pushed at the user's request · 2026-12-15 · owner scoping and demo material on `main` and `origin/main` (`08d42f8`, observed 2026-12-20) · V0.2c (0.2.0a3) implemented and verified on `feat/v0.2c-muscle-map`, not merged, not pushed
+Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (`cb5de29`) are on `main`, which tracks `origin/main` (observed 2026-12-14) · V0.2b (0.2.0a2) implemented and verified, merged into `main` by fast-forward at the user's request on 2026-12-15 and pushed · independent review done, its fixes verified, merged into `main` by fast-forward and pushed at the user's request · 2026-12-15 · owner scoping and demo material on `main` and `origin/main` (`08d42f8`, observed 2026-12-20) · V0.2c (0.2.0a3) implemented, reviewed by its own session and fixed on `feat/v0.2c-muscle-map` (2026-12-21), not merged, not pushed
 
 | State | Meaning |
 | --- | --- |
@@ -45,6 +45,9 @@ Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063
 | V0.2c · Accessible SVG muscle map | VERIFIED | Plan approved on 2026-12-20: [plans/V0.2c.md](plans/V0.2c.md); the user also approved the figure before the page was built. On 2026-12-20: 276 pytest, Ruff, `pip check`, Alembic check, ESLint, `tsc`, 26 Vitest, build (map chunk 11.28 kB, no Recharts) and 20 Playwright passed. No independent review yet. See HANDOFF.md, "Stage 4 · V0.2c". |
 | V0.2c · Calculation, configuration and API | VERIFIED | `tests/test_muscle_map.py`, 27 tests: mapping against the stored vocabulary and the drawing, largest weight per set, level boundaries, effort split, periods, thresholds from the environment, API. Owner scoping covers the new endpoint for all three periods. |
 | V0.2c · Page, keyboard and table | VERIFIED | `e2e/muscle-map.spec.ts`, 2 tests on desktop and mobile, also with `--repeat-each=3` (12 passed). README screenshots retaken and reviewed. |
+| V0.2c · Review findings P2-1, P3-1 to P3-3 and the legend nit | VERIFIED | On 2026-12-21: 294 pytest, Ruff, `pip check`, Alembic check, ESLint, `tsc`, 27 Vitest, build, Playwright 21 passed and 1 skipped, map spec three times 15 passed and 3 skipped. See HANDOFF.md, "Stage 4 · V0.2c · review and fixes". The review was done by the implementing session, not independently. |
+| Demo with every map level | VERIFIED | `tests/test_seed_demo.py` checks all four levels in the last 7 days; 16 screenshots retaken, the map reviewed on desktop and mobile. |
+| Backup script and working database | IN PROGRESS | `scripts/backup_db.py` with 8 tests VERIFIED. Working database created on 2026-12-21 (catalog only, integrity ok). The first backup and the weekly task wait for the user's folder and approval. |
 | V0.3–V1.0 | NOT STARTED | See ROADMAP.md |
 
 CI is configured in the worktree. The checked scenarios and environment details are recorded in [HANDOFF.md](HANDOFF.md).

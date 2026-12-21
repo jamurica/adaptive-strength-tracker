@@ -23,8 +23,9 @@ class Settings(BaseSettings):
     body_mass_max_age_days: int = Field(default=30, ge=0, le=365)
     # Muscle map colors, in weighted sets per week: moderate from this value up to and including
     # the next one, high above it. A volume heuristic, not a fatigue or recovery limit.
-    muscle_map_moderate_from: Decimal = Field(default=Decimal(10), gt=0, le=1000)
-    muscle_map_high_above: Decimal = Field(default=Decimal(20), gt=0, le=1000)
+    # Values are compared as shown, to 0.01, so the limits have at most two decimal places.
+    muscle_map_moderate_from: Decimal = Field(default=Decimal(10), gt=0, le=1000, decimal_places=2)
+    muscle_map_high_above: Decimal = Field(default=Decimal(20), gt=0, le=1000, decimal_places=2)
 
     @model_validator(mode="after")
     def check_muscle_map_thresholds(self) -> Self:

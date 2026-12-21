@@ -111,6 +111,27 @@ def test_the_demo_fills_the_dashboard_and_analytics(
     assert any(later < earlier for earlier, later in zip(estimates, estimates[1:], strict=False))
 
 
+def test_the_last_seven_days_show_every_map_level(
+    demo: ModuleType, database: Path, client_factory: Callable[[Settings], TestClient]
+) -> None:
+    client = client_factory(settings_for(database))
+    data = client.get(
+        f"{API}/analytics/muscle-map", params={"as_of": demo.DEFAULT_END.isoformat()}
+    ).json()
+    levels = {item["region"]: item["level"] for item in data["regions"]}
+    assert set(levels.values()) == {"none", "low", "moderate", "high"}
+    # The last block trains the abdominals and trapezius, its last week the upper back, and the
+    # calves rest.
+    assert levels["abdominals"] != "none" and levels["traps_neck"] != "none"
+    assert (levels["upper_back"], levels["calves"]) == ("high", "none")
+    [shrug] = [
+        item
+        for item in client.get(f"{API}/exercises", params={"q": "Dumbbell Shrug"}).json()
+        if item["canonical_name"] == "Dumbbell Shrug"
+    ]
+    assert shrug["source"] == "Synthetic demo data"
+
+
 @pytest.mark.parametrize("end", [date(2026, 11, 1), date(2027, 3, 1), date(2027, 2, 26)])
 def test_other_end_dates_are_valid(demo: ModuleType, tmp_path: Path, end: date) -> None:
     history = demo.create_demo_database(tmp_path / "ast-demo.sqlite3", end=end)

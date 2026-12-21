@@ -295,11 +295,13 @@ select {
 .map-detail .volume-table tbody th .text-link { white-space: normal; }
 .map-legend { display: grid; gap: .5rem; }
 .map-legend h3 { font-size: .9375rem; }
-.map-tooltip { position: absolute; z-index: 5; width: 17rem; transform: translateX(-50%); pointer-events: none; }
+/* The tooltip takes the pointer, so it can be read with the pointer on it (WCAG 1.4.13). */
+.map-tooltip { position: absolute; z-index: 5; width: 17rem; transform: translateX(-50%); }
 .map-tooltip[data-above] { transform: translate(-50%, -100%); }
 .map-table thead th { white-space: normal; vertical-align: bottom; }
 .map-table tbody th { min-width: 8rem; }
 .chart-tooltip.map-tooltip ul { gap: .125rem; color: var(--muted); }
+.map-tooltip .tooltip-heading { font-size: .8125rem; font-weight: 650; }
 .region-numbers { display: grid; gap: .25rem; font-variant-numeric: tabular-nums; }
 .region-numbers div { display: flex; justify-content: space-between; gap: 1rem; }
 .region-numbers dt { color: var(--muted); }

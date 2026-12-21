@@ -124,13 +124,19 @@ BODY_REGIONS = (
 )
 
 
+# Responses show weighted sets per week to this step, and a map level follows the value as shown.
+MAP_VALUE_STEP = Decimal("0.01")
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class MuscleMapConfig:
     """Versioned regions, color thresholds and effort limit of the muscle map.
 
     The thresholds are weighted sets per week: none at 0, low below ``moderate_from``, moderate up to
-    and including ``high_above``, high beyond it. They can be overridden in the settings, so every
-    response repeats the values used. Change ``version`` when a default or the mapping changes.
+    and including ``high_above``, high beyond it. They are compared with the value rounded to
+    ``MAP_VALUE_STEP``, as it is shown, so they have at most two decimal places. They can be
+    overridden in the settings, so every response repeats the values used. Change ``version`` when a
+    default or the mapping changes.
     """
 
     version: str = "ast-muscle-map-v1"
@@ -143,12 +149,18 @@ class MuscleMapConfig:
     def __post_init__(self) -> None:
         if not 0 < self.moderate_from <= self.high_above:
             raise ValueError("Map thresholds must satisfy 0 < moderate_from <= high_above.")
+        if any(value != value.quantize(MAP_VALUE_STEP) for value in self.thresholds):
+            raise ValueError("Map thresholds can have at most two decimal places.")
         slugs = [region.slug for region in self.regions]
         if len(set(slugs)) != len(slugs):
             raise ValueError("Each map region must appear once.")
         muscles = [muscle for region in self.regions for muscle in region.muscles]
         if len(set(muscles)) != len(muscles):
             raise ValueError("A muscle can belong to only one map region.")
+
+    @property
+    def thresholds(self) -> tuple[Decimal, Decimal]:
+        return self.moderate_from, self.high_above
 
     @property
     def region_by_muscle(self) -> dict[str, BodyRegion]:

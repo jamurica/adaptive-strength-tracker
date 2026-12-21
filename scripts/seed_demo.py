@@ -18,13 +18,13 @@ from uuid import NAMESPACE_URL, uuid5
 from alembic import command
 from alembic.config import Config
 from ast_app.body import apply_measurement
-from ast_app.catalog import find_exact_exercise
+from ast_app.catalog import create_exercise, find_exact_exercise
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.database import database_url, make_engine
 from ast_app.equipment import create_equipment
 from ast_app.identity import current_user_id
 from ast_app.models import BodyMeasurement, Workout
-from ast_app.schemas import BodyMeasurementInput, EquipmentInput, WorkoutInput
+from ast_app.schemas import BodyMeasurementInput, EquipmentInput, ExerciseInput, WorkoutInput
 from ast_app.seed import seed_catalog
 from ast_app.workouts import create_workout
 from sqlalchemy import select
@@ -49,6 +49,12 @@ PLAN: tuple[float | str | None, ...] = (
 TEST_WEEKS = {8, 20}
 DETRAINING = 0.05
 RECOVERY_WEEKS = 3
+# The block after the last deload rotates accessories, as many plans do: calf raises make way for knee
+# raises and shrugs, leg curls for hip thrusts. So the abdominals and trapezius are trained at the end,
+# and the calves rest.
+LAST_BLOCK = max(week for week, plan in enumerate(PLAN) if plan is None) + 1
+# The last week adds upper-back work to Upper A, so the muscle map shows a high level there.
+VOLUME_WEEK = len(PLAN) - 1
 
 
 @dataclass(frozen=True)
@@ -92,10 +98,30 @@ LIFTS = {
     "calf": Lift("Machine Standing Calf Raise", "total", 118, 0.13, 5, "calf"),
     "row": Lift("Seated Cable Row", "total", 87, 0.11, 2.5, "cable"),
     "pushdown": Lift("Cable Triceps Pushdown", "total", 41, 0.13, 2.5, "cable"),
+    "face_pull": Lift("Cable Face Pull", "total", 38, 0.10, 2.5, "cable"),
+    "hip_thrust": Lift("Barbell Hip Thrust", "total", 160, 0.12, 2.5, "barbell"),
+    # Not in the starter catalog. save_history adds it as a person would in Administration.
+    "shrug": Lift("Dumbbell Shrug", "per_hand", 46, 0.10, 2, "dumbbells"),
     # Pull-up maxima include body mass.
     "pull_up": Lift("Pull-Up", "bodyweight", 111, 0.09, 1, None),
     "weighted_pull_up": Lift("Weighted Pull-Up", "added", 111, 0.09, 2.5, None),
+    # Like pull-ups, the maximum includes body mass and progress shows in repetitions.
+    "knee_raise": Lift("Hanging Knee Raise", "bodyweight", 118, 0.08, 1, None),
 }
+SHRUG = ExerciseInput(
+    canonical_name="Dumbbell Shrug",
+    category="Strength",
+    movement_pattern="Shrug",
+    equipment_type="dumbbell",
+    mechanics="isolation",
+    execution="bilateral",
+    loading_convention="per_hand",
+    description="Added by the synthetic demo; not part of the starter catalog.",
+    muscles=[
+        {"muscle": "trapezius", "role": "primary"},
+        {"muscle": "forearms", "role": "secondary"},
+    ],
+)
 
 
 @dataclass(frozen=True)
@@ -160,6 +186,27 @@ SESSIONS = (
         ),
     ),
 )
+
+
+# Changes in the last block and its last week, by session title.
+ROTATION = {
+    ("Lower A", "calf"): Slot("knee_raise", 3, 12),
+    ("Lower B", "leg_curl"): Slot("hip_thrust", 3, 10),
+    ("Lower B", "calf"): Slot("shrug", 3, 12),
+}
+VOLUME_CHANGES = {("Upper A", "row"): Slot("row", 5, 10)}
+VOLUME_EXTRA = {"Upper A": (Slot("face_pull", 5, 15),)}
+
+
+def session_slots(plan: SessionPlan, week: int) -> tuple[Slot, ...]:
+    """The exercises of a session in a training week."""
+    slots = plan.slots
+    if week >= LAST_BLOCK:
+        slots = tuple(ROTATION.get((plan.title, slot.lift), slot) for slot in slots)
+    if week == VOLUME_WEEK:
+        slots = tuple(VOLUME_CHANGES.get((plan.title, slot.lift), slot) for slot in slots)
+        slots += VOLUME_EXTRA.get(plan.title, ())
+    return slots
 
 
 @dataclass
@@ -311,10 +358,10 @@ class HistoryGenerator:
         return result
 
     def entries(
-        self, plan: SessionPlan, workout_id: str, make_sets: Callable[[Slot], list[dict]]
+        self, slots: tuple[Slot, ...], workout_id: str, make_sets: Callable[[Slot], list[dict]]
     ) -> list[dict]:
         result = []
-        for position, slot in enumerate(plan.slots):
+        for position, slot in enumerate(slots):
             lift = LIFTS[slot.lift]
             entry_id = demo_id("entry", workout_id, position)
             result.append(
@@ -355,7 +402,7 @@ class HistoryGenerator:
                 workout_id = demo_id("workout", day)
                 body_mass = self.body_mass(day)
                 entries = self.entries(
-                    plan,
+                    session_slots(plan, week),
                     workout_id,
                     lambda slot, week=week, mass=body_mass: self.sets(slot, week, mass),
                 )
@@ -381,6 +428,7 @@ class HistoryGenerator:
         while not any(plan.weekday == day.weekday() for plan in SESSIONS):
             day += timedelta(days=1)
         plan = next(item for item in SESSIONS if item.weekday == day.weekday())
+        week = min((day - self.first_monday).days // 7, len(PLAN) - 1)
         source = next(
             item for item in reversed(completed) if item["performed_on"].weekday() == plan.weekday
         )
@@ -410,7 +458,7 @@ class HistoryGenerator:
             "performed_on": day,
             "status": "draft",
             "notes": LABEL,
-            "exercises": self.entries(plan, workout_id, planned),
+            "exercises": self.entries(session_slots(plan, week), workout_id, planned),
         }
 
 
@@ -434,6 +482,10 @@ def save_history(session: Session, history: DemoHistory, *, user_id: str) -> Non
             session, payload, user_id=user_id, equipment_id=demo_id("equipment", key)
         )
         devices[key] = instance.id
+    if find_exact_exercise(session, SHRUG.canonical_name) is None:
+        create_exercise(
+            session, SHRUG, exercise_id=demo_id("exercise", "shrug"), source="Synthetic demo data"
+        )
     exercises = {
         lift.exercise: find_exact_exercise(session, lift.exercise).id for lift in LIFTS.values()
     }

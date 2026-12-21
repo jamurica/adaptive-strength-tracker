@@ -41,7 +41,7 @@ from ast_app.analytics import (
     weekly_muscle_volume,
 )
 from ast_app.analytics.model import DEFAULT_TRAINING_CONFIG
-from ast_app.analytics.muscle_map import days_before
+from ast_app.analytics.muscle_map import days_before, shown_value
 from ast_app.analytics.overview import overview_periods
 from ast_app.analytics.periods import check_periods
 from ast_app.catalog import get_catalog_exercise
@@ -598,7 +598,8 @@ def region_read(
         sets=region.sets,
         sessions=region.sessions,
         weighted_sets=rounded(region.weighted_sets),
-        weighted_sets_per_week=rounded(region.weighted_sets_per_week),
+        # The level was decided on this value.
+        weighted_sets_per_week=float(shown_value(region.weighted_sets_per_week)),
         effort=EffortSplitRead(
             within_limit=region.effort.within_limit,
             above_limit=region.effort.above_limit,

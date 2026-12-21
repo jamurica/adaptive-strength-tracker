@@ -10,6 +10,15 @@
 - Added read-only `GET /api/v1/analytics/muscle-map` and the rules `ast-muscle-map-v1`. The counting rules `ast-training-v2` are unchanged.
 - Versions: Python package 0.2.0a3, frontend 0.2.0-alpha.3. No new dependency and no database migration.
 
+### Review fixes and backup · 2026-12-21
+
+- Over the last 28 days, every sum on the map page (counted sets, sessions, exercise and muscle counts) says "in 28 days", next to the values per week.
+- A level is decided on the value as shown, rounded to 0.01, so a value shown as 10 is never low. Map limits have at most two decimal places (DECISIONS 043).
+- The map tooltip stays while the pointer moves onto it (WCAG 1.4.13). The chart tooltips stay as they are (DECISIONS 046).
+- With equal limits, the legend says "Moderate: 10" instead of "10 to 10".
+- The demo's last block rotates accessories: knee raises and dumbbell shrugs replace calf raises, hip thrusts replace leg curls, and its last week adds upper-back work. The map's screenshot shows every level. The demo adds the dumbbell shrug to its own catalog; the starter catalog is unchanged.
+- Added `scripts/backup_db.py`: a checked copy of the working database with the date and time in its name, never overwriting a file, with `--keep` for the newest copies. README describes a weekly task in Windows Task Scheduler.
+
 ### Owner scoping and demo material
 
 - Added `scripts/seed_demo.py`, which creates a separate, reproducible demo database with a labeled synthetic training history (research/demo-data.md). It refuses to replace a database that holds anything else.

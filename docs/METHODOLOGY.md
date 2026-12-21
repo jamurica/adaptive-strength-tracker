@@ -200,6 +200,8 @@ Each counted set adds to a region the **largest weight among its muscles in that
 | Current week | Monday to the reference date | Sum so far, marked in progress before Sunday and never extrapolated |
 | Last 28 days | The reference date and the 27 days before it | Sum ÷ 4, with the sum next to it |
 
+Counted sets, sessions and the counts of exercises and muscles are sums over the period. Over 28 days their labels say "in 28 days", so they are not read as values per week.
+
 ### Levels
 
 | Level | Weighted sets per week | Color |
@@ -209,7 +211,7 @@ Each counted set adds to a region the **largest weight among its muscles in that
 | Moderate | 10 to 20, both included | Orange |
 | High | Above 20 | Red |
 
-The level is decided on the unrounded value, so 9.5 is low and 20.5 is high. `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE` change the two limits, and every response repeats the values used.
+The level is decided on the value as it is shown: weighted sets per week rounded half up to 0.01 (DECISIONS 043). So the number and the legend never disagree. 9.5 is low and 20.5 is high. 9.995, possible over 28 days with custom weights, is shown as 10 and is moderate, and 20.005 is shown as 20.01 and is high. A value that rounds to 0, possible only with very small custom weights, is shown as 0 and is none, although sets were counted. `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE` change the two limits, with at most two decimal places, and every response repeats the values used.
 
 **The levels are a heuristic for the amount of logged volume.** The limits are round numbers chosen for display, the same for every region and person. They do not measure overtraining, fatigue or recovery, and red is not a warning. Fatigue and readiness belong to V0.5 with their own definitions.
 

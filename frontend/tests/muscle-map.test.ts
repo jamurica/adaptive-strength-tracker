@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { effortParts, mapLegend, mapPeriodText, regionLabel, regionStates } from '../src/analytics-format'
+import { effortParts, mapLegend, mapPeriodText, periodTotal, regionLabel, regionStates } from '../src/analytics-format'
 import { bodyRegions, bodyViews, regionShapes } from '../src/body-shapes'
 import { labels } from '../src/messages'
 import type { MapRegion, MapRules } from '../src/types'
@@ -34,6 +34,10 @@ describe('muscle map text', () => {
     expect(mapLegend({ ...rules, moderate_from: 7.5, high_above: 15 }).map((item) => item.text)).toEqual([
       'None: 0', 'Low: under 7.5', 'Moderate: 7.5 to 15', 'High: over 15',
     ])
+    // Equal limits: only that value is moderate.
+    expect(mapLegend({ ...rules, high_above: 10 }).map((item) => item.text)).toEqual([
+      'None: 0', 'Low: under 10', 'Moderate: 10', 'High: over 10',
+    ])
   })
 
   it('names a region with its value and level in words', () => {
@@ -55,5 +59,13 @@ describe('muscle map text', () => {
     expect(mapPeriodText(period)).toBe('Dec 4, 2026 – Dec 10, 2026.')
     expect(mapPeriodText({ ...period, kind: '28', start: '2026-11-13', days: 28 }))
       .toBe('Nov 13, 2026 – Dec 10, 2026. Values are averages per week over 4 weeks.')
+  })
+
+  it('labels sums over 28 days as such, and sums over a week as before', () => {
+    const period = { kind: '7', start: '2026-12-04', end: '2026-12-10', days: 7, complete: true } as const
+    expect(periodTotal('Weighted sets', period)).toBe('Weighted sets')
+    expect(periodTotal('Weighted sets', { ...period, kind: 'week', days: 4, complete: false })).toBe('Weighted sets')
+    expect(periodTotal('Direct sets', { ...period, kind: '28', start: '2026-11-13', days: 28 }))
+      .toBe('Direct sets in 28 days')
   })
 })

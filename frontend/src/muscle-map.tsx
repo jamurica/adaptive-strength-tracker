@@ -1,7 +1,7 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { AnalyticsTabs } from './analytics-nav'
 import {
-  effortParts, formatNumber, mapLegend, mapPeriodText, regionStates,
+  effortParts, formatNumber, mapLegend, mapPeriodText, periodTotal, regionStates,
 } from './analytics-format'
 import { BodyFigure } from './body-figure'
 import { bodyViews } from './body-shapes'
@@ -18,6 +18,8 @@ const copy = messages.map
 const tooltipExercises = 4
 /** Height in pixels to keep free below a region before its tooltip moves above it. */
 const tooltipSpace = 320
+/** Milliseconds a tooltip stays after the pointer leaves its region, so the pointer can move onto it. */
+const tooltipGrace = 300
 
 function LevelMark({ level }: { level: VolumeLevel }) {
   return <span className="level-mark"><span className="level-key" data-level={level} aria-hidden="true" />{labels.volumeLevel[level]}</span>
@@ -29,10 +31,10 @@ function RegionNumbers({ row, data }: { row: MapRegion; data: MuscleMapData }) {
     <dl className="region-numbers">
       <div><dt>{copy.columns.perWeek}</dt><dd>{formatNumber(row.weighted_sets_per_week)}</dd></div>
       {data.period.kind === '28' && (
-        <div><dt>{copy.columns.total(data.period.days)}</dt><dd>{formatNumber(row.weighted_sets)}</dd></div>
+        <div><dt>{periodTotal(copy.columns.weighted, data.period)}</dt><dd>{formatNumber(row.weighted_sets)}</dd></div>
       )}
       <div><dt>{copy.columns.level}</dt><dd><LevelMark level={row.level} /></dd></div>
-      <div><dt>{copy.columns.sets}</dt><dd>{row.sets}</dd></div>
+      <div><dt>{periodTotal(copy.columns.sets, data.period)}</dt><dd>{row.sets}</dd></div>
       {effortParts(row.effort, data.map_rules).map(({ label, sets }) => (
         <div key={label} className="effort-part"><dt>{label}</dt><dd>{sets}</dd></div>
       ))}
@@ -64,6 +66,8 @@ function RegionDetail({ row, data }: { row: MapRegion | null; data: MuscleMapDat
     )
   }
   const name = labels.bodyRegion[row.region]
+  // Exercises and muscles are sums over the period, also over 28 days.
+  const total = (label: string) => periodTotal(label, data.period)
   return (
     <section className="panel editor-section map-detail" aria-label={copy.detailLabel(name)}>
       <h2>{name}</h2>
@@ -76,8 +80,8 @@ function RegionDetail({ row, data }: { row: MapRegion | null; data: MuscleMapDat
             <thead>
               <tr>
                 <th scope="col">{copy.exercise}</th>
-                <th scope="col">{copy.columns.sets}</th>
-                <th scope="col">{copy.columns.weighted}</th>
+                <th scope="col">{total(copy.columns.sets)}</th>
+                <th scope="col">{total(copy.columns.weighted)}</th>
               </tr>
             </thead>
             <tbody>
@@ -99,8 +103,8 @@ function RegionDetail({ row, data }: { row: MapRegion | null; data: MuscleMapDat
           <thead>
             <tr>
               <th scope="col">{copy.muscle}</th>
-              <th scope="col">{copy.columns.direct}</th>
-              <th scope="col">{copy.columns.weighted}</th>
+              <th scope="col">{total(copy.columns.direct)}</th>
+              <th scope="col">{total(copy.columns.weighted)}</th>
             </tr>
           </thead>
           <tbody>
@@ -134,10 +138,10 @@ function RegionTable({ data, selected, onSelect }: {
               <th scope="col">{copy.region}</th>
               <th scope="col">{copy.columns.perWeek}</th>
               <th scope="col">{copy.columns.level}</th>
-              {data.period.kind === '28' && <th scope="col">{copy.columns.total(data.period.days)}</th>}
-              <th scope="col">{copy.columns.sets}</th>
+              {data.period.kind === '28' && <th scope="col">{periodTotal(copy.columns.weighted, data.period)}</th>}
+              <th scope="col">{periodTotal(copy.columns.sets, data.period)}</th>
               {effortParts(data.regions[0].effort, data.map_rules).map(({ label }) => <th key={label} scope="col">{label}</th>)}
-              <th scope="col">{copy.columns.sessions}</th>
+              <th scope="col">{periodTotal(copy.columns.sessions, data.period)}</th>
             </tr>
           </thead>
           <tbody>
@@ -182,6 +186,7 @@ export function MuscleMapPage() {
   const [preview, setPreview] = useState<Preview | null>(null)
   const views = useRef<HTMLDivElement>(null)
   const frame = useRef(0)
+  const hideTimer = useRef(0)
   const tooltipId = useId()
   const resource = useResource<MuscleMapData>(
     asOf ? `/analytics/muscle-map?as_of=${encodeURIComponent(asOf)}&period=${period}` : null,
@@ -192,7 +197,9 @@ export function MuscleMapPage() {
 
   // The tooltip sits just below the region, or above it near the bottom of the window. It is measured in
   // the next frame, because keyboard focus can still scroll the region into view.
+  const keepPreview = () => window.clearTimeout(hideTimer.current)
   const showPreview = (region: BodyRegion | null, element?: Element) => {
+    keepPreview()
     cancelAnimationFrame(frame.current)
     if (!region || !element) return setPreview(null)
     frame.current = requestAnimationFrame(() => {
@@ -206,6 +213,23 @@ export function MuscleMapPage() {
       })
     })
   }
+  // The pointer left a region or the tooltip. The tooltip stays a moment, so the pointer can move onto it
+  // and read it there (WCAG 1.4.13). Escape and moving the focus away hide it at once.
+  const leavePreview = () => {
+    keepPreview()
+    hideTimer.current = window.setTimeout(() => showPreview(null), tooltipGrace)
+  }
+  // On the way to an open tooltip the pointer can cross another region, so that region's tooltip waits
+  // the same moment and is dropped if the pointer reaches the open one first.
+  const enterPreview = (region: BodyRegion, element: Element) => {
+    if (!preview || preview.region === region) return showPreview(region, element)
+    keepPreview()
+    hideTimer.current = window.setTimeout(() => showPreview(region, element), tooltipGrace)
+  }
+  useEffect(() => () => {
+    cancelAnimationFrame(frame.current)
+    window.clearTimeout(hideTimer.current)
+  }, [])
 
   return (
     <>
@@ -239,7 +263,7 @@ export function MuscleMapPage() {
                     <BodyFigure
                       view={view} label={copy.figureLabel(copy.views[view])} regions={regionStates(data.regions)}
                       selected={selected} previewed={preview?.region ?? null} tooltipId={tooltipId}
-                      onSelect={setSelected} onPreview={showPreview}
+                      onSelect={setSelected} onPreview={showPreview} onEnter={enterPreview} onLeave={leavePreview}
                     />
                   </figure>
                 ))}
@@ -247,11 +271,17 @@ export function MuscleMapPage() {
                   <div
                     className="chart-tooltip map-tooltip" role="tooltip" id={tooltipId} data-above={preview.above || undefined}
                     style={{ left: `clamp(8.5rem, ${preview.left}px, calc(100% - 8.5rem))`, top: preview.top }}
+                    onPointerEnter={keepPreview} onPointerLeave={leavePreview}
                   >
                     <strong>{labels.bodyRegion[previewed.region]}</strong>
                     <RegionNumbers row={previewed} data={data} />
                     {previewed.exercises.length > 0 && (
-                      <ul aria-label={copy.exercisesTitle}>
+                      <p className="tooltip-heading" id={`${tooltipId}-exercises`}>
+                        {copy.byExercise(periodTotal(copy.columns.weighted, data.period))}
+                      </p>
+                    )}
+                    {previewed.exercises.length > 0 && (
+                      <ul aria-labelledby={`${tooltipId}-exercises`}>
                         {previewed.exercises.slice(0, tooltipExercises).map((item) => (
                           <li key={item.exercise_id}>{copy.exerciseValue(item.exercise_name, formatNumber(item.weighted_sets))}</li>
                         ))}
