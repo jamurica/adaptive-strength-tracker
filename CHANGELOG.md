@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### 0.3.0a1 · Adaptive progression (V0.3, Mode A) · 2026-12-21
+
+- Added **Next session**: a target for every comparison group trained recently, with sets, a repetition range, load, aim, target RIR 2 and warm-ups for heavy barbell lifts, grouped by the workout each was last trained in. Rules `ast-progression-v1` (METHODOLOGY "V0.3 adaptive progression", DECISIONS 047–052):
+  - double progression with a minimum load step (2.5 kg barbell, 1 kg dumbbells up to 10 kg and 2 kg above, 2 kg otherwise) over the loads the equipment offers;
+  - holds after exercise discomfort of 2 or more, after one weaker session, once at RIR 1 or less, and after a gap; a cut of about 5% after two weaker sessions at the same load;
+  - gaps, breaks and the active window relative to the group's own rhythm T: a gap after max(14, 1.5 × T) days, a break with a 10% lower restart after max(28, 2 × T), listed up to max(42, 3 × T);
+  - recalibration from the e1RM after a range change or far outside the range;
+  - explanations as reason codes that the interface renders.
+- **Print** gives a table per workout with a blank Done column. **Save targets** stores the targets; **Saved targets** compares each with the next session (followed, modified or not followed; met, partly met or missed) and takes a manual decision.
+- Personal repetition ranges per exercise. The default is 8–10, 5–8 for the barbell bench press.
+- Migration `0003_v03`: `model_versions` (shared reference data), `progression_rep_ranges`, `recommendations` and `recommendation_outcomes`. No existing row changes; the downgrade drops the new tables.
+- API under `/api/v1/progression`: next-session targets (computed, never stored), saving, saved targets, manual decisions and repetition ranges, all limited to the owner. A catalog merge moves saved targets and ranges.
+- `research/progression_replay.py` replays the rules walk-forward on the demo history (`research/progression-replay.md`) or, read-only, on your own database with the report kept outside the repository.
+- Versions: Python package 0.3.0a1, frontend 0.3.0-alpha.1. No new dependency.
+
 ### Starter catalog additions · 2026-12-21
 
 - The starter catalog grows from 30 to 56 exercises, all authored for AST: dumbbell, Smith machine and machine presses, a machine chest fly and reverse pec deck, three lat pulldown variants, machine and seal rows, the dumbbell shrug, the Arnold and behind-the-neck presses, EZ-bar, preacher and cable curls, six triceps exercises and the captain's chair leg raise. Each comes with its muscles, equipment, loading convention and aliases.

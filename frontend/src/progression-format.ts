@@ -42,8 +42,13 @@ function numberParam(reason: ProgressionReason, name: string): number {
   return typeof value === 'number' ? value : 0
 }
 
-/** The text of one explanation step. Loads follow the group's convention. */
-export function reasonText(reason: ProgressionReason, convention: LoadingConvention): string {
+/**
+ * The text of one explanation step. Loads follow the group's convention. After a gap the rules keep
+ * the step of the normal rule, so the action tells that a computed increase was held.
+ */
+export function reasonText(
+  reason: ProgressionReason, convention: LoadingConvention, action?: ProgressionAction,
+): string {
   const text = copy.reasons
   const n = (name: string) => numberParam(reason, name)
   const load = (name: string) => loadText(n(name), convention)
@@ -67,7 +72,10 @@ export function reasonText(reason: ProgressionReason, convention: LoadingConvent
     case 'effort_caution_repeated': return text.effort_caution_repeated
     case 'bodyweight_top': return text.bodyweight_top
     case 'no_heavier_load': return text.no_heavier_load(load('load_kg'))
-    case 'next_load': return text.next_load(load('from_kg'), load('to_kg'), kg('min_step_kg'))
+    case 'next_load':
+      return action === 'hold_after_gap'
+        ? text.next_load_held(load('from_kg'), load('to_kg'))
+        : text.next_load(load('from_kg'), load('to_kg'), kg('min_step_kg'))
     case 'sustained_decline': return text.sustained_decline(n('low'), share('share'))
     case 'sets_reduced': return text.sets_reduced(n('sets'))
     case 'sets_typical': return text.sets_typical(n('sets'), n('sessions'))
@@ -86,9 +94,11 @@ export function reasonText(reason: ProgressionReason, convention: LoadingConvent
 const supporting = new Set(['sets_typical', 'rir_ignored'])
 
 /** The one-line reason shown next to a target: the first step that explains the decision. */
-export function mainReason(reasons: ProgressionReason[], convention: LoadingConvention): string | null {
+export function mainReason(
+  reasons: ProgressionReason[], convention: LoadingConvention, action?: ProgressionAction,
+): string | null {
   const found = reasons.find((item) => !supporting.has(item.code)) ?? reasons[0]
-  return found ? reasonText(found, convention) : null
+  return found ? reasonText(found, convention, action) : null
 }
 
 export type ActionTone = 'increase' | 'hold' | 'decrease' | 'recalibrate' | 'none'

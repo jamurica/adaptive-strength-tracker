@@ -89,6 +89,8 @@ describe('explanations', () => {
   it('renders every rule with its values and the group convention', () => {
     expect(reasonText(reason('next_load', { from_kg: 20, to_kg: 22, min_step_kg: 2 }), 'per_hand'))
       .toBe('Next load 22 kg per hand, from 20 kg per hand (smallest step 2 kg).')
+    expect(reasonText(reason('next_load', { from_kg: 42.5, to_kg: 45, min_step_kg: 2 }), 'total', 'hold_after_gap'))
+      .toBe('The load would rise to 45 kg; after the gap it stays at 42.5 kg this time.')
     expect(reasonText(reason('break_days', { days: 15, rhythm_days: 7, gap_after: 14, break_after: 28 }), 'total'))
       .toBe('15 days since the last session; this group is usually trained every 7 days (a gap after 14 days, a break after 28).')
     expect(reasonText(reason('break_reduction', { share: 0.1, base: 'load' }), 'total'))

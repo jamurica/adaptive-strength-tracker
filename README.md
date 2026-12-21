@@ -1,6 +1,6 @@
 # Adaptive Strength Tracker
 
-AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.2.0a3 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
+AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.3.0a1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods, and suggests a target for the next session of each exercise, with its reasons, which can be printed and compared with what you then did. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
 ## Screenshots
 
@@ -16,6 +16,8 @@ AST is a local strength-training journal and a foundation for explainable adapti
 | [![Muscle volume, synthetic demo data](docs/images/muscle-volume-desktop.png)](docs/images/muscle-volume-desktop.png) | **Muscle volume.** Direct or weighted sets per muscle and week, with a chart and the volume load of each exercise for the selected muscle. |
 | [![Muscle map, synthetic demo data](docs/images/muscle-map-desktop.png)](docs/images/muscle-map-desktop.png) | **Muscle map.** Weighted sets per week for 15 body regions, with the exercises, muscles and effort behind the selected region. The colors are a rough guide to volume, not to fatigue or recovery. |
 | [![Period comparison, synthetic demo data](docs/images/period-comparison-desktop.png)](docs/images/period-comparison-desktop.png) | **Period comparison.** Two periods side by side with the number of sessions behind each value. Descriptive, without a significance test. |
+| [![Next session, synthetic demo data](docs/images/next-session-desktop.png)](docs/images/next-session-desktop.png) | **Next session.** A target for each recently trained exercise, grouped by the workout it was last trained in, with warm-ups, the reasons and the repetition range. |
+| [![Next session printed, synthetic demo data](docs/images/next-session-print-desktop.png)](docs/images/next-session-print-desktop.png) | **Next session, printed.** One table per workout with an empty column to write down what you did. |
 
 The same pages on a phone-sized screen (*synthetic demo data*):
 
@@ -28,6 +30,7 @@ The same pages on a phone-sized screen (*synthetic demo data*):
   <img src="docs/images/muscle-volume-mobile.png" alt="Muscle volume on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/muscle-map-mobile.png" alt="Muscle map on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/period-comparison-mobile.png" alt="Period comparison on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/next-session-mobile.png" alt="Next session on a narrow screen, synthetic demo data" width="200">
 </p>
 
 ## Run on Windows
@@ -71,6 +74,10 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 ```
 
 Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](research/demo-data.md).
+
+### Upgrade a V0.2 database
+
+Version 0.3.0a1 adds migration `0003_v03`, which only creates the tables for saved targets, their outcomes, repetition ranges and rules versions; no existing row changes. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head`. `alembic downgrade 0002_v011` removes the new tables and logs how many rows it drops.
 
 ### Upgrade a V0.1 database
 
@@ -142,7 +149,14 @@ The task runs under your account and only while you are signed in, so it needs n
      - The colors are a rough guide to volume. They do not show overtraining, fatigue or recovery. Change the limits with `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE` in `.env`.
    - **Period comparison** compares two periods, the last 4 or 12 weeks with the same number of weeks before, or custom dates. Each value shows **n**, the number of sessions behind it. Sessions, sets and volume load are always compared. A best (best load or estimated 1RM) is compared only with at least 2 sessions with that best in each period, otherwise it says **Insufficient data**. A volume load that cannot be computed, for example without body mass, says **No data**. The comparison is descriptive: no significance test and no cause.
    - Counted sets are completed sets and failed sets with at least one completed repetition. Failed sets never count as a best or an estimate.
-9. The **Dashboard** adds sessions and counted sets for the last 28 days against the 28 days before, the muscles with the most weighted sets and the latest sessions with their best load and estimate.
+9. Open **Next session** before training. Each exercise trained recently gets a target for each combination of equipment, loading convention and execution: sets, a repetition range, the load, the repetitions to aim for and a target RIR of 2, with warm-ups for heavy barbell lifts. Exercises are grouped by the workout they were last trained in, the one longest ago first.
+   - The rules are double progression: add repetitions until every working set reaches the top of the range, then add the smallest available load step. The default range is 8–10 (5–8 for the barbell bench press). Change it per exercise under **Why this target**.
+   - A load is held after recorded exercise discomfort of 2 or more, after one weaker session, once when every set was at RIR 1 or less, and after a gap longer than usual for that exercise. Two weaker sessions at the same load lower it by about 5%. After a long break, a range change or results far outside the range, the load is recalibrated from the estimated 1RM.
+   - **Why this target** lists every reason, the last session and how often you train the exercise. No reason is a medical or coaching judgment.
+   - **Print** gives one table per workout with an empty **Done** column, for a paper notebook.
+   - **Save targets** stores them. **Saved targets** then compares each target with the next session of the same exercise and shows whether it was followed, modified or not followed, and whether the repetitions were met. You can change that decision. Unsaved targets are only computed and never stored.
+   - `research/progression_replay.py --database .ast-local\ast.sqlite3` replays your history read-only and writes a summary to `.ast-local/progression-replay.md` (see [research/README.md](research/README.md)).
+10. The **Dashboard** adds sessions and counted sets for the last 28 days against the 28 days before, the muscles with the most weighted sets and the latest sessions with their best load and estimate.
 
 ## CSV transfer
 
@@ -159,8 +173,8 @@ Body measurements have their own file. Use the import and export controls in **B
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m alembic check
-.\.venv\Scripts\python.exe -m ruff check backend scripts tests
-.\.venv\Scripts\python.exe -m ruff format --check backend scripts tests
+.\.venv\Scripts\python.exe -m ruff check backend scripts tests research
+.\.venv\Scripts\python.exe -m ruff format --check backend scripts tests research
 .\.venv\Scripts\python.exe -m pytest
 npm.cmd --prefix frontend run lint
 npm.cmd --prefix frontend run test

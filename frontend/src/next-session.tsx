@@ -75,7 +75,7 @@ function TargetRow({ group, notify, onChange }: {
   const convention = group.group.loading_convention
   const name = group.group.exercise_name
   const warmUps = group.target ? warmUpText(group.target.warm_ups) : null
-  const reason = mainReason(group.reasons, convention)
+  const reason = mainReason(group.reasons, convention, group.action)
   const saved = savedNote(group)
   const last = group.last_session
   return (
@@ -101,7 +101,7 @@ function TargetRow({ group, notify, onChange }: {
         <summary aria-label={copy.whyLabel(name)}>{copy.why}</summary>
         <div className="target-why">
           <ul className="reason-list">
-            {group.reasons.map((item, index) => <li key={`${item.code}-${index}`}>{reasonText(item, convention)}</li>)}
+            {group.reasons.map((item, index) => <li key={`${item.code}-${index}`}>{reasonText(item, convention, group.action)}</li>)}
           </ul>
           <h3>{copy.lastSession}</h3>
           {last ? (

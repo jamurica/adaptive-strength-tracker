@@ -19,7 +19,7 @@
 - **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
 - **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, then fast-forwarded into `main` and pushed at the user's request (see "Integration" under "Stage 4 · V0.2c · review and fixes"), after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
 - **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. The working database was backed up and seeded with them, and the user's corrections were applied to both. Fast-forwarded into `main` and pushed at the user's request; the branch is deleted. See "Maintenance · starter catalog additions" below.
-- **V0.3, 2026-12-21:** plan approved, in progress on `feat/v0.3-progression` from `57bea76`. See "Stage 5 · V0.3" below.
+- **V0.3, 2026-12-21:** implemented and verified on `feat/v0.3-progression` from `57bea76` (0.3.0a1, checkpoints 0–5 committed). Not merged, not pushed; the review happens in a separate session. See "Stage 5 · V0.3" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -1000,7 +1000,7 @@ Working database, at the user's request:
 | One transaction: `UPDATE exercises SET category = 'Bodyweight' WHERE id = <ID of captains-chair-leg-raise> AND category = 'Strength'` | 1 row changed |
 | Read-only check | `integrity_check` ok, `foreign_key_check` empty; 56 exercises, 167 muscle assignments, no workouts, sets, measurements or equipment. All 56 catalog entries match the database under the ID derived from their slug: name, category, pattern, equipment type, mechanics, execution, loading convention and muscle roles |
 
-## Stage 5 · V0.3 · Adaptive Progression · in progress · 2026-12-21
+## Stage 5 · V0.3 · Adaptive Progression · verified, awaiting review · 2026-12-21
 
 One agent (Claude) works sequentially, with no subagents. Base commit `57bea76` (clean, in sync with `origin/main`), branch `feat/v0.3-progression`. The plan was approved after three rounds of user changes: [plans/V0.3.md](plans/V0.3.md). No merge and no push without the user's request.
 
@@ -1020,8 +1020,8 @@ One agent (Claude) works sequentially, with no subagents. Base commit `57bea76` 
 | 1 | Pure package, scenario tests, METHODOLOGY, DECISIONS | Committed, see below |
 | 2 | Migration 0003, router, API, owner and migration tests, ARCHITECTURE, DATA_DICTIONARY | Committed, see below |
 | 3 | Walk-forward replay and report | Committed (`a3711ab`), see below |
-| 4 | Frontend: Next session, print, history, Vitest, Playwright | Committed, see below |
-| 5 | Docs, versions 0.3.0a1, screenshots, full verification | Not started |
+| 4 | Frontend: Next session, print, history, Vitest, Playwright | Committed (`1ca2b63`), see below |
+| 5 | Docs, versions 0.3.0a1, screenshots, full verification | Committed, see below |
 
 ### Checkpoint 1 · pure package
 
@@ -1113,9 +1113,52 @@ Finding for review (no rule changed): most `recalibrate` actions come from group
 | same with `--repeat-each=3` | 12 passed |
 | full `npx playwright test` | 25 passed, 1 skipped (the existing hover test on mobile) |
 
+### Checkpoint 5 · docs, versions, screenshots, verification
+
+- Screenshots: `frontend/screenshots/readme.spec.ts` gained "next session" (the first target's "Why this target" open) and "next session print" (print media emulation, desktop only). Only these were run (`--grep "next session"`), so the 16 existing images are unchanged. New: `docs/images/next-session-desktop.png`, `next-session-mobile.png` and `next-session-print-desktop.png`, reviewed on desktop, mobile and in print.
+- Finding from that review, fixed: under `hold_after_gap` the "Why" list showed "Next load 45 kg, from 42.5 kg", while the target held 42.5 kg. The `next_load` reason keeps the load the rule would have given (unchanged backend). The interface now renders it with the action, as "The load would rise to 45 kg; after the gap it stays at 42.5 kg this time." (`next_load_held` in `messages.ts`; `reasonText` and `mainReason` take the optional action; one more Vitest assertion).
+- ROADMAP: V0.3 row describes what was delivered, a new "Out of scope after V0.3" (Mode B, updates between sets, fatigue and deloads, training profiles, LLM, saved targets in CSV, defaults for ranges beyond Bench 5–8), next step.
+- README: version text, the Next session steps (rules, holds, Why, Print, Save targets and Saved targets, the replay on your own database), the upgrade note for migration `0003_v03`, two screenshot rows and the mobile image, Ruff commands with `research`.
+- CHANGELOG: 0.3.0a1. Versions: `backend/ast_app/__init__.py` and `pyproject.toml` 0.3.0a1; `frontend/package.json` and `package-lock.json` (two places) 0.3.0-alpha.1.
+
+| Command (2026-12-21, after the last code change) | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 372 passed, 1 known HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 65 files already formatted |
+| `pip check` | No broken requirements found |
+| `alembic upgrade head`, `check`, `downgrade 0002_v011`, `upgrade head`, `current` on a scratch database in the session scratchpad (`AST_DATABASE_URL`) | All ran; `check`: "No new upgrade operations detected."; `0003_v03 (head)` |
+| `npm.cmd run lint`, `npx tsc --noEmit` (PowerShell, `frontend`) | Passed |
+| `npm.cmd run test` | 6 files, 45 tests passed |
+| `npm.cmd run build` | Passed; `next-session` 12.1 kB and `progression-history` 3.0 kB chunks, neither contains Recharts |
+| `AST_E2E_BROWSER_CHANNEL=chrome npm.cmd run test:e2e` | 25 passed, 1 skipped (the existing hover test on mobile) |
+| `npx playwright test --config playwright.screenshots.config.ts --grep "next session"` | 3 passed, 1 skipped (print on mobile); images reviewed |
+
+Not rerun in checkpoint 5: the replay (no rule or loader changed since checkpoint 3, and its manifest names the base commit), and `progression.spec.ts --repeat-each=3` (checkpoint 4, 12 passed; the spec and the page behavior did not change, only one reason text).
+
+### Known limitations after V0.3
+
+- The default range 8–10 makes demo groups trained at about 5 repetitions recalibrate every session (checkpoint 3 finding). A personal range removes it. Whether more exercises get their own default is a user decision (ROADMAP "Out of scope after V0.3").
+- Saved targets and repetition ranges are not in CSV export or import.
+- The one-line reason under a target is the first reason code. For a recalibration after a gap that is the gap sentence, not the recalibration (see Machine Standing Calf Raise in the desktop screenshot); "Why this target" lists all of them.
+- The working database `.ast-local/ast.sqlite3` is still at `0002_v011`. Back it up and migrate it only at the user's request after the merge.
+
+### Checklist for the independent review (separate session, read-only)
+
+Scope: `57bea76..feat/v0.3-progression`.
+1. The rules against [plans/V0.3.md](plans/V0.3.md) and METHODOLOGY "V0.3 adaptive progression": decision order, the gap override and relative thresholds (T, max(14, 1.5 × T), max(28, 2 × T), active window max(42, 3 × T)), minimum step per equipment and dumbbell threshold, conventions `added` and `assistance`, RIR validity, warm-ups.
+2. `loads.py` rounding directions, including the assistance mirror and loads from history never giving a smaller step.
+3. Outcomes: next-session selection (input workouts excluded, same-day sessions entered after saving), the followed / modified / not followed boundaries, result only at the target load, manual override.
+4. Migration `0003_v03`: CHECKs match `models.py`, downgrade counts and drops only the new tables, `alembic check` clean; DATA_DICTIONARY matches.
+5. Owner scoping of all 8 endpoints, including saving (no foreign target superseded or evaluated) and `model_versions` as the only unscoped new table; the 409 on a configuration hash change.
+6. `catalog.merge_exercise` with saved targets and ranges (target keeps its own range).
+7. Replay: no look-ahead, read-only opening, refusal of private output inside the repository; report wording (plausibility, not validity).
+8. Frontend: every reason code has text (including `next_load_held`), convention-aware loads, the print sheet, keyboard use and narrow screens; screenshots match the page.
+9. Docs: README, CHANGELOG, ROADMAP, ARCHITECTURE, DECISIONS 047–052; versions 0.3.0a1 / 0.3.0-alpha.1.
+10. No personal data: `research/progression-replay.md` is from the synthetic demo only.
+
 ### Next executable step
 
-Checkpoint 5: ROADMAP (V0.3 delivered, out of scope after V0.3), README (Next session, printing, replay), CHANGELOG, versions 0.3.0a1 / 0.3.0-alpha.1, README screenshots of the new page from demo data (review desktop, mobile and print emulation), full verification (pytest; Ruff on backend, scripts, tests, research; pip check; Alembic round trip on a scratch database; lint, tsc, Vitest, build, e2e), the review checklist in HANDOFF and PROJECT_STATUS.
+Independent review of `57bea76..feat/v0.3-progression` in a separate session, with the checklist above. After it and the user's merge decision: back up the working database and migrate it to `0003_v03` only on the user's request, then optionally run the replay on it (`--database .ast-local\ast.sqlite3`, report in `.ast-local/`).
 
 ## Environment notes
 

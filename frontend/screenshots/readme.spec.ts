@@ -111,3 +111,24 @@ test('period comparison', async ({ page }, testInfo) => {
   if (testInfo.project.name === 'mobile') await scrollTo(totals)
   await capture(page, testInfo, 'period-comparison')
 })
+
+test('next session', async ({ page }, testInfo) => {
+  await resize(page, testInfo, 1500)
+  await page.goto('/#/progression')
+  const section = page.locator('.target-section').first()
+  await expect(section).toBeVisible()
+  // Open the explanation of the first target, which also holds the range editor.
+  await section.locator('.target-row').first().locator('summary').click()
+  if (testInfo.project.name === 'mobile') await scrollTo(section)
+  await capture(page, testInfo, 'next-session')
+})
+
+test('next session print', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'The printed sheet does not depend on the screen size.')
+  await resize(page, testInfo, 1500)
+  await page.goto('/#/progression')
+  await expect(page.locator('.target-section').first()).toBeVisible()
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.print-sheet')).toBeVisible()
+  await capture(page, testInfo, 'next-session-print')
+})
