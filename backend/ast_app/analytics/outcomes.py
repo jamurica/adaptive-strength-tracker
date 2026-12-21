@@ -5,7 +5,8 @@ whose workout was not one of the target's inputs, so a workout from the same day
 after saving counts. The comparison gives a decision and, at the target load, a result:
 
 - followed: the same load (within 0.01 kg; always for bodyweight) and the same number of sets;
-- modified: a load within 10 % of the target, or another number of sets;
+- modified: a load within 10 % of the target, or another number of sets; for a target of 0 kg
+  (no added load or assistance) within the target's zero margin, one available step;
 - not followed: a load further away;
 - met, partly met or missed: every, some or no judged set reached the aim, only at the target
   load; otherwise the result is not comparable.
@@ -74,9 +75,13 @@ def evaluate_outcome(
     generated_on: date,
     input_workout_ids: Iterable[str],
     target: Target,
+    zero_margin_kg: Decimal | None = None,
     config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
 ) -> Outcome | None:
-    """The outcome of a target, or None while the group has no later session."""
+    """The outcome of a target, or None while the group has no later session.
+
+    ``zero_margin_kg`` is the band for a target of 0 kg (``Recommendation.zero_margin_kg``).
+    """
     own = [item for item in observations if item.key == key]
     sessions = build_sessions(own, date.max)
     session = next_session_after(
@@ -94,6 +99,8 @@ def evaluate_outcome(
     else:
         assert target.load_kg is not None
         limit = abs(target.load_kg) * config.outcome_modified_share
+        if target.load_kg == 0:
+            limit = zero_margin_kg if zero_margin_kg is not None else Decimal(0)
         near = actual is not None and abs(actual - target.load_kg) <= limit
         decision = Decision.MODIFIED if near else Decision.NOT_FOLLOWED
     if not same_load:

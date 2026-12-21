@@ -228,7 +228,7 @@ For every comparison group trained recently, AST proposes the next session's tar
 - **Group and session:** the comparison key of V0.2a (exercise, equipment or none, loading convention, execution). A session is one completed workout of the group with at least one working set.
 - **Working sets:** type `working` or `amrap`, status `completed` or `failed`. A failed set counts with its completed repetitions, also 0. Warm-ups, back-off, drop and planned sets and `failed_attempt` sets are not judged. A failed maximum attempt therefore never sets the working load and never counts as a decline.
 - **Working load W:** the recorded weight that most working sets share, the larger one on a tie. Only the working sets at W are judged. The `bodyweight` convention has no W.
-- **Repetition range [L, U]:** the user's range for the exercise, else a default per exercise (Barbell Bench Press 5–8), else 8–10. Ranges satisfy 1 ≤ L < U ≤ 20.
+- **Repetition range [L, U]:** the user's range for the exercise, else a default per exercise (5–8 for Barbell Bench Press, Barbell Back Squat and Barbell Deadlift, user decision), else 8–10. Ranges satisfy 1 ≤ L < U ≤ 20.
 - **States of the last session S1** (S2 is the one before):
   - *top:* every judged set has at least U repetitions;
   - *below:* at least half have fewer than L;
@@ -247,23 +247,23 @@ The first rule that applies decides.
 | --- | --- | --- | --- |
 | 1 | Fewer than 2 sessions | `insufficient_data` | None |
 | 2 | Exercise discomfort ≥ 2 in S1 | `hold_discomfort` | S1's load, sets and lowest repetitions |
-| 3 | More than max(28, 2 × T) days since S1 | `recalibrate_break` | 90 % of W (or of the e1RM load when S1 was far outside the range), aim L |
+| 3 | More than max(28, 2 × T) days since S1 | `recalibrate_break` | 90 % of the lower of W and the e1RM load (the latter only when S1 was far outside the range), at least one minimum step below W, aim L |
 | 3a | More than max(14, 1.5 × T) days since S1 | Rules 4–8 without a load increase | See "Gaps" below |
 | 4 | Range changed since the last saved target and S1 not inside it; S1 far above; or S1 and S2 far below | `recalibrate` | e1RM load, aim L |
 | 5 | S1 top | `increase_load`, `hold_effort` or `top_no_load` | The next load, aim L; see "Effort" |
 | 6 | S1 and S2 below at the same W | `decrease_load` | About 5 % less, aim L |
 | 7 | S1 below | `hold_single_weaker` | W, aim L |
-| 8 | Otherwise | `increase_reps` | W, aim min(U, lowest repetitions + 1) |
+| 8 | Otherwise | `increase_reps` | W, aim lowest repetitions + 1, within [L, U] |
 
 - **Decline:** one weaker session changes nothing. Two weak sessions in a row at the same load cut it by about 5 %, rounded down. Because both sessions must share W, a cut is followed by two more weak sessions at the new load before the next cut. On such a decline the set count follows S1 downward when S1 had fewer sets. It never rises.
 - **Stagnation:** sessions inside the range without a new top keep the load and ask for one more repetition. The reason counts the sessions at this load.
 - **Effort:** RIR is optional. Every rule works on repetitions, and a missing RIR is never 0. When every judged set of a top session has a recorded RIR ≤ 1 or a failure flag, the load is held once (`hold_effort`, user decision). It rises when the next session reaches the top again, whatever its RIR. A set without RIR turns the caution off. A RIR outside 0–10 or off the 0.5 grid, or a RIR above 0 on a set flagged as failure, is ignored and reported (`rir_ignored`). The failure flag itself counts as low reserve.
 - **Gaps and breaks** (user decision): thresholds follow the group's rhythm, so an exercise trained every 3–4 weeks is not held or cut every time.
   - A *gap* is more than max(14, 1.5 × T) days. In a gap the normal rules apply, but a load or repetition increase becomes `hold_after_gap`: same load, aim U after a top session, else one more repetition. Cuts still apply, and a recalibration is capped at W.
-  - A *break* is more than max(28, 2 × T) days and restarts at 90 %.
+  - A *break* is more than max(28, 2 × T) days. The restart takes 90 % of a base and is a cut: at least one minimum step below W. The base is W, or the e1RM load when S1 was far outside the range and that load is lighter than W. History far above the range therefore never lifts a restart to W or above: 60 kg × 15 for 8–10 restarts at 52.5 kg (review P2-1, user decision).
   - The reason `break_days` gives the days, T and both thresholds.
   - Weekly group: 15 days is a gap, 29 a break. Group with gaps of 28, 11 and 29 days (T = 28): 43 days is a gap, 57 a break.
-- **Recalibration:** used after a range change, for history far outside the range, and as a break base.
+- **Recalibration:** used after a range change, for history far outside the range, and as a break base when it is lighter than W.
   - AST takes the median raw ensemble e1RM of S1's judged sets. Low confidence (up to 15 repetitions) is accepted and stated. The raw estimate treats RIR as 0, which errs low.
   - The load is the one that gives L + 2 repetitions under the inverse of the ensemble, rounded down to an available load. Example: 60 kg × 12 gives an e1RM of 85.2 kg and 62.5 kg for 8–10.
   - Without an estimate (more than 15 repetitions, or no body mass for a body-mass convention), the result is `insufficient_data`.
@@ -273,6 +273,7 @@ The first rule that applies decides.
   - `added` steps the added kilograms.
   - `assistance` progresses by less assistance, and every rounding goes toward more assistance.
   - Cuts of 5 % and 10 % apply to the effective load (body mass ± the recorded value). Without a body mass, a cut is one minimum step.
+  - Added load and assistance end at 0. A step that would pass 0 stops there, so +1 kg added can be cut to none and 1 kg of assistance can progress to none (review P3-5).
 
 ### Available loads
 
@@ -308,11 +309,12 @@ The outcome of a saved target is the group's first session dated on or after the
 | Decision | Rule |
 | --- | --- |
 | Followed | Same load (within 0.01 kg; always for bodyweight) and same number of sets |
-| Modified | Load within 10 % of the target, or another number of sets |
+| Modified | Load within 10 % of the target, or another number of sets. For a 0 kg target (no added load or assistance), 10 % is 0, so the band is the lightest available load at least one minimum step above 0, stored with the target (review P3-4) |
 | Not followed | Load further away |
 
 - **Result:** at the target load the result is met, partly met or missed (every, some or no judged set reached the aim). At another load it is not comparable.
 - **Manual decision:** the user can set the decision by hand. The computed one is kept.
+- **Reference date of a save:** a save is refused when a group being saved already has a session dated after the reference date, because that session would judge the target at once. A session on the reference date is an input, so a workout entered earlier that day is fine (review P3-3).
 - **Live evaluation:** outcomes are evaluated live, like every other analysis (DECISIONS 013).
 - **Storage:** an outcome is stored when the user saves new targets or marks a decision.
 

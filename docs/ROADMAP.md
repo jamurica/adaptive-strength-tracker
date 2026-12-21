@@ -22,7 +22,7 @@
 - A fatigue model and deloads (V0.5), and training profiles.
 - Any LLM integration (V1.0, optional).
 - Saved targets and repetition ranges in CSV export and import.
-- Defaults for repetition ranges beyond Barbell Bench Press 5–8: the replay on demo data recalibrates groups trained at about 5 repetitions under the general 8–10 every session (research/progression-replay.md). A personal range avoids it; other defaults need a decision.
+- Default repetition ranges for more exercises: bench press, back squat and deadlift default to 5–8 and every other exercise to 8–10 (DECISIONS 053). A personal range covers the rest.
 
 ## Out of scope after V0.2c
 

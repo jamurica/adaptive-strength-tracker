@@ -7,7 +7,8 @@ recorded in the group's history join a default grid or ladder, but never an expl
 
 A change of load is always at least the minimum step of the equipment type, so a history load just
 above the working load cannot give a smaller increase (user decision, 2026-12-21). For assistance,
-less is harder: every direction is mirrored.
+less is harder: every direction is mirrored. Added load and assistance end at 0: a step that would
+pass 0 stops there, so +1 kg can be cut to 0 and 1 kg of assistance can progress to none.
 """
 
 from collections.abc import Iterable
@@ -174,7 +175,7 @@ class LoadChoice:
 def harder(scale: LoadScale, load_kg: Decimal, step: Decimal) -> LoadChoice:
     """The easiest candidate at least one minimum step harder than the load."""
     if scale.inverted:
-        found = scale.at_most(load_kg - step) if load_kg - step >= 0 else None
+        found = scale.at_most(max(load_kg - step, Decimal(0))) if load_kg > 0 else None
     else:
         found = scale.at_least(load_kg + step)
     return LoadChoice(found, None if found is not None else "no_heavier_load")
@@ -185,7 +186,11 @@ def easier(scale: LoadScale, load_kg: Decimal, wanted_kg: Decimal, step: Decimal
     if scale.inverted:
         found = scale.at_least(max(wanted_kg, load_kg + step))
     else:
-        found = scale.at_most(min(wanted_kg, load_kg - step))
+        limit = min(wanted_kg, load_kg - step)
+        if scale.allow_zero and limit < 0 < load_kg:
+            # Added load ends at 0, which is always lighter than any added kilograms.
+            limit = Decimal(0)
+        found = scale.at_most(limit)
     return LoadChoice(found, None if found is not None else "no_lighter_load")
 
 

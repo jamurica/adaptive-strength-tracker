@@ -29,7 +29,12 @@ from ast_app.analytics.loads import (
     load_scale,
     min_step,
 )
-from ast_app.analytics.model import BARBELL_BENCH_PRESS_ID, DEFAULT_PROGRESSION_CONFIG
+from ast_app.analytics.model import (
+    BARBELL_BACK_SQUAT_ID,
+    BARBELL_BENCH_PRESS_ID,
+    BARBELL_DEADLIFT_ID,
+    DEFAULT_PROGRESSION_CONFIG,
+)
 from ast_app.analytics.progression import group_rhythm
 from ast_app.domain import (
     EquipmentType,
@@ -356,6 +361,33 @@ def test_gap_override_keeps_reps_progress_cuts_and_caps_recalibration() -> None:
     assert "capped_at_working_load" in codes(above)
 
 
+def test_a_break_restarts_below_the_working_load_after_high_repetitions() -> None:
+    # Review P2-1: the base is the lower of W and the e1RM load, so history far above the range
+    # never lifts a restart to or above W. 90 % of 60 kg is 54 kg, on the 2.5 kg grid 52.5 kg.
+    for reps in (12, 14, 15):
+        found = recommend(weekly(("60", [reps] * 3), ("60", [reps] * 3)), days=30)
+        assert found.action == Action.RECALIBRATE_BREAK
+        assert target_tuple(found) == (D("52.5"), 8, 3), reps
+        assert codes(found) == ["break_days", "e1rm_estimate", "break_reduction"]
+        assert found.reasons[-1].values == {"share": D("0.10"), "base": "load"}
+
+
+def test_a_break_after_history_far_below_restarts_from_the_e1rm_load() -> None:
+    # 80 x 5 gives an e1RM of 91.67 kg and 68.75 kg for 10 repetitions; 90 % is 61.88, so 60 kg.
+    found = recommend(weekly(("80", [5, 5, 5]), ("80", [5, 5, 5])), days=30)
+    assert (found.action, target_tuple(found)) == (Action.RECALIBRATE_BREAK, (D(60), 8, 3))
+    assert found.reasons[-1].values == {"share": D("0.10"), "base": "estimate"}
+
+
+def test_a_break_cut_is_at_least_one_minimum_step() -> None:
+    # 90 % of 15 kg is 13.5 kg on a 0.5 kg grid, but a cut goes at least 2 kg below W.
+    cable = group(equipment="cable")
+    device = DeviceProfile(equipment_type=EquipmentType.CABLE, load_increment_kg=D("0.5"))
+    sets = weekly(("15", [9, 9]), ("15", [9, 9]), key=cable)
+    found = recommend(sets, days=30, key=cable, device=device, exercise=ExerciseProfile())
+    assert (found.action, found.target.load_kg) == (Action.RECALIBRATE_BREAK, D(13))
+
+
 # Minimum step and available loads
 
 
@@ -420,6 +452,27 @@ def test_assistance_mirrors_every_direction() -> None:
     assert step_up(assisted, "0") is None
     assert easier(assisted, D(20), D(19), D(2)).load_kg == D("22.5")
     assert at_or_easier(assisted, D("21.2")).load_kg == D("22.5")
+
+
+def test_added_load_and_assistance_stop_at_zero() -> None:
+    # Review P3-5: a step that passes 0 stops there.
+    plain = ExerciseProfile()
+    added = group(LoadingConvention.ADDED)
+    decline = recommend(weekly(("1", [7, 7]), ("1", [7, 7]), key=added), key=added, exercise=plain)
+    assert (decline.action, decline.target.load_kg) == (Action.DECREASE_LOAD, D(0))
+    # Ten percent of 0 kg is 0, so the outcome band is the lightest load a step above 0.
+    assert decline.zero_margin_kg == D("2.5")
+    assert snapshot(decline)["zero_margin_kg"] == "2.5"
+    assisted = group(LoadingConvention.ASSISTANCE)
+    top = recommend(
+        weekly(("1", [10, 10]), ("1", [10, 10]), key=assisted), key=assisted, exercise=plain
+    )
+    assert (top.action, top.target.load_kg) == (Action.INCREASE_LOAD, D(0))
+    unassisted = recommend(
+        weekly(("0", [10, 10]), ("0", [10, 10]), key=assisted), key=assisted, exercise=plain
+    )
+    assert (unassisted.action, unassisted.target.load_kg) == (Action.TOP_NO_LOAD, D(0))
+    assert recommend(weekly(("80", [9, 9]), ("80", [10, 10]))).zero_margin_kg is None
 
 
 # RIR
@@ -565,6 +618,16 @@ def test_assistance_progress_means_less_assistance() -> None:
     assert "no_heavier_load" in codes(floor)
 
 
+def test_the_aim_never_falls_below_the_range() -> None:
+    # Review P3-1: one set of three under L is not a weaker session; the aim is still L.
+    sets = weekly(("80", [9, 9, 9]), ("80", [9, 9, 6]))
+    found = recommend(sets)
+    assert (found.action, target_tuple(found)) == (Action.INCREASE_REPS, (D(80), 8, 3))
+    assert found.reasons[0].values["aim"] == 8
+    held = recommend(sets, days=20)
+    assert (held.action, target_tuple(held)) == (Action.HOLD_AFTER_GAP, (D(80), 8, 3))
+
+
 # Discomfort
 
 
@@ -664,6 +727,9 @@ def test_rep_ranges_from_the_user_the_exercise_or_the_default() -> None:
     assert resolve_rep_range(BARBELL_BENCH_PRESS_ID, {BARBELL_BENCH_PRESS_ID: (6, 10)}) == RepRange(
         6, 10, RangeSource.USER
     )
+    # Back squat and deadlift also default to 5–8 (user decision).
+    for exercise_id in (BARBELL_BACK_SQUAT_ID, BARBELL_DEADLIFT_ID):
+        assert resolve_rep_range(exercise_id, {}) == RepRange(5, 8, RangeSource.EXERCISE_DEFAULT)
     assert resolve_rep_range("other", {}) == RepRange(8, 10, RangeSource.DEFAULT)
     with pytest.raises(ValueError):
         ProgressionConfig(default_rep_range=(10, 8))

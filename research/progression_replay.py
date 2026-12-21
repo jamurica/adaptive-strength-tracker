@@ -133,6 +133,7 @@ def replay(
                     generated_on=day,
                     input_workout_ids=recommendation.input_workout_ids,
                     target=recommendation.target,
+                    zero_margin_kg=recommendation.zero_margin_kg,
                     config=config,
                 )
             steps.append(Step(key, day, recommendation, outcome))

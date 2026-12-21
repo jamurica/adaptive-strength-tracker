@@ -179,6 +179,8 @@ def _exercise_id(slug: str) -> str:
 
 
 BARBELL_BENCH_PRESS_ID = _exercise_id("barbell-bench-press")
+BARBELL_BACK_SQUAT_ID = _exercise_id("barbell-back-squat")
+BARBELL_DEADLIFT_ID = _exercise_id("barbell-deadlift")
 # Default dumbbell ladder per hand (user decision): 1 kg steps to 10 kg, then 2 kg steps to 50 kg.
 DUMBBELL_LADDER_KG = tuple(Decimal(value) for value in (*range(1, 11), *range(12, 51, 2)))
 KETTLEBELL_LADDER_KG = tuple(Decimal(value) for value in (*range(4, 17, 2), *range(20, 49, 4)))
@@ -195,7 +197,12 @@ class ProgressionConfig:
     version: str = "ast-progression-v1"
     # Repetition ranges: the user's setting, else a default per exercise, else the general default.
     default_rep_range: tuple[int, int] = (8, 10)
-    exercise_rep_ranges: tuple[tuple[str, int, int], ...] = ((BARBELL_BENCH_PRESS_ID, 5, 8),)
+    # Heavy barbell lifts default to 5–8 (user decisions, 2026-12-21).
+    exercise_rep_ranges: tuple[tuple[str, int, int], ...] = (
+        (BARBELL_BENCH_PRESS_ID, 5, 8),
+        (BARBELL_BACK_SQUAT_ID, 5, 8),
+        (BARBELL_DEADLIFT_ID, 5, 8),
+    )
     max_repetitions: int = 20
     min_sessions: int = 2
     # Rhythm T: median of the last gaps between distinct training dates, or the default.

@@ -38,6 +38,7 @@ from ast_app.analytics import (
     snapshot,
 )
 from ast_app.analytics import Recommendation as Proposal
+from ast_app.analytics.progression import build_sessions
 from ast_app.catalog import get_catalog_exercise
 from ast_app.config import Settings
 from ast_app.database import get_session
@@ -372,12 +373,14 @@ def live_outcome(
     if row.status == RecommendationStatus.SUPERSEDED:
         return None
     key = stored_key(row)
+    margin = row.inputs.get("zero_margin_kg")
     return evaluate_outcome(
         key,
         grouped.get(key, ()),
         generated_on=row.generated_on,
         input_workout_ids=row.inputs.get("input_workout_ids", ()),
         target=stored_target(row),
+        zero_margin_kg=Decimal(str(margin)) if margin is not None else None,
         config=CONFIG,
     )
 
@@ -664,11 +667,29 @@ def save_targets(
     ]
     if not proposals:
         raise HTTPException(422, "No exercise has a target to save for this date.")
+    grouped = observations_by_key(observations)
+    # A target is judged by the group's next session, so a session already recorded after the
+    # reference date would judge it at once (review P3-3). A session on that date is an input.
+    later = sorted(
+        {
+            item.key.exercise_id
+            for item in proposals
+            if any(s.performed_on > reference for s in build_sessions(grouped[item.key], date.max))
+        }
+    )
+    if later:
+        names = exercise_names(session, later)
+        listed = ", ".join(sorted(names.get(item, item) for item in later))
+        raise HTTPException(
+            422,
+            f"These exercises already have a session after {reference.isoformat()}: {listed}. "
+            "A saved target is compared with the next session, so choose the date of the latest "
+            "session or a later one.",
+        )
     version = model_version(session, CONFIG)
 
     # Earlier targets first: each gets its outcome when its next session exists, so only targets
     # still open are superseded by the new ones.
-    grouped = observations_by_key(observations)
     evaluated = 0
     for row in session.scalars(
         select(Recommendation).where(

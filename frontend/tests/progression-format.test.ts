@@ -119,11 +119,32 @@ describe('explanations', () => {
     for (const code of codes) expect(reasonText(reason(code), 'total')).not.toMatch(/^Rule /)
   })
 
-  it('picks the reason that explains the decision', () => {
-    const reasons = [reason('rir_ignored', { sets: 1 }), reason('top_reached', { high: 8, sets: 3 }), reason('sets_typical', { sets: 3, sessions: 3 })]
-    expect(mainReason(reasons, 'total')).toBe('All 3 working sets reached 8 reps, the top of the range.')
-    expect(mainReason([reason('sets_typical', { sets: 2, sessions: 1 })], 'total')).toBe('2 sets, as in the last 1 session.')
-    expect(mainReason([], 'total')).toBeNull()
+  it('picks the reason behind the chosen action', () => {
+    const top = [
+      reason('rir_ignored', { sets: 1 }), reason('top_reached', { high: 8, sets: 3 }),
+      reason('next_load', { from_kg: 80, to_kg: 82.5, min_step_kg: 2.5 }), reason('sets_typical', { sets: 3, sessions: 3 }),
+    ]
+    expect(mainReason(top, 'total', 'increase_load')).toBe('All 3 working sets reached 8 reps, the top of the range.')
+    const gap = reason('break_days', { days: 31, rhythm_days: 7, gap_after: 14, break_after: 28 })
+    // A break names the restart, not the rhythm.
+    expect(mainReason([gap, reason('e1rm_estimate', { e1rm_kg: 85 }), reason('break_reduction', { share: 0.1, base: 'load' })], 'total', 'recalibrate_break'))
+      .toBe('Restart after a break of 31 days: the load starts at least 10% lower than last time.')
+    expect(mainReason([gap, reason('break_reduction', { share: 0.1, base: 'load' }), reason('no_lighter_load', { load_kg: 20 })], 'total', 'recalibrate_break'))
+      .toBe('Restart after a break of 31 days at the bottom of the range.')
+    expect(mainReason([reason('no_body_mass_step', { step_kg: 2 }), gap, reason('break_reduction', { share: 0.1, base: 'load' })], 'added', 'recalibrate_break'))
+      .toBe('Restart after a break of 31 days with a lighter load.')
+    expect(mainReason([gap], 'bodyweight', 'recalibrate_break')).toBe('Restart after a break of 31 days at the bottom of the range.')
+    const gapOnly = reason('break_days', { days: 20, rhythm_days: 7, gap_after: 14, break_after: 28 })
+    expect(mainReason([gapOnly, reason('top_reached', { high: 10, sets: 3 })], 'total', 'hold_after_gap'))
+      .toBe('No increase after a gap of 20 days; this group is usually trained every 7 days.')
+    // A recalibration after a gap names the recalibration.
+    expect(mainReason([gapOnly, reason('history_above_range', { median: 12, high: 10 }), reason('capped_at_working_load', { load_kg: 60 })], 'total', 'recalibrate'))
+      .toBe("Last session's median was 12 reps, well above the range top of 10.")
+    expect(mainReason([gapOnly, reason('sustained_decline', { low: 8, share: 0.05 })], 'total', 'decrease_load')).toContain('Two sessions in a row')
+    expect(mainReason([reason('range_changed', { previous_low: 8, previous_high: 10, low: 4, high: 6 }), reason('no_estimate', { why: 'above_estimation_range' })], 'total', 'insufficient_data'))
+      .toBe('Too many repetitions for an estimate, so no load can be computed.')
+    expect(mainReason([reason('sets_typical', { sets: 2, sessions: 1 })], 'total', 'increase_reps')).toBe('2 sets, as in the last 1 session.')
+    expect(mainReason([], 'total', 'increase_reps')).toBeNull()
   })
 
   it('names a tone for every action, never color alone', () => {

@@ -7,11 +7,12 @@
 - Added **Next session**: a target for every comparison group trained recently, with sets, a repetition range, load, aim, target RIR 2 and warm-ups for heavy barbell lifts, grouped by the workout each was last trained in. Rules `ast-progression-v1` (METHODOLOGY "V0.3 adaptive progression", DECISIONS 047–052):
   - double progression with a minimum load step (2.5 kg barbell, 1 kg dumbbells up to 10 kg and 2 kg above, 2 kg otherwise) over the loads the equipment offers;
   - holds after exercise discomfort of 2 or more, after one weaker session, once at RIR 1 or less, and after a gap; a cut of about 5% after two weaker sessions at the same load;
-  - gaps, breaks and the active window relative to the group's own rhythm T: a gap after max(14, 1.5 × T) days, a break with a 10% lower restart after max(28, 2 × T), listed up to max(42, 3 × T);
+  - gaps, breaks and the active window relative to the group's own rhythm T: a gap after max(14, 1.5 × T) days, a break after max(28, 2 × T) restarting at 90% of the lower of the working load and the e1RM load, at least one minimum step below the working load, listed up to max(42, 3 × T);
   - recalibration from the e1RM after a range change or far outside the range;
   - explanations as reason codes that the interface renders.
 - **Print** gives a table per workout with a blank Done column. **Save targets** stores the targets; **Saved targets** compares each with the next session (followed, modified or not followed; met, partly met or missed) and takes a manual decision.
-- Personal repetition ranges per exercise. The default is 8–10, 5–8 for the barbell bench press.
+- Personal repetition ranges per exercise. The default is 8–10, 5–8 for the barbell bench press, back squat and deadlift.
+- From the review: the repetition aim stays within the range; added load and assistance can step to 0; a 0 kg target counts one available step as modified; saving targets for a date with later sessions is refused; the line under each target names the reason behind its action.
 - Migration `0003_v03`: `model_versions` (shared reference data), `progression_rep_ranges`, `recommendations` and `recommendation_outcomes`. No existing row changes; the downgrade drops the new tables.
 - API under `/api/v1/progression`: next-session targets (computed, never stored), saving, saved targets, manual decisions and repetition ranges, all limited to the owner. A catalog merge moves saved targets and ranges.
 - `research/progression_replay.py` replays the rules walk-forward on the demo history (`research/progression-replay.md`) or, read-only, on your own database with the report kept outside the repository.

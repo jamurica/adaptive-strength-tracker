@@ -64,6 +64,26 @@ def test_load_tolerance_and_ten_percent_boundary() -> None:
     assert outcome(later("91", [8, 8, 8])).decision == Decision.NOT_FOLLOWED
 
 
+def test_a_zero_kilogram_target_allows_one_available_step() -> None:
+    # Review P3-4: 10 % of 0 kg is 0, so the band is the target's zero margin.
+    added = group(LoadingConvention.ADDED)
+
+    def judged(load: str, margin: D | None):
+        return evaluate_outcome(
+            added,
+            later(load, [8, 8, 8], key=added),
+            generated_on=SAVED,
+            input_workout_ids=INPUTS,
+            target=target("0"),
+            zero_margin_kg=margin,
+        ).decision
+
+    assert judged("0", D("2.5")) == Decision.FOLLOWED
+    assert judged("2.5", D("2.5")) == Decision.MODIFIED
+    assert judged("5", D("2.5")) == Decision.NOT_FOLLOWED
+    assert judged("2.5", None) == Decision.NOT_FOLLOWED
+
+
 def test_other_number_of_sets_is_modified_and_still_judged() -> None:
     found = outcome(later("82.5", [8, 8, 8, 8]))
     assert (found.decision, found.result) == (Decision.MODIFIED, Result.MET)

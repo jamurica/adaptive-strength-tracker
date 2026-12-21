@@ -6,14 +6,15 @@ are in METHODOLOGY "V0.3 adaptive progression". In short, the first match wins:
 
 1. fewer than two sessions: insufficient data;
 2. discomfort of 2 or more in the last session: hold;
-3. a break longer than max(28, 2 × T) days, T being the group's rhythm: recalibrate at 90 %;
+3. a break longer than max(28, 2 × T) days, T being the group's rhythm: 90 % of the lower of the
+   working load and the e1RM load, at least one minimum step below the working load;
 3a. a gap longer than max(14, 1.5 × T) days: the rules below without a load increase;
 4. a changed range with the last session outside it, or history far outside the range: recalibrate
    from the estimated one-repetition maximum;
 5. every working set at the top of the range: more load (held once when each set had RIR <= 1);
 6. two sessions in a row below the range at the same load: about 5 % less load;
 7. one session below the range: hold;
-8. otherwise: one more repetition, up to the top.
+8. otherwise: one more repetition, up to the top, never below the bottom.
 
 Repetitions decide; RIR only makes a rule more careful, and a missing RIR never counts as 0.
 """
@@ -220,6 +221,20 @@ class Recommendation:
         return self.sessions[0] if self.sessions else None
 
     @property
+    def zero_margin_kg(self) -> Decimal | None:
+        """For a target of 0 kg (no added load or assistance), the band an outcome may differ by.
+
+        Ten percent of 0 is 0, so the band is the lightest available load at least one minimum
+        step above 0: 2.5 kg on the default grid with a 2 kg step.
+        """
+        target = self.target
+        if target is None or target.load_kg != 0 or self.scale is None:
+            return None
+        if self.min_step_kg is None:
+            return None
+        return self.scale.at_least(self.min_step_kg) or self.min_step_kg
+
+    @property
     def input_workout_ids(self) -> tuple[str, ...]:
         """Workouts the rules read: the latest sessions and every session on the reference date.
 
@@ -417,24 +432,36 @@ class _Context:
             return mass - effective
         return effective
 
-    def reduced(self, share: Decimal) -> LoadChoice:
-        """The working load reduced by a share of its comparable load, at least one step."""
+    def reduced(self, share: Decimal, base: Decimal | None = None) -> LoadChoice:
+        """A base (the working load by default) reduced by a share of its comparable load.
+
+        The result is a cut: at least one minimum step easier than the working load.
+        """
         load = self.load
         assert load is not None
+        base = load if base is None else base
         if self.convention in BODY_MASS_CONVENTIONS:
             measurement = self.mass()
             if measurement is None:
                 self.reasons.append(reason("no_body_mass_step", step_kg=self.step))
                 return easier(self.scale, load, load, self.step)
             self.used_mass = measurement
-            wanted_effective = self.effective(load, measurement.body_mass_kg) * (1 - share)
+            wanted_effective = self.effective(base, measurement.body_mass_kg) * (1 - share)
             wanted = self.recorded(wanted_effective, measurement.body_mass_kg)
         else:
-            wanted = load * (1 - share)
+            wanted = base * (1 - share)
         return easier(self.scale, load, wanted, self.step)
 
     def estimate_load(self) -> LoadChoice | None:
-        """The load for the lower bound plus a reserve, from the last session's raw e1RM."""
+        """The e1RM load rounded to an available load not harder than it, or None."""
+        wanted = self.estimated_load()
+        return None if wanted is None else at_or_easier(self.scale, wanted)
+
+    def estimated_load(self) -> Decimal | None:
+        """The load for the lower bound plus a reserve, from the last session's raw e1RM.
+
+        A recorded value, not yet rounded. None, with the reason, when there is no estimate.
+        """
         estimates = []
         missing_mass = False
         for observation in self.last.at_load:
@@ -476,10 +503,8 @@ class _Context:
         if self.convention in BODY_MASS_CONVENTIONS:
             assert mass is not None
             self.used_mass = mass
-            wanted = self.recorded(wanted_effective, mass.body_mass_kg)
-        else:
-            wanted = wanted_effective
-        return at_or_easier(self.scale, wanted)
+            return self.recorded(wanted_effective, mass.body_mass_kg)
+        return wanted_effective
 
     def note(self, choice: LoadChoice) -> None:
         if choice.note == "below_smallest_available":
@@ -645,7 +670,8 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
         return action, load, aim, sets
     ctx.reasons.insert(0, rhythm_reason)
     if action in {Action.INCREASE_LOAD, Action.INCREASE_REPS}:
-        held_aim = high if ctx.top(last) else min(high, lowest + 1)
+        # The aim of the normal rule: U after a top session, else one more repetition.
+        held_aim = high if action == Action.INCREASE_LOAD else aim
         return Action.HOLD_AFTER_GAP, ctx.load, held_aim, sets
     if (
         action == Action.RECALIBRATE
@@ -659,28 +685,23 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
 
 
 def _after_break(ctx: _Context, typical: int) -> Decision:
+    """Restart below the working load: 90 % of the lower of W and the e1RM load, a cut.
+
+    The e1RM load is a base only when the last session was far outside the range; it never
+    raises the base above W (review P2-1, user decision 2026-12-21).
+    """
     config = ctx.config
     low = ctx.rep_range.low
     if ctx.load is None:
         return Action.RECALIBRATE_BREAK, None, low, typical
     last = ctx.last
-    choice: LoadChoice | None = None
+    base, source = ctx.load, "load"
     if ctx.far_above(last) or ctx.far_below(last):
-        estimated = ctx.estimate_load()
-        if estimated is not None and estimated.load_kg is not None:
-            mass = ctx.used_mass.body_mass_kg if ctx.used_mass else None
-            effective = (
-                ctx.effective(estimated.load_kg, mass) if mass is not None else estimated.load_kg
-            )
-            wanted_effective = effective * (1 - config.break_reduction)
-            wanted = ctx.recorded(wanted_effective, mass) if mass is not None else wanted_effective
-            choice = at_or_easier(ctx.scale, wanted)
-            ctx.reasons.append(
-                reason("break_reduction", share=config.break_reduction, base="estimate")
-            )
-    if choice is None:
-        choice = ctx.reduced(config.break_reduction)
-        ctx.reasons.append(reason("break_reduction", share=config.break_reduction, base="load"))
+        estimated = ctx.estimated_load()
+        if estimated is not None and is_harder(ctx.scale, ctx.load, estimated):
+            base, source = estimated, "estimate"
+    choice = ctx.reduced(config.break_reduction, base)
+    ctx.reasons.append(reason("break_reduction", share=config.break_reduction, base=source))
     ctx.note(choice)
     if choice.load_kg is None:
         ctx.reasons.append(reason("no_lighter_load", load_kg=ctx.load))
@@ -756,7 +777,8 @@ def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
         if session.working_load != last.working_load:
             break
         at_load += 1
-    aim = min(high, lowest + 1)
+    # One more repetition than the weakest set, within the range (review P3-1).
+    aim = max(low, min(high, lowest + 1))
     ctx.reasons += [reason("add_reps", aim=aim, high=high, sessions_at_load=at_load), sets_reason]
     return Action.INCREASE_REPS, ctx.load, aim, typical
 
@@ -905,6 +927,7 @@ def snapshot(recommendation: Recommendation) -> dict[str, object]:
         },
         "loads": scale.candidates_payload() if scale is not None else None,
         "min_step_kg": recommendation.min_step_kg,
+        "zero_margin_kg": recommendation.zero_margin_kg,
         "body_mass": (
             {"measured_on": mass.measured_on, "body_mass_kg": mass.body_mass_kg} if mass else None
         ),

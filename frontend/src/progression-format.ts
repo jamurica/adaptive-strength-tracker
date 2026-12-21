@@ -93,11 +93,47 @@ export function reasonText(
 /** Notes that support the decision rather than explain it. */
 const supporting = new Set(['sets_typical', 'rir_ignored'])
 
-/** The one-line reason shown next to a target: the first step that explains the decision. */
+/** The reason codes that explain each action, in order of preference (user decision). */
+const actionReasons: Record<ProgressionAction, string[]> = {
+  unavailable: ['unknown_convention'],
+  insufficient_data: ['no_estimate', 'insufficient_sessions'],
+  hold_discomfort: ['discomfort_hold'],
+  recalibrate_break: ['break_days'],
+  recalibrate: ['range_changed', 'history_above_range', 'history_below_range'],
+  hold_effort: ['effort_caution'],
+  increase_load: ['top_reached'],
+  top_no_load: ['no_heavier_load', 'bodyweight_top'],
+  decrease_load: ['sustained_decline'],
+  hold_decline: ['sustained_decline'],
+  hold_single_weaker: ['single_weaker_session'],
+  increase_reps: ['add_reps'],
+  hold_after_gap: ['break_days'],
+}
+
+/**
+ * The one-line reason shown next to a target: the step behind the chosen action, so a
+ * recalibration after a gap names the recalibration, not the gap. "Why this target" lists all.
+ */
 export function mainReason(
-  reasons: ProgressionReason[], convention: LoadingConvention, action?: ProgressionAction,
+  reasons: ProgressionReason[], convention: LoadingConvention, action: ProgressionAction,
 ): string | null {
-  const found = reasons.find((item) => !supporting.has(item.code)) ?? reasons[0]
+  const find = (code: string) => reasons.find((item) => item.code === code)
+  const gap = find('break_days')
+  if (gap && action === 'recalibrate_break') {
+    const cut = find('break_reduction')
+    const held = find('no_lighter_load') !== undefined
+    const exact = cut !== undefined && !held && !find('no_body_mass_step')
+    return copy.main.recalibrate_break(
+      numberParam(gap, 'days'),
+      exact ? percentFormat.format(numberParam(cut, 'share')) : null,
+      cut !== undefined && !held,
+    )
+  }
+  if (gap && action === 'hold_after_gap') {
+    return copy.main.hold_after_gap(numberParam(gap, 'days'), numberFormat.format(numberParam(gap, 'rhythm_days')))
+  }
+  const found = actionReasons[action].map(find).find((item) => item !== undefined)
+    ?? reasons.find((item) => !supporting.has(item.code)) ?? reasons[0]
   return found ? reasonText(found, convention, action) : null
 }
 

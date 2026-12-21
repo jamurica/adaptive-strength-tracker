@@ -682,10 +682,20 @@ export const messages = {
       max: 'Highest',
       save: 'Save range',
       reset: 'Use default',
-      hint: 'Applies to this exercise in every group. A new range recalibrates the load when your last session is outside it.',
+      hint: 'Applies to this exercise in every group. If your last saved target used another range and your last session is outside the new one, the load is recalibrated.',
       saved: (exercise: string) => `Repetition range saved for ${exercise}.`,
       removed: (exercise: string) => `${exercise} uses the default range again.`,
       label: (exercise: string) => `Repetition range for ${exercise}`,
+    },
+    // The one-line reason under a target when it combines several steps.
+    main: {
+      recalibrate_break: (days: number, share: string | null, lighter: boolean) => share
+        ? `Restart after a break of ${days} days: the load starts at least ${share} lower than last time.`
+        : lighter
+          ? `Restart after a break of ${days} days with a lighter load.`
+          : `Restart after a break of ${days} days at the bottom of the range.`,
+      hold_after_gap: (days: number, rhythm: string) =>
+        `No increase after a gap of ${days} days; this group is usually trained every ${rhythm} days.`,
     },
     reasons: {
       insufficient_sessions: (sessions: number, required: number) =>

@@ -1,6 +1,7 @@
 """Next-session targets, saved targets, outcomes and repetition ranges through the API.
 
-Synthetic history only. Bench press uses its default range 5–8; a barbell with a 2.5 kg increment.
+Synthetic history only. Bench press uses its default range 5–8 (as do back squat and deadlift);
+a barbell with a 2.5 kg increment.
 """
 
 from collections.abc import Callable
@@ -303,6 +304,25 @@ def test_saving_stores_targets_and_evaluates_them_at_the_next_save(
     assert stored_outcome(settings, target["id"]).workout_id is None  # type: ignore[union-attr]
     reread = get(client, f"{SAVED}/{target['id']}")
     assert (reread["status"], reread["outcome"]["status"]) == ("open", "pending")
+
+
+def test_saving_is_refused_when_a_later_session_would_judge_the_target(
+    client: TestClient, history: dict
+) -> None:
+    # Review P3-3: a session after the reference date would judge a target saved for it at once.
+    bench, bar = history["bench"], history["bar"]
+    latest = save_workout(
+        client, bench["id"], "2026-11-16", [working(82.5, 6)] * 3, equipment_id=bar["id"]
+    )
+    response = client.post(SAVED, json={"as_of": "2026-11-12"})
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert "already have a session after 2026-11-12: Barbell Bench Press." in detail
+    assert get(client, SAVED) == []
+    # A session on the reference date is an input, so the target waits for the next one.
+    [target] = save_targets(client, "2026-11-16")["saved"]
+    assert latest["id"] in get(client, f"{SAVED}/{target['id']}")["inputs"]["input_workout_ids"]
+    assert (target["status"], target["outcome"]["status"]) == ("open", "pending")
 
 
 def test_a_new_save_supersedes_an_open_target_of_the_same_group(

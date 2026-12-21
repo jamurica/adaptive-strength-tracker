@@ -19,7 +19,7 @@
 - **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
 - **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, then fast-forwarded into `main` and pushed at the user's request (see "Integration" under "Stage 4 · V0.2c · review and fixes"), after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
 - **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. The working database was backed up and seeded with them, and the user's corrections were applied to both. Fast-forwarded into `main` and pushed at the user's request; the branch is deleted. See "Maintenance · starter catalog additions" below.
-- **V0.3, 2026-12-21:** implemented and verified on `feat/v0.3-progression` from `57bea76` (0.3.0a1, checkpoints 0–5 committed). Not merged, not pushed; the review happens in a separate session. See "Stage 5 · V0.3" below.
+- **V0.3, 2026-12-21:** implemented and verified on `feat/v0.3-progression` from `57bea76` (0.3.0a1, checkpoints 0–5 committed). Reviewed read-only (no P1, 1 P2, 5 P3, all accepted); fixes verified on 2026-12-22, then merged into `main` by fast-forward and pushed at the user's request. See "Stage 5 · V0.3" and "Stage 5 · V0.3 · review and fixes" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -1137,9 +1137,9 @@ Not rerun in checkpoint 5: the replay (no rule or loader changed since checkpoin
 
 ### Known limitations after V0.3
 
-- The default range 8–10 makes demo groups trained at about 5 repetitions recalibrate every session (checkpoint 3 finding). A personal range removes it. Whether more exercises get their own default is a user decision (ROADMAP "Out of scope after V0.3").
+- The default range 8–10 made demo groups trained at about 5 repetitions recalibrate every session (checkpoint 3 finding). Resolved for back squat and deadlift by the review (5–8, DECISIONS 053); other exercises keep 8–10 unless a personal range is set.
 - Saved targets and repetition ranges are not in CSV export or import.
-- The one-line reason under a target is the first reason code. For a recalibration after a gap that is the gap sentence, not the recalibration (see Machine Standing Calf Raise in the desktop screenshot); "Why this target" lists all of them.
+- The one-line reason under a target was the first reason code. Resolved by the review: it follows the action.
 - The working database `.ast-local/ast.sqlite3` is still at `0002_v011`. Back it up and migrate it only at the user's request after the merge.
 
 ### Checklist for the independent review (separate session, read-only)
@@ -1159,6 +1159,52 @@ Scope: `57bea76..feat/v0.3-progression`.
 ### Next executable step
 
 Independent review of `57bea76..feat/v0.3-progression` in a separate session, with the checklist above. After it and the user's merge decision: back up the working database and migrate it to `0003_v03` only on the user's request, then optionally run the replay on it (`--database .ast-local\ast.sqlite3`, report in `.ast-local/`).
+
+## Stage 5 · V0.3 · review and fixes · 2026-12-21 to 2026-12-22
+
+### Review (read-only, `57bea76..ccbfb9b`)
+
+A separate read-only session of the same agent (Claude) reviewed the branch with the checklist above. It ran pytest (372 passed), Ruff, `pip check`, the Alembic round trip on a scratch database, the replay twice into the scratchpad (identical, and equal to the committed report except the commit line), the replay refusals from the command line, ESLint, `tsc`, Vitest (45), build, `progression.spec.ts --repeat-each=3` (12 passed) and the full e2e (25 passed, 1 skipped). No P1.
+
+| ID | Finding | User decision |
+| --- | --- | --- |
+| P2-1 | `recalibrate_break` after a session far above the range took 90 % of the e1RM load, which can exceed W: 60 × 15 for 8–10 gave 62.5 kg after 30 days, and 60 × 14 gave 60 kg, no cut at all. A shorter gap capped the same case at 60 kg. | Limit the base, not the result: base = min(W, e1RM load), then × 0.90 and a cut of at least one minimum step below W. 60 × 12, 14 and 15 after 30 days must give clearly less than 60 kg. |
+| P3-1 | `increase_reps` could aim below the range: 80 × 9, 9, 6 for 8–10 gave aim 7, while a worse session (`hold_single_weaker`) aims at 8. | Aim no lower than L. |
+| P3-2 | The range editor hint said a new range recalibrates when the last session is outside it, but only a range that differs from the last saved target's does. | Correct the hint. |
+| P3-3 | Targets could be saved for a past reference date. They were then judged at once by a session already recorded and superseded newer open targets. | 422 only when a group being saved has a session dated strictly after the reference date; a session on that date is a normal input. Test both. |
+| P3-4 | For a target of 0 kg (no added load, no assistance) the 10 % band is 0, so any other load was not followed. | Use a minimum-step margin for a 0 kg target. |
+| P3-5 | Near zero, +1 kg added could not be cut to 0 and 1 kg assistance could not progress to 0, because the minimum step went past the end of the scale. | Allow 0 when the step passes it. |
+
+User decisions with the fixes: default range 5–8 also for Barbell Back Squat and Barbell Deadlift (others 8–10); the one-line reason under a target follows the chosen action (for `recalibrate_break`, the restart after a break of N days), with the full list kept under "Why". The rules stay `ast-progression-v1` (nothing released; the working database has no `model_versions` row yet).
+
+### Fixes · verified 2026-12-22
+
+- **P2-1** (`analytics/progression.py`, `_after_break`): the base is W, or the unrounded e1RM load when S1 was far outside the range and that load is lighter than W; the restart is `reduced(0.10, base)`, a cut at least one minimum step below W. `estimate_load` was split so `estimated_load` gives the unrounded value. 60 × 12, 14 and 15 for 8–10 after 30 days now give 52.5 kg (were 55, 60 and 62.5); 80 × 5 twice gives 60 kg from the e1RM base.
+- **P3-1:** `increase_reps` aims at max(L, min(U, lowest + 1)); the gap override reuses that aim.
+- **P3-2:** the range editor hint names the saved target's range.
+- **P3-3** (`progression.py`, `save_targets`): 422 listing the exercises when a group being saved has a session dated after `as_of`, checked before anything is written. A session on `as_of` stays an input.
+- **P3-4:** `Recommendation.zero_margin_kg` (the lightest candidate at least one minimum step above 0, for a 0 kg target) is stored in the snapshot as `zero_margin_kg`, and `evaluate_outcome` takes it; the API and the replay pass it. With the 2 kg step and the 2.5 kg grid it is 2.5 kg, so +2.5 kg is modified and +5 kg not followed. A plain 2 kg margin would still have judged +2.5 kg as not followed.
+- **P3-5** (`loads.py`): `easier` stops at 0 for added load, `harder` at 0 assistance.
+- **Defaults:** `BARBELL_BACK_SQUAT_ID` and `BARBELL_DEADLIFT_ID` from their slugs, 5–8 in `exercise_rep_ranges`. The configuration hash changes; the version stays `ast-progression-v1` (user decision).
+- **One-line reason** (`progression-format.ts`, `mainReason`): the reason behind the action, for example `top_reached` for `increase_load`, the recalibration cause for `recalibrate` even after a gap, and new texts for `recalibrate_break` ("Restart after a break of N days: the load starts at least 10% lower than last time", or lighter, or at the bottom of the range) and `hold_after_gap`.
+- **Tests:** `test_progression.py` +5 (break base three cases, break from the e1RM base, break cut of one step, zero steps with the margin, aim within the range) and the default ranges; `test_progression_outcomes.py` +1 (0 kg target); `test_progression_api.py` +1 (refused save and a same-day session as input); Vitest `mainReason` rewritten for the action-based choice.
+- **Docs:** METHODOLOGY (defaults, rule 3, rule 8, breaks, zero, outcomes, reference date of a save), DECISIONS 053, ARCHITECTURE (POST 422, the one-line reason), README, CHANGELOG, ROADMAP (defaults item). Screenshots of the Next session page retaken and reviewed on desktop, mobile and print. The replay report is regenerated in the commit after the fixes, so its manifest names that commit.
+- **Demo replay after the fixes** (scratchpad run, the committed report follows): `recalibrate` 138 → 105, `increase_reps` 54 → 69, `hold_single_weaker` 6 → 23, `hold_after_gap` 3 → 4; followed 50 → 51, modified 115 → 128, not followed 95 → 81 of 260.
+
+| Command (2026-12-22, after the last code change) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 379 passed, 1 known HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research`; `pip check` | All checks passed / 65 files already formatted; no broken requirements |
+| Alembic `upgrade head`, `check`, `downgrade 0002_v011`, `upgrade head` on a scratch database | All ran; no drift; `0003_v03 (head)` |
+| `npm.cmd run lint`, `npx tsc --noEmit`, `npm.cmd run test` | Passed; 45 Vitest passed |
+| `npm.cmd run build` | Passed; `next-session` 13.0 kB, `progression-history` 3.0 kB |
+| `npx playwright test e2e/progression.spec.ts --repeat-each=3` (Chrome) | 12 passed |
+| `npm.cmd run test:e2e` | 25 passed, 1 skipped (existing mobile hover test) |
+| Screenshots `--grep "next session"` | 3 passed, 1 skipped (print on mobile); reviewed |
+
+### Integration and the working database (user request, 2026-12-22)
+
+After the commits: fast-forward `feat/v0.3-progression` into `main`, push `main`, delete the branch. Then a checked backup of `.ast-local/ast.sqlite3` with `scripts/backup_db.py` to `G:\backup_repo\ast`, `alembic upgrade head` on it, integrity and workout count (35) checks, and a read-only replay into `.ast-local/progression-replay-own.md`, which stays out of Git. The outcome is recorded below once done.
 
 ## Environment notes
 
