@@ -1019,7 +1019,7 @@ One agent (Claude) works sequentially, with no subagents. Base commit `57bea76` 
 | 0 | Branch, baseline, plan, status and handoff | Committed |
 | 1 | Pure package, scenario tests, METHODOLOGY, DECISIONS | Committed, see below |
 | 2 | Migration 0003, router, API, owner and migration tests, ARCHITECTURE, DATA_DICTIONARY | Committed, see below |
-| 3 | Walk-forward replay and report | Not started |
+| 3 | Walk-forward replay and report | Committed, see below |
 | 4 | Frontend: Next session, print, history, Vitest, Playwright | Not started |
 | 5 | Docs, versions 0.3.0a1, screenshots, full verification | Not started |
 
@@ -1067,9 +1067,37 @@ Choices made while implementing, within the plan:
 | `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 60 files already formatted |
 | `alembic upgrade head`, `check`, `downgrade 0002_v011`, `upgrade head` on a scratch database in the session scratchpad (`AST_DATABASE_URL`) | Upgrade and downgrade ran; `check`: "No new upgrade operations detected."; current `0003_v03 (head)` |
 
+### Resumed session · 2026-12-21
+
+The previous session stopped on its token limit during checkpoint 3. On resuming: checkpoints 0–2 were committed (`c09003b`, `2e1d5b6`, `8201ebc`). The only uncommitted file was an untracked, not yet run `research/progression_replay.py`. Nothing was removed or reset. The frontend was not changed yet, so no frontend checks were run.
+
+| Command (2026-12-21, on resuming) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 363 passed, 1 known warning |
+| `ruff check backend scripts tests research` | All checks passed |
+| `ruff format --check backend scripts tests research` | 1 file would be reformatted (the new replay script), 62 formatted; formatted afterwards |
+
+### Checkpoint 3 · walk-forward replay
+
+- `research/progression_replay.py`: builds the demo database with `scripts/seed_demo.py` (default seed `20261216`, end 2026-12-16) in a temporary folder, or opens `--database` read-only (SQLite `mode=ro`). For every session D of every group it runs `recommend_next` on the sets dated before D with `as_of = D`, then `evaluate_outcome` on the group's sets. `--output` defaults to `research/progression-replay.md` for the demo and `.ast-local/progression-replay.md` for a database; a private report inside the repository (outside `.ast-local`) or onto any database file is refused.
+- `research/progression-replay.md`: generated report with manifest (input, seed, end date, rules version and configuration hash, strength version, base commit), summary, the count of every action, the T distribution and a per-group table.
+- `tests/test_progression_replay.py` (9): no look-ahead (editing later sessions leaves earlier targets unchanged), each step judged by its own session, a deterministic report under permuted input, a read-only replay of an API-built database (file bytes unchanged), and the output checks.
+- research/README: the replay and how to run it on your own database.
+
+Observed on the demo (VERIFIED, report generated twice and compared byte for byte, identical): 17 groups, 293 replayed sessions, 260 with a target, all with a following session. Followed 50 (19%), modified 115 (44%), not followed 95 (37%); met when followed 42 of 50. Actions: `recalibrate` 138, `increase_reps` 54, `increase_load` 38, `insufficient_data` 33, `hold_effort` 9, `top_no_load` 8, `hold_single_weaker` 6, `hold_discomfort` 4, `hold_after_gap` 3, `recalibrate_break` 0; 12 sessions under the gap override. T was 7 days at 145 sessions, 3–5 days at 94, 10.5 at 5.
+
+Finding for review (no rule changed): most `recalibrate` actions come from groups the demo trains at about 5 repetitions (back squat, deadlift and similar) under the default range 8–10. Both S1 and S2 are then far below the range, so the rule recalibrates every session to a lighter load for 10 repetitions. This is the approved behavior; with a personal range (for example 4–6) these groups would follow double progression. The user may want to decide whether the defaults should differ by exercise beyond Bench 5–8. The demo's two October weeks without training gave no `recalibrate_break`: the groups' gaps stayed at or below max(28, 2 × T) days.
+
+| Command (2026-12-21) | Result |
+| --- | --- |
+| `python research/progression_replay.py`, twice, and `cmp` | Identical reports |
+| `pytest -q -p no:cacheprovider tests/test_progression_replay.py` | 9 passed |
+| `pytest -q -p no:cacheprovider` (full) | 372 passed, 1 known warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 65 files already formatted |
+
 ### Next executable step
 
-Checkpoint 3: `research/progression_replay.py` (walk-forward replay on the demo database built in a temporary directory), the generated `research/progression-replay.md`, `tests/test_progression_replay.py` and research/README.
+Checkpoint 4: frontend `next-session.tsx` (`#/progression`, nav "Next session"), `progression-history.tsx` (`#/progression/history`), print styles, `progression-format.ts` with Vitest, types, api, messages, navigation, app, and Playwright `e2e/progression.spec.ts` (also `--repeat-each=3`).
 
 ## Environment notes
 
