@@ -17,7 +17,7 @@
 
 - **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits. Later observed on `main` and `origin/main` (`08d42f8`), so the user merged and pushed them. See "Maintenance · owner scoping and demo material" below.
 - **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
-- **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
+- **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, then fast-forwarded into `main` and pushed at the user's request (see "Integration" under "Stage 4 · V0.2c · review and fixes"), after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -915,13 +915,13 @@ The user chose a backup folder outside the repository and approved the task. The
 
 The task runs from this working tree with its `.venv`. Moving the repository or deleting `.venv` breaks it; `LastTaskResult` then is not 0. README says how to check, run and remove it.
 
-### Open
+### Integration (user decision, 2026-12-21)
 
-- An independent review in a separate session, CI after a push, and the merge are the user's decisions.
+The user accepted the screenshots and decided that no review in a separate session is needed. At the user's request `main` is fast-forwarded from `08d42f8` to `feat/v0.2c-muscle-map` (this commit), `main` is pushed to `origin` and the local branch is deleted. CI runs on that push.
 
 ### Next executable step
 
-The user reviews `08d42f8..feat/v0.2c-muscle-map` and decides on an independent review, the merge and the push. V0.3 follows on a new branch.
+Check the CI run of the push to `main`. V0.3 follows on a new branch.
 
 ## Environment notes
 

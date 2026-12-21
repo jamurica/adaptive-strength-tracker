@@ -1,6 +1,6 @@
 # Project status
 
-Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (`cb5de29`) are on `main`, which tracks `origin/main` (observed 2026-12-14) · V0.2b (0.2.0a2) implemented and verified, merged into `main` by fast-forward at the user's request on 2026-12-15 and pushed · independent review done, its fixes verified, merged into `main` by fast-forward and pushed at the user's request · 2026-12-15 · owner scoping and demo material on `main` and `origin/main` (`08d42f8`, observed 2026-12-20) · V0.2c (0.2.0a3) implemented, reviewed by its own session and fixed on `feat/v0.2c-muscle-map` (2026-12-21), not merged, not pushed
+Released version 0.1.0 (`dd65503`) · V0.1.1 (`f0cbea0`), V0.2a (0.2.0a1, `25063b3`) and the V0.2a review fixes (`cb5de29`) are on `main`, which tracks `origin/main` (observed 2026-12-14) · V0.2b (0.2.0a2) implemented and verified, merged into `main` by fast-forward at the user's request on 2026-12-15 and pushed · independent review done, its fixes verified, merged into `main` by fast-forward and pushed at the user's request · 2026-12-15 · owner scoping and demo material on `main` and `origin/main` (`08d42f8`, observed 2026-12-20) · V0.2c (0.2.0a3) implemented, reviewed by its own session and fixed (2026-12-21); fast-forwarded into `main` and pushed at the user's request, no separate review by the user's decision
 
 | State | Meaning |
 | --- | --- |
