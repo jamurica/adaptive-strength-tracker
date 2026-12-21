@@ -1,4 +1,4 @@
-import { CalendarDays, ChartColumn, Dumbbell, LayoutDashboard, LibraryBig, Ruler, Settings2, Weight, X } from 'lucide-react'
+import { CalendarDays, ChartColumn, ClipboardList, Dumbbell, LayoutDashboard, LibraryBig, Ruler, Settings2, Weight, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BodyMeasurementsPage } from './body'
 import { Administration, ExerciseLibrary } from './catalog'
@@ -19,10 +19,16 @@ const MuscleMapPage = lazy(() => import('./muscle-map').then((module) => ({ defa
 const PeriodComparisonPage = lazy(
   () => import('./period-comparison').then((module) => ({ default: module.PeriodComparisonPage })),
 )
+// Next-session targets (V0.3) load on demand too; they use no chart library.
+const NextSessionPage = lazy(() => import('./next-session').then((module) => ({ default: module.NextSessionPage })))
+const ProgressionHistoryPage = lazy(
+  () => import('./progression-history').then((module) => ({ default: module.ProgressionHistoryPage })),
+)
 
 const navigation = [
   { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
   { href: links.history, label: messages.history, icon: CalendarDays },
+  { href: links.progression, label: messages.progression.title, icon: ClipboardList, section: '#/progression/' },
   { href: links.library, label: messages.library, icon: LibraryBig },
   { href: links.analyticsVolume, label: messages.analytics.title, icon: ChartColumn, section: '#/analytics/' },
   { href: links.equipment, label: messages.equipment, icon: Weight },
@@ -66,6 +72,8 @@ export function App() {
   else if (route === links.analyticsVolume) page = <MuscleVolumePage />
   else if (route === links.analyticsMap) page = <MuscleMapPage />
   else if (route === links.analyticsCompare) page = <PeriodComparisonPage />
+  else if (route === links.progression) page = <NextSessionPage notify={setNotice} />
+  else if (route === links.progressionHistory) page = <ProgressionHistoryPage />
   else if (route === links.equipment) page = <EquipmentPage notify={setNotice} />
   else if (route === links.body) page = <BodyMeasurementsPage notify={setNotice} />
   else if (route === links.administration) page = <Administration notify={setNotice} />

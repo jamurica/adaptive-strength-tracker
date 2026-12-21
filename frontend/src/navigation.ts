@@ -9,6 +9,8 @@ export const links = {
   analyticsVolume: '#/analytics/volume',
   analyticsCompare: '#/analytics/compare',
   analyticsMap: '#/analytics/map',
+  progression: '#/progression',
+  progressionHistory: '#/progression/history',
   equipment: '#/equipment',
   body: '#/body',
   administration: '#/administration',

@@ -547,3 +547,142 @@ export interface TrainingOverviewData {
   top_muscles: { muscle: string; name: string; direct_sets: number; weighted_sets: number }[]
   recent: { group: NamedComparisonGroup; sessions: number; session: SessionBest }[]
 }
+
+// V0.3 next-session targets (rules ast-progression-v1, METHODOLOGY "V0.3 adaptive progression").
+export type ProgressionAction =
+  | 'unavailable' | 'insufficient_data' | 'hold_discomfort' | 'recalibrate_break' | 'recalibrate'
+  | 'hold_effort' | 'increase_load' | 'top_no_load' | 'decrease_load' | 'hold_decline'
+  | 'hold_single_weaker' | 'increase_reps' | 'hold_after_gap'
+export type RangeSource = 'user' | 'exercise_default' | 'default'
+export type RecommendationStatus = 'open' | 'evaluated' | 'superseded'
+export type OutcomeDecision = 'followed' | 'modified' | 'not_followed'
+export type OutcomeResult = 'met' | 'partly_met' | 'missed' | 'not_comparable'
+
+/** A step of the explanation. The client renders the code; no text comes from the server. */
+export interface ProgressionReason {
+  code: string
+  params: Record<string, number | string | boolean | null>
+}
+
+export interface WarmUp {
+  load_kg: number
+  repetitions: number
+}
+
+/** `load_kg` is the recorded value of the convention (per hand, added, assistance); null: bodyweight. */
+export interface ProgressionTarget {
+  load_kg: number | null
+  sets: number
+  rep_low: number
+  rep_high: number
+  target_reps: number
+  target_rir: number
+  warm_ups: WarmUp[]
+}
+
+export interface RepRangeUsed {
+  low: number
+  high: number
+  source: RangeSource
+}
+
+export interface ProgressionSet {
+  set_type: SetType
+  status: SetStatus
+  weight_kg: number | null
+  repetitions: number
+  rir: number | null
+  muscular_failure: boolean | null
+}
+
+export interface LastSession {
+  workout_id: string
+  workout_title: string | null
+  performed_on: string
+  position: number
+  working_load_kg: number | null
+  discomfort: number | null
+  sets: ProgressionSet[]
+}
+
+export interface GroupRhythm {
+  gaps: number[]
+  rhythm_days: number
+  gap_after_days: number
+  break_after_days: number
+  active_until_days: number
+  days_since_last: number | null
+}
+
+export interface SavedTarget {
+  id: string
+  generated_on: string
+  created_at: string
+  action: ProgressionAction
+  target: ProgressionTarget
+  matches_live: boolean
+}
+
+export interface GroupTarget {
+  group: NamedComparisonGroup
+  action: ProgressionAction
+  target: ProgressionTarget | null
+  reasons: ProgressionReason[]
+  rep_range: RepRangeUsed
+  last_session: LastSession | null
+  rhythm: GroupRhythm
+  saved: SavedTarget | null
+}
+
+export interface NextSessionData {
+  as_of: string
+  version: string
+  strength_version: string
+  groups: GroupTarget[]
+}
+
+export interface RecommendationOutcome {
+  status: 'pending' | 'evaluated'
+  workout_id: string | null
+  workout_title: string | null
+  performed_on: string | null
+  computed_decision: OutcomeDecision | null
+  manual_decision: OutcomeDecision | null
+  decision: OutcomeDecision | null
+  result: OutcomeResult | null
+  load_kg: number | null
+  sets: number | null
+  repetitions: number[]
+  rir: (number | null)[]
+  discomfort: number | null
+  stored_at: string | null
+}
+
+export interface SavedRecommendation {
+  id: string
+  group: NamedComparisonGroup
+  generated_on: string
+  created_at: string
+  status: RecommendationStatus
+  version: string
+  action: ProgressionAction
+  target: ProgressionTarget
+  rep_range: RepRangeUsed
+  reasons: ProgressionReason[]
+  outcome: RecommendationOutcome | null
+}
+
+export interface SaveTargetsResult {
+  generated_on: string
+  saved: SavedRecommendation[]
+  superseded: number
+  evaluated: number
+}
+
+export interface RepRangeSetting {
+  exercise_id: string
+  exercise_name: string
+  rep_min: number
+  rep_max: number
+  updated_at: string
+}

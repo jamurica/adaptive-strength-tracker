@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest'
+import { messages } from '../src/messages'
+import {
+  actionTone, aimLine, loadText, mainReason, outcomeLine, reasonText, savedNote, setsText, targetLine, targetSections,
+  warmUpText,
+} from '../src/progression-format'
+import type {
+  GroupTarget, LoadingConvention, ProgressionReason, ProgressionSet, ProgressionTarget, RecommendationOutcome,
+} from '../src/types'
+
+const target: ProgressionTarget = {
+  load_kg: 82.5,
+  sets: 3,
+  rep_low: 5,
+  rep_high: 8,
+  target_reps: 5,
+  target_rir: 2,
+  warm_ups: [{ load_kg: 40, repetitions: 5 }, { load_kg: 57.5, repetitions: 3 }],
+}
+
+function reason(code: string, params: ProgressionReason['params'] = {}): ProgressionReason {
+  return { code, params }
+}
+
+function group(
+  name: string, title: string | null, day: string, position: number, changes: Partial<GroupTarget> = {},
+): GroupTarget {
+  return {
+    group: {
+      exercise_id: name,
+      exercise_name: name,
+      equipment_id: null,
+      equipment_name: null,
+      loading_convention: 'total',
+      execution: 'bilateral',
+      load_basis: 'recorded',
+    },
+    action: 'increase_reps',
+    target,
+    reasons: [],
+    rep_range: { low: 5, high: 8, source: 'exercise_default' },
+    last_session: {
+      workout_id: `${title}-${day}`,
+      workout_title: title,
+      performed_on: day,
+      position,
+      working_load_kg: 80,
+      discomfort: null,
+      sets: [],
+    },
+    rhythm: {
+      gaps: [7], rhythm_days: 7, gap_after_days: 14, break_after_days: 28, active_until_days: 42, days_since_last: 3,
+    },
+    saved: null,
+    ...changes,
+  }
+}
+
+function set(weight: number | null, repetitions: number, changes: Partial<ProgressionSet> = {}): ProgressionSet {
+  return { set_type: 'working', status: 'completed', weight_kg: weight, repetitions, rir: null, muscular_failure: null, ...changes }
+}
+
+describe('loads and targets', () => {
+  it.each<[number | null, LoadingConvention, string]>([
+    [82.5, 'total', '82.5 kg'],
+    [22, 'per_hand', '22 kg per hand'],
+    [40, 'per_side', '40 kg per side'],
+    [10, 'added', '+10 kg added'],
+    [0, 'added', 'no added load'],
+    [25, 'assistance', '25 kg assistance'],
+    [0, 'assistance', 'no assistance'],
+    [null, 'bodyweight', 'bodyweight'],
+    [null, 'total', 'bodyweight'],
+  ])('formats %s with the %s convention', (load, convention, text) => {
+    expect(loadText(load, convention)).toBe(text)
+  })
+
+  it('writes the target, aim and warm-ups', () => {
+    expect(targetLine(target, 'total')).toBe('3 sets × 5–8 reps · 82.5 kg')
+    expect(targetLine({ ...target, sets: 1, load_kg: null }, 'bodyweight')).toBe('1 set × 5–8 reps · bodyweight')
+    expect(aimLine(target)).toBe('Aim 5 reps per set · RIR 2')
+    expect(aimLine({ ...target, target_reps: 1, target_rir: 1.5 })).toBe('Aim 1 rep per set · RIR 1.5')
+    expect(warmUpText(target.warm_ups)).toBe('40 kg × 5 · 57.5 kg × 3')
+    expect(warmUpText([])).toBeNull()
+  })
+})
+
+describe('explanations', () => {
+  it('renders every rule with its values and the group convention', () => {
+    expect(reasonText(reason('next_load', { from_kg: 20, to_kg: 22, min_step_kg: 2 }), 'per_hand'))
+      .toBe('Next load 22 kg per hand, from 20 kg per hand (smallest step 2 kg).')
+    expect(reasonText(reason('break_days', { days: 15, rhythm_days: 7, gap_after: 14, break_after: 28 }), 'total'))
+      .toBe('15 days since the last session; this group is usually trained every 7 days (a gap after 14 days, a break after 28).')
+    expect(reasonText(reason('break_reduction', { share: 0.1, base: 'load' }), 'total'))
+      .toBe('After a break the load restarts 10% lower, from the last working load.')
+    expect(reasonText(reason('e1rm_estimate', { e1rm_kg: 85.2, sets: 3, repetitions: 10, confidence: 'low' }), 'total'))
+      .toBe('Estimated 1RM 85.2 kg (low confidence); the new load should allow about 10 reps.')
+    expect(reasonText(reason('no_estimate', { why: 'no_body_mass' }), 'added')).toContain('Record your body mass')
+    expect(reasonText(reason('sustained_decline', { low: 8, share: 0.05 }), 'total')).toContain('about 5%')
+    expect(reasonText(reason('no_heavier_load', { load_kg: 0 }), 'assistance')).toBe(
+      'No heavier load than no assistance is available on this equipment.',
+    )
+    expect(reasonText(reason('insufficient_sessions', { sessions: 1, required: 2 }), 'total'))
+      .toBe('1 session with working sets so far; targets start after 2.')
+    expect(reasonText(reason('discomfort_hold', { discomfort: 3, threshold: 2 }), 'total')).toContain('Discomfort 3 of 5')
+    expect(reasonText(reason('future_rule'), 'total')).toBe('Rule future_rule.')
+  })
+
+  it('has a text for every reason code the rules give', () => {
+    const codes = [
+      'insufficient_sessions', 'unknown_convention', 'discomfort_hold', 'break_days', 'break_reduction', 'range_changed',
+      'history_above_range', 'history_below_range', 'e1rm_estimate', 'no_estimate', 'top_reached', 'effort_caution',
+      'effort_caution_repeated', 'bodyweight_top', 'no_heavier_load', 'next_load', 'sustained_decline', 'sets_reduced',
+      'sets_typical', 'single_weaker_session', 'add_reps', 'capped_at_working_load', 'no_body_mass_step',
+      'no_lighter_load', 'below_smallest_available', 'rir_ignored',
+    ]
+    for (const code of codes) expect(reasonText(reason(code), 'total')).not.toMatch(/^Rule /)
+  })
+
+  it('picks the reason that explains the decision', () => {
+    const reasons = [reason('rir_ignored', { sets: 1 }), reason('top_reached', { high: 8, sets: 3 }), reason('sets_typical', { sets: 3, sessions: 3 })]
+    expect(mainReason(reasons, 'total')).toBe('All 3 working sets reached 8 reps, the top of the range.')
+    expect(mainReason([reason('sets_typical', { sets: 2, sessions: 1 })], 'total')).toBe('2 sets, as in the last 1 session.')
+    expect(mainReason([], 'total')).toBeNull()
+  })
+
+  it('names a tone for every action, never color alone', () => {
+    expect(actionTone('increase_load')).toBe('increase')
+    expect(actionTone('hold_after_gap')).toBe('hold')
+    expect(actionTone('decrease_load')).toBe('decrease')
+    expect(actionTone('recalibrate_break')).toBe('recalibrate')
+    expect(actionTone('insufficient_data')).toBe('none')
+  })
+})
+
+describe('sessions and outcomes', () => {
+  it('summarizes judged sets by consecutive weight and counts the others', () => {
+    const sets = [
+      set(40, 5, { set_type: 'warm_up' }),
+      set(80, 8), set(80, 8), set(75, 10),
+      set(90, 1, { set_type: 'failed_attempt', status: 'failed' }),
+    ]
+    expect(setsText(sets, 'total')).toBe('80 kg × 8, 8 · 75 kg × 10 (plus 2 other sets)')
+    expect(setsText([set(null, 12), set(null, 10)], 'bodyweight')).toBe('bodyweight × 12, 10')
+    expect(setsText([], 'total')).toBe('no working sets')
+  })
+
+  it('describes what was done in the next session', () => {
+    const outcome: RecommendationOutcome = {
+      status: 'evaluated',
+      workout_id: 'w',
+      workout_title: 'Synthetic upper',
+      performed_on: '2026-11-16',
+      computed_decision: 'followed',
+      manual_decision: null,
+      decision: 'followed',
+      result: 'met',
+      load_kg: 82.5,
+      sets: 3,
+      repetitions: [5, 5, 5],
+      rir: [2, 2, null],
+      discomfort: null,
+      stored_at: null,
+    }
+    expect(outcomeLine(outcome, 'total')).toBe('Nov 16, 2026 · Synthetic upper: 82.5 kg × 5, 5, 5')
+    expect(outcomeLine({ ...outcome, sets: 0, workout_title: null }, 'total')).toBe('Nov 16, 2026: no working sets')
+    expect(outcomeLine({ ...outcome, status: 'pending', performed_on: null }, 'total')).toBeNull()
+  })
+})
+
+describe('sections for the printed page', () => {
+  it('groups by workout title, longest ago first, in the workout order', () => {
+    const sections = targetSections([
+      group('Squat', 'Lower A', '2026-11-09', 0),
+      group('Row', 'Upper A', '2026-11-05', 0),
+      group('Bench', 'Upper A', '2026-11-05', 1),
+      group('Curl', 'Upper A', '2026-10-29', 1),
+      group('Plank', null, '2026-11-01', 0),
+    ])
+    expect(sections.map((item) => [item.title, item.lastTrained])).toEqual([
+      [messages.progression.untitled, '2026-11-01'],
+      ['Upper A', '2026-11-05'],
+      ['Lower A', '2026-11-09'],
+    ])
+    expect(sections[1].groups.map((item) => item.group.exercise_name)).toEqual(['Row', 'Curl', 'Bench'])
+  })
+
+  it('notes a saved target and whether it still matches', () => {
+    const saved = { id: 's', generated_on: '2026-11-12', created_at: '', action: 'increase_load' as const, target }
+    expect(savedNote(group('Bench', 'Upper', '2026-11-09', 0))).toBeNull()
+    expect(savedNote(group('Bench', 'Upper', '2026-11-09', 0, { saved: { ...saved, matches_live: true } })))
+      .toEqual({ text: 'Saved on Nov 12, 2026.', differs: false })
+    expect(savedNote(group('Bench', 'Upper', '2026-11-09', 0, { saved: { ...saved, matches_live: false } }))?.differs)
+      .toBe(true)
+  })
+})

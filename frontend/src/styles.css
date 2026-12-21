@@ -362,6 +362,36 @@ select {
 .dialog::backdrop { background: #090c0acb; }
 .dialog .panel-heading { align-items: flex-start; }
 
+/* Next session (V0.3). The badge carries its text; color only repeats it. */
+.target-section { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+.target-list { list-style: none; padding: 0; display: grid; }
+.target-row { display: grid; gap: .5rem; padding: .875rem 0; border-top: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere; }
+.target-row:first-child { border-top: 0; padding-top: .25rem; }
+.target-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.target-heading h3 { font-size: 1.0625rem; }
+.target-lines { display: grid; gap: .375rem; }
+.target-lines div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .125rem .75rem; align-items: baseline; }
+.target-lines dt { color: var(--muted); font-size: .875rem; }
+.target-lines dd { grid-column: 2; font-variant-numeric: tabular-nums; }
+.target-reason { font-size: .9375rem; color: #d9e2d6; }
+.saved-note { font-size: .875rem; color: var(--accent-strong); }
+.saved-note.differs { color: #f0d7a4; }
+.target-why { display: grid; gap: .625rem; }
+.target-why h3 { font-size: .9375rem; }
+.reason-list { padding-left: 1.25rem; display: grid; gap: .25rem; font-size: .9375rem; }
+.range-editor { display: grid; gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+.range-editor .inline-form label { flex: 0 1 7rem; }
+.action-badge { display: inline-block; padding: .125rem .625rem; border-radius: 100vw; font-size: .8125rem; font-weight: 650; white-space: nowrap; background: #2a342c; color: #e4e9e3; border: 1px solid #4b5a4e; }
+.action-badge[data-tone="increase"] { background: #304626; color: #d3f5b5; border-color: #5b7548; }
+.action-badge[data-tone="hold"] { background: #3b3222; color: #f0d7a4; border-color: #7a6644; }
+.action-badge[data-tone="decrease"] { background: #382221; color: var(--danger); border-color: #6e443e; }
+.action-badge[data-tone="recalibrate"] { background: #22304a; color: #cddcff; border: 1px dashed #7d96c4; }
+.saved-table th span, .saved-table td > span { display: block; margin-top: .25rem; }
+.saved-table td { white-space: normal; min-width: 10rem; }
+.saved-table tbody th { min-width: 11rem; }
+.decision-cell { display: grid; gap: .375rem; }
+.print-sheet { display: none; }
+
 @media (min-width: 36rem) {
   main { padding-inline: 1.5rem; }
   .workout-hero { flex-direction: row; align-items: center; }
@@ -390,4 +420,23 @@ select {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Printing the Next session page gives a plain table with a column to write in. */
+@media print {
+  :root { color-scheme: light; color: #000; background: #fff; }
+  body { background: #fff; color: #000; }
+  .app-shell { display: block; }
+  .sidebar, .skip-link, .notification, .screen-only { display: none !important; }
+  main { padding: 0; max-width: none; display: block; }
+  .print-sheet { display: block; font-size: 10.5pt; }
+  .print-sheet h1 { font-size: 16pt; margin-bottom: .25rem; }
+  .print-sheet p { margin-bottom: .75rem; }
+  .print-sheet table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; page-break-inside: auto; }
+  .print-sheet caption { text-align: left; font-weight: 700; padding-bottom: .25rem; }
+  .print-sheet tr { page-break-inside: avoid; }
+  .print-sheet th, .print-sheet td { border: 1px solid #000; padding: .3rem .4rem; text-align: left; vertical-align: top; }
+  .print-sheet thead th { font-weight: 700; }
+  .print-sheet th span, .print-sheet td span { display: block; font-weight: 400; }
+  .print-sheet .done-cell { width: 30%; }
 }

@@ -1019,8 +1019,8 @@ One agent (Claude) works sequentially, with no subagents. Base commit `57bea76` 
 | 0 | Branch, baseline, plan, status and handoff | Committed |
 | 1 | Pure package, scenario tests, METHODOLOGY, DECISIONS | Committed, see below |
 | 2 | Migration 0003, router, API, owner and migration tests, ARCHITECTURE, DATA_DICTIONARY | Committed, see below |
-| 3 | Walk-forward replay and report | Committed, see below |
-| 4 | Frontend: Next session, print, history, Vitest, Playwright | Not started |
+| 3 | Walk-forward replay and report | Committed (`a3711ab`), see below |
+| 4 | Frontend: Next session, print, history, Vitest, Playwright | Committed, see below |
 | 5 | Docs, versions 0.3.0a1, screenshots, full verification | Not started |
 
 ### Checkpoint 1 · pure package
@@ -1095,9 +1095,27 @@ Finding for review (no rule changed): most `recalibrate` actions come from group
 | `pytest -q -p no:cacheprovider` (full) | 372 passed, 1 known warning |
 | `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 65 files already formatted |
 
+### Checkpoint 4 · frontend
+
+- `next-session.tsx` (lazy, `#/progression`, nav item "Next session" after History, highlighted for `#/progression/…`): reference date, Save targets, Print and a link to the saved targets. Sections by the title of the workout each group was last trained in, longest ago first, in that workout's exercise order. Each row: exercise (link to its progress page), group, action badge with text, warm-ups, target line, aim and RIR, the main reason and the saved state. "Why this target" (`details`) holds every reason, the last session, the rhythm and the repetition-range editor (save, or "Use default" for a personal range).
+- Print: a separate `.print-sheet` (Exercise | Warm-up | Target | Done, the last column blank), headed by the date and rules version; `@media print` hides the sidebar, notifications and the screen content.
+- `progression-history.tsx` (lazy, `#/progression/history`): saved targets newest first with group, target, the next session as done, computed decision and result, and a select for the manual decision ("Use computed" clears it).
+- `progression-format.ts`: convention-aware loads, target and aim lines, warm-ups, the text of every reason code, the main reason, action tones, set summaries, outcome lines and sections. `types.ts`, `messages.ts` (`labels.progressionAction`, `rangeSource`, `recommendationStatus`, `outcomeDecision`, `outcomeResult`; `messages.progression`), `navigation.ts`, `app.tsx`, `styles.css`.
+- Tests: `tests/progression-format.test.ts` (18, including a check that every reason code the rules give has its own text) and `e2e/progression.spec.ts` (2 tests × desktop and mobile). The e2e tests train in their own year from 2600 on their own bar and titles; the range test resets the Barbell Bent-Over Row range before and after, because ranges belong to the exercise.
+- No `api.ts` change was needed: the generic `read` and `write` cover the new endpoints.
+
+| Command (2026-12-21, PowerShell for npm) | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run lint`, `npx tsc --noEmit` | Passed |
+| `npm.cmd run test` (Vitest) | 6 files, 45 tests passed (27 + 18) |
+| `npm.cmd run build` | Passed. `next-session` 12.0 kB and `progression-history` 3.0 kB chunks import only the main chunk (and history the next-session chunk), not Recharts |
+| `AST_E2E_BROWSER_CHANNEL=chrome npx playwright test e2e/progression.spec.ts` | 4 passed |
+| same with `--repeat-each=3` | 12 passed |
+| full `npx playwright test` | 25 passed, 1 skipped (the existing hover test on mobile) |
+
 ### Next executable step
 
-Checkpoint 4: frontend `next-session.tsx` (`#/progression`, nav "Next session"), `progression-history.tsx` (`#/progression/history`), print styles, `progression-format.ts` with Vitest, types, api, messages, navigation, app, and Playwright `e2e/progression.spec.ts` (also `--repeat-each=3`).
+Checkpoint 5: ROADMAP (V0.3 delivered, out of scope after V0.3), README (Next session, printing, replay), CHANGELOG, versions 0.3.0a1 / 0.3.0-alpha.1, README screenshots of the new page from demo data (review desktop, mobile and print emulation), full verification (pytest; Ruff on backend, scripts, tests, research; pip check; Alembic round trip on a scratch database; lint, tsc, Vitest, build, e2e), the review checklist in HANDOFF and PROJECT_STATUS.
 
 ## Environment notes
 
