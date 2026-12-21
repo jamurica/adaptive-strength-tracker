@@ -18,7 +18,7 @@
 - **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits. Later observed on `main` and `origin/main` (`08d42f8`), so the user merged and pushed them. See "Maintenance · owner scoping and demo material" below.
 - **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
 - **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, then fast-forwarded into `main` and pushed at the user's request (see "Integration" under "Stage 4 · V0.2c · review and fixes"), after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
-- **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. Not merged, not pushed. The working database was backed up and seeded with them. See "Maintenance · starter catalog additions" below.
+- **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. The working database was backed up and seeded with them, and the user's corrections were applied to both. Fast-forwarded into `main` and pushed at the user's request; the branch is deleted. See "Maintenance · starter catalog additions" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -972,7 +972,32 @@ Workouts were not imported: the user imports them through the interface.
 
 ### Next executable step
 
-The user imports the workouts through the interface and decides on the observations above and on merging `feat/starter-catalog-additions`.
+The user imports the workouts through the interface (the observations below are decided, and the branch is merged). Check the CI run of the push to `main`. V0.3 follows on a new branch, then the user guide (ROADMAP).
+
+### Decisions on the observations · 2026-12-21
+
+The user decided: (1) Captain's Chair Leg Raise gets the category "Bodyweight", its muscles unchanged; (2) the loading conventions stay; (3) the three new pulldowns get the forearms as a secondary muscle. Both go into `starter.json` and into the working database without changing IDs. The administration API has no endpoint to change an active exercise's category, so the user chose one SQL `UPDATE` of that field, after a backup; the muscles go through `PUT /exercises/{id}/muscles`. The user also asked for a roadmap item after V0.3: `docs/USER_GUIDE.md` in English with screenshots from the demo data, and a Polish version outside the repository. Then full verification, a commit on this branch, a fast-forward of `main`, a push of `main` to `origin` and deletion of the branch.
+
+- `data/exercises/starter.json`: the category and the three forearms entries, nothing else.
+- `tests/test_catalog.py`: the contract test also compares category, pattern, equipment type, mechanics, execution and loading convention with the catalog.
+- ROADMAP: row "After V0.3 · User guide"; the stale "Next step" corrected. CHANGELOG under "Unreleased".
+
+| Check, 2026-12-21, after the last change | Result |
+| --- | --- |
+| pytest, 4 parallel groups | 295 passed (53 + 85 + 72 + 85) |
+| Ruff check and format, `pip check` | Clean |
+| Alembic `upgrade head`, `check`, `current`, then the seed twice, on a scratch database | No new operations, `0002_v011`; 56 then 0 exercises added, 167 muscle assignments, `integrity_check` ok |
+| ESLint, `tsc --noEmit`, `npm run test`, Vite build to a scratch folder | Clean, clean, 27 passed, passed |
+| Playwright, desktop and mobile, installed Chrome | 21 passed, 1 skipped (the hover test on mobile). The temporary server folder of the run held only the synthetic database and was deleted |
+
+Working database, at the user's request:
+
+| Step | Result |
+| --- | --- |
+| `scripts/backup_db.py --to <the user's backup folder> --keep 8` | Exit 0, a copy of 282,624 bytes, integrity ok |
+| API on `127.0.0.1:8410` against the working database, `PUT /exercises/{id}/muscles` for the three pulldowns with their assignments plus forearms secondary | 200 each, same IDs; lats primary 1.0, upper back, biceps and forearms secondary 0.5. The server process was then stopped by its ID |
+| One transaction: `UPDATE exercises SET category = 'Bodyweight' WHERE id = <ID of captains-chair-leg-raise> AND category = 'Strength'` | 1 row changed |
+| Read-only check | `integrity_check` ok, `foreign_key_check` empty; 56 exercises, 167 muscle assignments, no workouts, sets, measurements or equipment. All 56 catalog entries match the database under the ID derived from their slug: name, category, pattern, equipment type, mechanics, execution, loading convention and muscle roles |
 
 ## Environment notes
 

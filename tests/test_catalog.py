@@ -5,6 +5,14 @@ from ast_app.seed import CATALOG_SOURCE, load_catalog
 from fastapi.testclient import TestClient
 
 API = "/api/v1"
+METADATA = (
+    "category",
+    "movement_pattern",
+    "equipment_type",
+    "mechanics",
+    "execution",
+    "loading_convention",
+)
 
 
 def test_seed_adds_the_whole_starter_catalog_with_ids_from_slugs(
@@ -21,6 +29,8 @@ def test_seed_adds_the_whole_starter_catalog_with_ids_from_slugs(
         exercise = seeded[str(uuid5(NAMESPACE_URL, f"urn:ast:exercise:{record.slug}"))]
         assert exercise["canonical_name"] == record.canonical_name
         assert exercise["source"] == CATALOG_SOURCE
+        for field in METADATA:
+            assert exercise[field] == getattr(record, field), (record.slug, field)
         assert set(record.aliases) <= {alias["name"] for alias in exercise["aliases"]}
         roles = {(item["muscle"], item["role"]) for item in exercise["muscles"]}
         assert roles == {(slug, "primary") for slug in record.primary_muscles} | {

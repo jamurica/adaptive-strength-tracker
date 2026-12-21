@@ -7,6 +7,8 @@
 - The starter catalog grows from 30 to 56 exercises, all authored for AST: dumbbell, Smith machine and machine presses, a machine chest fly and reverse pec deck, three lat pulldown variants, machine and seal rows, the dumbbell shrug, the Arnold and behind-the-neck presses, EZ-bar, preacher and cable curls, six triceps exercises and the captain's chair leg raise. Each comes with its muscles, equipment, loading convention and aliases.
 - `python -m ast_app.seed` adds the new exercises to an existing database and keeps the others as they are. IDs are derived from the slugs, as before.
 - The demo now takes the dumbbell shrug from the starter catalog instead of adding its own.
+- After review by the user: Captain's Chair Leg Raise has the category Bodyweight, like Hanging Knee Raise, and the close-grip, single-arm and cross cable lat pulldowns list the forearms as a secondary muscle, like Lat Pulldown.
+- ROADMAP plans a user guide in English after V0.3.
 
 ## 0.2.0a3 · Muscle map (V0.2c) · 2026-12-20
 

@@ -745,7 +745,8 @@
     ],
     "secondary_muscles": [
       "upper_back",
-      "biceps"
+      "biceps",
+      "forearms"
     ],
     "equipment_type": "cable",
     "mechanics": "compound",
@@ -765,7 +766,8 @@
     ],
     "secondary_muscles": [
       "upper_back",
-      "biceps"
+      "biceps",
+      "forearms"
     ],
     "equipment_type": "cable",
     "mechanics": "compound",
@@ -785,7 +787,8 @@
     ],
     "secondary_muscles": [
       "upper_back",
-      "biceps"
+      "biceps",
+      "forearms"
     ],
     "equipment_type": "cable",
     "mechanics": "compound",
@@ -1106,7 +1109,7 @@
   {
     "slug": "captains-chair-leg-raise",
     "canonical_name": "Captain's Chair Leg Raise",
-    "category": "Strength",
+    "category": "Bodyweight",
     "movement_pattern": "Hip flexion",
     "primary_muscles": [
       "abdominals"
