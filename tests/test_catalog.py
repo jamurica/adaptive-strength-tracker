@@ -1,8 +1,31 @@
 from collections.abc import Callable
+from uuid import NAMESPACE_URL, uuid5
 
+from ast_app.seed import CATALOG_SOURCE, load_catalog
 from fastapi.testclient import TestClient
 
 API = "/api/v1"
+
+
+def test_seed_adds_the_whole_starter_catalog_with_ids_from_slugs(
+    client: TestClient, run_seed: Callable[[], int]
+) -> None:
+    catalog = load_catalog()
+    assert len(catalog) == 56
+    assert run_seed() == 56
+    assert run_seed() == 0
+    seeded = {item["id"]: item for item in client.get(f"{API}/exercises").json()}
+    assert len(seeded) == 56
+    for record in catalog:
+        # Imports refer to these identifiers, so a slug must never change.
+        exercise = seeded[str(uuid5(NAMESPACE_URL, f"urn:ast:exercise:{record.slug}"))]
+        assert exercise["canonical_name"] == record.canonical_name
+        assert exercise["source"] == CATALOG_SOURCE
+        assert set(record.aliases) <= {alias["name"] for alias in exercise["aliases"]}
+        roles = {(item["muscle"], item["role"]) for item in exercise["muscles"]}
+        assert roles == {(slug, "primary") for slug in record.primary_muscles} | {
+            (slug, "secondary") for slug in record.secondary_muscles
+        }
 
 
 def test_seed_idempotency_fuzzy_search_and_alias_lifecycle(

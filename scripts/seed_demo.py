@@ -18,13 +18,13 @@ from uuid import NAMESPACE_URL, uuid5
 from alembic import command
 from alembic.config import Config
 from ast_app.body import apply_measurement
-from ast_app.catalog import create_exercise, find_exact_exercise
+from ast_app.catalog import find_exact_exercise
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.database import database_url, make_engine
 from ast_app.equipment import create_equipment
 from ast_app.identity import current_user_id
 from ast_app.models import BodyMeasurement, Workout
-from ast_app.schemas import BodyMeasurementInput, EquipmentInput, ExerciseInput, WorkoutInput
+from ast_app.schemas import BodyMeasurementInput, EquipmentInput, WorkoutInput
 from ast_app.seed import seed_catalog
 from ast_app.workouts import create_workout
 from sqlalchemy import select
@@ -100,7 +100,6 @@ LIFTS = {
     "pushdown": Lift("Cable Triceps Pushdown", "total", 41, 0.13, 2.5, "cable"),
     "face_pull": Lift("Cable Face Pull", "total", 38, 0.10, 2.5, "cable"),
     "hip_thrust": Lift("Barbell Hip Thrust", "total", 160, 0.12, 2.5, "barbell"),
-    # Not in the starter catalog. save_history adds it as a person would in Administration.
     "shrug": Lift("Dumbbell Shrug", "per_hand", 46, 0.10, 2, "dumbbells"),
     # Pull-up maxima include body mass.
     "pull_up": Lift("Pull-Up", "bodyweight", 111, 0.09, 1, None),
@@ -108,20 +107,6 @@ LIFTS = {
     # Like pull-ups, the maximum includes body mass and progress shows in repetitions.
     "knee_raise": Lift("Hanging Knee Raise", "bodyweight", 118, 0.08, 1, None),
 }
-SHRUG = ExerciseInput(
-    canonical_name="Dumbbell Shrug",
-    category="Strength",
-    movement_pattern="Shrug",
-    equipment_type="dumbbell",
-    mechanics="isolation",
-    execution="bilateral",
-    loading_convention="per_hand",
-    description="Added by the synthetic demo; not part of the starter catalog.",
-    muscles=[
-        {"muscle": "trapezius", "role": "primary"},
-        {"muscle": "forearms", "role": "secondary"},
-    ],
-)
 
 
 @dataclass(frozen=True)
@@ -482,10 +467,6 @@ def save_history(session: Session, history: DemoHistory, *, user_id: str) -> Non
             session, payload, user_id=user_id, equipment_id=demo_id("equipment", key)
         )
         devices[key] = instance.id
-    if find_exact_exercise(session, SHRUG.canonical_name) is None:
-        create_exercise(
-            session, SHRUG, exercise_id=demo_id("exercise", "shrug"), source="Synthetic demo data"
-        )
     exercises = {
         lift.exercise: find_exact_exercise(session, lift.exercise).id for lift in LIFTS.values()
     }

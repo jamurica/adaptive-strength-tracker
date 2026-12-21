@@ -923,6 +923,43 @@ The user accepted the screenshots and decided that no review in a separate sessi
 
 Check the CI run of the push to `main`. V0.3 follows on a new branch.
 
+## Maintenance · starter catalog additions · 2026-12-21 · verified
+
+On branch `feat/starter-catalog-additions`, created from `main` at `8ff8274` (clean, in sync with `origin/main`). The user supplied 26 exercises authored for AST in an ignored local file and asked to append them to `data/exercises/starter.json` without changing slugs or names: the user's workout import refers to exercise IDs derived from the slugs. Metadata and muscles are to be checked, with any change asked first. Then full verification and a commit on this branch, without merge; then a backup of the working database and the seed on it. Workouts are not imported by the agent; the user imports them through the interface.
+
+### Check of the 26 entries
+
+A script validated the 30 existing and 26 new records together with the seed's own model (`StarterExercise`) and its duplicate rules: all 56 pass. Every field and value is valid, every muscle is in the 21-muscle vocabulary, no muscle is both primary and secondary, and no slug, name or alias collides after name normalization. Muscles and metadata are plausible. Nothing was changed: the entries are appended exactly as supplied, and the first 30 are byte-for-byte unchanged (the diff is additions only). Observations reported to the user, not acted on:
+
+- Captain's Chair Leg Raise has the category "Strength", while Hanging Knee Raise, Push-Up and Pull-Up use "Bodyweight". The similar Hanging Knee Raise is also "compound" with hip flexors primary; the new exercise is "isolation" with hip flexors secondary, which gives the quadriceps region 0.5 per set instead of 1.0 on the muscle map.
+- Machine Row (aliases Iso-Lateral Row, Plate-Loaded Row) and Cross Cable Lat Pulldown use the loading convention "total". It is only the exercise's default: each set records its own convention, and analytics compare loads in the recorded convention.
+- The new pulldowns have no forearms as secondary muscle, unlike Lat Pulldown and the pull-ups.
+
+### Changes
+
+- `data/exercises/starter.json`: 26 entries appended, 30 → 56.
+- `tests/test_catalog.py`: a new test seeds an empty database (56, then 0) and checks for every record that the exercise's ID is derived from its slug, with its name, source, aliases and muscle roles. No existing test depended on the count; the fixtures only check that the seed adds something.
+- The demo's dumbbell shrug is now a starter exercise, so `scripts/seed_demo.py` no longer creates its own (its existence check would have skipped it anyway), and `tests/test_seed_demo.py` expects the source "AST starter catalog v1". The demo history is otherwise identical.
+- README (56 definitions, running the seed again after a catalog update), SOURCES (provenance: authored for AST, no third-party dataset, IDs from slugs), research/demo-data.md, CHANGELOG ("Unreleased"). `CATALOG_SOURCE` stays "AST starter catalog v1". No migration and no version change.
+
+### Verification · 2026-12-21, after the last code change
+
+| Check | Result |
+| --- | --- |
+| pytest, 4 parallel groups | 295 passed (53 + 85 + 72 + 85) |
+| Ruff check and format, `pip check` | Clean after formatting `scripts/seed_demo.py` (two blank lines) |
+| Alembic `upgrade head`, `check`, `current` on a scratch database | No new operations, `0002_v011` |
+| `python -m ast_app.seed` twice on that database | "Added 56 starter exercises.", then "Added 0 starter exercises."; 56 exercises, 164 muscle assignments, `integrity_check` ok |
+| ESLint, `tsc --noEmit`, `npm run test` | Clean, clean, 27 passed. A first call of `npx vitest run` without the `tests` folder also collected the Playwright files and failed on them; the project script is the valid check |
+| Vite build to a scratch folder | Passed; muscle map chunk 11.88 kB, main chunk 320.15 kB, as before |
+| Playwright, desktop and mobile, installed Chrome | 21 passed, 1 skipped (the hover test on mobile) |
+
+README screenshots show no exercise list, so they were not taken again. The run left one temporary server folder (known P3); it held only the synthetic test database and was deleted.
+
+### Next executable step
+
+Commit on `feat/starter-catalog-additions` (no merge, no push), then a backup of the working database and the seed on it.
+
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.

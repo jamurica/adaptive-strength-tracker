@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Starter catalog additions · 2026-12-21
+
+- The starter catalog grows from 30 to 56 exercises, all authored for AST: dumbbell, Smith machine and machine presses, a machine chest fly and reverse pec deck, three lat pulldown variants, machine and seal rows, the dumbbell shrug, the Arnold and behind-the-neck presses, EZ-bar, preacher and cable curls, six triceps exercises and the captain's chair leg raise. Each comes with its muscles, equipment, loading convention and aliases.
+- `python -m ast_app.seed` adds the new exercises to an existing database and keeps the others as they are. IDs are derived from the slugs, as before.
+- The demo now takes the dumbbell shrug from the starter catalog instead of adding its own.
+
 ## 0.2.0a3 · Muscle map (V0.2c) · 2026-12-20
 
 - Added **Analytics → Muscle map**: an original SVG figure, front and back, with 15 body regions colored by weighted sets per week, for the last 7 days (default), the current week or the last 28 days.

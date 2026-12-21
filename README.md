@@ -58,7 +58,7 @@ npm.cmd --prefix frontend run dev
 
 Open [the tracker](http://127.0.0.1:5173). The API publishes [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) and [Swagger UI](http://127.0.0.1:8000/docs). The tracker uses loopback services and local data. Swagger UI's interactive assets use FastAPI's default CDN.
 
-The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env` when you need overrides. Restart both servers after changing the proxy or origin configuration. The starter catalog contains exercise definitions. Your history starts empty.
+The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env` when you need overrides. Restart both servers after changing the proxy or origin configuration. The starter catalog contains 56 exercise definitions. Your history starts empty. Run `python -m ast_app.seed` again after an update of the catalog: it adds the new exercises and leaves existing ones, including your edits, as they are.
 
 ### Try the demo data
 

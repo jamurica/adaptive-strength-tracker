@@ -2,7 +2,7 @@
 
 ## Catalog and interface assets
 
-- AST ships an original local starter exercise catalog with common English names, descriptive muscle tags and aliases. The seed records its provenance. Fixtures and Playwright sessions are synthetic. Interface icons are supplied by the installed Lucide package under its upstream license. [Lucide license](https://github.com/lucide-icons/lucide/blob/main/LICENSE)
+- AST ships an original local starter exercise catalog with common English names, descriptive muscle tags and aliases. The seed records its provenance. The catalog has 56 exercises, all authored for AST: the first 30 since V0.1, and 26 more added on 2026-12-21 from a list the user wrote for AST (presses, flies, pulldowns, rows, a shrug, curls, triceps extensions and a leg raise). No third-party dataset was used. Each exercise's ID is derived from its slug, so slugs never change. Fixtures and Playwright sessions are synthetic. Interface icons are supplied by the installed Lucide package under its upstream license. [Lucide license](https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 - Free Exercise DB publishes exercise JSON and referenced image paths with a repository Unlicense. Review the pinned data snapshot, duplicate names, schema and individual image provenance before redistribution. AST includes no assets or exercise records from that source. [Dataset](https://github.com/yuhonas/free-exercise-db) · [Repository license](https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md)
 
 ## Chart library (V0.2b)

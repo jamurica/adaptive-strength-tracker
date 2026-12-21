@@ -613,5 +613,514 @@
     "aliases": [
       "KB Goblet Squat"
     ]
+  },
+  {
+    "slug": "flat-dumbbell-bench-press",
+    "canonical_name": "Flat Dumbbell Bench Press",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "pectorals"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids",
+      "triceps"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "Flat DB Press",
+      "Dumbbell Bench Press"
+    ]
+  },
+  {
+    "slug": "smith-machine-bench-press",
+    "canonical_name": "Smith Machine Bench Press",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "pectorals"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids",
+      "triceps"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Smith Bench Press"
+    ]
+  },
+  {
+    "slug": "smith-machine-incline-press",
+    "canonical_name": "Smith Machine Incline Press",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "pectorals"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids",
+      "triceps"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Smith Incline Bench Press"
+    ]
+  },
+  {
+    "slug": "lying-machine-chest-press",
+    "canonical_name": "Lying Machine Chest Press",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "pectorals"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids",
+      "triceps"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Machine Bench Press"
+    ]
+  },
+  {
+    "slug": "machine-chest-fly",
+    "canonical_name": "Machine Chest Fly",
+    "category": "Strength",
+    "movement_pattern": "Horizontal adduction",
+    "primary_muscles": [
+      "pectorals"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Pec Deck",
+      "Machine Fly"
+    ]
+  },
+  {
+    "slug": "reverse-pec-deck",
+    "canonical_name": "Reverse Pec Deck",
+    "category": "Strength",
+    "movement_pattern": "Horizontal abduction",
+    "primary_muscles": [
+      "posterior_deltoids"
+    ],
+    "secondary_muscles": [
+      "upper_back"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Machine Rear Delt Fly",
+      "Reverse Machine Fly"
+    ]
+  },
+  {
+    "slug": "close-grip-lat-pulldown",
+    "canonical_name": "Close-Grip Lat Pulldown",
+    "category": "Strength",
+    "movement_pattern": "Vertical pull",
+    "primary_muscles": [
+      "lats"
+    ],
+    "secondary_muscles": [
+      "upper_back",
+      "biceps"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "V-Bar Lat Pulldown"
+    ]
+  },
+  {
+    "slug": "single-arm-lat-pulldown",
+    "canonical_name": "Single-Arm Lat Pulldown",
+    "category": "Strength",
+    "movement_pattern": "Vertical pull",
+    "primary_muscles": [
+      "lats"
+    ],
+    "secondary_muscles": [
+      "upper_back",
+      "biceps"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "compound",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "One-Arm Cable Pulldown"
+    ]
+  },
+  {
+    "slug": "cross-cable-lat-pulldown",
+    "canonical_name": "Cross Cable Lat Pulldown",
+    "category": "Strength",
+    "movement_pattern": "Vertical pull",
+    "primary_muscles": [
+      "lats"
+    ],
+    "secondary_muscles": [
+      "upper_back",
+      "biceps"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Cable Cross Pulldown"
+    ]
+  },
+  {
+    "slug": "machine-row",
+    "canonical_name": "Machine Row",
+    "category": "Strength",
+    "movement_pattern": "Horizontal pull",
+    "primary_muscles": [
+      "lats",
+      "upper_back"
+    ],
+    "secondary_muscles": [
+      "posterior_deltoids",
+      "biceps"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Iso-Lateral Row",
+      "Plate-Loaded Row"
+    ]
+  },
+  {
+    "slug": "machine-high-row",
+    "canonical_name": "Machine High Row",
+    "category": "Strength",
+    "movement_pattern": "Vertical pull",
+    "primary_muscles": [
+      "lats",
+      "upper_back"
+    ],
+    "secondary_muscles": [
+      "posterior_deltoids",
+      "biceps"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "High Row Machine"
+    ]
+  },
+  {
+    "slug": "dumbbell-seal-row",
+    "canonical_name": "Dumbbell Seal Row",
+    "category": "Strength",
+    "movement_pattern": "Horizontal pull",
+    "primary_muscles": [
+      "upper_back",
+      "lats"
+    ],
+    "secondary_muscles": [
+      "posterior_deltoids",
+      "biceps"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "Chest-Supported Dumbbell Row"
+    ]
+  },
+  {
+    "slug": "dumbbell-shrug",
+    "canonical_name": "Dumbbell Shrug",
+    "category": "Strength",
+    "movement_pattern": "Scapular elevation",
+    "primary_muscles": [
+      "trapezius"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "DB Shrug"
+    ]
+  },
+  {
+    "slug": "dumbbell-arnold-press",
+    "canonical_name": "Dumbbell Arnold Press",
+    "category": "Strength",
+    "movement_pattern": "Vertical push",
+    "primary_muscles": [
+      "anterior_deltoids",
+      "lateral_deltoids"
+    ],
+    "secondary_muscles": [
+      "triceps"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "Arnold Press"
+    ]
+  },
+  {
+    "slug": "barbell-behind-the-neck-press",
+    "canonical_name": "Barbell Behind-the-Neck Press",
+    "category": "Strength",
+    "movement_pattern": "Vertical push",
+    "primary_muscles": [
+      "anterior_deltoids",
+      "lateral_deltoids"
+    ],
+    "secondary_muscles": [
+      "triceps",
+      "trapezius"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Behind-the-Neck Press"
+    ]
+  },
+  {
+    "slug": "ez-bar-curl",
+    "canonical_name": "EZ-Bar Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "EZ Curl",
+      "Cambered Bar Curl"
+    ]
+  },
+  {
+    "slug": "dumbbell-preacher-curl",
+    "canonical_name": "Dumbbell Preacher Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "DB Preacher Curl"
+    ]
+  },
+  {
+    "slug": "machine-preacher-curl",
+    "canonical_name": "Machine Preacher Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Preacher Curl Machine"
+    ]
+  },
+  {
+    "slug": "cable-biceps-curl",
+    "canonical_name": "Cable Biceps Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Low Cable Curl"
+    ]
+  },
+  {
+    "slug": "single-arm-cable-triceps-pushdown",
+    "canonical_name": "Single-Arm Cable Triceps Pushdown",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "One-Arm Pushdown"
+    ]
+  },
+  {
+    "slug": "cable-cross-body-triceps-extension",
+    "canonical_name": "Cable Cross-Body Triceps Extension",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Cross-Body Cable Extension"
+    ]
+  },
+  {
+    "slug": "dumbbell-overhead-triceps-extension",
+    "canonical_name": "Dumbbell Overhead Triceps Extension",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Seated Dumbbell Overhead Extension"
+    ]
+  },
+  {
+    "slug": "ez-bar-french-press",
+    "canonical_name": "EZ-Bar French Press",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "barbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "EZ-Bar Overhead Triceps Extension",
+      "French Press"
+    ]
+  },
+  {
+    "slug": "machine-triceps-dip",
+    "canonical_name": "Machine Triceps Dip",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [
+      "pectorals",
+      "anterior_deltoids"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Seated Dip Machine",
+      "Triceps Press Machine"
+    ]
+  },
+  {
+    "slug": "machine-triceps-extension",
+    "canonical_name": "Machine Triceps Extension",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Triceps Extension Machine"
+    ]
+  },
+  {
+    "slug": "captains-chair-leg-raise",
+    "canonical_name": "Captain's Chair Leg Raise",
+    "category": "Strength",
+    "movement_pattern": "Hip flexion",
+    "primary_muscles": [
+      "abdominals"
+    ],
+    "secondary_muscles": [
+      "hip_flexors"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "aliases": [
+      "Vertical Knee Raise",
+      "Roman Chair Leg Raise"
+    ]
   }
 ]

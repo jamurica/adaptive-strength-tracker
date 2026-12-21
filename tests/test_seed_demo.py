@@ -129,7 +129,8 @@ def test_the_last_seven_days_show_every_map_level(
         for item in client.get(f"{API}/exercises", params={"q": "Dumbbell Shrug"}).json()
         if item["canonical_name"] == "Dumbbell Shrug"
     ]
-    assert shrug["source"] == "Synthetic demo data"
+    # The dumbbell shrug comes from the starter catalog; the demo adds no exercise of its own.
+    assert shrug["source"] == "AST starter catalog v1"
 
 
 @pytest.mark.parametrize("end", [date(2026, 11, 1), date(2027, 3, 1), date(2027, 2, 26)])
