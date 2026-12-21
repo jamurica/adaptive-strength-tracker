@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from rapidfuzz import fuzz
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from ast_app.database import get_session
@@ -13,6 +13,8 @@ from ast_app.models import (
     ExerciseAlias,
     ExerciseMuscle,
     ExerciseRequest,
+    ProgressionRepRange,
+    Recommendation,
     Workout,
     WorkoutExercise,
     utc_now,
@@ -297,6 +299,27 @@ def merge_exercise(
         update(WorkoutExercise)
         .where(WorkoutExercise.exercise_id == source.id)
         .values(exercise_id=target.id)
+    )
+    # Saved targets follow the exercise; their snapshots keep the source ID they were made from.
+    session.execute(
+        update(Recommendation)
+        .where(Recommendation.exercise_id == source.id)
+        .values(exercise_id=target.id)
+    )
+    # A repetition range moves unless the owner already set one for the target, which is kept.
+    owners_with_target_range = select(ProgressionRepRange.user_id).where(
+        ProgressionRepRange.exercise_id == target.id
+    )
+    session.execute(
+        delete(ProgressionRepRange).where(
+            ProgressionRepRange.exercise_id == source.id,
+            ProgressionRepRange.user_id.in_(owners_with_target_range),
+        )
+    )
+    session.execute(
+        update(ProgressionRepRange)
+        .where(ProgressionRepRange.exercise_id == source.id)
+        .values(exercise_id=target.id, updated_at=utc_now())
     )
     for alias in list(source.aliases):
         alias.is_canonical = False

@@ -31,7 +31,8 @@ SQUAT = "Barbell Back Squat"
 PULL_UP = "Pull-Up"
 
 # Endpoints without personal data: process health, the shared catalog and the muscle vocabulary.
-# The access rules of the shared catalog are an open decision for V0.6 (DECISIONS 039).
+# The access rules of the shared catalog are an open decision for V0.6 (DECISIONS 039). The rules
+# versions in model_versions are reference data too (DECISIONS 052); only a scoped save writes them.
 UNSCOPED = {
     ("GET", "/health"),
     ("GET", "/muscles"),
@@ -223,6 +224,7 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
             },
         ),
         ("/analytics/overview", {"as_of": AS_OF}),
+        ("/progression/next-session", {"as_of": AS_OF}),
         (WORKOUT_CSV, {}),
         (BODY_CSV, {}),
     ]
@@ -279,7 +281,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 26
+    assert len(scoped) == 34
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -397,6 +399,78 @@ def test_foreign_records_are_not_found_and_stay_unchanged(owners: tuple[Owner, O
     # The answer is the same as for an ID that does not exist, so it confirms nothing.
     assert attempted == responses(str(uuid4()), str(uuid4()), str(uuid4()))
     assert own_records(foreign) == before
+
+
+def add_second_session(owner: Owner, exercises: dict[str, str]) -> None:
+    """A second bench session, so the bench group has a next-session target."""
+    weight = owner.workout["exercises"][0]["sets"][0]["weight_kg"]
+    created(
+        owner.client,
+        "/workouts",
+        {
+            "title": owner.label,
+            "performed_on": "2026-11-23",
+            "status": "completed",
+            "exercises": [
+                {
+                    "exercise_id": exercises[BENCH],
+                    "equipment_id": owner.equipment["id"],
+                    "loading_convention": "total",
+                    "execution": "bilateral",
+                    "sets": [working(weight, 5), working(weight, 5)],
+                }
+            ],
+        },
+    )
+
+
+def test_saved_targets_and_rep_ranges_stay_with_their_owner(
+    owners: tuple[Owner, Owner], exercises: dict[str, str]
+) -> None:
+    viewer, foreign = owners
+    for owner in owners:
+        add_second_session(owner, exercises)
+    range_path = f"{API}/progression/rep-ranges/{exercises[BENCH]}"
+    assert foreign.client.put(range_path, json={"rep_min": 3, "rep_max": 6}).status_code == 200
+    [target] = created(foreign.client, "/progression/recommendations", {"as_of": AS_OF})["saved"]
+
+    # The viewer's save uses the viewer's range and supersedes nothing of the other owner.
+    mine = created(viewer.client, "/progression/recommendations", {"as_of": AS_OF})
+    [own_target] = mine["saved"]
+    assert mine["superseded"] == 0
+    assert own_target["rep_range"] == {"low": 5, "high": 8, "source": "exercise_default"}
+    assert [item["id"] for item in viewer.get("/progression/recommendations")] == [own_target["id"]]
+    assert viewer.get("/progression/rep-ranges") == []
+    for path, params in (
+        ("/progression/next-session", {"as_of": AS_OF}),
+        ("/progression/recommendations", {}),
+        (f"/progression/recommendations/{own_target['id']}", {}),
+    ):
+        text = viewer.client.get(f"{API}{path}", params=params).text
+        leaked = {value for value in (*foreign.private_values(), target["id"]) if value in text}
+        assert not leaked, (path, leaked)
+
+    def attempts(recommendation_id: str) -> list[tuple[int, dict]]:
+        path = f"{API}/progression/recommendations/{recommendation_id}"
+        responses = [
+            viewer.client.get(path),
+            viewer.client.put(f"{path}/decision", json={"decision": "followed"}),
+        ]
+        return [(item.status_code, item.json()) for item in responses]
+
+    found = attempts(target["id"])
+    assert [status for status, _body in found] == [404, 404]
+    assert found == attempts(str(uuid4()))
+    # The viewer has no range of their own to delete, whatever the other owner set.
+    assert viewer.client.delete(range_path).status_code == 404
+    assert viewer.client.put(range_path, json={"rep_min": 10, "rep_max": 12}).status_code == 200
+
+    stored = foreign.get(f"/progression/recommendations/{target['id']}")
+    assert (stored["status"], stored["outcome"]["manual_decision"]) == ("open", None)
+    [foreign_range] = foreign.get("/progression/rep-ranges")
+    assert (foreign_range["rep_min"], foreign_range["rep_max"]) == (3, 6)
+    [own_range] = viewer.get("/progression/rep-ranges")
+    assert (own_range["rep_min"], own_range["rep_max"]) == (10, 12)
 
 
 def test_a_workout_cannot_use_foreign_equipment(owners: tuple[Owner, Owner]) -> None:

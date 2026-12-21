@@ -17,12 +17,16 @@ from ast_app.analytics import (
     BodyMassMeasurement,
     BodyMassSeries,
     ComparisonKey,
+    DeviceProfile,
+    ExerciseProfile,
     MuscleShare,
     SetObservation,
 )
 from ast_app.domain import (
+    EquipmentType,
     Execution,
     LoadingConvention,
+    Mechanics,
     MuscleRole,
     SetStatus,
     SetType,
@@ -90,6 +94,8 @@ def load_observations(
             repetitions=workout_set.repetitions,
             rir=to_decimal(workout_set.rir),
             order=(entry.position, workout_set.position),
+            muscular_failure=workout_set.muscular_failure,
+            discomfort=entry.discomfort,
         )
         for workout_set, entry, performed_on in rows
     ]
@@ -149,5 +155,54 @@ def equipment_names(session: Session, ids: Iterable[str | None], *, user_id: str
         select(Equipment.id, Equipment.name).where(
             Equipment.id.in_(wanted), Equipment.user_id == user_id
         )
+    )
+    return dict(rows.tuples().all())
+
+
+def exercise_profiles(session: Session, ids: Iterable[str]) -> dict[str, ExerciseProfile]:
+    """Equipment type and mechanics of catalog exercises, for load candidates and warm-ups."""
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    rows = session.execute(
+        select(Exercise.id, Exercise.equipment_type, Exercise.mechanics).where(
+            Exercise.id.in_(wanted)
+        )
+    )
+    return {
+        exercise_id: ExerciseProfile(
+            equipment_type=EquipmentType(equipment_type), mechanics=Mechanics(mechanics)
+        )
+        for exercise_id, equipment_type, mechanics in rows
+    }
+
+
+def device_profiles(
+    session: Session, ids: Iterable[str | None], *, user_id: str
+) -> dict[str, DeviceProfile]:
+    """Load settings of the owner's equipment. Another owner's device gets no profile."""
+    wanted = {item for item in ids if item}
+    if not wanted:
+        return {}
+    rows = session.scalars(
+        select(Equipment).where(Equipment.id.in_(wanted), Equipment.user_id == user_id)
+    )
+    return {
+        device.id: DeviceProfile(
+            equipment_type=EquipmentType(device.equipment_type),
+            load_increment_kg=to_decimal(device.load_increment_kg),
+            available_loads_kg=tuple(Decimal(str(value)) for value in device.available_loads_kg),
+        )
+        for device in rows
+    }
+
+
+def workout_titles(session: Session, ids: Iterable[str], *, user_id: str) -> dict[str, str]:
+    """Titles of the owner's workouts."""
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    rows = session.execute(
+        select(Workout.id, Workout.title).where(Workout.id.in_(wanted), Workout.user_id == user_id)
     )
     return dict(rows.tuples().all())

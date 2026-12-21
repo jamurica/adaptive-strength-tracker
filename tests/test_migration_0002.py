@@ -355,7 +355,7 @@ def test_new_constraints_hold_after_upgrade(
 ) -> None:
     _settings, config, engine = v01_database("synthetic-constraints.sqlite3")
     insert_v01_history(engine)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0002_v011")
     tables = structure(engine)
     assert {"ck_workout_sets_rir", "ck_workout_sets_completed_reps", "uq_workout_sets_order"} <= (
         tables["workout_sets"]
@@ -380,7 +380,7 @@ def test_downgrade_refuses_half_step_rir_and_changes_nothing(
 ) -> None:
     _settings, config, engine = v01_database("synthetic-half-step.sqlite3")
     insert_v01_history(engine)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0002_v011")
     with engine.begin() as connection:
         connection.execute(text("UPDATE workout_sets SET rir = 2.5 WHERE rir = 3"))
         connection.execute(
@@ -420,7 +420,7 @@ def test_downgrade_reports_dropped_v011_data(
     _settings, config, engine = v01_database("synthetic-dropped.sqlite3")
     insert_v01_history(engine)
     original = snapshot(engine)
-    command.upgrade(config, "head")
+    command.upgrade(config, "0002_v011")
     with engine.begin() as connection:
         connection.execute(text("UPDATE workout_exercises SET discomfort = 2"))
         connection.execute(
@@ -454,7 +454,7 @@ def test_existing_foreign_key_violations_are_refused_before_migrating(
     with pytest.raises(
         RuntimeError, match=r"already has 1 foreign-key violations.*exercise_aliases"
     ):
-        command.upgrade(config, "head")
+        command.upgrade(config, "0002_v011")
     with engine.connect() as connection:
         assert connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
             "0001_v01"

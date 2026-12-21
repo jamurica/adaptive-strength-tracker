@@ -16,6 +16,7 @@ from ast_app import (
     catalog,
     equipment,
     muscles,
+    progression,
     strength,
     training,
     transfer,
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         body.router,
         strength.router,
         training.router,
+        progression.router,
         transfer.router,
     ):
         application.include_router(router, prefix=API_PREFIX)

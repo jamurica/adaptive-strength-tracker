@@ -63,6 +63,7 @@ from ast_app.analytics.periods import (
     compare_periods,
 )
 from ast_app.analytics.progression import (
+    NO_TARGET,
     Action,
     ExerciseProfile,
     RangeSource,
@@ -108,6 +109,7 @@ __all__ = [
     "DEFAULT_PROGRESSION_CONFIG",
     "DEFAULT_TRAINING_CONFIG",
     "NO_BODY_MASS",
+    "NO_TARGET",
     "WHOLE_SET_EXCLUSIONS",
     "Action",
     "Analysis",

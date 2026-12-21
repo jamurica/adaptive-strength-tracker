@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Annotated
@@ -19,6 +20,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
+from ast_app.analytics import NO_TARGET, Action, Decision, RangeSource, Result
 from ast_app.domain import (
     CIRCUMFERENCE_FIELDS,
     MAX_BODY_MASS_KG,
@@ -31,6 +33,7 @@ from ast_app.domain import (
     MuscleGroup,
     MuscleRole,
     MuscleView,
+    RecommendationStatus,
     RequestStatus,
     SetStatus,
     SetType,
@@ -40,6 +43,12 @@ from ast_app.domain import (
 LOCAL_USER_ID = "00000000-0000-4000-8000-000000000001"
 # RIR is 0–10 in 0.5 steps. CAST comparison rejects other fractions on SQLite and PostgreSQL.
 RIR_CHECK = "rir BETWEEN 0 AND 10 AND rir * 2 = CAST(rir * 2 AS INTEGER)"
+TARGET_RIR_CHECK = (
+    "target_rir BETWEEN 0 AND 10 AND target_rir * 2 = CAST(target_rir * 2 AS INTEGER)"
+)
+# Repetition ranges of the progression rules (ProgressionConfig.max_repetitions).
+REP_RANGE_CHECK = "{low} >= 1 AND {low} < {high} AND {high} <= 20"
+SAVED_ACTIONS = tuple(action for action in Action if action not in NO_TARGET)
 
 
 def new_id() -> str:
@@ -76,7 +85,9 @@ class CreatedAt:
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
 
 
-def choice_constraint(column: str, values: type[StrEnum], *, name: str) -> CheckConstraint:
+def choice_constraint(
+    column: str, values: type[StrEnum] | Iterable[StrEnum], *, name: str
+) -> CheckConstraint:
     options = ", ".join(f"'{value.value}'" for value in values)
     return CheckConstraint(f"{column} IN ({options})", name=name)
 
@@ -432,3 +443,140 @@ class BodyMeasurement(CreatedAt, Base):
     calf_cm: Mapped[float | None]
     notes: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+
+class ModelVersion(CreatedAt, Base):
+    """A versioned rule set with its full configuration (shared reference data, DECISIONS 052).
+
+    A row is created on first use. The same version with another configuration hash is refused.
+    """
+
+    __tablename__ = "model_versions"
+    __table_args__ = (CheckConstraint("kind IN ('progression')", name="ck_model_versions_kind"),)
+
+    id: Mapped[Identifier]
+    version: Mapped[str] = mapped_column(String(64), unique=True)
+    kind: Mapped[Choice]
+    config: Mapped[dict] = mapped_column(JSON)
+    config_hash: Mapped[str] = mapped_column(String(64))
+
+
+class ProgressionRepRange(CreatedAt, Base):
+    """The owner's repetition range for an exercise, used by the progression rules."""
+
+    __tablename__ = "progression_rep_ranges"
+    __table_args__ = (
+        UniqueConstraint("user_id", "exercise_id", name="uq_progression_rep_ranges_owner"),
+        CheckConstraint(
+            REP_RANGE_CHECK.format(low="rep_min", high="rep_max"),
+            name="ck_progression_rep_ranges_bounds",
+        ),
+    )
+
+    id: Mapped[Identifier]
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), index=True)
+    rep_min: Mapped[int]
+    rep_max: Mapped[int]
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+
+class Recommendation(CreatedAt, Base):
+    """A saved next-session target of one comparison group (DECISIONS 047).
+
+    ``inputs`` is the snapshot of everything the rules read; it never changes after saving.
+    """
+
+    __tablename__ = "recommendations"
+    __table_args__ = (
+        Index("ix_recommendations_owner_date", "user_id", "generated_on"),
+        Index("ix_recommendations_owner_exercise", "user_id", "exercise_id"),
+        choice_constraint(
+            "loading_convention", LoadingConvention, name="ck_recommendations_loading_convention"
+        ),
+        choice_constraint("execution", Execution, name="ck_recommendations_execution"),
+        choice_constraint("status", RecommendationStatus, name="ck_recommendations_status"),
+        choice_constraint("action", SAVED_ACTIONS, name="ck_recommendations_action"),
+        choice_constraint(
+            "rep_range_source", RangeSource, name="ck_recommendations_rep_range_source"
+        ),
+        CheckConstraint(
+            REP_RANGE_CHECK.format(low="rep_min", high="rep_max"),
+            name="ck_recommendations_rep_range",
+        ),
+        CheckConstraint("load_kg >= 0", name="ck_recommendations_load"),
+        CheckConstraint("sets >= 1", name="ck_recommendations_sets"),
+        CheckConstraint("target_reps >= 1", name="ck_recommendations_target_reps"),
+        CheckConstraint(TARGET_RIR_CHECK, name="ck_recommendations_target_rir"),
+    )
+
+    id: Mapped[Identifier]
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    model_version_id: Mapped[str] = mapped_column(ForeignKey("model_versions.id"))
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), index=True)
+    equipment_id: Mapped[str | None] = mapped_column(ForeignKey("equipment.id"), index=True)
+    loading_convention: Mapped[Choice]
+    execution: Mapped[Choice]
+    generated_on: Mapped[date]
+    status: Mapped[Choice]
+    action: Mapped[Choice]
+    # Null for bodyweight targets. Recorded values: added kg, assistance kg or per hand.
+    load_kg: Mapped[float | None]
+    rep_min: Mapped[int]
+    rep_max: Mapped[int]
+    rep_range_source: Mapped[Choice]
+    target_reps: Mapped[int]
+    sets: Mapped[int]
+    target_rir: Mapped[float]
+    # [{"load_kg": float, "repetitions": int}]
+    warm_ups: Mapped[list[dict]] = mapped_column(JSON)
+    # [{"code": str, "params": {str: number | str | bool | null}}]
+    explanation: Mapped[list[dict]] = mapped_column(JSON)
+    inputs: Mapped[dict] = mapped_column(JSON)
+
+    model_version: Mapped[ModelVersion] = relationship(lazy="joined")
+    exercise: Mapped[Exercise] = relationship()
+    outcome: Mapped[RecommendationOutcome | None] = relationship(
+        back_populates="recommendation", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class RecommendationOutcome(Base):
+    """The stored outcome of a saved target: its next session and the decision.
+
+    The computed fields stay null while no next session exists; a manual decision may be set
+    before. Responses evaluate outcomes live; this row keeps the last evaluation.
+    """
+
+    __tablename__ = "recommendation_outcomes"
+    __table_args__ = (
+        choice_constraint(
+            "computed_decision", Decision, name="ck_recommendation_outcomes_computed_decision"
+        ),
+        choice_constraint(
+            "manual_decision", Decision, name="ck_recommendation_outcomes_manual_decision"
+        ),
+        choice_constraint("result", Result, name="ck_recommendation_outcomes_result"),
+        CheckConstraint(
+            "(computed_decision IS NULL) = (result IS NULL)",
+            name="ck_recommendation_outcomes_computed",
+        ),
+    )
+
+    recommendation_id: Mapped[str] = mapped_column(
+        ForeignKey("recommendations.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    workout_id: Mapped[str | None] = mapped_column(
+        ForeignKey("workouts.id", ondelete="SET NULL"), index=True
+    )
+    performed_on: Mapped[date | None]
+    computed_decision: Mapped[str | None] = mapped_column(String(32))
+    manual_decision: Mapped[str | None] = mapped_column(String(32))
+    result: Mapped[str | None] = mapped_column(String(32))
+    # {"load_kg": float | null, "sets": int, "repetitions": [int], "rir": [float | null],
+    #  "discomfort": int | null}
+    actual: Mapped[dict | None] = mapped_column(JSON)
+    evaluated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
+
+    recommendation: Mapped[Recommendation] = relationship(back_populates="outcome")

@@ -1018,7 +1018,7 @@ One agent (Claude) works sequentially, with no subagents. Base commit `57bea76` 
 | --- | --- | --- |
 | 0 | Branch, baseline, plan, status and handoff | Committed |
 | 1 | Pure package, scenario tests, METHODOLOGY, DECISIONS | Committed, see below |
-| 2 | Migration 0003, router, API, owner and migration tests, ARCHITECTURE, DATA_DICTIONARY | Not started |
+| 2 | Migration 0003, router, API, owner and migration tests, ARCHITECTURE, DATA_DICTIONARY | Committed, see below |
 | 3 | Walk-forward replay and report | Not started |
 | 4 | Frontend: Next session, print, history, Vitest, Playwright | Not started |
 | 5 | Docs, versions 0.3.0a1, screenshots, full verification | Not started |
@@ -1044,9 +1044,32 @@ Choices made while implementing, within the plan:
 | `pytest -q -p no:cacheprovider` | 340 passed (295 + 36 + 9), 1 known warning |
 | `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 56 files already formatted |
 
+### Checkpoint 2 · storage and API
+
+- Migration `0003_v03` (`backend/migrations/versions/0003_v03_progression.py`): four new tables, no change to existing ones. The downgrade logs the rows it drops.
+- `models.py`: `ModelVersion`, `ProgressionRepRange`, `Recommendation`, `RecommendationOutcome`. `domain.py`: `RecommendationStatus`. `models.py` now imports the action, decision, result and range-source enums from `ast_app.analytics` for its CHECK constraints; the migration repeats the values literally.
+- `observation_store.py`: `load_observations` fills `muscular_failure` and `discomfort`; new `exercise_profiles`, `device_profiles` and `workout_titles` (the last two owner-filtered).
+- New router `progression.py` with 8 owner-scoped endpoints (ARCHITECTURE "API contract"). `catalog.merge_exercise` moves saved targets and repetition ranges.
+- Tests: new `tests/test_progression_api.py` (11) and `tests/test_migration_0003.py` (10). `tests/test_owner_scoping.py`: scoped endpoints 26 → 34, next-session in the personal reads, and a two-owner test for saved targets and ranges. `tests/test_migration_0002.py`: tests that downgrade to 0001 or check 0002 alone now upgrade to `0002_v011` instead of `head`; the two that compare the schema with the models still use `head`.
+- Docs: ARCHITECTURE (runtime, API contract, write consistency, migrations) and DATA_DICTIONARY (schema at 0003_v03).
+
+Choices made while implementing, within the plan:
+- Only groups with a target are saved, so every stored row has a target and the target columns are non-null except `load_kg` (bodyweight).
+- Statuses shown in responses follow the live outcome: a stored `open` target whose next session exists is shown as `evaluated`, and the save stores it. A stored `evaluated` target whose session was deleted returns to `open` at the next save.
+- A save with no group to save gives 422 and changes nothing. A save supersedes every open target of the saved groups (a merge can leave several).
+- A manual decision may be set before the next session; it is kept in the outcome row with empty computed fields. Marking a superseded target gives 409.
+- The next-session page lists a saved target under a group only while it is open and has no next session.
+- Exports and imports do not include saved targets or ranges in this release.
+
+| Command (2026-12-21) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 363 passed, 1 known warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 60 files already formatted |
+| `alembic upgrade head`, `check`, `downgrade 0002_v011`, `upgrade head` on a scratch database in the session scratchpad (`AST_DATABASE_URL`) | Upgrade and downgrade ran; `check`: "No new upgrade operations detected."; current `0003_v03 (head)` |
+
 ### Next executable step
 
-Checkpoint 2: migration `0003_v03`, ORM models, loaders, router `progression.py`, merge handling, API, owner and migration tests, ARCHITECTURE and DATA_DICTIONARY.
+Checkpoint 3: `research/progression_replay.py` (walk-forward replay on the demo database built in a temporary directory), the generated `research/progression-replay.md`, `tests/test_progression_replay.py` and research/README.
 
 ## Environment notes
 

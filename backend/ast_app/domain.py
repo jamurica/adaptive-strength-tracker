@@ -90,6 +90,14 @@ class MuscleView(StrEnum):
     BOTH = "both"
 
 
+class RecommendationStatus(StrEnum):
+    """A saved target is open until its next session, or superseded by a newer saved target."""
+
+    OPEN = "open"
+    EVALUATED = "evaluated"
+    SUPERSEDED = "superseded"
+
+
 # Heuristic volume-accounting coefficients, not EMG or hypertrophy measurements.
 DEFAULT_MUSCLE_WEIGHTS = {MuscleRole.PRIMARY: 1.0, MuscleRole.SECONDARY: 0.5}
 
