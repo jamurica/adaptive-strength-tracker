@@ -18,6 +18,7 @@
 - **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits. Later observed on `main` and `origin/main` (`08d42f8`), so the user merged and pushed them. See "Maintenance · owner scoping and demo material" below.
 - **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
 - **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, then fast-forwarded into `main` and pushed at the user's request (see "Integration" under "Stage 4 · V0.2c · review and fixes"), after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
+- **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. Not merged, not pushed. The working database was backed up and seeded with them. See "Maintenance · starter catalog additions" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -956,9 +957,22 @@ A script validated the 30 existing and 26 new records together with the seed's o
 
 README screenshots show no exercise list, so they were not taken again. The run left one temporary server folder (known P3); it held only the synthetic test database and was deleted.
 
+### Commit, backup and seed of the working database
+
+The changes above are committed as `69fbf59`. Then, at the user's request:
+
+| Step | Result |
+| --- | --- |
+| Working database before, read-only | `.ast-local/ast.sqlite3`: 30 exercises, 69 aliases, 100 muscle assignments, 1 user, no workouts, sets, measurements or equipment |
+| `scripts/backup_db.py --to <the user's backup folder> --keep 8` | Exit 0, one new copy of 241,664 bytes, three copies in the folder. A separate read-only check of the copy: `integrity_check` ok, `0002_v011`, 30 exercises, no workouts |
+| `python -m ast_app.seed`, no `AST_DATABASE_URL` | "Added 26 starter exercises." |
+| Working database after, read-only | 56 exercises, 129 aliases, 164 muscle assignments, still no workouts, sets, measurements or equipment; `integrity_check` ok, `foreign_key_check` empty. All 56 catalog entries are found under the ID derived from their slug, with their canonical name |
+
+Workouts were not imported: the user imports them through the interface.
+
 ### Next executable step
 
-Commit on `feat/starter-catalog-additions` (no merge, no push), then a backup of the working database and the seed on it.
+The user imports the workouts through the interface and decides on the observations above and on merging `feat/starter-catalog-additions`.
 
 ## Environment notes
 
