@@ -1351,9 +1351,36 @@ The user paused the work after the first draft of the router and resumed it the 
 | full `npx playwright test` | 29 passed, 1 skipped (the existing hover test on mobile) |
 | `pytest tests/test_notebook_import_api.py tests/test_owner_scoping.py` after `matched_exercise_name` | 51 passed; Ruff clean |
 
+### Checkpoint 5 · start script
+
+- New `scripts/start.ps1`, ASCII only, because Windows PowerShell 5.1 reads a file without a BOM as ANSI. Parameters: `-ApiPort 8000`, `-ClientPort 5173`, `-NoBrowser`, `-Check` and `-TimeoutSeconds 60`.
+- Before starting it checks:
+  - `.venv`, `frontend\node_modules\vite` and `node` exist;
+  - the two ports differ and are free, by `Get-NetTCPConnection` and a loopback bind;
+  - read-only, that the database is at the newest migration. Otherwise it stops and points to backup and `alembic upgrade head`; it never migrates.
+
+  The Python code of that check has no double quotes, because PowerShell 5.1 passes them unescaped. Error output is read under `Continue`.
+- It starts uvicorn and `node vite.js --strictPort` with `-NoNewWindow`.
+  - It sets `VITE_API_PROXY_TARGET`, and `AST_FRONTEND_ORIGINS` when the frontend port is not 5173 and the variable is unset.
+  - It waits for `/api/v1/health` directly and through the Vite proxy.
+  - It opens the browser and waits.
+  - In `finally` it stops both process trees with `taskkill /T /F`, also when one server exits.
+- README: a new section "Start with one command", including the `-ExecutionPolicy Bypass` form.
+
+| Check (2026-12-22, scratch databases in the session scratchpad, ports 8517 and 5517) | Result |
+| --- | --- |
+| `-Check`, database at head | exit 0 in about 3 s; health 200 directly and through the proxy; afterwards no listening port, and the python and node processes are the same as before |
+| `-Check` with port 8517 held by a test listener | exit 1, "Port 8517 is in use…" |
+| `-Check` with an invalid `AST_DATABASE_URL` | exit 1, "The database could not be read…" (before the revision check existed, the API exited and the script stopped Vite: exit 1) |
+| `-Check`, database at `0003_v03` | exit 1, "The database is at revision 0003_v03, but this version needs 0004_v031…" |
+| Ctrl+C sent to the script's own console (classic conhost, through `GenerateConsoleCtrlEvent`), run twice | the console ended; 0 server processes and 0 listening ports left |
+| `WM_CLOSE` to the script's console window, run twice | the same |
+
+Not verified: Windows Terminal as the console host. The working database was not used, and a default-port run was not made, because the working database is still at `0003_v03`.
+
 ### Next executable step
 
-Checkpoint 5: `scripts/start.ps1` (`-ApiPort`, `-ClientPort`, `-NoBrowser`, `-Check`) and the README section; verify `-Check` on free ports with a scratch database.
+Checkpoint 6: docs (README, ARCHITECTURE, METHODOLOGY, DATA_DICTIONARY, DECISIONS 054–057, ROADMAP, CHANGELOG 0.3.1a1, PROJECT_STATUS), versions, screenshots and full verification.
 
 ## Environment notes
 

@@ -63,6 +63,21 @@ Open [the tracker](http://127.0.0.1:5173). The API publishes [OpenAPI JSON](http
 
 The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env` when you need overrides. Restart both servers after changing the proxy or origin configuration. The starter catalog contains 56 exercise definitions. Your history starts empty. Run `python -m ast_app.seed` again after an update of the catalog: it adds the new exercises and leaves existing ones, including your edits, as they are.
 
+### Start with one command
+
+After the setup above, one script starts both servers in one window, waits until they answer and opens the tracker:
+
+```powershell
+.\scripts\start.ps1
+```
+
+If PowerShell refuses to run scripts on your computer, run `powershell -ExecutionPolicy Bypass -File scripts\start.ps1` instead; it changes no system setting. Press Ctrl+C or close the window to stop both servers. If either server stops, the script stops the other one too.
+
+Before starting, the script checks that the database is at the newest migration. If it is not, the script stops and tells you to back up the database and run `alembic upgrade head`; it never migrates on its own. Options:
+- `-ApiPort` and `-ClientPort` choose other ports (defaults 8000 and 5173).
+- `-NoBrowser` does not open the browser.
+- `-Check` starts both servers, waits until the tracker answers through its proxy, stops them and exits with code 0.
+
 ### Try the demo data
 
 To look around without entering data, create a separate database with about five months of synthetic training. It never touches your own database, and Git ignores it.
