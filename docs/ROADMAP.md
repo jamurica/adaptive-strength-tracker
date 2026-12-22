@@ -44,4 +44,4 @@
 
 ## Next step
 
-V0.3 (0.3.0a1) and V0.3.1 (0.3.1a1) are merged, and so is the user guide ([USER_GUIDE.md](USER_GUIDE.md)). A V0.4 · Goal Forecasting plan draft is on the branch `docs/v0.4-plan-draft`, awaiting the user's decisions and approval before any V0.4 code (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)).
+V0.3 (0.3.0a1) and V0.3.1 (0.3.1a1) are merged. A V0.4 plan draft, [plans/V0.4-draft.md](plans/V0.4-draft.md), awaits the user's decisions and approval before any V0.4 code (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)).

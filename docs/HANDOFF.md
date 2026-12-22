@@ -23,6 +23,7 @@
 - **V0.3.1, 2026-12-22:** in progress on `feat/v0.3.1-quick-entry` from `020c389`. Personal repetition ranges are set in the working database. See "Stage 6 · V0.3.1" below.
 - **E2E temporary folders (known P3), 2026-12-22:** fixed and verified on `fix/e2e-temp-cleanup` from `07c2b30`, in an unattended session. Merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Maintenance · E2E and screenshot server folders (known P3)" below.
 - **User guide, 2026-12-22:** written and checked on `docs/user-guide` from `07c2b30`, in an unattended session. README section shortened, rebased, merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Documentation · user guide" and "Integration of the unattended session's branches" below.
+- **V0.4 plan draft, 2026-12-22 (unattended session):** [plans/V0.4-draft.md](plans/V0.4-draft.md) on `docs/v0.4-plan-draft` from `07c2b30`. Documentation only, awaiting the user's decisions D1–D17. Rebased onto `main` and pushed to `origin` for review on 2026-12-23 at the user's request; not merged. See "V0.4 · plan draft" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -1747,6 +1748,63 @@ At the user's request (2026-12-23):
 
 1. The user reviews the V0.4 draft on `docs/v0.4-plan-draft` and decides D1–D17.
 2. The Polish version of the user guide, outside the repository, when the user asks for it.
+
+## V0.4 · plan draft · written, awaiting the user's decisions · 2026-12-22
+
+Unattended session. The user asked for a V0.4 Goal Forecasting plan draft with no implementation. Branch `docs/v0.4-plan-draft` from `main` (`07c2b30`), rebased onto `c256a34` and pushed to `origin` for review on 2026-12-23 at the user's request. Not merged.
+
+### What was done
+
+- [plans/V0.4-draft.md](plans/V0.4-draft.md), commit `3e7f136`, has 13 sections:
+  1. Goals from PROJECT_SPEC, ROADMAP and METHODOLOGY, and the principles (no probability of reaching a goal).
+  2. Available data and its limits, checked on the demo data.
+  3. Goal types and measurability.
+  4. Baseline models (naive, moving average, linear regression, simple and Holt exponential smoothing), the evidence gates, the past-error band, the longest horizon and walk-forward rules without leakage.
+  5. Stagnation detection.
+  6. Plan effectiveness.
+  7. Data model (migration `0005_v04`: `goals`, `goal_forecast_snapshots`, a `model_versions` row `ast-forecast-v1`, owner-scoped per DECISIONS 039).
+  8. API.
+  9. Interface.
+  10. Tests.
+  11. Checkpoints 0–6.
+  12. Risks.
+  13. Decisions D1–D17 for the user, each with a recommendation and alternatives.
+- PROJECT_STATUS (header and a row "IN PROGRESS"), ROADMAP "Next step" and this section.
+
+### Exploration behind section 2 (synthetic data only)
+
+- Database: a fresh demo database made with `scripts/seed_demo.py` in the session scratchpad (outside the repository; demo end date 2026-12-16). The working database and `.ast-local/` were not opened.
+- Method: a scratch Python script read session bests per comparison group from the V0.2b endpoint `/exercises/{id}/session-bests` through the application, then ran a walk-forward replay. Every forecast from an origin date t used only sessions dated on or before t, and its error was measured against the first later session h to h + 7 days after t. The script is not committed (decision D17).
+- Observed (demo data, 17 groups):
+  - 16–36 sessions per group, about 0.85–1.7 sessions a week.
+  - 3 groups have no e1RM (more than 15 repetitions or no load); RIR-adjusted e1RM is sparse in machine groups.
+  - Median session-to-session change of raw e1RM: 5.4% (90th percentile 16.7%, 167 pairs).
+  - Walk-forward mean absolute error in kg, naive / MA3 / linear 56 days / SES 0.3 / Holt:
+    - 14 days: 8.38 / 7.23 / 7.74 / 7.34 / 6.99 (n 115)
+    - 28 days: 8.24 / 6.56 / 7.26 / 6.77 / 6.58 (n 103)
+    - 56 days: 4.37 / 5.49 / 7.37 / 5.22 / 4.80 (n 70)
+  - Every model had negative bias.
+- These figures describe the generator of the demo data, not real training. The draft says so and proposes replacing them with a committed replay report in checkpoint 1.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| Links in the draft (scratch link checker, also used for the user guide) | VERIFIED: 5 links, 0 broken |
+| Cited decision numbers against DECISIONS.md | VERIFIED by reading: 012, 013, 024, 039, 041, 047, 049, 052. One wrong citation (missing RIR cited as 024) was corrected to METHODOLOGY "Estimation" before the commit. |
+| No probability or likelihood wording in recommendations | VERIFIED by search: the only matches state that no probability is shown |
+| Tests | Not run: the branch changes documentation only |
+
+### Decisions pending user review
+
+- **D1–D17 in section 13 of the draft.** Each has a recommendation and alternatives. Nothing in V0.4 should be built before the user decides them and approves the plan (AGENTS.md: build and test the current release before the next one).
+- **decision pending user review:** the file is named `V0.4-draft.md`, not `V0.4.md` as earlier plans were. The safest variant keeps "draft" in the name until approval; rename it on approval.
+- **decision pending user review:** ROADMAP "Next step" is edited on this branch and on `docs/user-guide`. Merging both gives a one-line conflict; keep the V0.4 sentence and drop "The user guide follows" once the guide is merged. **Resolved 2026-12-23:** in the rebase onto `main` the V0.4 sentence was kept, as the user asked.
+
+### Next executable step
+
+1. The user reviews the draft and decides D1–D17.
+2. Rename the draft to `plans/V0.4.md` with the decisions applied, then start checkpoint 0 on a new branch from `main`.
 
 ## Environment notes
 
