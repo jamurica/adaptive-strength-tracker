@@ -21,8 +21,8 @@
 - **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. The working database was backed up and seeded with them, and the user's corrections were applied to both. Fast-forwarded into `main` and pushed at the user's request; the branch is deleted. See "Maintenance · starter catalog additions" below.
 - **V0.3, 2026-12-21:** implemented and verified on `feat/v0.3-progression` from `57bea76` (0.3.0a1, checkpoints 0–5 committed). Reviewed read-only (no P1, 1 P2, 5 P3, all accepted); fixes verified on 2026-12-22, then merged into `main` by fast-forward and pushed at the user's request. See "Stage 5 · V0.3" and "Stage 5 · V0.3 · review and fixes" below.
 - **V0.3.1, 2026-12-22:** in progress on `feat/v0.3.1-quick-entry` from `020c389`. Personal repetition ranges are set in the working database. See "Stage 6 · V0.3.1" below.
-- **E2E temporary folders (known P3), 2026-12-22:** fixed and verified on `fix/e2e-temp-cleanup` from `07c2b30`, in an unattended session. Not merged, not pushed. See "Maintenance · E2E and screenshot server folders (known P3)" below.
-- **User guide, 2026-12-22:** written and checked on `docs/user-guide` from `07c2b30`, in an unattended session. Not merged, not pushed. See "Documentation · user guide" below.
+- **E2E temporary folders (known P3), 2026-12-22:** fixed and verified on `fix/e2e-temp-cleanup` from `07c2b30`, in an unattended session. Merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Maintenance · E2E and screenshot server folders (known P3)" below.
+- **User guide, 2026-12-22:** written and checked on `docs/user-guide` from `07c2b30`, in an unattended session. README section shortened, rebased, merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Documentation · user guide" and "Integration of the unattended session's branches" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -1652,13 +1652,13 @@ The first Vitest run of the new file in Git Bash failed once with "vitest is imp
 
 ### Decisions pending user review
 
-1. **Old folders without a marker are not removed.** The 19 folders that existed before this fix (17 from earlier runs and the two that need an administrator, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`) carry no marker, so the sweep leaves them, and this session did not delete them because they were not created by its tests. Safest variant chosen: no age-based deletion in code. To remove them by hand, from PowerShell: `Get-ChildItem $env:TEMP -Directory -Filter 'ast-e2e-*' | Where-Object { -not (Test-Path (Join-Path $_.FullName 'ast-server.json')) } | Remove-Item -Recurse -Force`, and the same with `ast-demo-*`. Alternative: add a rule that removes unmarked folders older than one day.
+1. **Old folders without a marker are not removed.** The 19 folders that existed before this fix (17 from earlier runs and the two that need an administrator, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`) carry no marker, so the sweep leaves them, and this session did not delete them because they were not created by its tests. Safest variant chosen: no age-based deletion in code. To remove them by hand, from PowerShell: `Get-ChildItem $env:TEMP -Directory -Filter 'ast-e2e-*' | Where-Object { -not (Test-Path (Join-Path $_.FullName 'ast-server.json')) } | Remove-Item -Recurse -Force`, and the same with `ast-demo-*`. Alternative: add a rule that removes unmarked folders older than one day. **Resolved 2026-12-23:** at the user's request 17 were removed; the 2 that deny access remain.
 2. **Folder location unchanged.** The folders stay in the system temporary folder with the same prefixes, rather than moving to a repository folder such as `frontend/test-results/`. Alternative: a repository folder, which is easier to find but sits inside the checkout.
 3. **A shell value of `AST_E2E_RUN_ID` is reused.** If someone sets it permanently, two concurrent suites share it; the only effect is that the first one to finish waits up to 10 s for the other's server and prints "still in use". Not worth extra code unless the user wants it.
 
 ### Next executable step
 
-The user reviews `fix/e2e-temp-cleanup` and decides about merging and pushing. CI on the push exercises the Linux path.
+The user reviews `fix/e2e-temp-cleanup` and decides about merging and pushing. CI on the push exercises the Linux path. Done on 2026-12-23: see "Integration of the unattended session's branches".
 
 ## Documentation · user guide · checked · 2026-12-22
 
@@ -1698,14 +1698,55 @@ Each screenshot run on this branch (without the fix on `fix/e2e-temp-cleanup`) l
 
 ### Decisions pending user review
 
-1. **Screenshots retaken.** All README images were replaced by current ones from the demo database, because several were stale. Alternative: keep the old images and retake only the stale ones; that would leave mixed versions.
+1. **Screenshots retaken.** All README images were replaced by current ones from the demo database, because several were stale. Alternative: keep the old images and retake only the stale ones; that would leave mixed versions. **Resolved 2026-12-23:** the user keeps them.
 2. **New images are desktop-only.** Alternative: also take mobile versions (about 0.5 MB more).
-3. **No Polish version.** ROADMAP says a Polish version is kept outside the repository; `.ast-local/` was off limits in this session, so it was not written.
-4. **Overlap with the README.** The README keeps its "Log a session" section, which now partly repeats the guide. Alternative: shorten that README section to a summary with links into the guide.
+3. **No Polish version.** ROADMAP says a Polish version is kept outside the repository; `.ast-local/` was off limits in this session, so it was not written. **Resolved 2026-12-23:** later, at the user's request.
+4. **Overlap with the README.** The README keeps its "Log a session" section, which now partly repeats the guide. Alternative: shorten that README section to a summary with links into the guide. **Resolved 2026-12-23:** the README section is shortened.
 
 ### Next executable step
 
-The user reads `docs/USER_GUIDE.md` on `docs/user-guide` and decides about merging and pushing.
+The user reads `docs/USER_GUIDE.md` on `docs/user-guide` and decides about merging and pushing. Done on 2026-12-23: see "Integration of the unattended session's branches".
+
+## Integration of the unattended session's branches · 2026-12-23
+
+At the user's request (2026-12-23):
+
+| Branch | Outcome |
+| --- | --- |
+| `fix/e2e-temp-cleanup` | Fast-forwarded into `main` (`07c2b30..b8fad2f`), `main` pushed, branch deleted. It was never pushed, so there was no remote branch. |
+| `docs/user-guide` | The README section "Log a session" was shortened to a summary with links into the guide (`6a9a943`). The branch was then rebased onto `b8fad2f`. Conflicts in CHANGELOG, HANDOFF and PROJECT_STATUS were resolved by keeping both entries. It was fast-forwarded into `main` (`b8fad2f..6a9a943`), `main` was pushed and the branch deleted. The new screenshots stay. |
+| `docs/v0.4-plan-draft` | Rebased onto `main` after this section was committed and pushed to `origin` for review. **Not merged.** In the ROADMAP "Next step" conflict the V0.4 sentence was kept. |
+
+### Checks (VERIFIED, 2026-12-23)
+
+- **Documentation on the rebased `docs/user-guide`:**
+  - The link checker (relative files, image paths and `#anchors` with GitHub slugs) covered README (67 links), USER_GUIDE (64), NOTEBOOK_NOTATION, HANDOFF, PROJECT_STATUS, ROADMAP and CHANGELOG. 0 broken.
+  - All 25 images in `docs/images` are referenced by README or the guide.
+  - No conflict markers are left in any Markdown file.
+  - ESLint on `screenshots`, `e2e` and `playwright.config.ts` is clean, and `tsc --noEmit` is clean.
+- **Old temporary folders:** the folders without a marker were removed from `%TEMP%` (decision 1 under "Maintenance · E2E and screenshot server folders"). No AST test server was running at the time. 17 were removed. 2 were skipped because access is denied even for listing them: `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, both from 2026-12-04. Removing them needs an administrator.
+- **CI "Verify":** runs for `b8fad2f` and `6a9a943` had started (in progress when this was written). Their outcome is reported in the session's final message and in the next handoff entry.
+
+### Decisions taken by the user
+
+- The E2E fix and the user guide are merged.
+- The old unmarked folders are removed.
+- The retaken screenshots stay.
+- The README overlap is removed by shortening "Log a session".
+- The Polish version of the guide comes later, outside the repository.
+
+### Waiting for review
+
+- **V0.4 plan draft** on `docs/v0.4-plan-draft` (on `origin`): `docs/plans/V0.4-draft.md` on that branch, with decisions D1–D17. No V0.4 code before the plan is approved.
+- **Still open from the E2E fix:**
+  - decision 2: the folder location stays in `%TEMP%`;
+  - decision 3: a shell value of `AST_E2E_RUN_ID` is reused.
+- **Still open from the user guide:** decision 2, the new images are desktop only.
+
+### Next executable step
+
+1. The user reviews the V0.4 draft on `docs/v0.4-plan-draft` and decides D1–D17.
+2. The Polish version of the user guide, outside the repository, when the user asks for it.
 
 ## Environment notes
 
