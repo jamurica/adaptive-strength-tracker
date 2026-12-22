@@ -23,6 +23,22 @@
 - Owner scoping now covers 36 endpoints. The notebook import uses only the owner's personal aliases, equipment and workouts.
 - Tests: parser, guide, notation and notebook APIs, migration 0004, owner scoping in both directions, rollback on a failed write, Vitest for the notation and import formatting, and Playwright on desktop and mobile for quick entry and the notebook import.
 
+#### Review fixes · 2026-12-22 (DECISIONS 058)
+
+- Notation:
+  - A comma separates sets, so `70,80,80 x12` and `41, 54, 54x12` are read. Only a comma between digits and a single digit before `x`, as in `72,5x8`, is reported as ambiguous.
+  - `do odciny` in a name means RIR 0 and failure for every set of that exercise; `(!)` or another RIR on it is a conflict.
+  - More than 30 repetitions is a warning, and a number above 1000 is refused. A refused set no longer makes the numbers after it errors too.
+  - A line such as `12.10 x10` or `20.5x8` is a set, not a date. A name containing sets, a name over 200 characters and text after a stray `{` are reported. Cardio such as `Basen 600m x25 min` is skipped with a warning.
+- Notebook import:
+  - The page keeps the text you type and the focus while the preview updates, and a choice shows at once. An invalid year is reported before any request.
+  - Equipment is suggested only when the date line names the gym where it was used.
+  - Fuzzy candidates scoring below 80 are not offered. Personal names fold `ł` to `l`.
+  - Convention errors wait until the name is resolved. A different workout on a date already in the history is marked.
+  - A workout without a gym gets a dated title, and imported workouts carry the note "Imported from a notebook." A refusal names the workout and the line.
+- `scripts/start.ps1` reports a missing database file instead of creating it and restores the environment variables it sets.
+- Added `scripts/backfill_personal_aliases.py`, a one-time script that remembers the names of your logged workouts as personal aliases when each name maps to one exercise. It lists conflicts for you to decide and writes only with `--apply`.
+
 ### 0.3.0a1 · Adaptive progression (V0.3, Mode A) · 2026-12-21
 
 - Added **Next session**: a target for every comparison group trained recently, with sets, a repetition range, load, aim, target RIR 2 and warm-ups for heavy barbell lifts, grouped by the workout each was last trained in. Rules `ast-progression-v1` (METHODOLOGY "V0.3 adaptive progression", DECISIONS 047–052):

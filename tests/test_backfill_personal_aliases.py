@@ -24,6 +24,7 @@ BENCH = "Barbell Bench Press"
 SQUAT = "Barbell Back Squat"
 CALF = "Machine Standing Calf Raise"
 SMITH = "Smith Machine Bench Press"
+PULL_UP = "Pull-Up"
 
 
 @pytest.fixture(scope="module")
@@ -106,13 +107,17 @@ def add_alias(settings: Settings, key: str, exercise_id: str, user_id: str = LOC
         ("Synthetic press", "Synthetic press"),
         ("Synthetic press 70, 75x9", "Synthetic press"),
         ("Synthetic press: 80x8", "Synthetic press"),
-        ("Row 2", "Row 2"),
+        ("Synthetic hang 15, 20, 20(!)", "Synthetic hang"),
+        ("Synthetic hang 12.5, 6", "Synthetic hang"),
+        ("Row 2", "Row"),
+        ("Row 2: 80x8", "Row 2"),
         ("Synthetic pulldown dropset", "Synthetic pulldown"),
         ("Synthetic extension do odciny 50x12", "Synthetic extension"),
-        ("Synthetic sled 100 + back machine (2)", "Synthetic sled 100 + back machine (2)"),
+        ("Synthetic sled 100 + back machine (2)", "Synthetic sled"),
+        ("12x10", "12x10"),
     ],
 )
-def test_the_name_part_is_read_as_the_import_reads_it(
+def test_the_name_part_is_read_as_the_notebook_parser_reads_it(
     backfill: ModuleType, original: str, name: str
 ) -> None:
     assert backfill.logged_name(original) == name
@@ -135,6 +140,7 @@ def test_unambiguous_names_become_aliases_and_the_rest_is_reported(
         ("Bench press", ids[SMITH]),
         ("Synthetic moved", ids[SQUAT]),
         ("Synthetic kept", ids[SQUAT]),
+        ("Synthetic hang 12", ids[PULL_UP]),
     )
     log(
         client,
@@ -142,7 +148,7 @@ def test_unambiguous_names_become_aliases_and_the_rest_is_reported(
         ("Synthetic zorb press", ids[BENCH]),
         ("Lydki synthetic", ids[CALF]),
         ("Synthetic split thing", ids[SQUAT]),
-        ("Row 2", ids[SQUAT]),
+        ("Synthetic hang 15, 20, 20(!)", ids[PULL_UP]),
     )
     # Another owner's history is never read, and its aliases are never touched.
     log(other_client, "2026-03-03", ("Synthetic other owner", ids[BENCH]))
@@ -156,7 +162,7 @@ def test_unambiguous_names_become_aliases_and_the_rest_is_reported(
     assert stored_aliases(settings) == before  # A dry run writes nothing.
     assert [(key, name, target.name) for key, name, target in plan.new] == [
         ("lydki synthetic", "Łydki synthetic", CALF),
-        ("row 2", "Row 2", SQUAT),
+        ("synthetic hang", "Synthetic hang", PULL_UP),
         ("synthetic zorb press", "Synthetic zorb press", BENCH),
     ]
     assert plan.already_alias == ["synthetic kept"]
@@ -172,7 +178,7 @@ def test_unambiguous_names_become_aliases_and_the_rest_is_reported(
     plan, _lines = backfill.run(path, user_id=LOCAL_USER_ID, apply=True)
     added = {
         (LOCAL_USER_ID, "lydki synthetic", "Łydki synthetic", ids[CALF]),
-        (LOCAL_USER_ID, "row 2", "Row 2", ids[SQUAT]),
+        (LOCAL_USER_ID, "synthetic hang", "Synthetic hang", ids[PULL_UP]),
         (LOCAL_USER_ID, "synthetic zorb press", "Synthetic zorb press", ids[BENCH]),
     }
     assert set(stored_aliases(settings)) == set(before) | added
@@ -182,7 +188,7 @@ def test_unambiguous_names_become_aliases_and_the_rest_is_reported(
     assert again.new == []
     assert again.already_alias == [
         "lydki synthetic",
-        "row 2",
+        "synthetic hang",
         "synthetic kept",
         "synthetic zorb press",
     ]

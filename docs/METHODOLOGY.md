@@ -13,9 +13,11 @@ V0.1.1 refines the observations without adding calculations:
 
 ### Notebook notation (V0.3.1)
 
-Quick entry and the notebook import store the same observations as the editor; the notation only changes how they are typed ([NOTEBOOK_NOTATION.md](NOTEBOOK_NOTATION.md), DECISIONS 054–057). Each set is stored as a completed set:
+Quick entry and the notebook import store the same observations as the editor; the notation only changes how they are typed ([NOTEBOOK_NOTATION.md](NOTEBOOK_NOTATION.md), DECISIONS 054–058). Each set is stored as a completed set:
 - `(!)` stores RIR 1. `rN` stores RIR N. Without a mark, RIR stays null, never 0.
-- `(X)` marks a failed last repetition: the counted repetitions, RIR 0 and muscular failure. The failed repetition is not counted, and the set counts in records and estimates like any completed set.
+- `(X)` marks a failed last repetition: the counted repetitions, RIR 0 and muscular failure. The failed repetition is not counted, and the set counts in records and estimates like any completed set. In `70x12 (X)` the 12 repetitions were done and the 13th failed.
+- `do odciny` in an exercise name (to failure) stores every set of that exercise as RIR 0 with muscular failure. A set marked `(!)` or with a RIR above 0 under it is an error, so no contradictory effort is stored.
+- More than 30 repetitions in a set are stored as written, after a warning. A weight or repetition count above 1000 is refused.
 - A half repetition (`8.5`) is stored as 8, with "8.5 reps" in the set note. The stored repetitions are never rounded up.
 - For the assistance convention, `+N` is N kg of assistance, stored as written. No mechanical ratio is applied, and no conversion is made between conventions.
 - A superset is the order of its exercises plus an exercise note on each ("Superset 1 with …"). It changes no calculation. In a drop set the first set is working and the later ones are `drop`. Each step is its own set: it counts toward volume like any drop set (see "Which sets count toward volume"), and progression does not judge it.

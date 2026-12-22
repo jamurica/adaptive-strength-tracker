@@ -1427,7 +1427,7 @@ The full verification above ran after the last change, so nothing written before
 
 A review of `020c389..feat/v0.3.1-quick-entry`, then a merge only at the user's request (no push without it). Before using 0.3.1 with the working database, the user backs it up (`scripts/backup_db.py --to G:\backup_repo\ast --keep 8`) and runs `alembic upgrade head` to `0004_v031`; `start.ps1` refuses to start until then.
 
-## Stage 6 · V0.3.1 · review and fixes · in progress · 2026-12-22
+## Stage 6 · V0.3.1 · review and fixes · verified · 2026-12-22
 
 ### Review (read-only, `020c389..bf91448`)
 
@@ -1471,6 +1471,89 @@ Part B was a code review. It re-ran the full verification of Checkpoint 6 with t
 5. `scripts/backfill_personal_aliases.py` with tests on synthetic data.
 6. Full verification, docs, commit on this branch. No merge and no push.
 7. Working database: backup, `alembic upgrade head`, backfill, D1 through the API, read-only checks; a preview of the notebook on a fresh copy.
+
+All seven steps are done. The agent was the same Claude session throughout, with no subagents.
+
+### Fixes as implemented
+
+- **Parser** (`notation/sets.py`, `document.py`, `issues.py`):
+  - `date_line` rejects a date whose rest starts like a set or with `,` or `;` (P1-1). `12.5 x 12, 10` and `12.10 x10` are sets; `12.10 Gym name` stays a date.
+  - `MANY_REPETITIONS` is a warning above 30 repetitions (P2-1). `NUMBER_OUT_OF_RANGE` refuses a weight or repetitions above 1000 (P3-5).
+  - `SETS_IN_NAME` is an error, and the exercise is refused. A leading `{` with more text is `stray_brace` (or `nested_superset`), and the rest of the line is read (P2-2).
+  - A trailing comma is accepted quietly (P3-1). A refused `WxR` keeps its weight for the following numbers, so the errors no longer cascade (P3-4).
+  - Time and distance units without a digit-x-digit set make the line cardio (P3-9).
+  - `do odciny` sets `to_failure`: RIR 0 and failure for every set. `(!)` or a non-zero RIR is `conflicting_marks` (D2).
+  - The comma check flags only `<digits>,<one digit>x` with tight commas (D3). The 14 review lines are `REVIEW_COMMA_PATTERNS` in `tests/test_notation_sets.py`, kept as numbers only, with the one personal note replaced by `(note)`.
+- **Import** (`notebook.py`, `domain.py`):
+  - Equipment is suggested only from the owner's history at the gym named on the date line (P2-3, DECISIONS 057 corrected).
+  - `same_date` on workouts and in the summary: a different workout on a date that already has one (P2-4).
+  - `personal_name_key` folds `ł`, `đ` and `ø` for notebook and personal-alias keys; catalog keys are unchanged (P3-2).
+  - Fuzzy-only candidates need a score of at least 80 (P3-3).
+  - `CONVENTION_DEPENDENT` issues wait while a name is unresolved (P3-4).
+  - The 422 refusals: `NOTHING_INCLUDED` has its own text (P3-6). A validation failure names the workout, the line and the field (P3-5).
+  - The default title is the gym, else "Notebook workout DD.MM.YYYY". Imported workouts carry the note "Imported from a notebook." (P3-10).
+- **Page:**
+  - `usePreview` returns `latest`, so the cards stay mounted while a new preview is pending. A choice shows at once through `groupValues` and `choice?.include` (P1-2).
+  - `inputStatus` reports an invalid year before any request (P3-11). There are a same-date notice and a summary line.
+- **`start.ps1`:** a missing database file stops the script with a message and is not created (P3-7). `VITE_API_PROXY_TARGET` and `AST_FRONTEND_ORIGINS` are restored in `finally` (P3-8).
+- **`scripts/backfill_personal_aliases.py`:**
+  - For each name in the owner's workouts it takes the name part of `original_name` as the parser splits it (`split_name`, then `match_name`). It normalizes that part with `personal_name_key`, and follows catalog merges.
+  - A name is stored only when all its entries are one exercise. Conflicts are listed and never stored: several exercises; remembered for another exercise; the catalog gives another exercise. A name the catalog already gives to the same exercise is counted and not stored.
+  - It is a dry run unless `--apply`. `--report` is refused inside the repository outside `.ast-local`. The script stops when the alias table is missing.
+  - Tested by 14 tests on synthetic data, including owner scoping and merges.
+- **Tests added:** e2e "notebook import keeps typed text and focus while the preview updates" (typing into a title, unticking a workout, an invalid year, the same-date notice, the stored note). A negative check confirmed that the test catches P1-2: it failed with `result = preview.data` and passed after the fix was restored.
+
+### Verification after the last code change (VERIFIED, 2026-12-22)
+
+| Check | Outcome |
+| --- | --- |
+| `python -m pytest -q -p no:cacheprovider` | 636 passed, 1 known HTTPX warning |
+| `ruff check backend scripts tests research`; `ruff format --check …` | Passed; 81 files formatted |
+| `pip check` | No broken requirements |
+| Alembic on a scratch database: `upgrade head`, `check`, `downgrade 0003_v03`, `upgrade head`, `check` | All exit 0; `0004_v031 (head)`; no new operations |
+| `npm.cmd run lint`, `npx tsc --noEmit`, `npm.cmd test`, `npm.cmd run build` | Clean; 8 files and 58 Vitest tests passed; build passed. (A plain `npx vitest run` also collects the Playwright specs and fails on them; use `npm.cmd test`.) |
+| `npm.cmd run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 31 passed, 1 skipped |
+| `playwright test e2e/notebook-import.spec.ts e2e/quick-entry.spec.ts --repeat-each=3` | 18 passed |
+| `start.ps1 -Check -ApiPort 8611 -ClientPort 5611 -NoBrowser` on a scratch database, run inside a PowerShell session | Exit 0, both servers stopped. Afterwards `VITE_API_PROXY_TARGET` kept its earlier value and `AST_FRONTEND_ORIGINS` was unset again. |
+| `start.ps1 -Check` with `AST_DATABASE_URL` at a missing file | Exit 1, "There is no database at …", the file was not created |
+
+Screenshots in `docs/images` were not regenerated: the review fixes change no layout shown in them.
+
+### Working database (VERIFIED, 2026-12-22)
+
+The detailed outputs, which hold personal data, are in `.ast-local/` (`aliases-dry-run-20261222.txt`, `aliases-applied-20261222.txt`, `d1-dry-20261222.txt`, `d1-applied-20261222.txt`, `acceptance-after-fixes-20261222.txt`, and the review report with its section "Po poprawkach"). Only counts are recorded here.
+
+1. No API or frontend was running, and `AST_DATABASE_URL` was unset. Backup with `scripts/backup_db.py --to G:\backup_repo\ast --keep 8`: `ast-backup-20261222-154116.sqlite3`, integrity ok, with the same counts as the working database (`0003_v03`, 35 workouts, 187 entries, 496 sets, 4 repetition ranges, 1 user).
+2. `alembic upgrade head` gave `0004_v031`. Afterwards integrity was ok, there were 0 foreign-key violations and 0 aliases.
+3. `scripts/backfill_personal_aliases.py` dry run: 72 new aliases, 0 already remembered, 2 names already given by the catalog, 0 conflicts. With `--apply`, 72 aliases were stored. (A first dry run showed the earlier rule, which kept set text in some names; the rule was changed to the parser's split before anything was written.)
+4. D1 through the API: uvicorn on 127.0.0.1:8410, `GET` then `PUT /api/v1/workouts/{id}` with the stored revision, 200, revision 1 → 2. Only the one set named by D1 changed, from 11 to 12 repetitions. Its weight, RIR 0, failure and the set note were kept. The server was stopped and the port freed.
+5. Read-only checks: integrity ok, 0 foreign-key violations, `0004_v031`, 35 workouts, 187 entries, 496 sets, 4 ranges, 72 aliases.
+6. Acceptance preview on a fresh copy, on port 8619, with the first block skipped as in the original import. The copy was deleted afterwards.
+
+| Measure | Review | After the fixes |
+| --- | --- | --- |
+| Distinct names | 79: 2 recognized, 28 uncertain, 49 unrecognized | 74: 72 personal alias, 2 catalog, 0 uncertain, **0 unrecognized** |
+| Workouts previewed against 35 stored | 36 | 35, all dates equal |
+| Errors / warnings | 35 / 7 | 19 / 10 |
+| Comparable sets equal | 399 / 405 | 443 / 448 |
+| Existing duplicates / same date | 7 / not reported | 10 / 25 |
+
+The 5 remaining set differences:
+- 4 are the `x121`-style lines, which now carry the `many_repetitions` warning.
+- 1 is the D1 set, where the comparison script reads the stored note.
+
+The 19 errors are real gaps in the notebook notation, listed in the local report. Nothing was imported from the preview.
+
+### Known limitations after the review
+
+- The working database is now at `0004_v031`; the earlier note that it was at `0003_v03` no longer holds. `start.ps1` was still not tried with Windows Terminal as the host, nor on the default ports with the working database.
+- The HANDOFF text of Stage 6 · V0.3.1 above describes the earlier equipment rule (the most recent use when no gym is named). DECISIONS 057 and 058 hold the current rule.
+- Remembered names still cannot be listed or removed in the UI, and personal aliases are not in the CSV export.
+- `many_repetitions` is a warning only, so `74x121` imports as 121 repetitions if the user does not correct the text.
+
+### Next executable step
+
+The user decides about merging `feat/v0.3.1-quick-entry` into `main` and pushing; neither happens without their request. The 19 notation errors in the notebook can be corrected in the text by the user before an import, using the local report. The working database is ready for 0.3.1: `scripts\start.ps1`.
 
 ## Environment notes
 

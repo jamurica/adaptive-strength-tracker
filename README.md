@@ -75,7 +75,7 @@ After the setup above, one script starts both servers in one window, waits until
 
 If PowerShell refuses to run scripts on your computer, run `powershell -ExecutionPolicy Bypass -File scripts\start.ps1` instead; it changes no system setting. Press Ctrl+C or close the window to stop both servers. If either server stops, the script stops the other one too.
 
-Before starting, the script checks that the database is at the newest migration. If it is not, the script stops and tells you to back up the database and run `alembic upgrade head`; it never migrates on its own. Options:
+Before starting, the script checks that the database file exists and is at the newest migration. A missing file is reported, never created. A database that is not migrated stops the script, which tells you to back up the database and run `alembic upgrade head`; it never migrates on its own. The environment variables it sets for the servers are restored when it ends. Options:
 - `-ApiPort` and `-ClientPort` choose other ports (defaults 8000 and 5173).
 - `-NoBrowser` does not open the browser.
 - `-Check` starts both servers, waits until the tracker answers through its proxy, stops them and exits with code 0.
@@ -95,6 +95,15 @@ Start the frontend in a second terminal as above. Close the first terminal, or r
 ### Upgrade a V0.3 database
 
 Version 0.3.1a1 adds migration `0004_v031`, which only creates the table of personal exercise aliases (names you confirm in a notebook import); no existing row changes. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head`. `alembic downgrade 0003_v03` removes the table and logs how many aliases it drops. The start script refuses to start a database that is not migrated.
+
+To have the names of the workouts you already logged recognized in your first notebook import, remember them once:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\backfill_personal_aliases.py
+.\.venv\Scripts\python.exe scripts\backfill_personal_aliases.py --apply
+```
+
+The first command only lists what it would store. A name is remembered only when all your entries with that name are the same exercise. A name stored as several exercises, a name the catalog gives to another exercise, or a name already remembered for another exercise is listed for you to decide, and never stored. `--report .ast-local\aliases.txt` also writes the list to a file; the script refuses a report path inside the repository outside `.ast-local`.
 
 ### Upgrade a V0.2 database
 
@@ -153,7 +162,7 @@ The task runs under your account and only while you are signed in, so it needs n
 1. In **Equipment**, register the bar, machine or other device you use. Select the convention that describes the weight you will enter.
 2. Select **Start workout**, set the training date, choose an exercise such as **Barbell Bench Press**, and select the equipment. Add a set and enter the actual weight and reps. RIR accepts steps of 0.5. Leave it blank when you did not estimate it. **Exercise discomfort** (0–5) is optional: leave it blank when not recorded, and enter 0 for none.
    - **Quick entry**, below the sets, takes the notebook notation, for example `70, 75x9, 80x8(!)` for 70 and 75 kg × 9 and 80 kg × 8 at RIR 1. The sets and any problems appear as you type. **Add N sets** (or Ctrl+Enter) appends them, and nothing is saved until you save the workout. The [notation guide](docs/NOTEBOOK_NOTATION.md) lists every mark: `(3)` repeats a set, `(X)` is a failed last repetition, `r2` is RIR 2, and other text in parentheses is a note.
-   - **Import notebook** in Training history takes whole pasted pages: a date line such as `12.03 Gym name` starts each workout, followed by one exercise per line. The preview asks you to confirm the names the catalog does not recognize. Tick **Remember** to have them recognized next time, or create a new provisional exercise. Choose the equipment and loading convention, check each workout's date, title and sets, and import them all at once. A workout already in your history with the same date and sets is left out unless you include it.
+   - **Import notebook** in Training history takes whole pasted pages: a date line such as `12.03 Gym name` starts each workout, followed by one exercise per line. The preview asks you to confirm the names the catalog does not recognize. Tick **Remember** to have them recognized next time, or create a new provisional exercise. Choose the equipment and loading convention; equipment is suggested only when the date line names a gym where you used it. Check each workout's date, title and sets, and import them all at once. A workout already in your history with the same date and sets is left out unless you include it. A different workout on a date that already has one is marked, so a second paste of the same notebook does not add copies unnoticed. Imported workouts carry the note "Imported from a notebook."
 3. Use **Save draft** to resume later or **Finish workout** to record it as complete. History lets you edit, copy or delete a session and lists recorded exercise discomfort. A copy starts as a new draft with planned sets and no discomfort values.
 4. Search the **Exercise library** for variants or aliases and their muscles. A new provisional entry appears in **Administration**, where you can approve or merge it while preserving the original logged name, and assign muscles from the vocabulary. Muscle weights are heuristic volume-accounting coefficients, not measured muscle activation.
 5. In **Body measurements**, record dated body mass and optional circumferences. Records and strength estimates use the latest body mass on or before a training date and at most 30 days earlier (`AST_BODY_MASS_MAX_AGE_DAYS`). Without one, bodyweight-exercise loads and relative strength show no data.

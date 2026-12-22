@@ -5,7 +5,8 @@ The notebook import recognizes a name the catalog does not know once you remembe
 the same names is recognized at once.
 
 For each exercise entry of the owner's workouts, the logged name (``original_name``) is read with
-the notebook rules: the part before the sets, without words such as ``dropset`` or ``do odciny``.
+the notebook parser: the part before the first set (``split_name``), without words such as
+``dropset`` or ``do odciny``. A name that contains a number is cut there, as in a notebook line.
 Its key is ``personal_name_key``, the key the import looks up. An alias is stored only when the
 mapping is unambiguous:
 
@@ -35,19 +36,19 @@ from ast_app.config import ROOT_DIR, Settings
 from ast_app.database import database_url, make_engine
 from ast_app.domain import personal_name_key
 from ast_app.models import LOCAL_USER_ID, Exercise, UserExerciseAlias, Workout, WorkoutExercise
-from ast_app.notation.document import HAS_SET, match_name, split_name
+from ast_app.notation.document import match_name, split_name
 from sqlalchemy import inspect, select
 from sqlalchemy.orm import Session
 
 
 def logged_name(original_name: str) -> str:
-    """The name part of a logged name, as the notebook import matches it.
+    """The name part of a logged name, split exactly as the notebook parser splits a line.
 
-    The text after the name is dropped only when it holds a set, so "Row 2" stays "Row 2".
+    "Abs 15, 20, 20" gives "Abs", and so does "Row 2" (a notebook writes "Row 2: 80x8").
     """
-    name, sets, _column = split_name(original_name)
-    base = name if sets and HAS_SET.search(sets) else original_name.strip()
-    return match_name(base) or base
+    name, _sets, _column = split_name(original_name)
+    name = name or original_name.strip()
+    return match_name(name) or name
 
 
 @dataclass
