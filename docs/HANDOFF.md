@@ -1271,9 +1271,33 @@ Choices made while implementing, within the plan:
 
 A deliberately wrong expected result made the guide comparison fail. That was a one-off check, not kept.
 
+### Checkpoint 2 · quick entry
+
+- API: new router `notation_api.py`, `POST /api/v1/notation/sets` `{text, loading_convention}` → `{sets, issues, has_errors}`. With errors, `sets` is empty. It stores nothing and reads no data, so it is in `UNSCOPED` of `tests/test_owner_scoping.py`. `IssueRead` and `ParsedSetRead` are shared with the notebook import.
+- Frontend:
+  - new `quick-entry.tsx` in each exercise of the workout editor: a textarea, a hint, a status line, the issues, a preview table in a scrolling region and "Add N sets" (also Ctrl+Enter);
+  - new `notation-format.ts`;
+  - `usePreview` in `hooks.ts`, a POST that stores nothing and is requested again 200 ms after the text changes;
+  - `write` accepts an abort signal;
+  - `types.ts`: `notationIssueCodes` and the parse types;
+  - `messages.ts`: `workout.quickEntry` and `notation` (issue texts by code);
+  - `styles.css`.
+
+  The added sets are appended to the draft, and the workout is saved as before.
+- Tests:
+  - `tests/test_notation_api.py` (6), including a check that `types.ts` lists exactly the parser's issue codes;
+  - Vitest `tests/notation-format.test.ts` (5), which also checks that every code has a text;
+  - `e2e/quick-entry.spec.ts`: a blocked ambiguous entry, the preview before adding, Add, Ctrl+Enter, save, reopen, values, failure flag and notes, no overflow.
+
+| Command (2026-12-22) | Result |
+| --- | --- |
+| `pytest tests/test_notation_api.py tests/test_owner_scoping.py` | 34 passed (before the frontend-codes test, then 6 of 6 in `test_notation_api.py`) |
+| `npm.cmd --prefix frontend run test`, `npx eslint .`, `npx tsc --noEmit` | 7 files, 50 tests passed; clean; clean |
+| `npx playwright test e2e/quick-entry.spec.ts` (Chrome) | 2 passed (desktop, mobile), after a fix of the test's own locator, which also matched "Add set" |
+
 ### Next executable step
 
-Checkpoint 2: quick entry (`POST /api/v1/notation/sets`, the editor field and preview, Vitest and Playwright).
+Checkpoint 3: notebook import backend (migration `0004_v031` with personal aliases, `POST /api/v1/notebook/preview` and `/import`, matching, duplicates, tests).
 
 ## Environment notes
 

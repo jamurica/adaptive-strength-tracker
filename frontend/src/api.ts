@@ -36,9 +36,12 @@ export function read<T>(path: string, signal?: AbortSignal): Promise<T> {
   return send<T>(path, { signal })
 }
 
-export function write<T>(path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown): Promise<T> {
+export function write<T>(
+  path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown, signal?: AbortSignal,
+): Promise<T> {
   return send<T>(path, {
     method,
+    signal,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })

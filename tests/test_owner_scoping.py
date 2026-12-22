@@ -33,7 +33,9 @@ PULL_UP = "Pull-Up"
 # Endpoints without personal data: process health, the shared catalog and the muscle vocabulary.
 # The access rules of the shared catalog are an open decision for V0.6 (DECISIONS 039). The rules
 # versions in model_versions are reference data too (DECISIONS 052); only a scoped save writes them.
+# Quick entry only parses the text it is given and reads no stored data.
 UNSCOPED = {
+    ("POST", "/notation/sets"),
     ("GET", "/health"),
     ("GET", "/muscles"),
     ("GET", "/exercises"),

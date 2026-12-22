@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { errorMessage, read } from './api'
+import { errorMessage, read, write } from './api'
 
 interface Resource<T> {
   data: T | null
@@ -35,6 +35,39 @@ export function useResource<T>(path: string | null, delay = 0) {
     error: current?.error ?? null,
     pending: path !== null && current === null,
     refresh: () => setRevision((value) => value + 1),
+  }
+}
+
+/**
+ * The result of a POST that computes without storing anything, such as a notation preview. It is
+ * requested again, after `delay` milliseconds, whenever the body changes; a null body requests nothing.
+ */
+export function usePreview<T>(path: string, body: unknown, delay = 0) {
+  const key = body === null ? null : JSON.stringify(body)
+  const [result, setResult] = useState<(Resource<T> & { key: string }) | null>(null)
+
+  useEffect(() => {
+    if (key === null) return
+    const controller = new AbortController()
+    const timeout = window.setTimeout(async () => {
+      try {
+        const data = await write<T>(path, 'POST', JSON.parse(key), controller.signal)
+        if (!controller.signal.aborted) setResult({ key, data, error: null })
+      } catch (error) {
+        if (!controller.signal.aborted) setResult({ key, data: null, error: errorMessage(error) })
+      }
+    }, delay)
+    return () => {
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
+  }, [path, key, delay])
+
+  const current = result?.key === key ? result : null
+  return {
+    data: current?.data ?? null,
+    error: current?.error ?? null,
+    pending: key !== null && current === null,
   }
 }
 

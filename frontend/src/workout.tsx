@@ -6,6 +6,7 @@ import { EquipmentDialog } from './equipment'
 import { useAction, useResource } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
+import { QuickEntry } from './quick-entry'
 import type { Equipment, Exercise, Readiness, Workout, WorkoutStatus } from './types'
 import { Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 import { createDraft, emptySet, newExercise, withEquipment, workoutInput } from './workout-draft'
@@ -215,6 +216,8 @@ function ExerciseEditor({
       <button type="button" className="button secondary" onClick={() => onChange({ ...exercise, sets: [...exercise.sets, emptySet()] })}>
         <Plus size={17} aria-hidden="true" />{copy.addSet}
       </button>
+      <QuickEntry convention={exercise.loading_convention}
+        onAdd={(sets) => onChange({ ...exercise, sets: [...exercise.sets, ...sets] })} />
     </section>
   )
 }

@@ -155,6 +155,41 @@ export interface Workout extends WorkoutInput {
   exercises: WorkoutExercise[]
 }
 
+/** Issue codes of the notebook notation parser (`ast_app.notation.issues.IssueCode`). */
+export const notationIssueCodes = [
+  'empty_entry', 'unrecognized_text', 'unbalanced_parenthesis', 'empty_parentheses', 'mark_without_set',
+  'weight_without_repetitions', 'weight_missing', 'weight_for_bodyweight', 'plus_requires_assistance',
+  'plus_on_repetitions', 'ambiguous_multiplication', 'ambiguous_decimal_comma', 'invalid_repetitions',
+  'zero_repetitions', 'invalid_rir', 'invalid_count', 'count_with_effort', 'conflicting_marks',
+  'exercise_before_date', 'invalid_date', 'future_date', 'date_line_with_sets', 'year_rollover',
+  'sets_without_exercise', 'name_without_sets', 'line_without_sets', 'name_too_long',
+  'workout_without_exercises', 'stray_brace', 'nested_superset', 'unclosed_superset', 'superset_without_brace',
+] as const
+export type NotationIssueCode = typeof notationIssueCodes[number]
+
+export interface NotationIssue {
+  code: NotationIssueCode
+  severity: 'error' | 'warning'
+  message: string
+  token: string
+  start: number
+  end: number
+  line: number | null
+  column: number | null
+}
+
+/** A set read from notation, ready for the workout editor. */
+export interface ParsedSet extends Omit<SetInput, 'id'> {
+  start: number
+  end: number
+}
+
+export interface NotationSetsResult {
+  sets: ParsedSet[]
+  issues: NotationIssue[]
+  has_errors: boolean
+}
+
 export interface WorkoutSummary {
   id: string
   title: string
