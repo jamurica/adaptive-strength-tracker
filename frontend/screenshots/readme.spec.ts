@@ -171,3 +171,39 @@ test('next session print', async ({ page }, testInfo) => {
   await expect(page.locator('.print-sheet')).toBeVisible()
   await capture(page, testInfo, 'next-session-print')
 })
+
+// Pages of the user guide (docs/USER_GUIDE.md). Desktop only: their layout adds nothing on a phone.
+test.describe('user guide', () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'The user guide shows these pages on a desktop screen.')
+  })
+
+  test('exercise library', async ({ page }, testInfo) => {
+    await page.goto('/#/exercises')
+    await page.getByRole('searchbox', { name: 'Search exercises' }).fill('row')
+    await expect(page.getByRole('heading', { name: 'Seated Cable Row', exact: true })).toBeVisible()
+    await capture(page, testInfo, 'exercise-library')
+  })
+
+  test('administration', async ({ page }, testInfo) => {
+    await resize(page, testInfo, 1300)
+    await page.goto('/#/administration')
+    await page.getByRole('searchbox', { name: 'Search exercises' }).fill('Barbell Bench Press')
+    await page.getByRole('combobox', { name: 'Select an exercise' }).selectOption({ label: 'Barbell Bench Press' })
+    await expect(page.getByRole('heading', { name: 'Muscle assignments' })).toBeVisible()
+    await capture(page, testInfo, 'administration')
+  })
+
+  test('equipment', async ({ page }, testInfo) => {
+    await page.goto('/#/equipment')
+    await expect(page.getByRole('heading', { name: 'Demo barbell', exact: true })).toBeVisible()
+    await capture(page, testInfo, 'equipment')
+  })
+
+  test('body measurements', async ({ page }, testInfo) => {
+    await page.goto('/#/body')
+    await expect(page.getByRole('button', { name: 'Add measurement' })).toBeVisible()
+    await expect(page.locator('.loading')).toHaveCount(0)
+    await capture(page, testInfo, 'body-measurements')
+  })
+})
