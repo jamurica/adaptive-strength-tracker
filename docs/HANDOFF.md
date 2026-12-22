@@ -1555,6 +1555,40 @@ The 19 errors are real gaps in the notebook notation, listed in the local report
 
 The user decides about merging `feat/v0.3.1-quick-entry` into `main` and pushing; neither happens without their request. The 19 notation errors in the notebook can be corrected in the text by the user before an import, using the local report. The working database is ready for 0.3.1: `scripts\start.ps1`.
 
+## V0.3.1 closed · merged and pushed · 2026-12-22
+
+At the user's request:
+- `feat/v0.3.1-quick-entry` was fast-forwarded into `main` (`020c389..4e7f059`) and `main` was pushed to `origin`.
+- The branch was deleted locally. It had never been pushed, and `git ls-remote --heads origin feat/v0.3.1-quick-entry` returned nothing.
+
+### CI (VERIFIED)
+
+`gh` is not installed. The public GitHub API (`/repos/…/actions/runs?head_sha=4e7f059…`) showed one run, "Verify", for the push to `main`. Its job `verify` ran from 15:34:11 to 15:37:53 UTC and completed with `success`.
+
+### `start.ps1` on the working database and default ports (VERIFIED)
+
+1. Before the test: ports 8000 and 5173 had no listener, `AST_DATABASE_URL` was unset and there is no `.env`, so the default `.ast-local/ast.sqlite3` applied. The SHA-256 of the database began with `2F337B4B4954B706`. The only Python processes running were four VS Code Black formatter servers.
+2. `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Check -NoBrowser` exited with 0. The revision check passed (`0004_v031`). Uvicorn ran on 127.0.0.1:8000. `GET /api/v1/health` gave 200 directly and 200 through the Vite proxy on 5173, and both servers were stopped.
+3. After the test:
+   - the same four formatter processes and no others;
+   - no listener on 8000 or 5173, only TIME_WAIT sockets owned by PID 0;
+   - the database SHA-256 unchanged (`2F337B4B…1090`).
+
+This closes the known limitation "default ports with the working database". Windows Terminal as the console host is still not tried.
+
+### Polish notation guide
+
+The Polish notation guide is `.ast-local/NOTEBOOK_NOTATION.pl.md`. It stays outside Git, because AGENTS.md keeps repository documentation in English and the file quotes the user's notebook.
+- It has a cheat sheet, a section "Czego unikać" with the remaining patterns from the user's notebook, and a translation of every description.
+- The 104 fenced examples and results are byte-identical to `docs/NOTEBOOK_NOTATION.md` at `4e7f059`.
+- Every suggested rewrite was checked with `parse_sets`.
+- The copy is not tested, so a later change to the notation can make it stale.
+
+### Next executable step
+
+1. A user guide: how to start the tracker, log a workout, use quick entry and the notebook import, read progression targets and back up the database. Agree on its scope and language with the user first.
+2. Then V0.4, following [ROADMAP.md](ROADMAP.md), after a plan approved by the user.
+
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.
