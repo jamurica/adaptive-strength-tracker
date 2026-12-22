@@ -20,6 +20,7 @@
 - **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, then fast-forwarded into `main` and pushed at the user's request (see "Integration" under "Stage 4 · V0.2c · review and fixes"), after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
 - **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. The working database was backed up and seeded with them, and the user's corrections were applied to both. Fast-forwarded into `main` and pushed at the user's request; the branch is deleted. See "Maintenance · starter catalog additions" below.
 - **V0.3, 2026-12-21:** implemented and verified on `feat/v0.3-progression` from `57bea76` (0.3.0a1, checkpoints 0–5 committed). Reviewed read-only (no P1, 1 P2, 5 P3, all accepted); fixes verified on 2026-12-22, then merged into `main` by fast-forward and pushed at the user's request. See "Stage 5 · V0.3" and "Stage 5 · V0.3 · review and fixes" below.
+- **V0.3.1, 2026-12-22:** in progress on `feat/v0.3.1-quick-entry` from `020c389`. Personal repetition ranges are set in the working database. See "Stage 6 · V0.3.1" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -1216,7 +1217,36 @@ User decisions with the fixes: default range 5–8 also for Barbell Back Squat a
 
 ### Next executable step
 
-With the user's approval: commit the replay fix on `main`, regenerate `research/progression-replay.md` on that commit (clean tree), commit it and push `main`. Afterwards the user may set personal repetition ranges for exercises trained above 8–10 (see the replay of the working database) and start saving targets.
+Done: the replay fix (`e4f7ac1`) and the regenerated report (`020c389`) are on `origin/main` (observed with `git ls-remote` on 2026-12-22). The personal ranges followed in "Stage 6 · V0.3.1".
+
+## Stage 6 · V0.3.1 · quick entry, notebook import and convenience · in progress · 2026-12-22
+
+One agent (Claude) works sequentially, with no subagents. Base commit `020c389` (clean, equal to `origin/main`), branch `feat/v0.3.1-quick-entry`. The approved plan, with the user's decisions and additions, is [plans/V0.3.1.md](plans/V0.3.1.md). Checkpoints 0–6 each end with a commit. No merge and no push.
+
+### Baseline · 2026-12-22
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 380 passed, 1 known HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 65 files already formatted |
+| `npm.cmd --prefix frontend run lint`, `run test` | Passed, 6 files and 45 tests passed |
+
+### Checkpoint 0 · personal repetition ranges in the working database
+
+At the user's request, set through the API and not in code. The endpoint is `/api/v1/progression/rep-ranges/{exercise_id}`; the router has the prefix `/progression`.
+
+| Step | Result |
+| --- | --- |
+| Processes and ports | No uvicorn or Vite process; ports 8000, 8410 and 5173 free; `AST_DATABASE_URL` unset |
+| `scripts/backup_db.py --to G:\backup_repo\ast --keep 8` | `ast-backup-20261222-010003.sqlite3`, 544,768 bytes, integrity ok. Opened read-only: `0003_v03`, 35 workouts, no ranges |
+| uvicorn on `127.0.0.1:8410` against `.ast-local/ast.sqlite3`; `PUT …/rep-ranges/{id}` `{"rep_min":10,"rep_max":15}` for Dumbbell Lateral Raise, Reverse Pec Deck, Cable Face Pull and Machine Standing Calf Raise | 200 each; `GET /api/v1/progression/rep-ranges` lists the four at 10–15. The server tree was stopped with `taskkill /T /F` and no process or listener was left |
+| Read-only check of the working database | `integrity_check` ok, `foreign_key_check` empty, 35 workouts, exactly those 4 ranges |
+
+All other exercises keep their defaults: 8–10, and 5–8 for Barbell Bench Press, Barbell Back Squat and Barbell Deadlift.
+
+### Next executable step
+
+Checkpoint 1: the pure `ast_app.notation` package, `docs/NOTEBOOK_NOTATION.md` and its example tests.
 
 ## Environment notes
 
