@@ -1,0 +1,108 @@
+import { messages } from './messages'
+import { loadText } from './notation-format'
+import type {
+  LoadingConvention, NotebookEquipmentChoice, NotebookEquipmentGroup, NotebookExercisePreview, NotebookInput,
+  NotebookName, NotebookNameChoice, NotebookPreview, NotebookWorkoutChoice, ParsedSet,
+} from './types'
+
+const copy = messages.notebook
+
+/** The select value that asks for a new provisional exercise. */
+export const NEW_EXERCISE = '__new'
+
+/** The user's choices in the preview, keyed so that a new preview of the same text keeps them. */
+export interface NotebookChoices {
+  names: Record<string, NotebookNameChoice>
+  equipment: Record<string, NotebookEquipmentChoice>
+  workouts: Record<number, NotebookWorkoutChoice>
+}
+
+export function noChoices(): NotebookChoices {
+  return { names: {}, equipment: {}, workouts: {} }
+}
+
+export function groupKey(group: Pick<NotebookEquipmentGroup, 'key' | 'gym'>): string {
+  return `${group.key}\u0000${group.gym ?? ''}`
+}
+
+/** The request of both the preview and the import, or null while there is nothing to read. */
+export function requestBody(text: string, year: string, today: string, choices: NotebookChoices): NotebookInput | null {
+  const number = Number(year)
+  if (!text.trim() || !/^\d{4}$/.test(year.trim()) || number < 1900 || number > 2100) return null
+  return {
+    text,
+    year: number,
+    today,
+    names: Object.values(choices.names),
+    equipment: Object.values(choices.equipment),
+    // A title being typed may be blank for a moment; the server keeps the default title then.
+    workouts: Object.values(choices.workouts).map(({ title, ...rest }) => title?.trim() ? { ...rest, title } : rest),
+  }
+}
+
+/** A new choice for a name: '' keeps the match, NEW_EXERCISE asks for a new exercise, else an ID. */
+export function chooseName(choices: NotebookChoices, name: NotebookName, value: string): NotebookChoices {
+  const names = { ...choices.names }
+  if (value === '') delete names[name.key]
+  else if (value === NEW_EXERCISE) names[name.key] = { name: name.key, new: true, remember: false }
+  else names[name.key] = { name: name.key, exercise_id: value, remember: choices.names[name.key]?.remember ?? true }
+  return { ...choices, names }
+}
+
+export function rememberName(choices: NotebookChoices, name: NotebookName, remember: boolean): NotebookChoices {
+  const current = choices.names[name.key]
+  if (!current?.exercise_id) return choices
+  return { ...choices, names: { ...choices.names, [name.key]: { ...current, remember } } }
+}
+
+export function nameValue(choice: NotebookNameChoice | undefined): string {
+  if (choice?.new) return NEW_EXERCISE
+  return choice?.exercise_id ?? ''
+}
+
+export function chooseEquipment(
+  choices: NotebookChoices,
+  group: NotebookEquipmentGroup,
+  change: Omit<NotebookEquipmentChoice, 'name' | 'gym'>,
+): NotebookChoices {
+  const key = groupKey(group)
+  const current = choices.equipment[key] ?? { name: group.key, gym: group.gym }
+  return { ...choices, equipment: { ...choices.equipment, [key]: { ...current, ...change } } }
+}
+
+export function chooseWorkout(
+  choices: NotebookChoices,
+  index: number,
+  change: Omit<NotebookWorkoutChoice, 'index'>,
+): NotebookChoices {
+  const current = choices.workouts[index] ?? { index }
+  return { ...choices, workouts: { ...choices.workouts, [index]: { ...current, ...change } } }
+}
+
+/** A set in canonical words, as in the notation guide: 80 kg × 8 · RIR 1 · failure · drop · note “belt”. */
+export function setText(set: ParsedSet, convention: LoadingConvention): string {
+  const parts = [copy.times(loadText(set.weight_kg, convention), set.repetitions)]
+  if (set.rir !== null) parts.push(copy.rir(set.rir))
+  if (set.muscular_failure) parts.push(copy.failure)
+  if (set.set_type === 'drop') parts.push(copy.drop)
+  if (set.notes) parts.push(copy.note(set.notes))
+  return parts.join(' · ')
+}
+
+/** The exercise an entry will be stored as, or why it has none yet. */
+export function exerciseText(exercise: NotebookExercisePreview, name: NotebookName | undefined): string {
+  if (exercise.exercise_name) return exercise.exercise_name
+  if (name?.new) return copy.newPending(name.name)
+  return copy.unresolvedExercise
+}
+
+/** The lines of the preview status: what was found, then what blocks the import or that it is ready. */
+export function statusLines(preview: NotebookPreview): string[] {
+  const { summary } = preview
+  const lines = [copy.summary(summary.workouts, summary.included, summary.exercises, summary.sets)]
+  if (summary.errors || summary.unresolved_names) lines.push(copy.blocking(summary.errors, summary.unresolved_names))
+  else if (summary.included === 0) lines.push(copy.nothingIncluded)
+  else lines.push(copy.ready)
+  if (summary.warnings) lines.push(copy.warnings(summary.warnings))
+  return lines
+}

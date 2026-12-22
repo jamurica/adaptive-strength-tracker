@@ -190,6 +190,128 @@ export interface NotationSetsResult {
   has_errors: boolean
 }
 
+export type NameMatch = 'personal_alias' | 'catalog' | 'uncertain' | 'unrecognized'
+
+/** A choice for one notebook name: an exercise, or a new provisional exercise. */
+export interface NotebookNameChoice {
+  name: string
+  exercise_id?: string
+  new?: boolean
+  remember: boolean
+}
+
+/** Equipment and loading for one name at one gym. An absent field keeps the suggestion. */
+export interface NotebookEquipmentChoice {
+  name: string
+  gym: string | null
+  equipment_id?: string | null
+  loading_convention?: LoadingConvention
+  execution?: Execution
+}
+
+export interface NotebookWorkoutChoice {
+  index: number
+  performed_on?: string
+  title?: string
+  include?: boolean
+}
+
+export interface NotebookInput {
+  text: string
+  year: number
+  today: string
+  names: NotebookNameChoice[]
+  equipment: NotebookEquipmentChoice[]
+  workouts: NotebookWorkoutChoice[]
+}
+
+export interface NotebookName {
+  key: string
+  name: string
+  match: NameMatch
+  matched_exercise_id: string | null
+  matched_exercise_name: string | null
+  exercise_id: string | null
+  exercise_name: string | null
+  new: boolean
+  remember: boolean
+  resolved: boolean
+  candidates: { id: string; name: string; status: 'active' | 'pending' }[]
+  exercises: number
+}
+
+export interface NotebookEquipmentGroup {
+  name: string
+  key: string
+  gym: string | null
+  exercise_id: string | null
+  equipment_id: string | null
+  equipment_name: string | null
+  loading_convention: LoadingConvention
+  execution: Execution
+  suggested: boolean
+}
+
+export interface NotebookExercisePreview {
+  line: number
+  original_name: string
+  key: string
+  exercise_id: string | null
+  exercise_name: string | null
+  equipment_id: string | null
+  equipment_name: string | null
+  loading_convention: LoadingConvention
+  execution: Execution
+  notes: string | null
+  drop_set: boolean
+  superset: number | null
+  sets: ParsedSet[]
+  issues: NotationIssue[]
+}
+
+export interface NotebookWorkoutPreview {
+  index: number
+  line: number
+  written_on: string | null
+  performed_on: string | null
+  title: string
+  default_title: string
+  gym: string | null
+  include: boolean
+  duplicate: 'existing' | 'paste' | null
+  exercises: NotebookExercisePreview[]
+  issues: NotationIssue[]
+}
+
+export interface NotebookSummary {
+  workouts: number
+  included: number
+  exercises: number
+  sets: number
+  errors: number
+  warnings: number
+  unresolved_names: number
+}
+
+export interface NotebookPreview {
+  workouts: NotebookWorkoutPreview[]
+  names: NotebookName[]
+  equipment: NotebookEquipmentGroup[]
+  issues: NotationIssue[]
+  summary: NotebookSummary
+  can_import: boolean
+}
+
+export interface NotebookImportResult {
+  workouts: number
+  skipped: number
+  exercises: number
+  sets: number
+  new_exercises: number
+  remembered_names: number
+  workout_ids: string[]
+}
+
 export interface WorkoutSummary {
   id: string
   title: string

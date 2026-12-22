@@ -1,0 +1,312 @@
+import { Search, Upload } from 'lucide-react'
+import { useId, useState } from 'react'
+import { write } from './api'
+import { dateKey, formatDate } from './dates'
+import { useAction, usePreview, useResource } from './hooks'
+import { labels, messages } from './messages'
+import { links, navigate } from './navigation'
+import { issueText } from './notation-format'
+import {
+  NEW_EXERCISE, chooseEquipment, chooseName, chooseWorkout, exerciseText, groupKey, nameValue, noChoices,
+  rememberName, requestBody, setText, statusLines,
+} from './notebook-format'
+import type { NotebookChoices } from './notebook-format'
+import type {
+  Equipment, Exercise, Execution, LoadingConvention, NotationIssue, NotebookEquipmentGroup, NotebookImportResult,
+  NotebookName, NotebookPreview, NotebookWorkoutPreview,
+} from './types'
+import { Feedback, Options, PageHeader } from './ui'
+
+const copy = messages.notebook
+
+function Issues({ issues }: { issues: NotationIssue[] }) {
+  if (!issues.length) return null
+  return (
+    <ul className="notation-issues">
+      {issues.map((issue, index) => (
+        <li key={`${issue.line}-${issue.column}-${issue.code}-${index}`} className={issue.severity}>{issueText(issue)}</li>
+      ))}
+    </ul>
+  )
+}
+
+/** Catalog search for one name. Picking an exercise only chooses it; nothing is created. */
+function NameSearch({ name, onPick }: { name: NotebookName; onPick: (exercise: Exercise) => void }) {
+  const [query, setQuery] = useState('')
+  const term = query.trim()
+  const search = useResource<Exercise[]>(term ? `/exercises?q=${encodeURIComponent(term)}&limit=8` : null, 150)
+  return (
+    <div className="notebook-search">
+      <span className="search-field">
+        <Search size={17} aria-hidden="true" />
+        <input type="search" value={query} aria-label={copy.searchFor(name.name)} placeholder={messages.workout.searchPlaceholder}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
+      </span>
+      {term && search.data && (search.data.length === 0 ? <p className="muted">{messages.workout.noMatches}</p> : (
+        <ul className="search-results" aria-label={copy.searchResults(name.name)}>
+          {search.data.map((exercise) => (
+            <li key={exercise.id}>
+              <button type="button" className="search-result" onClick={() => { onPick(exercise); setQuery('') }}>
+                <strong>{exercise.canonical_name}</strong>
+                {exercise.status === 'pending' && <span className="muted">{messages.workout.pending}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
+  )
+}
+
+function NameRow({ name, choices, picked, onChange, onPick }: {
+  name: NotebookName
+  choices: NotebookChoices
+  picked: Record<string, string>
+  onChange: (choices: NotebookChoices) => void
+  onPick: (exercise: Exercise) => void
+}) {
+  const choice = choices.names[name.key]
+  const value = nameValue(choice)
+  const matched = name.matched_exercise_id !== null
+  const options = new Map<string, string>()
+  for (const candidate of name.candidates) options.set(candidate.id, copy.candidate(candidate.name, candidate.status === 'pending'))
+  if (choice?.exercise_id && !options.has(choice.exercise_id) && choice.exercise_id !== name.matched_exercise_id) {
+    options.set(choice.exercise_id, picked[choice.exercise_id] ?? name.exercise_name ?? choice.exercise_id)
+  }
+  return (
+    <li className={`notebook-name ${name.resolved ? '' : 'unresolved'}`}>
+      <div className="notebook-name-heading">
+        <strong>{name.name}</strong>
+        <span className={`match-pill ${name.match}`}>{copy.match[name.match]}</span>
+        <span className="muted">{copy.occurrences(name.exercises)}</span>
+      </div>
+      <label>{copy.columns.exercise}
+        <select value={value} aria-label={copy.exerciseFor(name.name)}
+          onChange={(event) => onChange(chooseName(choices, name, event.currentTarget.value))}>
+          <option value="">{matched ? copy.recognized(name.matched_exercise_name ?? '') : copy.choose}</option>
+          {[...options].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {!matched && <option value={NEW_EXERCISE}>{copy.newExercise}</option>}
+        </select>
+      </label>
+      <NameSearch name={name} onPick={onPick} />
+      {choice?.exercise_id && (
+        <label className="checkbox">
+          <input type="checkbox" checked={choice.remember}
+            onChange={(event) => onChange(rememberName(choices, name, event.currentTarget.checked))} />
+          {copy.rememberFor(name.name)}
+        </label>
+      )}
+    </li>
+  )
+}
+
+function EquipmentRow({ group, equipment, choices, onChange }: {
+  group: NotebookEquipmentGroup
+  equipment: Equipment[]
+  choices: NotebookChoices
+  onChange: (choices: NotebookChoices) => void
+}) {
+  const label = copy.groupLabel(group.name, group.gym)
+  return (
+    <li className="notebook-equipment">
+      <div className="notebook-name-heading">
+        <strong>{label}</strong>
+        {group.suggested && group.equipment_id && <span className="match-pill catalog">{copy.suggested}</span>}
+      </div>
+      <div className="notebook-equipment-fields">
+        <label>{copy.columns.equipment}
+          <select value={group.equipment_id ?? ''} aria-label={copy.equipmentFor(label)}
+            onChange={(event) => onChange(chooseEquipment(choices, group, { equipment_id: event.currentTarget.value || null }))}>
+            <option value="">{copy.noEquipment}</option>
+            {equipment.map((item) => <option key={item.id} value={item.id}>{item.name}{item.gym_name ? ` · ${item.gym_name}` : ''}</option>)}
+          </select>
+        </label>
+        <label>{copy.columns.convention}
+          <select value={group.loading_convention} aria-label={copy.conventionFor(label)}
+            onChange={(event) => onChange(chooseEquipment(choices, group, { loading_convention: event.currentTarget.value as LoadingConvention }))}>
+            <Options labels={labels.convention} />
+          </select>
+        </label>
+        <label>{copy.columns.execution}
+          <select value={group.execution} aria-label={copy.executionFor(label)}
+            onChange={(event) => onChange(chooseEquipment(choices, group, { execution: event.currentTarget.value as Execution }))}>
+            <Options labels={labels.execution} />
+          </select>
+        </label>
+      </div>
+    </li>
+  )
+}
+
+function WorkoutCard({ workout, names, choices, onChange }: {
+  workout: NotebookWorkoutPreview
+  names: Map<string, NotebookName>
+  choices: NotebookChoices
+  onChange: (choices: NotebookChoices) => void
+}) {
+  const headingId = useId()
+  const heading = workout.performed_on ? copy.workoutLabel(workout.title, formatDate(workout.performed_on)) : workout.title
+  const choice = choices.workouts[workout.index]
+  return (
+    <article className={`panel notebook-workout ${workout.include ? '' : 'excluded'}`} aria-labelledby={headingId}>
+      <header className="notebook-workout-heading">
+        <h3 id={headingId}>{heading}</h3>
+        <label className="checkbox">
+          <input type="checkbox" checked={workout.include}
+            onChange={(event) => onChange(chooseWorkout(choices, workout.index, { include: event.currentTarget.checked }))} />
+          {copy.include}
+        </label>
+      </header>
+      {workout.duplicate && <p className="notebook-duplicate">{copy.duplicate[workout.duplicate]}</p>}
+      <div className="notebook-workout-fields">
+        <label>{copy.date}
+          <input type="date" value={choice?.performed_on ?? workout.performed_on ?? ''}
+            onChange={(event) => onChange(chooseWorkout(choices, workout.index, { performed_on: event.currentTarget.value || undefined }))} />
+        </label>
+        <label>{copy.workoutTitle}
+          <input value={choice?.title ?? workout.title} maxLength={120}
+            onChange={(event) => onChange(chooseWorkout(choices, workout.index, { title: event.currentTarget.value }))} />
+        </label>
+      </div>
+      {workout.written_on && workout.written_on !== workout.performed_on && (
+        <p className="muted">{copy.written(formatDate(workout.written_on))}</p>
+      )}
+      <Issues issues={workout.issues} />
+      <ol className="notebook-exercises">
+        {workout.exercises.map((exercise, index) => (
+          <li key={`${exercise.line}-${index}`}>
+            <p className="notebook-exercise-name">
+              <strong>{exerciseText(exercise, names.get(exercise.key))}</strong>
+              <span className="muted">{copy.loggedAs(exercise.original_name)}</span>
+              <span className="muted">
+                {[exercise.equipment_name, labels.convention[exercise.loading_convention]].filter(Boolean).join(' · ')}
+              </span>
+            </p>
+            {exercise.notes && <p className="muted">{exercise.notes}</p>}
+            {exercise.sets.length > 0 ? (
+              <ol className="notebook-sets">
+                {exercise.sets.map((set, setIndex) => (
+                  <li key={setIndex}>{setText(set, exercise.loading_convention)}</li>
+                ))}
+              </ol>
+            ) : <p className="muted">{copy.noSets}</p>}
+            <Issues issues={exercise.issues} />
+          </li>
+        ))}
+      </ol>
+    </article>
+  )
+}
+
+export function NotebookImportPage({ notify }: { notify: (message: string) => void }) {
+  const [text, setText] = useState('')
+  const [year, setYear] = useState(() => String(new Date().getFullYear()))
+  const [choices, setChoices] = useState<NotebookChoices>(noChoices)
+  const [picked, setPicked] = useState<Record<string, string>>({})
+  const textHintId = useId()
+  const yearHintId = useId()
+  const equipment = useResource<Equipment[]>('/equipment')
+  const action = useAction()
+  const body = requestBody(text, year, dateKey(new Date()), choices)
+  const preview = usePreview<NotebookPreview>('/notebook/preview', body, 400)
+  const result = preview.data
+  const names = new Map((result?.names ?? []).map((name) => [name.key, name]))
+  const ready = Boolean(result?.can_import) && !preview.pending && !action.pending
+
+  function importNotebook() {
+    if (!ready || body === null) return
+    void action.run(
+      () => write<NotebookImportResult>('/notebook/import', 'POST', body),
+      (imported) => {
+        notify(copy.imported(imported.workouts, imported.sets, imported.skipped))
+        navigate(links.history)
+      },
+    )
+  }
+
+  return (
+    <>
+      <PageHeader title={copy.title}>
+        <a className="button secondary" href={links.history}>{messages.backToHistory}</a>
+      </PageHeader>
+      <section className="panel notebook-panel notebook-input">
+        <label>{copy.text}
+          <textarea rows={10} value={text} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+            aria-describedby={textHintId}
+            onChange={(event) => {
+              setText(event.currentTarget.value)
+              // Workouts are numbered by position, which a change of the text can shift.
+              setChoices((current) => ({ ...current, workouts: {} }))
+            }} />
+        </label>
+        <p id={textHintId} className="hint">{copy.hint}</p>
+        <label className="notebook-year">{copy.year}
+          <input type="number" inputMode="numeric" min="1900" max="2100" step="1" value={year}
+            aria-describedby={yearHintId} onChange={(event) => setYear(event.currentTarget.value)} />
+        </label>
+        <p id={yearHintId} className="hint">{copy.yearHint}</p>
+      </section>
+
+      <div className="notebook-status" role="status">
+        {body === null ? <p>{copy.empty}</p>
+          : preview.pending && !result ? <p>{copy.reading}</p>
+            : result ? statusLines(result).map((line) => <p key={line}>{line}</p>) : null}
+      </div>
+      <Feedback text={preview.error} error />
+
+      {result && (
+        <>
+          {result.issues.length > 0 && (
+            <section className="panel notebook-panel">
+              <h2>{copy.documentIssues}</h2>
+              <Issues issues={result.issues} />
+            </section>
+          )}
+          {result.names.length > 0 && (
+            <section className="panel notebook-panel">
+              <h2>{copy.names}</h2>
+              <p className="hint">{copy.namesHint}</p>
+              <ul className="notebook-list" aria-label={copy.namesTable}>
+                {result.names.map((name) => (
+                  <NameRow key={name.key} name={name} choices={choices} picked={picked} onChange={setChoices}
+                    onPick={(exercise) => {
+                      setPicked((current) => ({ ...current, [exercise.id]: exercise.canonical_name }))
+                      setChoices((current) => chooseName(current, name, exercise.id))
+                    }} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {result.equipment.length > 0 && (
+            <section className="panel notebook-panel">
+              <h2>{copy.equipment}</h2>
+              <p className="hint">{copy.equipmentHint}</p>
+              <ul className="notebook-list" aria-label={copy.equipmentTable}>
+                {result.equipment.map((group) => (
+                  <EquipmentRow key={groupKey(group)} group={group} equipment={equipment.data ?? []}
+                    choices={choices} onChange={setChoices} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {result.workouts.length > 0 && (
+            <section className="notebook-workouts">
+              <h2>{copy.workouts}</h2>
+              {result.workouts.map((workout) => (
+                <WorkoutCard key={workout.index} workout={workout} names={names} choices={choices} onChange={setChoices} />
+              ))}
+            </section>
+          )}
+        </>
+      )}
+
+      <Feedback text={action.error} error />
+      <div className="actions end notebook-actions">
+        <button type="button" className="button primary" disabled={!ready} onClick={importNotebook}>
+          <Upload size={17} aria-hidden="true" />{action.pending ? copy.importing : copy.import(result?.summary.included ?? 0)}
+        </button>
+      </div>
+    </>
+  )
+}

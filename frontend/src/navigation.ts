@@ -1,6 +1,7 @@
 export const links = {
   dashboard: '#/',
   history: '#/history',
+  notebookImport: '#/history/notebook',
   workoutNew: '#/workouts/new',
   workout: (id: string) => `#/workouts/${encodeURIComponent(id)}`,
   library: '#/exercises',

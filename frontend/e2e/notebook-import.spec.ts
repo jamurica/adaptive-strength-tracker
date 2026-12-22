@@ -1,0 +1,109 @@
+import { expect, test } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
+import { runLabel, runSlot } from './isolation'
+
+const API = '/api/v1'
+
+interface StoredSet { weight_kg: number | null; repetitions: number; rir: number | null; set_type: string; notes: string | null }
+interface StoredExercise { exercise_name: string; original_name: string; equipment_id: string | null; notes: string | null; sets: StoredSet[] }
+interface StoredWorkout { id: string; title: string; performed_on: string; status: string; exercises: StoredExercise[] }
+
+async function created<T>(response: Awaited<ReturnType<APIRequestContext['post']>>): Promise<T> {
+  expect(response.status(), await response.text()).toBe(201)
+  return response.json() as Promise<T>
+}
+
+async function expectNoHorizontalOverflow(page: Page) {
+  const viewport = page.viewportSize()
+  expect(viewport).not.toBeNull()
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(viewport!.width)
+}
+
+async function pasteNotebook(page: Page, year: number, text: string) {
+  await page.goto('/#/history')
+  await page.getByRole('link', { name: 'Import notebook', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Import notebook', level: 1 })).toBeVisible()
+  await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill(String(year))
+  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill(text)
+}
+
+test('notebook import confirms names and equipment, then recognizes them and skips the duplicate', async ({ page }, testInfo) => {
+  // Each execution has its own year, names, gym and equipment in the shared test database.
+  const label = runLabel(testInfo)
+  const year = 1950 + runSlot(testInfo)
+  const gym = `Synthetic notebook gym ${label}`
+  const benchName = `Synthetic bench thing ${label}`
+  const newName = `Synthetic zorb row ${label}`
+  const equipmentName = `Synthetic notebook bar (${label})`
+  const equipment = await created<{ id: string }>(await page.request.post(`${API}/equipment`, {
+    data: { name: equipmentName, gym_name: gym, equipment_type: 'barbell', loading_convention: 'total', execution: 'bilateral' },
+  }))
+  const text = [
+    `03.02 ${gym}`,
+    `${benchName}: 80x8, 75x9,9`,
+    'Superset {',
+    'Triceps pushdown 30x12(!)',
+    'DB lateral raise 10x15 (BARK!) }',
+    `${newName}: 60x10(2)`,
+    'Rower 20 min',
+  ].join('\n')
+
+  await pasteNotebook(page, year, text)
+  const importButton = page.getByRole('button', { name: /^Import/ })
+  await expect(page.getByText('1 workout found, 1 to import with 4 exercises and 7 sets.', { exact: true })).toBeVisible()
+  await expect(page.getByText('2 names to confirm.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 warning: shown below, nothing blocked.', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Line 7: A line without sets, such as cardio\. Skipped\./)).toBeVisible()
+  await expect(importButton).toBeDisabled()
+
+  // An uncertain or unrecognized name is confirmed from the catalog, the other becomes a new exercise.
+  await page.getByRole('searchbox', { name: `Search the catalog for “${benchName}”`, exact: true }).fill('barbell bench')
+  await page.getByRole('list', { name: `Catalog results for “${benchName}”`, exact: true })
+    .getByRole('button', { name: 'Barbell Bench Press', exact: true }).click()
+  await expect(page.getByRole('checkbox', { name: `Remember “${benchName}”`, exact: true })).toBeChecked()
+  await page.getByRole('combobox', { name: `Exercise for “${newName}”`, exact: true })
+    .selectOption({ label: 'New provisional exercise' })
+  await page.getByRole('combobox', { name: `Equipment for ${benchName} · ${gym}`, exact: true })
+    .selectOption(equipment.id)
+
+  await expect(page.getByText('Ready to import.', { exact: true })).toBeVisible()
+  const workout = page.getByRole('article')
+  await expect(workout.getByText('80 kg × 8', { exact: true })).toBeVisible()
+  await expect(workout.getByText('75 kg × 9', { exact: true })).toHaveCount(2)
+  await expect(workout.getByText('30 kg × 12 · RIR 1', { exact: true })).toBeVisible()
+  await expect(workout.getByText('Superset 1 with Dumbbell Lateral Raise', { exact: true })).toBeVisible()
+  await expect(workout.getByText('10 kg × 15 · note “BARK!”', { exact: true })).toBeVisible()
+  await expect(workout.getByText(`${newName} (new, awaiting review)`, { exact: true })).toBeVisible()
+  await expectNoHorizontalOverflow(page)
+
+  await page.getByRole('button', { name: 'Import 1 workout', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Training history', level: 1 })).toBeVisible()
+  await expect(page.getByText('1 workout with 7 sets imported.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: gym, exact: true })).toBeVisible()
+
+  const summaries = await (await page.request.get(`${API}/workouts`)).json() as { id: string; title: string }[]
+  const [summary] = summaries.filter((item) => item.title === gym)
+  const stored = await (await page.request.get(`${API}/workouts/${summary.id}`)).json() as StoredWorkout
+  expect([stored.performed_on, stored.status]).toEqual([`${year}-02-03`, 'completed'])
+  const [bench, pushdown, raise, zorb] = stored.exercises
+  expect([bench.exercise_name, bench.original_name, bench.equipment_id]).toEqual(['Barbell Bench Press', benchName, equipment.id])
+  expect(bench.sets.map((item) => [item.weight_kg, item.repetitions])).toEqual([[80, 8], [75, 9], [75, 9]])
+  expect([pushdown.notes, pushdown.sets[0].rir]).toEqual(['Superset 1 with Dumbbell Lateral Raise', 1])
+  expect([raise.notes, raise.sets[0].notes]).toEqual(['Superset 1 with Cable Triceps Pushdown', 'BARK!'])
+  expect([zorb.exercise_name, zorb.sets.length]).toEqual([newName, 2])
+
+  // The same page again: the remembered and new names are recognized and the workout is a duplicate.
+  await pasteNotebook(page, year, text)
+  await expect(page.getByText('No workout is selected for import.', { exact: true })).toBeVisible()
+  const names = page.getByRole('list', { name: 'Exercise names in the notebook', exact: true })
+  await expect(names.getByRole('listitem').filter({ hasText: benchName }).getByText('Remembered', { exact: true })).toBeVisible()
+  await expect(names.getByRole('listitem').filter({ hasText: newName }).getByText('Recognized', { exact: true })).toBeVisible()
+  await expect(page.getByText(/Already in your history with the same sets/)).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: 'Import this workout', exact: true })).not.toBeChecked()
+  // The equipment used last time at this gym is now suggested.
+  await expect(page.getByRole('combobox', { name: `Equipment for ${benchName} · ${gym}`, exact: true }))
+    .toHaveValue(equipment.id)
+  await expect(page.getByRole('button', { name: /^Import/ })).toBeDisabled()
+  await expectNoHorizontalOverflow(page)
+})

@@ -1,5 +1,10 @@
 export const locale = 'en'
 
+/** "1 set", "3 sets": a count with its noun, for English plurals that only add an s. */
+function count(value: number, noun: string): string {
+  return `${value} ${value === 1 ? noun : `${noun}s`}`
+}
+
 export const labels = {
   equipmentType: {
     barbell: 'Barbell',
@@ -256,6 +261,77 @@ export const messages = {
       superset_without_brace: 'A superset needs { after its name.',
     },
   },
+  notebook: {
+    title: 'Import notebook',
+    text: 'Notebook text',
+    hint: 'Paste one or more workouts. A date line such as 12.03 or 12.03 Gym name starts a workout. Each exercise line is a name and its sets in the notebook notation, for example Bench press 70, 75x9, 80x8(!). Superset { … } groups exercises; lines without sets, such as cardio, are skipped.',
+    year: 'Year',
+    yearHint: 'For dates written without a year. A date earlier in the calendar than the one before it moves to the next year.',
+    reading: 'Reading the notebook…',
+    empty: 'Paste notebook text to see what will be imported.',
+    summary: (workouts: number, included: number, exercises: number, sets: number) =>
+      `${count(workouts, 'workout')} found, ${included} to import with ${count(exercises, 'exercise')} and ${count(sets, 'set')}.`,
+    blocking: (errors: number, names: number) => [
+      errors ? `${count(errors, 'problem')} to fix` : '',
+      names ? `${count(names, 'name')} to confirm` : '',
+    ].filter(Boolean).join(' and ') + '.',
+    warnings: (value: number) => `${count(value, 'warning')}: shown below, nothing blocked.`,
+    ready: 'Ready to import.',
+    nothingIncluded: 'No workout is selected for import.',
+    documentIssues: 'Problems outside any workout',
+    names: 'Exercise names',
+    namesHint: 'Confirm each name the catalog does not recognize. Remembered names are recognized in your next import.',
+    namesTable: 'Exercise names in the notebook',
+    columns: {
+      name: 'Notebook name', status: 'Status', exercise: 'Exercise', remember: 'Remember',
+      group: 'Exercise and gym', equipment: 'Equipment', convention: 'Loading', execution: 'Execution',
+    },
+    match: {
+      personal_alias: 'Remembered', catalog: 'Recognized', uncertain: 'Uncertain', unrecognized: 'Unrecognized',
+    },
+    exerciseFor: (name: string) => `Exercise for “${name}”`,
+    rememberFor: (name: string) => `Remember “${name}”`,
+    searchFor: (name: string) => `Search the catalog for “${name}”`,
+    searchResults: (name: string) => `Catalog results for “${name}”`,
+    choose: 'Choose an exercise',
+    recognized: (name: string) => `${name} (recognized)`,
+    candidate: (name: string, pending: boolean) => pending ? `${name} (awaiting review)` : name,
+    newExercise: 'New provisional exercise',
+    occurrences: (value: number) => count(value, 'exercise'),
+    equipment: 'Equipment and loading',
+    equipmentHint: 'Suggestions come from your last sessions of each exercise, at the gym on the date line when there is one. Recorded loads are kept as written; no mechanical ratio is applied.',
+    equipmentTable: 'Equipment and loading per exercise',
+    groupLabel: (name: string, gym: string | null) => gym ? `${name} · ${gym}` : name,
+    equipmentFor: (label: string) => `Equipment for ${label}`,
+    conventionFor: (label: string) => `Loading for ${label}`,
+    executionFor: (label: string) => `Execution for ${label}`,
+    noEquipment: 'No equipment',
+    suggested: 'Suggested',
+    workouts: 'Workouts',
+    workoutLabel: (title: string, date: string) => `${title}, ${date}`,
+    include: 'Import this workout',
+    date: 'Date',
+    workoutTitle: 'Title',
+    written: (date: string) => `Written as ${date}`,
+    duplicate: {
+      existing: 'Already in your history with the same sets: left out unless you include it.',
+      paste: 'The same date and sets appear earlier in this text: left out unless you include it.',
+    },
+    unresolvedExercise: 'Exercise to confirm',
+    newPending: (name: string) => `${name} (new, awaiting review)`,
+    loggedAs: (name: string) => `Logged as ${name}`,
+    setLine: (index: number, text: string) => `${index}. ${text}`,
+    times: (load: string, reps: number) => `${load} × ${reps}`,
+    rir: (value: number) => `RIR ${value}`,
+    failure: 'failure',
+    drop: 'drop',
+    note: (text: string) => `note “${text}”`,
+    noSets: 'No sets: fix the problems below.',
+    import: (workouts: number) => workouts ? `Import ${count(workouts, 'workout')}` : 'Import',
+    importing: 'Importing…',
+    imported: (workouts: number, sets: number, skipped: number) =>
+      `${count(workouts, 'workout')} with ${count(sets, 'set')} imported.${skipped ? ` ${skipped} left out.` : ''}`,
+  },
   historyPage: {
     list: 'List',
     calendar: 'Calendar',
@@ -275,6 +351,7 @@ export const messages = {
     deleteWarning: (title: string) => `Delete “${title}” and its recorded sets?`,
     deleted: (title: string) => `“${title}” deleted.`,
     importCsv: 'Import CSV',
+    importNotebook: 'Import notebook',
     exportCsv: 'Export CSV',
     csvHelp: 'Select an Adaptive Strength Tracker CSV export, format v1 or v2.',
     discomfort: (exercise: string, value: number) => `${exercise}: discomfort ${value}/5`,

@@ -1326,9 +1326,34 @@ The user paused the work after the first draft of the router and resumed it the 
 | `pytest -q -p no:cacheprovider` (full) | 563 passed, 1 known warning |
 | `ruff check` and `ruff format --check` on `backend scripts tests research` | clean, 79 files |
 
+### Checkpoint 4 · notebook import page
+
+- New lazy page `notebook-import.tsx` at `#/history/notebook`, opened by "Import notebook" in Training history. The History navigation item stays current on the page.
+  - The text and Year field are previewed automatically (400 ms after a change), with no Preview button.
+  - Status lines: found, blocking or ready, warnings.
+  - Problems outside workouts.
+  - Exercise names: match pill, a select with the recognized exercise or "Choose an exercise", candidates, an exercise picked from the catalog search and "New provisional exercise", plus "Remember" (on by default after a choice). The catalog search only chooses; it creates nothing.
+  - Equipment and loading per name and gym: equipment, convention, execution, and a "Suggested" pill.
+  - Workout cards: include checkbox, duplicate notice, date, title, written date, issues, exercises with logged name, equipment, convention, superset note and sets in canonical words.
+  - "Import N workouts" is enabled only when the server says `can_import` and no preview is pending. After the import it goes to history with a notice.
+- A change of the text clears the per-workout choices (they are keyed by position). Name and equipment choices stay.
+- The pure logic is in `notebook-format.ts` and the copy in `messages.notebook`, with a local `count()` plural helper. The API adds `matched_exercise_name` to each name. The types are in `types.ts`, and the styles are in `styles.css` under "Notebook import".
+- Tests:
+  - Vitest `tests/notebook-format.test.ts` (6);
+  - `e2e/notebook-import.spec.ts`: year `1950 + runSlot`, names, gym and equipment per run. It confirms an uncertain name from the search (remembered), makes a new exercise, chooses equipment, checks the preview and imports. It then checks the history and the stored values through the API. A second paste shows a duplicate left out, the names recognized and the equipment suggested. It also checks for horizontal overflow.
+
+| Command (2026-12-22) | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run test` | 8 files, 56 tests passed |
+| `npx eslint .`, `npx tsc --noEmit -p .` | clean |
+| `npx playwright test e2e/notebook-import.spec.ts` (Chrome) | 2 passed (desktop, mobile) |
+| the same with `e2e/quick-entry.spec.ts`, `--repeat-each=3` | 12 passed |
+| full `npx playwright test` | 29 passed, 1 skipped (the existing hover test on mobile) |
+| `pytest tests/test_notebook_import_api.py tests/test_owner_scoping.py` after `matched_exercise_name` | 51 passed; Ruff clean |
+
 ### Next executable step
 
-Checkpoint 4: the notebook import page (`#/history/notebook`, `notebook-import.tsx`, `notebook-format.ts`, `messages.notebook`), Vitest and `e2e/notebook-import.spec.ts` on desktop and mobile.
+Checkpoint 5: `scripts/start.ps1` (`-ApiPort`, `-ClientPort`, `-NoBrowser`, `-Check`) and the README section; verify `-Check` on free ports with a scratch database.
 
 ## Environment notes
 

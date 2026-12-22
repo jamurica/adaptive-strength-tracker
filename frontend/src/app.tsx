@@ -24,10 +24,14 @@ const NextSessionPage = lazy(() => import('./next-session').then((module) => ({ 
 const ProgressionHistoryPage = lazy(
   () => import('./progression-history').then((module) => ({ default: module.ProgressionHistoryPage })),
 )
+// The notebook import (V0.3.1) is used now and then, so it loads on demand.
+const NotebookImportPage = lazy(
+  () => import('./notebook-import').then((module) => ({ default: module.NotebookImportPage })),
+)
 
 const navigation = [
   { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
-  { href: links.history, label: messages.history, icon: CalendarDays },
+  { href: links.history, label: messages.history, icon: CalendarDays, section: '#/history/' },
   { href: links.progression, label: messages.progression.title, icon: ClipboardList, section: '#/progression/' },
   { href: links.library, label: messages.library, icon: LibraryBig },
   { href: links.analyticsVolume, label: messages.analytics.title, icon: ChartColumn, section: '#/analytics/' },
@@ -68,6 +72,7 @@ export function App() {
   let page
   if (route === links.dashboard) page = <Dashboard />
   else if (route === links.history) page = <TrainingHistory notify={setNotice} />
+  else if (route === links.notebookImport) page = <NotebookImportPage notify={setNotice} />
   else if (route === links.library) page = <ExerciseLibrary />
   else if (route === links.analyticsVolume) page = <MuscleVolumePage />
   else if (route === links.analyticsMap) page = <MuscleMapPage />

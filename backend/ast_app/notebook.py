@@ -136,6 +136,7 @@ class NameRead(APIModel):
     name: str
     match: Match
     matched_exercise_id: UUID | None
+    matched_exercise_name: str | None
     exercise_id: UUID | None
     exercise_name: str | None
     new: bool
@@ -668,6 +669,7 @@ def name_read(plan: NamePlan) -> NameRead:
         name=plan.name,
         match=plan.match,
         matched_exercise_id=plan.matched.id if plan.matched else None,
+        matched_exercise_name=plan.matched.canonical_name if plan.matched else None,
         exercise_id=plan.chosen.id if plan.chosen else None,
         exercise_name=plan.chosen.canonical_name if plan.chosen else None,
         new=plan.new,
