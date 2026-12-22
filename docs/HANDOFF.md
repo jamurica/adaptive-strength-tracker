@@ -21,6 +21,7 @@
 - **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. The working database was backed up and seeded with them, and the user's corrections were applied to both. Fast-forwarded into `main` and pushed at the user's request; the branch is deleted. See "Maintenance · starter catalog additions" below.
 - **V0.3, 2026-12-21:** implemented and verified on `feat/v0.3-progression` from `57bea76` (0.3.0a1, checkpoints 0–5 committed). Reviewed read-only (no P1, 1 P2, 5 P3, all accepted); fixes verified on 2026-12-22, then merged into `main` by fast-forward and pushed at the user's request. See "Stage 5 · V0.3" and "Stage 5 · V0.3 · review and fixes" below.
 - **V0.3.1, 2026-12-22:** in progress on `feat/v0.3.1-quick-entry` from `020c389`. Personal repetition ranges are set in the working database. See "Stage 6 · V0.3.1" below.
+- **E2E temporary folders (known P3), 2026-12-22:** fixed and verified on `fix/e2e-temp-cleanup` from `07c2b30`, in an unattended session. Not merged, not pushed. See "Maintenance · E2E and screenshot server folders (known P3)" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -745,7 +746,7 @@ The user reviews `5d2af48..chore/owner-scoping-and-demo` and decides on the merg
 
 ## Known issue · P3 · test servers leave temporary folders, and an aborted run leaves servers · 2026-12-20
 
-Found while cleaning up after tests. Not fixed yet; no code was changed.
+Found while cleaning up after tests. **Fixed on 2026-12-22 on `fix/e2e-temp-cleanup`**, see "Maintenance · E2E and screenshot server folders (known P3)" below. The text of this section describes the state on 2026-12-20.
 
 **Observed on Windows** (Playwright 1.65.2, uvicorn 0.42.0, `e2e/body.spec.ts` on desktop with separate ports and temporary directory):
 
@@ -1588,6 +1589,75 @@ The Polish notation guide is `.ast-local/NOTEBOOK_NOTATION.pl.md`. It stays outs
 
 1. A user guide: how to start the tracker, log a workout, use quick entry and the notebook import, read progression targets and back up the database. Agree on its scope and language with the user first.
 2. Then V0.4, following [ROADMAP.md](ROADMAP.md), after a plan approved by the user.
+
+## Maintenance · E2E and screenshot server folders (known P3) · fixed · 2026-12-22
+
+Unattended session (Claude, no subagents). Branch `fix/e2e-temp-cleanup` from `main` at `07c2b30`, clean worktree at the start. Not merged, not pushed. The user's working database and `.ast-local/` were not opened.
+
+### Baseline
+
+`%TEMP%` held 19 folders `ast-e2e-*` and `ast-demo-*`, none with a marker, and no AST server process was running. Playwright 1.65.2 source (`node_modules/playwright/lib/runner/index.js`) confirms the order: web servers start first, so they stop last, after global teardown; reporter `onEnd`/`onExit` run after that. A web server gets a standard input pipe from Playwright (`launchProcess`, stdio `pipe`) and runs through a shell (`cmd.exe /d /s /c`).
+
+### Causes (confirmed)
+
+1. On Windows Playwright stops web servers with `taskkill /T /F` and ignores `gracefulShutdown`, so `TemporaryDirectory` in the Python servers never cleaned up. On a graceful stop, uvicorn raises the captured signal again with the default handler, which also ends the process inside the `with` block.
+2. When only the Playwright process was killed, nothing told `serve-api.mjs`, Python or Vite that their parent was gone. Observed in this session before the Vite fix: after killing only Playwright's main process, the API had stopped (new stdin watch) but `vite.js --port 5517` kept running. That Vite process was stopped by its PID.
+
+### Changes
+
+| File | Change |
+| --- | --- |
+| `scripts/server_lifecycle.py` (new) | `exit_on_stop_signals()` ends the process through `SystemExit` on SIGTERM, SIGINT and SIGBREAK. `server_folder(prefix)` is the temporary folder with the marker `ast-server.json` (server PID and `AST_E2E_RUN_ID`). `serve()` runs uvicorn and, with `AST_EXIT_ON_STDIN_EOF=1`, stops at the end of standard input (read with `os.read`, not the buffered `sys.stdin`). |
+| `tests/serve_e2e.py`, `scripts/serve_demo.py` | Use the helper. Same database, seed and port as before. |
+| `frontend/e2e/parent-exit.mjs` (new) | Calls a stop function once when the wrapper's standard input from Playwright ends. |
+| `frontend/e2e/serve-api.mjs` | Gives Python a stdin pipe and `AST_EXIT_ON_STDIN_EOF=1`. When Playwright is gone it ends that pipe, so Python stops and removes its folder; a kill after 15 s is the fallback. |
+| `frontend/e2e/serve-ui.mjs` (new) | Wraps Vite the same way and kills it when Playwright is gone. The `Test UI` command now uses it. |
+| `frontend/e2e/server-folders.ts` (new) | `removeStoppedServerFolders()`: removes `ast-e2e-*` and `ast-demo-*` folders in the temporary folder whose marker names a stopped process. It waits up to `waitMs` for the servers of its own run. Folders without a valid marker, with another name or with a running server are never touched. |
+| `frontend/e2e/global-setup.ts` (new) | In Playwright's main process: a sweep at start (leftovers of aborted runs) and a synchronous sweep in a process `exit` handler, which runs after the web servers have stopped, whatever reporter is chosen. |
+| `frontend/playwright.config.ts` | `globalSetup`, `AST_E2E_RUN_ID` (a UUID per run, inherited by workers and servers), the Vite wrapper. The screenshot configuration inherits all of it. |
+| `tests/test_server_lifecycle.py` (new) | 5 tests: the marker and removal in process; both servers started as subprocesses with `TEMP` in a pytest folder, stopped by end of input and by a stop signal (CTRL_BREAK_EVENT on Windows, SIGTERM elsewhere), each must exit 0 and leave nothing. |
+| `frontend/tests/server-folders.test.ts` (new) | 5 Vitest tests: stopped and running servers, invalid or missing markers and other names untouched, waiting for its own run, a wait that runs out, a missing folder. |
+
+A negative check: with the signal handlers and the stdin watch disabled, 4 of the 5 pytest cases failed; with the fix restored all passed.
+
+### Verification · Windows, 2026-12-22, after the last code change
+
+| Scenario (installed Chrome, `AST_E2E_BROWSER_CHANNEL=chrome`) | Folders afterwards | Servers afterwards |
+| --- | --- | --- |
+| `body.spec.ts --project=desktop`, 1 passed | No new folder | None |
+| Same spec with `--timeout=1`, 1 failed; a watcher saw the marked folder during the run | No new folder | None |
+| `workout.spec.ts catalog.spec.ts`, only Playwright's main `node.exe` killed with `Stop-Process -Force` during the run | No new folder (the Python server removed it) | None, 15 s later: no `cmd.exe`, wrapper, Python, Vite or esbuild process |
+| Playwright killed with `taskkill /T /F` (nothing can clean up), then a normal run | The marked folder stayed after the kill and was removed by the next run | None |
+| Screenshot run (`playwright.screenshots.config.ts`), 21 passed, 1 skipped; a watcher saw one marked `ast-demo-*` folder with the run ID | No new folder | None |
+| Two suites at once (ports 5527/8520 and the defaults): the first one finished while the second ran | The second suite's folder was kept while it ran, then removed by its own run; both passed | None |
+| `npm run test:e2e` (full suite, desktop and mobile) | No new folder | None |
+
+`docs/images` was rewritten by the screenshot runs and restored with `git checkout -- docs/images`; no image changes on this branch.
+
+| Check | Outcome |
+| --- | --- |
+| `python -m pytest -q -p no:cacheprovider` | 641 passed, 1 known HTTPX warning |
+| `ruff check backend scripts tests research`; `ruff format --check …`; `pip check` | Passed; 83 files formatted; no broken requirements |
+| `npm run lint`, `npm test`, `npm run build` (includes `tsc --noEmit`) | Clean; 9 files and 63 Vitest tests passed; built |
+| `npm run test:e2e` | 31 passed, 1 skipped |
+| `node --check` on the three `.mjs` wrappers | Passed (ESLint covers only `*.ts` and `*.tsx`) |
+
+The first Vitest run of the new file in Git Bash failed once with "vitest is imported inside …" before any test ran; the next five runs and `npm test` passed. This looks like the lower-case drive letter issue under "Environment notes".
+
+### Not verified
+
+- Linux (CI) was not run locally: the graceful SIGTERM path there is covered by the pytest stop-signal case, which uses SIGTERM on Linux, but the whole Playwright run on Linux is only exercised by CI after a push. Nothing was pushed.
+- macOS was not tried.
+
+### Decisions pending user review
+
+1. **Old folders without a marker are not removed.** The 19 folders that existed before this fix (17 from earlier runs and the two that need an administrator, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`) carry no marker, so the sweep leaves them, and this session did not delete them because they were not created by its tests. Safest variant chosen: no age-based deletion in code. To remove them by hand, from PowerShell: `Get-ChildItem $env:TEMP -Directory -Filter 'ast-e2e-*' | Where-Object { -not (Test-Path (Join-Path $_.FullName 'ast-server.json')) } | Remove-Item -Recurse -Force`, and the same with `ast-demo-*`. Alternative: add a rule that removes unmarked folders older than one day.
+2. **Folder location unchanged.** The folders stay in the system temporary folder with the same prefixes, rather than moving to a repository folder such as `frontend/test-results/`. Alternative: a repository folder, which is easier to find but sits inside the checkout.
+3. **A shell value of `AST_E2E_RUN_ID` is reused.** If someone sets it permanently, two concurrent suites share it; the only effect is that the first one to finish waits up to 10 s for the other's server and prints "still in use". Not worth extra code unless the user wants it.
+
+### Next executable step
+
+The user reviews `fix/e2e-temp-cleanup` and decides about merging and pushing. CI on the push exercises the Linux path.
 
 ## Environment notes
 

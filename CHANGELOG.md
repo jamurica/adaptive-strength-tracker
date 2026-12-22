@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Maintenance · E2E and screenshot server folders · 2026-12-22
+
+- Fixed the known P3: E2E and screenshot runs no longer leave `ast-e2e-*` and `ast-demo-*` folders in the temporary folder, and a killed Playwright process no longer leaves servers running.
+  - The Python test servers remove their folder on a stop signal and when their parent process is gone (end of standard input).
+  - Each folder carries a marker with its server's process ID. Playwright's main process removes the marked folders of stopped servers when it exits and at the start of the next run; folders of a suite still running are kept.
+  - The API and Vite wrappers stop with Playwright.
+- Tests: both servers stopped by end of input and by a stop signal (pytest), and the folder sweep (Vitest).
+
 ### 0.3.1a1 · Quick entry, notebook import and convenience (V0.3.1) · 2026-12-22
 
 - Added the **notebook notation**, one pure parser shared by both features (DECISIONS 054–055). [docs/NOTEBOOK_NOTATION.md](docs/NOTEBOOK_NOTATION.md) is the user guide, and every example in it is a test.

@@ -213,7 +213,7 @@ npm.cmd --prefix frontend run test
 npm.cmd --prefix frontend run build
 ```
 
-For browser tests, use the installed Chrome channel on Windows or install Playwright Chromium with `npx playwright install chromium` from `frontend/`. Playwright starts its own services on ports 5517 and 8510 with a temporary database.
+For browser tests, use the installed Chrome channel on Windows or install Playwright Chromium with `npx playwright install chromium` from `frontend/`. Playwright starts its own services on ports 5517 and 8510 with a temporary database. Its temporary folder (`ast-e2e-*` or `ast-demo-*` in the system temporary folder) is removed when the run ends; after an aborted run, the servers stop on their own and the next run removes what is left.
 
 ```powershell
 $env:AST_E2E_BROWSER_CHANNEL = 'chrome'
