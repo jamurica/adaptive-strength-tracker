@@ -1244,9 +1244,36 @@ At the user's request, set through the API and not in code. The endpoint is `/ap
 
 All other exercises keep their defaults: 8–10, and 5–8 for Barbell Bench Press, Barbell Back Squat and Barbell Deadlift.
 
+### Checkpoint 1 · parser and notation guide
+
+- New pure package `backend/ast_app/notation/`:
+  - `issues.py`: `IssueCode`, severities, English messages;
+  - `sets.py`: the set grammar, `parse_sets(text, convention, drop_set=)`;
+  - `document.py`: notebook structure, `parse_notebook(text, year=, today=)`, `exercise_sets`, `superset_notes`, name modifiers;
+  - `render.py`: canonical text.
+
+  It imports only the standard library and `ast_app.domain` (purity test).
+- New `docs/NOTEBOOK_NOTATION.md`, the user guide. Its 44 examples run as tests (`tests/test_notation_guide.py`), which also fails on an example without a result block. The guide has an example for every set-grammar issue code.
+- Tests: `tests/test_notation_sets.py` (69) and `tests/test_notation_notebook.py` (37).
+
+Choices made while implementing, within the plan:
+- An explicit `DD.MM.YYYY` also sets the year for the dates below it, as a year line does.
+- A date that does not exist (31.02) never moves the year.
+- After a set, a comma between digits always separates sets, as in the user's `75x9,9`: `80x8, 72,5x8` is 80 × 8, 80 × 72 and 5 × 8, and the preview shows it. The decimal-comma ambiguity applies to weights before the group's first `x`, where `72,5x8` and `70,75x9` are reported.
+- Unrecognized text is reported once, from where it starts to the end of the entry (`80 kg x 8` gives `kg x 8`).
+- `drop-set` with a hyphen counts as `drop set`.
+- A line of sets after a cardio line, or after any skipped line, has no exercise above it: `sets_without_exercise`.
+
+| Command (2026-12-22) | Result |
+| --- | --- |
+| `pytest tests/test_notation_sets.py tests/test_notation_notebook.py tests/test_notation_guide.py` | 151 passed |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 73 files already formatted |
+
+A deliberately wrong expected result made the guide comparison fail. That was a one-off check, not kept.
+
 ### Next executable step
 
-Checkpoint 1: the pure `ast_app.notation` package, `docs/NOTEBOOK_NOTATION.md` and its example tests.
+Checkpoint 2: quick entry (`POST /api/v1/notation/sets`, the editor field and preview, Vitest and Playwright).
 
 ## Environment notes
 

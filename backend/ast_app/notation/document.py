@@ -1,0 +1,360 @@
+"""Structure of a pasted notebook: workouts, exercises, supersets and the text of their sets.
+
+A date line (``DD.MM``, ``DD.MM.`` or ``DD.MM.YYYY``, optionally followed by a gym name) starts a
+workout. A line holding only a four-digit year sets the year for the dates after it. Every other
+line is an exercise line (a name and sets), a name line (a name alone, whose sets follow), a line
+of sets (continuing the exercise named above it) or a superset brace. The sets themselves are read
+later by :func:`ast_app.notation.sets.parse_sets`, because their meaning depends on the loading
+convention, which the user chooses in the import preview.
+"""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import date
+
+from ast_app.domain import LoadingConvention
+from ast_app.notation.issues import Issue, IssueCode
+from ast_app.notation.sets import TIMES, SetParse, parse_sets
+
+NAME_MAX_LENGTH = 120  # The API's limit for an original exercise name.
+DEFAULT_TITLE = "Notebook workout"
+
+DATE_LINE = re.compile(
+    r"^(?P<day>\d{1,2})\.(?P<month>\d{1,2})(?:\.(?P<year>\d{4})|\.)?(?:\s+(?P<rest>.*))?$"
+)
+YEAR_LINE = re.compile(r"^(?P<year>\d{4})$")
+SUPERSET_OPEN = re.compile(
+    r"^super\s*(?:set|seria)\b\s*:?\s*(?P<brace>\{)?(?P<rest>.*)$", re.IGNORECASE
+)
+SET_START = re.compile(rf"^(?:\+\s*\d|\d|[{TIMES}]\s*\d)")
+SET_TOKEN = re.compile(rf"(?:(?<=\s)|^)(?:\+\s*\d|\d|[{TIMES}]\s*\d)")
+HAS_SET = re.compile(rf"\d\s*[{TIMES}]\s*\d|[{TIMES}]\s*\d|\+\s*\d")
+SETS_IN_TEXT = re.compile(rf"\d\s*[{TIMES}]\s*\d")
+PARENTHESIZED = re.compile(r"\([^()]*\)")
+LETTER = re.compile(r"[^\W\d_]")
+# Words that describe how an exercise was done. They stay in the logged name but do not take
+# part in matching it to the catalog. A drop set also changes the type of its later sets.
+DROP_SET = re.compile(r"\bdrop[\s-]?set\b", re.IGNORECASE)
+NAME_MODIFIERS = (DROP_SET, re.compile(r"\bdo\s+odciny\b", re.IGNORECASE))
+
+
+@dataclass(frozen=True)
+class Segment:
+    """Set text from one notebook line: its 1-based line and 0-based column."""
+
+    line: int
+    column: int
+    text: str
+
+
+@dataclass
+class NotebookExercise:
+    line: int
+    name: str
+    match_name: str
+    drop_set: bool
+    superset: int | None
+    segments: list[Segment] = field(default_factory=list)
+
+    @property
+    def set_text(self) -> str:
+        return "\n".join(segment.text for segment in self.segments)
+
+
+@dataclass
+class NotebookWorkout:
+    line: int
+    performed_on: date | None
+    gym: str | None
+    exercises: list[NotebookExercise] = field(default_factory=list)
+
+    @property
+    def default_title(self) -> str:
+        return self.gym or DEFAULT_TITLE
+
+
+@dataclass
+class NotebookDocument:
+    workouts: list[NotebookWorkout]
+    issues: list[Issue]
+
+
+def match_name(name: str) -> str:
+    """The name without modifier words, as matched against the catalog."""
+    for modifier in NAME_MODIFIERS:
+        name = modifier.sub(" ", name)
+    return " ".join(name.split())
+
+
+def outside_parentheses(text: str) -> str:
+    previous = None
+    while previous != text:
+        previous, text = text, PARENTHESIZED.sub(" ", text)
+    return text
+
+
+def split_name(line: str) -> tuple[str, str, int]:
+    """Name, set text and the column where the set text starts."""
+    colon = line.find(":")
+    if colon > 0 and LETTER.search(line[:colon]) and "(" not in line[:colon]:
+        rest = line[colon + 1 :]
+        return line[:colon].strip(), rest.strip(), colon + 1 + len(rest) - len(rest.lstrip())
+    match = SET_TOKEN.search(line)
+    if match is None:
+        return line.strip(), "", len(line)
+    name = line[: match.start()].rstrip().rstrip(":-–—").rstrip()
+    return name, line[match.start() :].rstrip(), match.start()
+
+
+class Reader:
+    def __init__(self, year: int, today: date) -> None:
+        self.year = year
+        self.today = today
+        self.workouts: list[NotebookWorkout] = []
+        self.issues: list[Issue] = []
+        self.exercise: NotebookExercise | None = None
+        self.superset: int | None = None
+        self.superset_line: int | None = None
+        self.awaiting_brace: int | None = None
+        self.supersets_in_workout = 0
+        self.previous_date: date | None = None
+
+    def issue(self, code: IssueCode, line: int, text: str, column: int = 0) -> None:
+        self.issues.append(
+            Issue(code, column, column + len(text), text, line=line, column=column + 1)
+        )
+
+    @property
+    def workout(self) -> NotebookWorkout | None:
+        return self.workouts[-1] if self.workouts else None
+
+    def close_exercise(self) -> None:
+        exercise, self.exercise = self.exercise, None
+        if exercise is None or self.workout is None:
+            return
+        if not exercise.segments:
+            self.issue(IssueCode.NAME_WITHOUT_SETS, exercise.line, exercise.name)
+            return
+        outside = outside_parentheses(exercise.set_text)
+        if not HAS_SET.search(outside) and LETTER.search(outside):
+            text = f"{exercise.name} {exercise.set_text}"
+            self.issue(IssueCode.LINE_WITHOUT_SETS, exercise.line, text)
+            return
+        self.workout.exercises.append(exercise)
+
+    def close_superset(self) -> None:
+        if self.superset is not None:
+            self.issue(IssueCode.UNCLOSED_SUPERSET, self.superset_line or 0, "{")
+        self.superset = None
+        self.superset_line = None
+
+    def close_workout(self) -> None:
+        self.close_exercise()
+        self.close_superset()
+        workout = self.workout
+        if workout is not None and not workout.exercises:
+            self.issue(IssueCode.WORKOUT_WITHOUT_EXERCISES, workout.line, workout_label(workout))
+            self.workouts.pop()
+
+    def read(self, text: str) -> NotebookDocument:
+        lines = text.splitlines()
+        for number, raw in enumerate(lines, start=1):
+            line = raw.strip()
+            indent = len(raw) - len(raw.lstrip())
+            if not line:
+                continue
+            if self.awaiting_brace is not None:
+                opener, self.awaiting_brace = self.awaiting_brace, None
+                if line.startswith("{"):
+                    self.open_superset(opener)
+                    line = line[1:].strip()
+                    if not line:
+                        continue
+                    indent = raw.index(line)
+                else:
+                    self.issue(IssueCode.SUPERSET_WITHOUT_BRACE, opener, "Superset")
+            self.read_line(number, line, indent)
+        if self.awaiting_brace is not None:
+            self.issue(IssueCode.SUPERSET_WITHOUT_BRACE, self.awaiting_brace, "Superset")
+        self.close_workout()
+        return NotebookDocument(self.workouts, self.issues)
+
+    def open_superset(self, line: int) -> None:
+        self.close_exercise()
+        if self.superset is not None:
+            self.issue(IssueCode.NESTED_SUPERSET, line, "{")
+            return
+        self.supersets_in_workout += 1
+        self.superset = self.supersets_in_workout
+        self.superset_line = line
+
+    def read_line(self, number: int, line: str, indent: int) -> None:
+        if YEAR_LINE.match(line):
+            self.year = int(line)
+            return
+        dated = DATE_LINE.match(line)
+        if dated is not None:
+            self.start_workout(number, line, dated)
+            return
+        opener = SUPERSET_OPEN.match(line)
+        if opener is not None and (opener.group("brace") or not opener.group("rest").strip()):
+            if self.workout is None:
+                self.issue(IssueCode.EXERCISE_BEFORE_DATE, number, line, indent)
+                return
+            if opener.group("brace") is None:
+                self.close_exercise()
+                if self.superset is not None:
+                    self.issue(IssueCode.NESTED_SUPERSET, number, line, indent)
+                else:
+                    self.awaiting_brace = number
+                return
+            self.open_superset(number)
+            rest = opener.group("rest").strip()
+            if rest:
+                self.read_line(number, rest, indent + line.index(rest))
+            return
+        if line == "{":
+            self.close_exercise()
+            self.issue(
+                IssueCode.NESTED_SUPERSET if self.superset else IssueCode.STRAY_BRACE,
+                number,
+                line,
+                indent,
+            )
+            return
+        closes = line.endswith("}")
+        if closes:
+            line = line[:-1].rstrip()
+            if self.superset is None:
+                self.issue(IssueCode.STRAY_BRACE, number, "}", indent + len(line))
+                closes = False
+        if line:
+            self.read_entry(number, line, indent)
+        if closes:
+            self.close_exercise()
+            self.superset = None
+            self.superset_line = None
+
+    def start_workout(self, number: int, line: str, dated: re.Match[str]) -> None:
+        self.close_workout()
+        gym = (dated.group("rest") or "").strip() or None
+        if gym is not None and SETS_IN_TEXT.search(gym):
+            self.issue(IssueCode.DATE_LINE_WITH_SETS, number, line)
+            gym = None
+        explicit = dated.group("year")
+        year = int(explicit) if explicit else self.year
+        day, month = int(dated.group("day")), int(dated.group("month"))
+        performed_on: date | None = None
+        if calendar_day(month, day):
+            previous = self.previous_date
+            if (
+                not explicit
+                and previous is not None
+                and previous.year == year
+                and (month, day) < (previous.month, previous.day)
+            ):
+                year += 1
+                self.issue(IssueCode.YEAR_ROLLOVER, number, line)
+            self.year = year
+            try:
+                performed_on = date(year, month, day)
+            except ValueError:  # 29.02 outside a leap year, or a year outside the calendar.
+                performed_on = None
+        if performed_on is None:
+            self.issue(IssueCode.INVALID_DATE, number, line)
+        else:
+            self.previous_date = performed_on
+            if performed_on > self.today:
+                self.issue(IssueCode.FUTURE_DATE, number, line)
+        self.supersets_in_workout = 0
+        self.workouts.append(NotebookWorkout(number, performed_on, gym))
+
+    def read_entry(self, number: int, line: str, indent: int) -> None:
+        if self.workout is None:
+            self.issue(IssueCode.EXERCISE_BEFORE_DATE, number, line, indent)
+            return
+        if SET_START.match(line):
+            if self.exercise is None:
+                self.issue(IssueCode.SETS_WITHOUT_EXERCISE, number, line, indent)
+            else:
+                self.exercise.segments.append(Segment(number, indent, line))
+            return
+        self.close_exercise()
+        name, sets, column = split_name(line)
+        if len(name) > NAME_MAX_LENGTH:
+            self.issue(IssueCode.NAME_TOO_LONG, number, name, indent)
+            return
+        self.exercise = NotebookExercise(
+            line=number,
+            name=name,
+            match_name=match_name(name),
+            drop_set=DROP_SET.search(name) is not None,
+            superset=self.superset,
+        )
+        if sets:
+            self.exercise.segments.append(Segment(number, indent + column, sets))
+
+
+def calendar_day(month: int, day: int) -> bool:
+    """Whether the day exists in some year (leap year 2000 allows 29.02)."""
+    try:
+        date(2000, month, day)
+    except ValueError:
+        return False
+    return True
+
+
+def workout_label(workout: NotebookWorkout) -> str:
+    when = workout.performed_on.isoformat() if workout.performed_on else "invalid date"
+    return f"{when} · {workout.gym}" if workout.gym else when
+
+
+def parse_notebook(text: str, *, year: int, today: date) -> NotebookDocument:
+    """Read the structure of a pasted notebook. Dates without a year take ``year``."""
+    return Reader(year, today).read(text)
+
+
+def exercise_sets(exercise: NotebookExercise, convention: LoadingConvention) -> SetParse:
+    """The exercise's sets under a convention, with issue positions on notebook lines."""
+    parsed = parse_sets(exercise.set_text, convention, drop_set=exercise.drop_set)
+    starts: list[int] = []
+    offset = 0
+    for segment in exercise.segments:
+        starts.append(offset)
+        offset += len(segment.text) + 1
+    issues = []
+    for issue in parsed.issues:
+        index = max(i for i, start in enumerate(starts) if start <= issue.start)
+        segment = exercise.segments[index]
+        column = segment.column + issue.start - starts[index]
+        issues.append(
+            Issue(
+                issue.code,
+                issue.start,
+                issue.end,
+                issue.token,
+                line=segment.line,
+                column=column + 1,
+            )
+        )
+    return SetParse(parsed.sets, tuple(issues))
+
+
+def superset_notes(
+    exercises: list[NotebookExercise], name_of: Callable[[NotebookExercise], str]
+) -> list[str | None]:
+    """The exercise note of each superset member, naming the other members in order."""
+    notes: list[str | None] = []
+    for exercise in exercises:
+        if exercise.superset is None:
+            notes.append(None)
+            continue
+        others = [
+            name_of(other)
+            for other in exercises
+            if other.superset == exercise.superset and other is not exercise
+        ]
+        label = f"Superset {exercise.superset}"
+        notes.append(f"{label} with {', '.join(others)}" if others else label)
+    return notes

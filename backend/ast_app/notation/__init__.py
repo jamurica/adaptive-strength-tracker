@@ -1,0 +1,33 @@
+"""Pure parser of the notebook notation, shared by quick entry and the notebook import.
+
+The package depends only on the standard library and ``ast_app.domain``. The user guide is
+``docs/NOTEBOOK_NOTATION.md``; every example in it is also a test.
+"""
+
+from ast_app.notation.document import (
+    DEFAULT_TITLE,
+    NotebookDocument,
+    NotebookExercise,
+    NotebookWorkout,
+    exercise_sets,
+    parse_notebook,
+    superset_notes,
+)
+from ast_app.notation.issues import Issue, IssueCode, Severity
+from ast_app.notation.sets import ParsedSet, SetParse, parse_sets
+
+__all__ = [
+    "DEFAULT_TITLE",
+    "Issue",
+    "IssueCode",
+    "NotebookDocument",
+    "NotebookExercise",
+    "NotebookWorkout",
+    "ParsedSet",
+    "SetParse",
+    "Severity",
+    "exercise_sets",
+    "parse_notebook",
+    "parse_sets",
+    "superset_notes",
+]
