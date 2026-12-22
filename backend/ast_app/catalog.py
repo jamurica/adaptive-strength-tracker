@@ -15,6 +15,7 @@ from ast_app.models import (
     ExerciseRequest,
     ProgressionRepRange,
     Recommendation,
+    UserExerciseAlias,
     Workout,
     WorkoutExercise,
     utc_now,
@@ -319,6 +320,12 @@ def merge_exercise(
     session.execute(
         update(ProgressionRepRange)
         .where(ProgressionRepRange.exercise_id == source.id)
+        .values(exercise_id=target.id, updated_at=utc_now())
+    )
+    # Personal aliases follow the exercise; each stays with its owner and keeps its name.
+    session.execute(
+        update(UserExerciseAlias)
+        .where(UserExerciseAlias.exercise_id == source.id)
         .values(exercise_id=target.id, updated_at=utc_now())
     )
     for alias in list(source.aliases):

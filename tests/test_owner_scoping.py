@@ -283,7 +283,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 34
+    assert len(scoped) == 36
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -473,6 +473,62 @@ def test_saved_targets_and_rep_ranges_stay_with_their_owner(
     assert (foreign_range["rep_min"], foreign_range["rep_max"]) == (3, 6)
     [own_range] = viewer.get("/progression/rep-ranges")
     assert (own_range["rep_min"], own_range["rep_max"]) == (10, 12)
+
+
+def notebook_text(owner: Owner) -> str:
+    """The owner's workout written as a notebook page."""
+    lines = ["20.11 Synthetic shared-name gym"]
+    for entry in owner.workout["exercises"]:
+        written = ", ".join(
+            f"{item['weight_kg']:g}x{item['repetitions']}"
+            if item["weight_kg"] is not None
+            else str(item["repetitions"])
+            for item in entry["sets"]
+        )
+        lines.append(f"{entry['exercise_name']}: {written}")
+    return "\n".join(lines)
+
+
+def notebook_preview(owner: Owner, text: str, **choices: list) -> dict:
+    payload = {"text": text, "year": 2026, "today": AS_OF, **choices}
+    response = owner.client.post(f"{API}/notebook/preview", json=payload)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_notebook_import_uses_only_the_owners_names_equipment_and_workouts(
+    owners: tuple[Owner, Owner], exercises: dict[str, str]
+) -> None:
+    viewer, foreign = owners
+    secret = "Synthetic secret name"
+    remembered = {"name": secret, "exercise_id": exercises[BENCH], "remember": True}
+    payload = {"text": f"10.11\n{secret} 50x5", "year": 2026, "today": AS_OF, "names": [remembered]}
+    assert foreign.client.post(f"{API}/notebook/import", json=payload).status_code == 201
+
+    # Only the foreign owner's page is a duplicate, and only for that owner.
+    text = notebook_text(foreign)
+    [own_copy] = notebook_preview(foreign, text)["workouts"]
+    assert own_copy["duplicate"] == "existing"
+    result = notebook_preview(viewer, f"{text}\n{secret} 50x5")
+    [workout] = result["workouts"]
+    assert (workout["duplicate"], workout["include"]) == (None, True)
+    [name] = [item for item in result["names"] if item["name"] == secret]
+    assert name["match"] != "personal_alias"
+    devices = {item["equipment_id"] for item in result["equipment"]} - {None}
+    assert devices == {viewer.equipment["id"]}
+    leaked = {value for value in foreign.private_values() if value in str(result)}
+    assert not leaked
+
+    choice = [
+        {"name": BENCH, "gym": "Synthetic shared-name gym", "equipment_id": foreign.equipment["id"]}
+    ]
+    for path in ("preview", "import"):
+        response = viewer.client.post(
+            f"{API}/notebook/{path}",
+            json={"text": text, "year": 2026, "today": AS_OF, "equipment": choice},
+        )
+        assert (response.status_code, response.json()) == (404, {"detail": "Equipment not found."})
+    assert [item["id"] for item in viewer.get("/workouts")] == [viewer.workout["id"]]
 
 
 def test_a_workout_cannot_use_foreign_equipment(owners: tuple[Owner, Owner]) -> None:

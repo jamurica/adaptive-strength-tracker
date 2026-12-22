@@ -145,7 +145,7 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v02(
     original = full_snapshot(engine)
     v02_structure = structure(engine)
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0003_v03")
     upgraded = full_snapshot(engine)
     assert {name: rows for name, rows in upgraded.items() if name not in NEW_TABLES} == original
     assert {name: upgraded[name] for name in NEW_TABLES} == {name: [] for name in NEW_TABLES}
@@ -159,7 +159,12 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v02(
     } <= tables["recommendations"]
     assert "uq_progression_rep_ranges_owner" in tables["progression_rep_ranges"]
     with engine.connect() as connection:
-        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+        # The models match head, which test_migration_0004 compares; here only 0004's table differs.
+        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+        assert [item[1].name for item in differences] == [
+            "user_exercise_aliases",
+            "ix_user_exercise_aliases_exercise_id",
+        ]
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 
     add_progression_rows(engine)
@@ -173,7 +178,7 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v02(
     assert structure(engine) == v02_structure
     assert NEW_TABLES.isdisjoint(inspect(engine).get_table_names())
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0003_v03")
     assert {
         name: rows for name, rows in full_snapshot(engine).items() if name not in NEW_TABLES
     } == (original)

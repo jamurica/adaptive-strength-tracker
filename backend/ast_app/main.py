@@ -17,6 +17,7 @@ from ast_app import (
     equipment,
     muscles,
     notation_api,
+    notebook,
     progression,
     strength,
     training,
@@ -93,6 +94,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         progression.router,
         transfer.router,
         notation_api.router,
+        notebook.router,
     ):
         application.include_router(router, prefix=API_PREFIX)
 

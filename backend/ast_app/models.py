@@ -207,6 +207,26 @@ class ExerciseAlias(Base):
     exercise: Mapped[Exercise] = relationship(back_populates="aliases")
 
 
+class UserExerciseAlias(CreatedAt, Base):
+    """A name the owner confirmed for an exercise in a notebook import (DECISIONS 056).
+
+    Personal, unlike ``exercise_aliases``: it changes no other owner's matching and takes
+    precedence over the shared catalog for its owner.
+    """
+
+    __tablename__ = "user_exercise_aliases"
+    __table_args__ = (
+        UniqueConstraint("user_id", "normalized_name", name="uq_user_exercise_aliases_owner_name"),
+    )
+
+    id: Mapped[Identifier]
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), index=True)
+    name: Mapped[Name]
+    normalized_name: Mapped[NormalizedName]
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+
 class ExerciseRequest(CreatedAt, Base):
     __tablename__ = "exercise_requests"
     __table_args__ = (

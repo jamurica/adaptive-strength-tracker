@@ -1,6 +1,6 @@
 # Data dictionary
 
-## Schema at revision 0003_v03 (V0.3)
+## Schema at revision 0004_v031 (V0.3.1)
 
 Identifiers are UUIDs represented by strings in the API and relational store. Date values use ISO calendar dates. Instant values are UTC. Absent observations are null. Mass and loads use kg, circumferences use cm and sleep uses hours.
 
@@ -9,6 +9,7 @@ Identifiers are UUIDs represented by strings in the API and relational store. Da
 | users | Local owner with stable id and creation time. The first migration initializes the local owner. |
 | exercises | Canonical name, category, pattern, equipment type, mechanics, execution, loading convention, description, source and lifecycle state. `unmapped_muscle_labels` keeps V0.1 muscle labels that migration 0002 could not map. A merged exercise retains its id and points to its surviving exercise. |
 | exercise_aliases | Exercise foreign key, spelling, normalized key, canonical flag. The normalized key is globally unique across searchable canonical names and aliases. |
+| user_exercise_aliases | Personal names for exercises (V0.3.1, DECISIONS 056). Owner FK, exercise FK, the spelling the owner confirmed in a notebook import, its normalized key (unique per owner) and timestamps. Matching gives them precedence over the shared catalog for their owner only. A catalog merge moves them to the surviving exercise. |
 | exercise_requests | Provisional exercise FK, submitted name, state, surviving exercise FK when resolved and timestamps. |
 | muscles | Controlled vocabulary. Stable `slug`, display `name`, `muscle_group`, `view` (front, back or both; a test checks the muscle map's regions against it) and display `position`. |
 | exercise_muscles | Exercise FK (cascade on delete) and muscle FK as the composite key, `role` (primary or secondary), `weight` in (0, 1], `position` within the role and optional `source_label`. |

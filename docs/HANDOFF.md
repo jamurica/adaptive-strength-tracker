@@ -1295,9 +1295,40 @@ A deliberately wrong expected result made the guide comparison fail. That was a 
 | `npm.cmd --prefix frontend run test`, `npx eslint .`, `npx tsc --noEmit` | 7 files, 50 tests passed; clean; clean |
 | `npx playwright test e2e/quick-entry.spec.ts` (Chrome) | 2 passed (desktop, mobile), after a fix of the test's own locator, which also matched "Add set" |
 
+### Checkpoint 3 · notebook import backend
+
+The user paused the work after the first draft of the router and resumed it the same day. Nothing written before the pause was lost or damaged: the draft was reviewed, completed and tested.
+
+- Migration `0004_v031` adds the owner-scoped table `user_exercise_aliases` (model `UserExerciseAlias`):
+  - unique `(user_id, normalized_name)`;
+  - the downgrade logs the dropped rows;
+  - `catalog.merge_exercise` moves the rows to the target.
+- New router `notebook.py`, owner-scoped: `POST /api/v1/notebook/preview` and `POST /api/v1/notebook/import`.
+  - The body is `{text, year, today, names, equipment, workouts}`. Both endpoints parse the text again and apply the choices; the preview writes nothing.
+  - Matching order: personal alias, exact catalog name or alias, up to 3 candidates (uncertain), else unrecognized.
+  - A choice is an exercise ID or `new` (a provisional exercise, only for a name the catalog does not give), plus `remember`. Remembering skips names the catalog already gives and updates an alias that pointed elsewhere.
+  - Equipment per (name, gym). The suggestion is the owner's equipment last used for the exercise: at the line's gym when one is named, else the most recent. The convention follows the equipment, else the exercise. An explicit `equipment_id: null` means no equipment.
+  - Dates and titles can be changed per workout. A changed date replaces the parser's date issues and is checked against today.
+  - Duplicates match the date plus exercise, weight and reps, against the owner's workouts or an earlier workout in the paste. A duplicate is left out unless included.
+  - Errors block only included workouts, plus issues outside every workout. Unresolved names block only when they appear in included workouts.
+  - The import refuses with 422 `NOT_IMPORTABLE`, or writes pending exercises, workouts (completed) and aliases in one `session.begin()`.
+- Tests:
+  - new `tests/test_migration_0004.py` (4);
+  - new `tests/test_notebook_import_api.py` (20, including the merge test and a write failure midway that leaves nothing);
+  - `test_owner_scoping.py`: notebook test in both directions; the scoped count is 34 → 36;
+  - `test_migration_0003.py`: now upgrades to `0003_v03` instead of head and expects only 0004's table and index as differences from the models.
+- Negative check: removing the owner filter on aliases, then on the equipment history, made the owner test fail each time. Both filters were restored and checked with `grep`.
+
+| Command (2026-12-22) | Result |
+| --- | --- |
+| `pytest tests/test_notebook_import_api.py tests/test_migration_0003.py tests/test_migration_0004.py` | 34 passed |
+| `pytest tests/test_owner_scoping.py` | 31 passed |
+| `pytest -q -p no:cacheprovider` (full) | 563 passed, 1 known warning |
+| `ruff check` and `ruff format --check` on `backend scripts tests research` | clean, 79 files |
+
 ### Next executable step
 
-Checkpoint 3: notebook import backend (migration `0004_v031` with personal aliases, `POST /api/v1/notebook/preview` and `/import`, matching, duplicates, tests).
+Checkpoint 4: the notebook import page (`#/history/notebook`, `notebook-import.tsx`, `notebook-format.ts`, `messages.notebook`), Vitest and `e2e/notebook-import.spec.ts` on desktop and mobile.
 
 ## Environment notes
 
