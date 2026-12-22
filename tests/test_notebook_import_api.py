@@ -88,6 +88,7 @@ def test_catalog_names_and_aliases_are_recognized(
         "errors": 0,
         "warnings": 0,
         "unresolved_names": 0,
+        "same_date": 0,
     }
     assert result["can_import"] is True
     assert workout_list(client) == []  # The preview stores nothing.
@@ -252,7 +253,7 @@ def bench_session(client: TestClient, bench_id: str, day: str, equipment_id: str
     )
 
 
-def test_equipment_follows_history_and_gym_and_choices_override_it(
+def test_equipment_is_suggested_only_at_the_gym_on_the_date_line(
     client: TestClient, catalog_ids: dict[str, str]
 ) -> None:
     north = created(
@@ -276,8 +277,9 @@ def test_equipment_follows_history_and_gym_and_choices_override_it(
     groups = {item["gym"]: item for item in result["equipment"]}
     assert groups["Synthetic North"]["equipment_id"] == north["id"]
     assert groups["Synthetic North"]["loading_convention"] == "per_side"
-    assert groups[None]["equipment_id"] == loose["id"]
-    assert groups[None]["loading_convention"] == "total"  # The equipment's is unknown.
+    # Without a gym name nothing is suggested, although the travel bench was used last.
+    assert groups[None]["equipment_id"] is None
+    assert groups[None]["loading_convention"] == "total"  # The exercise's convention.
     assert groups["Synthetic South"]["equipment_id"] is None
     assert all(group["suggested"] for group in groups.values())
 
@@ -298,7 +300,8 @@ def test_equipment_follows_history_and_gym_and_choices_override_it(
     assert second["sets"] == []
     assert result["can_import"] is False
 
-    stored = run_import(client, text, equipment=choices[:1])
+    chosen = [choices[0], {"name": "Bench press", "equipment_id": loose["id"]}]
+    stored = run_import(client, text, equipment=chosen)
     entries = [
         read_workout(client, workout_id)["exercises"][0] for workout_id in stored["workout_ids"]
     ]
@@ -446,6 +449,88 @@ def test_invalid_choices_are_refused(
     payload = body("10.12\nBench press 80x8") | changes
     for path in ("preview", "import"):
         assert client.post(f"{API}/notebook/{path}", json=payload).status_code == status
+    assert workout_list(client) == []
+
+
+def test_weak_fuzzy_candidates_are_not_offered(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    found = names(preview(client, "12.12\nSynthetic pres 80x8\nBenchy 80x8"))
+    # "Synthetic pres" resembles "press up" with a score of about 66: below the cutoff of 80.
+    assert (found["Synthetic pres"]["match"], found["Synthetic pres"]["candidates"]) == (
+        "unrecognized",
+        [],
+    )
+    assert found["Benchy"]["match"] == "uncertain"
+    assert found["Benchy"]["candidates"][0]["name"] == BENCH
+
+
+def test_l_with_stroke_is_folded_in_names_and_remembered_names(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    text = "12.12\nŁydki synthetic 50x12\nLydki synthetic 50x10"
+    result = preview(client, text)
+    [name] = result["names"]
+    assert (name["key"], name["exercises"]) == ("lydki synthetic", 2)
+    calf = catalog_ids["Machine Standing Calf Raise"]
+    choice = [{"name": "Łydki synthetic", "exercise_id": calf, "remember": True}]
+    assert run_import(client, text, names=choice)["remembered_names"] == 1
+    found = names(preview(client, "13.12\nLYDKI synthetic 50x12"))["LYDKI synthetic"]
+    assert (found["match"], found["exercise_id"]) == ("personal_alias", calf)
+
+
+def test_convention_errors_wait_for_the_name_to_be_resolved(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    text = f"12.12\n{UNKNOWN_NAME} 12, 10\n+14 x 8, 9"
+    [exercise] = preview(client, text)["workouts"][0]["exercises"]
+    assert exercise["issues"] == []
+    chosen = [{"name": UNKNOWN_NAME, "exercise_id": catalog_ids["Pull-Up"]}]
+    [exercise] = preview(client, text, names=chosen)["workouts"][0]["exercises"]
+    assert exercise["loading_convention"] == "bodyweight"
+    assert [issue["code"] for issue in exercise["issues"]] == ["plus_requires_assistance"]
+    new = preview(client, text, names=[{"name": UNKNOWN_NAME, "new": True}])
+    codes = [issue["code"] for issue in new["workouts"][0]["exercises"][0]["issues"]]
+    assert codes == [
+        "weight_without_repetitions",
+        "weight_without_repetitions",
+        "plus_requires_assistance",
+    ]
+
+
+def test_a_different_workout_on_a_stored_date_is_marked(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    run_import(client, "10.12\nBench press 80x8")
+    result = preview(client, "10.12\nBench press 80x8\n10.12\nBench press 85x5\n11.12\nSquat 100x5")
+    marks = [(w["duplicate"], w["same_date"], w["include"]) for w in result["workouts"]]
+    assert marks == [("existing", 0, False), (None, 1, True), (None, 0, True)]
+    assert result["summary"]["same_date"] == 1
+
+
+def test_imported_workouts_have_a_dated_title_and_a_provenance_note(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    stored = run_import(client, "12.12\nBench press 80x8\n13.12 Synthetic gym\nBench press 80x8")
+    first, second = (read_workout(client, item) for item in stored["workout_ids"])
+    assert (first["title"], first["notes"]) == ("Notebook workout 12.12.2026", notebook.IMPORT_NOTE)
+    assert (second["title"], second["notes"]) == ("Synthetic gym", notebook.IMPORT_NOTE)
+
+
+def test_a_refused_import_says_why(
+    client: TestClient, catalog_ids: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = "10.12\nBench press 80x8"
+    excluded = body(text, workouts=[{"index": 0, "include": False}])
+    refused = client.post(f"{API}/notebook/import", json=excluded)
+    assert (refused.status_code, refused.json()["detail"]) == (422, notebook.NOTHING_INCLUDED)
+
+    # A workout the preview allowed but the stored model refuses names its date and the field.
+    monkeypatch.setattr(notebook, "IMPORT_NOTE", "n" * 5000)
+    refused = client.post(f"{API}/notebook/import", json=body(text))
+    assert refused.status_code == 422
+    detail = refused.json()["detail"]
+    assert detail.startswith("The workout of 2026-12-10 (line 1) cannot be saved: notes:")
     assert workout_list(client) == []
 
 

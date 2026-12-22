@@ -238,9 +238,11 @@ export const messages = {
       plus_requires_assistance: '+N means kilograms of assistance, but the convention is not Assistance.',
       plus_on_repetitions: 'A number after a set is a repetition count and takes no +.',
       ambiguous_multiplication: 'Three factors are ambiguous. Use (n) for repeated sets, as in 80x8(3).',
-      ambiguous_decimal_comma: 'A decimal comma or two weights? Write a dot for a decimal, or a space after the comma.',
+      ambiguous_decimal_comma: 'A decimal comma or two weights? Write 72.5x8 for a decimal, or 72, 5x8 with a space for two weights.',
       invalid_repetitions: 'Repetitions must be whole or end in .5.',
       zero_repetitions: 'A completed set needs at least one repetition.',
+      many_repetitions: 'More than 30 repetitions in one set. Check the number.',
+      number_out_of_range: 'A weight or repetition count above 1000.',
       invalid_rir: 'RIR must be between 0 and 10 in steps of 0.5.',
       invalid_count: 'A set count must be between 1 and 20.',
       count_with_effort: 'A count with an effort mark is ambiguous. Write the sets separately, as in 80x8(2), 8(!).',
@@ -254,6 +256,7 @@ export const messages = {
       name_without_sets: 'An exercise name without sets. Skipped.',
       line_without_sets: 'A line without sets, such as cardio. Skipped.',
       name_too_long: 'An exercise name can be up to 120 characters.',
+      sets_in_name: 'Sets inside the exercise name. Put a space or a colon between the name and its sets.',
       workout_without_exercises: 'A date without exercises. Skipped.',
       stray_brace: 'A brace without a superset.',
       nested_superset: 'A superset inside a superset.',
@@ -269,6 +272,7 @@ export const messages = {
     yearHint: 'For dates written without a year. A date earlier in the calendar than the one before it moves to the next year.',
     reading: 'Reading the notebook…',
     empty: 'Paste notebook text to see what will be imported.',
+    invalidYear: 'Enter a year from 1900 to 2100 to read the dates.',
     summary: (workouts: number, included: number, exercises: number, sets: number) =>
       `${count(workouts, 'workout')} found, ${included} to import with ${count(exercises, 'exercise')} and ${count(sets, 'set')}.`,
     blocking: (errors: number, names: number) => [
@@ -276,6 +280,8 @@ export const messages = {
       names ? `${count(names, 'name')} to confirm` : '',
     ].filter(Boolean).join(' and ') + '.',
     warnings: (value: number) => `${count(value, 'warning')}: shown below, nothing blocked.`,
+    sameDateSummary: (value: number) =>
+      `${count(value, 'workout')} to import on a date that already has a workout in your history.`,
     ready: 'Ready to import.',
     nothingIncluded: 'No workout is selected for import.',
     documentIssues: 'Problems outside any workout',
@@ -299,7 +305,7 @@ export const messages = {
     newExercise: 'New provisional exercise',
     occurrences: (value: number) => count(value, 'exercise'),
     equipment: 'Equipment and loading',
-    equipmentHint: 'Suggestions come from your last sessions of each exercise, at the gym on the date line when there is one. Recorded loads are kept as written; no mechanical ratio is applied.',
+    equipmentHint: 'When the date line names a gym, the equipment you last used there for the exercise is suggested. Without a gym name nothing is suggested. Recorded loads are kept as written; no mechanical ratio is applied.',
     equipmentTable: 'Equipment and loading per exercise',
     groupLabel: (name: string, gym: string | null) => gym ? `${name} · ${gym}` : name,
     equipmentFor: (label: string) => `Equipment for ${label}`,
@@ -317,6 +323,9 @@ export const messages = {
       existing: 'Already in your history with the same sets: left out unless you include it.',
       paste: 'The same date and sets appear earlier in this text: left out unless you include it.',
     },
+    sameDate: (value: number) => value === 1
+      ? 'Your history already has a different workout on this date. Both are kept if you import this one.'
+      : `Your history already has ${value} different workouts on this date. All are kept if you import this one.`,
     unresolvedExercise: 'Exercise to confirm',
     newPending: (name: string) => `${name} (new, awaiting review)`,
     loggedAs: (name: string) => `Logged as ${name}`,

@@ -30,6 +30,8 @@ class IssueCode(StrEnum):
     AMBIGUOUS_DECIMAL_COMMA = "ambiguous_decimal_comma"
     INVALID_REPETITIONS = "invalid_repetitions"
     ZERO_REPETITIONS = "zero_repetitions"
+    MANY_REPETITIONS = "many_repetitions"
+    NUMBER_OUT_OF_RANGE = "number_out_of_range"
     INVALID_RIR = "invalid_rir"
     INVALID_COUNT = "invalid_count"
     COUNT_WITH_EFFORT = "count_with_effort"
@@ -44,6 +46,7 @@ class IssueCode(StrEnum):
     NAME_WITHOUT_SETS = "name_without_sets"
     LINE_WITHOUT_SETS = "line_without_sets"
     NAME_TOO_LONG = "name_too_long"
+    SETS_IN_NAME = "sets_in_name"
     WORKOUT_WITHOUT_EXERCISES = "workout_without_exercises"
     STRAY_BRACE = "stray_brace"
     NESTED_SUPERSET = "nested_superset"
@@ -53,10 +56,23 @@ class IssueCode(StrEnum):
 
 WARNINGS = frozenset(
     {
+        IssueCode.MANY_REPETITIONS,
         IssueCode.YEAR_ROLLOVER,
         IssueCode.NAME_WITHOUT_SETS,
         IssueCode.LINE_WITHOUT_SETS,
         IssueCode.WORKOUT_WITHOUT_EXERCISES,
+    }
+)
+
+# Issues whose cause is the loading convention. The notebook preview leaves them out while an
+# exercise name is not resolved, because the convention follows the exercise chosen for it.
+CONVENTION_DEPENDENT = frozenset(
+    {
+        IssueCode.WEIGHT_WITHOUT_REPETITIONS,
+        IssueCode.WEIGHT_MISSING,
+        IssueCode.WEIGHT_FOR_BODYWEIGHT,
+        IssueCode.PLUS_REQUIRES_ASSISTANCE,
+        IssueCode.PLUS_ON_REPETITIONS,
     }
 )
 
@@ -73,11 +89,13 @@ MESSAGES = {
     IssueCode.PLUS_ON_REPETITIONS: "A number after a set is a repetition count and takes no +.",
     IssueCode.AMBIGUOUS_MULTIPLICATION: "Three factors: use (n) for repeated sets, as in 80x8(3).",
     IssueCode.AMBIGUOUS_DECIMAL_COMMA: (
-        "A comma between digits after a weight: write a dot for a decimal, or a space after "
-        "the comma for two weights."
+        "A comma before a single digit and x, as in 72,5x8: write 72.5x8 for a decimal, or "
+        "72, 5x8 for two weights."
     ),
     IssueCode.INVALID_REPETITIONS: "Repetitions must be whole or end in .5.",
     IssueCode.ZERO_REPETITIONS: "A completed set needs at least one repetition.",
+    IssueCode.MANY_REPETITIONS: "More than 30 repetitions in one set: check the number.",
+    IssueCode.NUMBER_OUT_OF_RANGE: "A weight or repetition count above 1000.",
     IssueCode.INVALID_RIR: "RIR must be between 0 and 10 in steps of 0.5.",
     IssueCode.INVALID_COUNT: "A set count must be between 1 and 20.",
     IssueCode.COUNT_WITH_EFFORT: (
@@ -93,6 +111,9 @@ MESSAGES = {
     IssueCode.NAME_WITHOUT_SETS: "An exercise name without sets: skipped.",
     IssueCode.LINE_WITHOUT_SETS: "A line without sets, such as cardio: skipped.",
     IssueCode.NAME_TOO_LONG: "An exercise name can be up to 120 characters.",
+    IssueCode.SETS_IN_NAME: (
+        "Sets inside the exercise name: put a space or a colon between the name and its sets."
+    ),
     IssueCode.WORKOUT_WITHOUT_EXERCISES: "A date without exercises: skipped.",
     IssueCode.STRAY_BRACE: "A brace without a superset.",
     IssueCode.NESTED_SUPERSET: "A superset inside a superset.",

@@ -123,3 +123,16 @@ def normalize_name(value: str) -> str:
         if not unicodedata.category(character).startswith("M")
     )
     return " ".join("".join(characters).split())
+
+
+# Letters that Unicode does not decompose into a base letter and a mark.
+UNDECOMPOSED_LETTERS = str.maketrans({"ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ø": "o", "Ø": "O"})
+
+
+def personal_name_key(value: str) -> str:
+    """The key of a notebook name and of a personal alias: ``normalize_name`` that also folds
+    letters without a decomposition, so "Łydki" and "Lydki" are one name.
+
+    Catalog keys keep ``normalize_name``; changing them would need a data migration.
+    """
+    return normalize_name(value.translate(UNDECOMPOSED_LETTERS))

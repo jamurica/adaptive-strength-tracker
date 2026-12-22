@@ -7,8 +7,8 @@ import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
 import { issueText } from './notation-format'
 import {
-  NEW_EXERCISE, chooseEquipment, chooseName, chooseWorkout, exerciseText, groupKey, nameValue, noChoices,
-  rememberName, requestBody, setText, statusLines,
+  NEW_EXERCISE, chooseEquipment, chooseName, chooseWorkout, exerciseText, groupKey, groupValues, inputStatus,
+  nameValue, noChoices, rememberName, requestBody, setText, statusLines,
 } from './notebook-format'
 import type { NotebookChoices } from './notebook-format'
 import type {
@@ -108,6 +108,8 @@ function EquipmentRow({ group, equipment, choices, onChange }: {
   onChange: (choices: NotebookChoices) => void
 }) {
   const label = copy.groupLabel(group.name, group.gym)
+  // The user's choice shows at once, before the next preview confirms it.
+  const values = groupValues(group, choices)
   return (
     <li className="notebook-equipment">
       <div className="notebook-name-heading">
@@ -116,20 +118,20 @@ function EquipmentRow({ group, equipment, choices, onChange }: {
       </div>
       <div className="notebook-equipment-fields">
         <label>{copy.columns.equipment}
-          <select value={group.equipment_id ?? ''} aria-label={copy.equipmentFor(label)}
+          <select value={values.equipment_id ?? ''} aria-label={copy.equipmentFor(label)}
             onChange={(event) => onChange(chooseEquipment(choices, group, { equipment_id: event.currentTarget.value || null }))}>
             <option value="">{copy.noEquipment}</option>
             {equipment.map((item) => <option key={item.id} value={item.id}>{item.name}{item.gym_name ? ` · ${item.gym_name}` : ''}</option>)}
           </select>
         </label>
         <label>{copy.columns.convention}
-          <select value={group.loading_convention} aria-label={copy.conventionFor(label)}
+          <select value={values.loading_convention} aria-label={copy.conventionFor(label)}
             onChange={(event) => onChange(chooseEquipment(choices, group, { loading_convention: event.currentTarget.value as LoadingConvention }))}>
             <Options labels={labels.convention} />
           </select>
         </label>
         <label>{copy.columns.execution}
-          <select value={group.execution} aria-label={copy.executionFor(label)}
+          <select value={values.execution} aria-label={copy.executionFor(label)}
             onChange={(event) => onChange(chooseEquipment(choices, group, { execution: event.currentTarget.value as Execution }))}>
             <Options labels={labels.execution} />
           </select>
@@ -148,17 +150,19 @@ function WorkoutCard({ workout, names, choices, onChange }: {
   const headingId = useId()
   const heading = workout.performed_on ? copy.workoutLabel(workout.title, formatDate(workout.performed_on)) : workout.title
   const choice = choices.workouts[workout.index]
+  const include = choice?.include ?? workout.include
   return (
-    <article className={`panel notebook-workout ${workout.include ? '' : 'excluded'}`} aria-labelledby={headingId}>
+    <article className={`panel notebook-workout ${include ? '' : 'excluded'}`} aria-labelledby={headingId}>
       <header className="notebook-workout-heading">
         <h3 id={headingId}>{heading}</h3>
         <label className="checkbox">
-          <input type="checkbox" checked={workout.include}
+          <input type="checkbox" checked={include}
             onChange={(event) => onChange(chooseWorkout(choices, workout.index, { include: event.currentTarget.checked }))} />
           {copy.include}
         </label>
       </header>
       {workout.duplicate && <p className="notebook-duplicate">{copy.duplicate[workout.duplicate]}</p>}
+      {workout.same_date > 0 && <p className="notebook-duplicate">{copy.sameDate(workout.same_date)}</p>}
       <div className="notebook-workout-fields">
         <label>{copy.date}
           <input type="date" value={choice?.performed_on ?? workout.performed_on ?? ''}
@@ -210,9 +214,12 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
   const action = useAction()
   const body = requestBody(text, year, dateKey(new Date()), choices)
   const preview = usePreview<NotebookPreview>('/notebook/preview', body, 400)
-  const result = preview.data
+  // The last preview stays on screen while the next one is read, so a field being edited keeps
+  // its focus and text. Only the current preview can enable the import.
+  const result = preview.latest
   const names = new Map((result?.names ?? []).map((name) => [name.key, name]))
-  const ready = Boolean(result?.can_import) && !preview.pending && !action.pending
+  const ready = Boolean(preview.data?.can_import) && !preview.pending && !action.pending
+  const status = inputStatus(text, year)
 
   function importNotebook() {
     if (!ready || body === null) return
@@ -249,9 +256,9 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
       </section>
 
       <div className="notebook-status" role="status">
-        {body === null ? <p>{copy.empty}</p>
-          : preview.pending && !result ? <p>{copy.reading}</p>
-            : result ? statusLines(result).map((line) => <p key={line}>{line}</p>) : null}
+        {status !== null ? <p>{status}</p>
+          : preview.pending ? <p>{copy.reading}</p>
+            : preview.data ? statusLines(preview.data).map((line) => <p key={line}>{line}</p>) : null}
       </div>
       <Feedback text={preview.error} error />
 

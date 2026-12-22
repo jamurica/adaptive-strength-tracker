@@ -160,9 +160,10 @@ export const notationIssueCodes = [
   'empty_entry', 'unrecognized_text', 'unbalanced_parenthesis', 'empty_parentheses', 'mark_without_set',
   'weight_without_repetitions', 'weight_missing', 'weight_for_bodyweight', 'plus_requires_assistance',
   'plus_on_repetitions', 'ambiguous_multiplication', 'ambiguous_decimal_comma', 'invalid_repetitions',
-  'zero_repetitions', 'invalid_rir', 'invalid_count', 'count_with_effort', 'conflicting_marks',
+  'zero_repetitions', 'many_repetitions', 'number_out_of_range', 'invalid_rir', 'invalid_count',
+  'count_with_effort', 'conflicting_marks',
   'exercise_before_date', 'invalid_date', 'future_date', 'date_line_with_sets', 'year_rollover',
-  'sets_without_exercise', 'name_without_sets', 'line_without_sets', 'name_too_long',
+  'sets_without_exercise', 'name_without_sets', 'line_without_sets', 'name_too_long', 'sets_in_name',
   'workout_without_exercises', 'stray_brace', 'nested_superset', 'unclosed_superset', 'superset_without_brace',
 ] as const
 export type NotationIssueCode = typeof notationIssueCodes[number]
@@ -279,6 +280,8 @@ export interface NotebookWorkoutPreview {
   gym: string | null
   include: boolean
   duplicate: 'existing' | 'paste' | null
+  /** Stored workouts on this date, when this one is not a duplicate of one of them. */
+  same_date: number
   exercises: NotebookExercisePreview[]
   issues: NotationIssue[]
 }
@@ -291,6 +294,7 @@ export interface NotebookSummary {
   errors: number
   warnings: number
   unresolved_names: number
+  same_date: number
 }
 
 export interface NotebookPreview {

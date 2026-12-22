@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
 import {
-  NEW_EXERCISE, chooseEquipment, chooseName, chooseWorkout, exerciseText, groupKey, nameValue, noChoices,
-  rememberName, requestBody, setText, statusLines,
+  NEW_EXERCISE, chooseEquipment, chooseName, chooseWorkout, exerciseText, groupKey, groupValues, inputStatus,
+  nameValue, noChoices, rememberName, requestBody, setText, statusLines, validYear,
 } from '../src/notebook-format'
 import type { NotebookEquipmentGroup, NotebookExercisePreview, NotebookName, NotebookPreview, ParsedSet } from '../src/types'
 
@@ -67,6 +67,30 @@ describe('notebook choices', () => {
       { index: 1, include: true },
     ])
   })
+
+  it('shows a choice at once, before the next preview confirms it', () => {
+    const suggested = { ...group, equipment_id: 'device-1', loading_convention: 'per_side' as const }
+    expect(groupValues(suggested, noChoices())).toEqual({
+      equipment_id: 'device-1', loading_convention: 'per_side', execution: 'bilateral',
+    })
+    let choices = chooseEquipment(noChoices(), suggested, { equipment_id: null })
+    expect(groupValues(suggested, choices).equipment_id).toBeNull()
+    choices = chooseEquipment(choices, suggested, { execution: 'unilateral' })
+    expect(groupValues(suggested, choices)).toEqual({
+      equipment_id: null, loading_convention: 'per_side', execution: 'unilateral',
+    })
+    // A choice of only the convention keeps the suggested equipment.
+    const convention = chooseEquipment(noChoices(), suggested, { loading_convention: 'total' })
+    expect(groupValues(suggested, convention).equipment_id).toBe('device-1')
+  })
+
+  it('explains why nothing is read yet: no text, or a year out of range', () => {
+    expect(validYear('2026')).toBe(true)
+    for (const year of ['', '26', '1899', '2101', '20 26', '2026.5']) expect(validYear(year)).toBe(false)
+    expect(inputStatus('  ', '2026')).toBe(messages.notebook.empty)
+    expect(inputStatus('10.12\nBench 80x8', '1800')).toBe(messages.notebook.invalidYear)
+    expect(inputStatus('10.12\nBench 80x8', '2026')).toBeNull()
+  })
 })
 
 describe('notebook preview text', () => {
@@ -87,14 +111,19 @@ describe('notebook preview text', () => {
 
   it('summarizes what blocks the import, or that it is ready', () => {
     const preview = {
-      summary: { workouts: 3, included: 2, exercises: 5, sets: 14, errors: 1, warnings: 2, unresolved_names: 1 },
+      summary: {
+        workouts: 3, included: 2, exercises: 5, sets: 14, errors: 1, warnings: 2, unresolved_names: 1, same_date: 1,
+      },
     } as NotebookPreview
     expect(statusLines(preview)).toEqual([
       '3 workouts found, 2 to import with 5 exercises and 14 sets.',
       '1 problem to fix and 1 name to confirm.',
+      '1 workout to import on a date that already has a workout in your history.',
       '2 warnings: shown below, nothing blocked.',
     ])
-    const ready = { summary: { ...preview.summary, workouts: 1, included: 1, errors: 0, warnings: 0, unresolved_names: 0 } }
+    const ready = {
+      summary: { ...preview.summary, workouts: 1, included: 1, errors: 0, warnings: 0, unresolved_names: 0, same_date: 0 },
+    }
     expect(statusLines(ready as NotebookPreview)).toEqual([
       '1 workout found, 1 to import with 5 exercises and 14 sets.',
       'Ready to import.',

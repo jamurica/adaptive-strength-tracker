@@ -25,13 +25,18 @@ export function groupKey(group: Pick<NotebookEquipmentGroup, 'key' | 'gym'>): st
   return `${group.key}\u0000${group.gym ?? ''}`
 }
 
+/** A four-digit year that the API accepts. */
+export function validYear(year: string): boolean {
+  const number = Number(year)
+  return /^\d{4}$/.test(year.trim()) && number >= 1900 && number <= 2100
+}
+
 /** The request of both the preview and the import, or null while there is nothing to read. */
 export function requestBody(text: string, year: string, today: string, choices: NotebookChoices): NotebookInput | null {
-  const number = Number(year)
-  if (!text.trim() || !/^\d{4}$/.test(year.trim()) || number < 1900 || number > 2100) return null
+  if (!text.trim() || !validYear(year)) return null
   return {
     text,
-    year: number,
+    year: Number(year),
     today,
     names: Object.values(choices.names),
     equipment: Object.values(choices.equipment),
@@ -103,6 +108,24 @@ export function statusLines(preview: NotebookPreview): string[] {
   if (summary.errors || summary.unresolved_names) lines.push(copy.blocking(summary.errors, summary.unresolved_names))
   else if (summary.included === 0) lines.push(copy.nothingIncluded)
   else lines.push(copy.ready)
+  if (summary.same_date) lines.push(copy.sameDateSummary(summary.same_date))
   if (summary.warnings) lines.push(copy.warnings(summary.warnings))
   return lines
+}
+
+/** What the status says before any preview: no text, or a year the dates cannot be read with. */
+export function inputStatus(text: string, year: string): string | null {
+  if (!text.trim()) return copy.empty
+  if (!validYear(year)) return copy.invalidYear
+  return null
+}
+
+/** The equipment, convention and execution shown for a group: the user's choice, else the preview's. */
+export function groupValues(group: NotebookEquipmentGroup, choices: NotebookChoices) {
+  const choice = choices.equipment[groupKey(group)]
+  return {
+    equipment_id: choice && 'equipment_id' in choice ? choice.equipment_id ?? null : group.equipment_id,
+    loading_convention: choice?.loading_convention ?? group.loading_convention,
+    execution: choice?.execution ?? group.execution,
+  }
 }

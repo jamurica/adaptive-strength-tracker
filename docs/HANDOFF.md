@@ -1427,6 +1427,51 @@ The full verification above ran after the last change, so nothing written before
 
 A review of `020c389..feat/v0.3.1-quick-entry`, then a merge only at the user's request (no push without it). Before using 0.3.1 with the working database, the user backs it up (`scripts/backup_db.py --to G:\backup_repo\ast --keep 8`) and runs `alembic upgrade head` to `0004_v031`; `start.ps1` refuses to start until then.
 
+## Stage 6 · V0.3.1 · review and fixes · in progress · 2026-12-22
+
+### Review (read-only, `020c389..bf91448`)
+
+A separate read-only session of the same agent (Claude) reviewed the branch. Part A was an acceptance test on the user's own 2026 notebook: a copy of the working database, migrated to `0004_v031` in the scratchpad, with the API running on it and `POST /notebook/preview` of the notebook text. The working database was not changed (same SHA-256 before and after). The detailed report, which holds personal data, is `.ast-local/review-v031-20261222.md` (Git-ignored). Only counts are recorded here:
+- workouts: 36 previewed against 35 stored, all 35 dates equal;
+- sets: 399 of 405 comparable sets equal on the original text, 472 of 490 after mechanical corrections of the text;
+- names: of 79 distinct names, 2 were recognized, 28 uncertain and 49 unrecognized (no personal aliases existed yet).
+
+Part B was a code review. It re-ran the full verification of Checkpoint 6 with the same results (563 pytest, 56 Vitest, 29 + 1 skipped e2e, 12 in the repeat run, Alembic round trip clean, `start.ps1 -Check` exit 0).
+
+| ID | Finding | User decision |
+| --- | --- | --- |
+| P1-1 | A set line whose weight looks like a date (`12.5 x 12, 10`, `22.5 x 10`) was read as a date line: a new workout on 12.05 with the "gym" `x 12, 10`, the following exercises moved to it and its sets were lost, with at most warnings | Fix |
+| P1-2 | The import page unmounted the whole preview on every choice: typing in a title lost characters and focus, and a checkbox made the cards vanish for a moment | Fix |
+| P2-1 | Implausible repetitions passed silently (`74x121`) | Fix: a warning above 30 repetitions |
+| P2-2 | Sets glued to a name were lost with a warning (`Bench-80x8`); `{70x5` became an exercise name | Fix: an error; a leading `{` outside a superset is `stray_brace` and the rest is read |
+| P2-3 | Equipment was suggested from another gym, or from the most recent use when the line names no gym | Suggest only from the same gym named on the date line; no gym, no suggestion. Correct DECISIONS 057 |
+| P2-4 | A different workout on a date that already has one was not signalled; a second paste imported 22 second workouts | Fix: a visible notice |
+| P3-1 | A trailing comma was an error, contrary to the code comment | Accept it quietly |
+| P3-2 | `ł` was not folded in name keys | Fold it in notebook and personal-alias keys |
+| P3-3 | Weak fuzzy candidates | Fuzzy-only candidates need a score of at least 80 |
+| P3-4 | Convention-dependent errors before a name is resolved; `+14 x 8, 9` cascaded into an error for `9` | Hide them for unresolved names; stop the cascade |
+| P3-5 | No upper limit: a 400-digit weight gave `null` in quick entry; the import's 422 gave no reason | Weight and repetitions at most 1000, with an issue code; the 422 names the reason |
+| P3-6 | The 422 for "no workout included" reused the "resolve errors" text | Its own text |
+| P3-7 | `start.ps1` created an empty database when the file was missing | Check that the file exists first |
+| P3-8 | `start.ps1` left environment variables in the session | Restore them in `finally` |
+| P3-9 | Cardio with units (`600m x25 min`) was read as an exercise | A line with time or distance units and no digit-x-digit is cardio |
+| P3-10 | Every title was "Notebook workout", with no provenance | The date in the default title and a provenance note |
+| P3-11 | An invalid Year showed "paste text" | Its own status |
+| D1 | `70x12 (X)`: the database has 11 | Keep DECISIONS 055 (the number is the reps done, the next one failed); correct the stored set in the working database to 12 through the API, after a backup |
+| D2 | `do odciny` in a name was only removed from the name | RIR 0 and failure for every set of that exercise, with a test and a guide example |
+| D3 | 14 notebook lines such as `70,80,80 x12` were blocked as ambiguous decimal commas | A comma separates sets; only `<digits>,<one digit>x` (`72,5x8`) is ambiguous. Guide and tests, including the 14 set patterns |
+| Add | Personal aliases from history | A one-off script that stores an alias for each unambiguous name in the owner's workouts and lists conflicts for a decision; run on the working database after a backup and the migration, then preview the notebook again on a copy (goal: about 0 unrecognized names) |
+
+### Plan of the fixes
+
+1. Parser (`notation/`): P1-1, P2-1, P2-2, P3-1, P3-4, P3-5, P3-9, D2, D3, with tests and guide examples.
+2. `notebook.py`: P2-3, P2-4, P3-2, P3-3, P3-6, P3-10 and the 422 reason.
+3. Frontend: P1-2, P3-11, the new codes and texts, e2e for typing in a title.
+4. `start.ps1`: P3-7, P3-8.
+5. `scripts/backfill_personal_aliases.py` with tests on synthetic data.
+6. Full verification, docs, commit on this branch. No merge and no push.
+7. Working database: backup, `alembic upgrade head`, backfill, D1 through the API, read-only checks; a preview of the notebook on a fresh copy.
+
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.

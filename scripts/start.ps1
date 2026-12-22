@@ -103,16 +103,25 @@ if ($ApiPort -eq $ClientPort) {
     }
 }
 if ($problems.Count -eq 0) {
-    # Read-only: the revision of the configured database against the newest migration. Windows
-    # PowerShell 5.1 passes double quotes to native programs unescaped, so the code has none.
+    # Read-only: the revision of the configured database against the newest migration. A SQLite
+    # file that does not exist is reported before connecting, because connecting would create it.
+    # Windows PowerShell 5.1 passes double quotes to native programs unescaped, so the code has none.
     $revisionCheck = @'
+import sys
+from pathlib import Path
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from ast_app.config import ROOT_DIR, Settings
-from ast_app.database import make_engine
+from ast_app.database import database_url, make_engine
+settings = Settings()
+url = database_url(settings)
+if url.get_backend_name() == 'sqlite' and url.database not in (None, '', ':memory:'):
+    if not Path(url.database).is_file():
+        print('missing ' + url.database)
+        sys.exit(0)
 head = ScriptDirectory.from_config(Config(str(ROOT_DIR / 'alembic.ini'))).get_current_head()
-engine = make_engine(Settings())
+engine = make_engine(settings)
 with engine.connect() as connection:
     current = MigrationContext.configure(connection).get_current_revision()
 engine.dispose()
@@ -124,6 +133,9 @@ print((current or 'none') + ' ' + head)
     $ErrorActionPreference = 'Stop'
     if ($LASTEXITCODE -ne 0 -or -not $revisions) {
         $problems += "The database could not be read. Check AST_DATABASE_URL or .env."
+    } elseif ($revisions.StartsWith('missing ')) {
+        $missing = $revisions.Substring(8)
+        $problems += "There is no database at $missing. Check AST_DATABASE_URL or .env, or create a new database with the setup steps of the README."
     } else {
         $current, $head = $revisions -split ' '
         if ($current -ne $head) {
@@ -136,16 +148,19 @@ if ($problems.Count -gt 0) {
     exit 1
 }
 
-# The frontend sends API requests through its proxy. The API accepts the frontend's origin.
-$env:VITE_API_PROXY_TARGET = $apiUrl
-if ($ClientPort -ne 5173 -and -not $env:AST_FRONTEND_ORIGINS) {
-    $env:AST_FRONTEND_ORIGINS = "[`"http://127.0.0.1:$ClientPort`",`"http://localhost:$ClientPort`"]"
-}
+# The variables below are set for the two servers only; the finally block restores this session's.
+$savedProxyTarget = $env:VITE_API_PROXY_TARGET
+$savedOrigins = $env:AST_FRONTEND_ORIGINS
 
 $api = $null
 $client = $null
 $exitCode = 0
 try {
+    # The frontend sends API requests through its proxy. The API accepts the frontend's origin.
+    $env:VITE_API_PROXY_TARGET = $apiUrl
+    if ($ClientPort -ne 5173 -and -not $env:AST_FRONTEND_ORIGINS) {
+        $env:AST_FRONTEND_ORIGINS = "[`"http://127.0.0.1:$ClientPort`",`"http://localhost:$ClientPort`"]"
+    }
     Write-Host "Starting the API on $apiUrl and the frontend on $clientUrl ..."
     $api = Start-Process -FilePath $python -WorkingDirectory $root -NoNewWindow -PassThru -ArgumentList @(
         '-m', 'uvicorn', 'ast_app.main:app', '--host', '127.0.0.1', '--port', "$ApiPort"
@@ -186,5 +201,8 @@ try {
     # Also runs after Ctrl+C. Closing the window ends every process of this console.
     Stop-Server $client 'frontend'
     Stop-Server $api 'API'
+    # A null value removes the variable, as it was before the script.
+    $env:VITE_API_PROXY_TARGET = $savedProxyTarget
+    $env:AST_FRONTEND_ORIGINS = $savedOrigins
 }
 exit $exitCode

@@ -41,10 +41,14 @@ export function useResource<T>(path: string | null, delay = 0) {
 /**
  * The result of a POST that computes without storing anything, such as a notation preview. It is
  * requested again, after `delay` milliseconds, whenever the body changes; a null body requests nothing.
+ *
+ * `data` is the result for the current body only. `latest` is the last successful result while a
+ * body is given, also while a newer one is pending, so a page can keep its form mounted and focused.
  */
 export function usePreview<T>(path: string, body: unknown, delay = 0) {
   const key = body === null ? null : JSON.stringify(body)
   const [result, setResult] = useState<(Resource<T> & { key: string }) | null>(null)
+  const [latest, setLatest] = useState<T | null>(null)
 
   useEffect(() => {
     if (key === null) return
@@ -52,7 +56,10 @@ export function usePreview<T>(path: string, body: unknown, delay = 0) {
     const timeout = window.setTimeout(async () => {
       try {
         const data = await write<T>(path, 'POST', JSON.parse(key), controller.signal)
-        if (!controller.signal.aborted) setResult({ key, data, error: null })
+        if (!controller.signal.aborted) {
+          setResult({ key, data, error: null })
+          setLatest(data)
+        }
       } catch (error) {
         if (!controller.signal.aborted) setResult({ key, data: null, error: errorMessage(error) })
       }
@@ -66,6 +73,7 @@ export function usePreview<T>(path: string, body: unknown, delay = 0) {
   const current = result?.key === key ? result : null
   return {
     data: current?.data ?? null,
+    latest: key === null ? null : current?.data ?? latest,
     error: current?.error ?? null,
     pending: key !== null && current === null,
   }

@@ -1,7 +1,8 @@
 """Structure of a pasted notebook: workouts, exercises, supersets and the text of their sets.
 
 A date line (``DD.MM``, ``DD.MM.`` or ``DD.MM.YYYY``, optionally followed by a gym name) starts a
-workout. A line holding only a four-digit year sets the year for the dates after it. Every other
+workout. A line that continues with a set after the number (``12.5 x 10``) is a line of sets, not
+a date. A line holding only a four-digit year sets the year for the dates after it. Every other
 line is an exercise line (a name and sets), a name line (a name alone, whose sets follow), a line
 of sets (continuing the exercise named above it) or a superset brace. The sets themselves are read
 later by :func:`ast_app.notation.sets.parse_sets`, because their meaning depends on the loading
@@ -33,10 +34,14 @@ HAS_SET = re.compile(rf"\d\s*[{TIMES}]\s*\d|[{TIMES}]\s*\d|\+\s*\d")
 SETS_IN_TEXT = re.compile(rf"\d\s*[{TIMES}]\s*\d")
 PARENTHESIZED = re.compile(r"\([^()]*\)")
 LETTER = re.compile(r"[^\W\d_]")
+# A time or a distance, as in cardio: "600m", "25 min", "1.2 km".
+CARDIO_UNIT = re.compile(r"\d\s*(?:km|min|sek|m|s|h)\b", re.IGNORECASE)
 # Words that describe how an exercise was done. They stay in the logged name but do not take
-# part in matching it to the catalog. A drop set also changes the type of its later sets.
+# part in matching it to the catalog. A drop set changes the type of its later sets, and "do
+# odciny" (to failure) makes every set RIR 0 with muscular failure.
 DROP_SET = re.compile(r"\bdrop[\s-]?set\b", re.IGNORECASE)
-NAME_MODIFIERS = (DROP_SET, re.compile(r"\bdo\s+odciny\b", re.IGNORECASE))
+TO_FAILURE = re.compile(r"\bdo\s+odciny\b", re.IGNORECASE)
+NAME_MODIFIERS = (DROP_SET, TO_FAILURE)
 
 
 @dataclass(frozen=True)
@@ -55,7 +60,10 @@ class NotebookExercise:
     match_name: str
     drop_set: bool
     superset: int | None
+    to_failure: bool = False
     segments: list[Segment] = field(default_factory=list)
+    # A refused name keeps the lines of sets below it from being reported again.
+    refused: bool = False
 
     @property
     def set_text(self) -> str:
@@ -71,7 +79,11 @@ class NotebookWorkout:
 
     @property
     def default_title(self) -> str:
-        return self.gym or DEFAULT_TITLE
+        if self.gym:
+            return self.gym
+        if self.performed_on is None:
+            return DEFAULT_TITLE
+        return f"{DEFAULT_TITLE} {self.performed_on:%d.%m.%Y}"
 
 
 @dataclass
@@ -85,6 +97,25 @@ def match_name(name: str) -> str:
     for modifier in NAME_MODIFIERS:
         name = modifier.sub(" ", name)
     return " ".join(name.split())
+
+
+def date_line(line: str) -> re.Match[str] | None:
+    """The date of a date line, or None. "12.5 x 10" is a weight with its sets, not 12 May."""
+    dated = DATE_LINE.match(line)
+    if dated is None:
+        return None
+    rest = dated.group("rest") or ""
+    if SET_START.match(rest) or rest.startswith((",", ";")):
+        return None
+    return dated
+
+
+def is_cardio(set_text: str) -> bool:
+    """Text with no sets but words, or with a time or distance and no "<digit> x <digit>"."""
+    outside = outside_parentheses(set_text)
+    if not HAS_SET.search(outside) and LETTER.search(outside):
+        return True
+    return CARDIO_UNIT.search(outside) is not None and SETS_IN_TEXT.search(outside) is None
 
 
 def outside_parentheses(text: str) -> str:
@@ -131,13 +162,12 @@ class Reader:
 
     def close_exercise(self) -> None:
         exercise, self.exercise = self.exercise, None
-        if exercise is None or self.workout is None:
+        if exercise is None or exercise.refused or self.workout is None:
             return
         if not exercise.segments:
             self.issue(IssueCode.NAME_WITHOUT_SETS, exercise.line, exercise.name)
             return
-        outside = outside_parentheses(exercise.set_text)
-        if not HAS_SET.search(outside) and LETTER.search(outside):
+        if is_cardio(exercise.set_text):
             text = f"{exercise.name} {exercise.set_text}"
             self.issue(IssueCode.LINE_WITHOUT_SETS, exercise.line, text)
             return
@@ -193,7 +223,7 @@ class Reader:
         if YEAR_LINE.match(line):
             self.year = int(line)
             return
-        dated = DATE_LINE.match(line)
+        dated = date_line(line)
         if dated is not None:
             self.start_workout(number, line, dated)
             return
@@ -214,15 +244,17 @@ class Reader:
             if rest:
                 self.read_line(number, rest, indent + line.index(rest))
             return
-        if line == "{":
-            self.close_exercise()
-            self.issue(
-                IssueCode.NESTED_SUPERSET if self.superset else IssueCode.STRAY_BRACE,
-                number,
-                line,
-                indent,
-            )
-            return
+        if line.startswith("{"):
+            code = IssueCode.NESTED_SUPERSET if self.superset else IssueCode.STRAY_BRACE
+            rest = line[1:].lstrip()
+            if not rest:
+                self.close_exercise()
+                self.issue(code, number, line, indent)
+                return
+            # "{70x5" outside a superset: report the brace and read the rest of the line.
+            self.issue(code, number, "{", indent)
+            indent += len(line) - len(rest)
+            line = rest
         closes = line.endswith("}")
         if closes:
             line = line[:-1].rstrip()
@@ -282,16 +314,23 @@ class Reader:
             return
         self.close_exercise()
         name, sets, column = split_name(line)
-        if len(name) > NAME_MAX_LENGTH:
-            self.issue(IssueCode.NAME_TOO_LONG, number, name, indent)
-            return
         self.exercise = NotebookExercise(
             line=number,
             name=name,
             match_name=match_name(name),
             drop_set=DROP_SET.search(name) is not None,
             superset=self.superset,
+            to_failure=TO_FAILURE.search(name) is not None,
         )
+        if len(name) > NAME_MAX_LENGTH:
+            self.issue(IssueCode.NAME_TOO_LONG, number, name, indent)
+            self.exercise.refused = True
+            return
+        if SETS_IN_TEXT.search(name):
+            # "Bench-80x8": the sets are glued to the name and would be lost.
+            self.issue(IssueCode.SETS_IN_NAME, number, name, indent)
+            self.exercise.refused = True
+            return
         if sets:
             self.exercise.segments.append(Segment(number, indent + column, sets))
 
@@ -317,7 +356,12 @@ def parse_notebook(text: str, *, year: int, today: date) -> NotebookDocument:
 
 def exercise_sets(exercise: NotebookExercise, convention: LoadingConvention) -> SetParse:
     """The exercise's sets under a convention, with issue positions on notebook lines."""
-    parsed = parse_sets(exercise.set_text, convention, drop_set=exercise.drop_set)
+    parsed = parse_sets(
+        exercise.set_text,
+        convention,
+        drop_set=exercise.drop_set,
+        to_failure=exercise.to_failure,
+    )
     starts: list[int] = []
     offset = 0
     for segment in exercise.segments:

@@ -68,8 +68,14 @@ def test_groups_end_at_semicolons_and_new_lines() -> None:
 
 
 def test_a_number_after_a_set_is_always_repetitions_within_a_group() -> None:
-    assert values("80x8, 85, 90x5") == [(80, 8, None), (80, 85, None), (90, 5, None)]
+    assert values("80x8, 25, 90x5") == [(80, 8, None), (80, 25, None), (90, 5, None)]
     assert values("80x8; 85, 90x5") == [(80, 8, None), (85, 5, None), (90, 5, None)]
+
+
+def test_a_trailing_comma_is_ignored() -> None:
+    assert values("80x8,") == [(80, 8, None)]
+    assert values("80x8, 7,\n75x9,") == [(80, 8, None), (80, 7, None), (75, 9, None)]
+    assert values("70, 75x9, ;") == [(70, 9, None), (75, 9, None)]
 
 
 def test_the_previous_weight_does_not_cross_a_group() -> None:
@@ -182,13 +188,20 @@ def test_added_and_unknown_conventions_read_weights_as_written() -> None:
         ("80x8x3", [IssueCode.AMBIGUOUS_MULTIPLICATION]),
         ("3x8x80", [IssueCode.AMBIGUOUS_MULTIPLICATION]),
         ("72,5x8", [IssueCode.AMBIGUOUS_DECIMAL_COMMA]),
-        ("70,75x9", [IssueCode.AMBIGUOUS_DECIMAL_COMMA]),
-        ("72,5, 80x8", [IssueCode.AMBIGUOUS_DECIMAL_COMMA]),
+        ("72,5 x8", [IssueCode.AMBIGUOUS_DECIMAL_COMMA]),
+        ("70, 72,5x8", [IssueCode.WEIGHT_WITHOUT_REPETITIONS, IssueCode.AMBIGUOUS_DECIMAL_COMMA]),
+        ("80x8, 72,5x8", [IssueCode.AMBIGUOUS_DECIMAL_COMMA]),
+        ("+7,5x8", [IssueCode.AMBIGUOUS_DECIMAL_COMMA]),
         ("70, 75", [IssueCode.WEIGHT_WITHOUT_REPETITIONS] * 2),
         ("80x8.3", [IssueCode.INVALID_REPETITIONS]),
         ("80x8, 7.25", [IssueCode.INVALID_REPETITIONS]),
         ("80x0", [IssueCode.ZERO_REPETITIONS]),
         ("80x0.5", [IssueCode.ZERO_REPETITIONS]),
+        ("80x1001", [IssueCode.NUMBER_OUT_OF_RANGE]),
+        ("80x8, 1001", [IssueCode.NUMBER_OUT_OF_RANGE]),
+        ("1000.5x8", [IssueCode.NUMBER_OUT_OF_RANGE]),
+        ("1001, 80x8", [IssueCode.NUMBER_OUT_OF_RANGE]),
+        ("9" * 400 + "x8", [IssueCode.NUMBER_OUT_OF_RANGE]),
         ("80x8 r11", [IssueCode.INVALID_RIR]),
         ("80x8 r1.25", [IssueCode.INVALID_RIR]),
         ("80x8(0)", [IssueCode.INVALID_COUNT]),
@@ -202,7 +215,7 @@ def test_added_and_unknown_conventions_read_weights_as_written() -> None:
         ("r2, 80x8", [IssueCode.MARK_WITHOUT_SET]),
         ("80x8,,9", [IssueCode.EMPTY_ENTRY]),
         (",80x8", [IssueCode.EMPTY_ENTRY]),
-        ("80x8,", [IssueCode.EMPTY_ENTRY]),
+        ("80x8, ,", [IssueCode.EMPTY_ENTRY]),
         ("80x8 ()", [IssueCode.EMPTY_PARENTHESES]),
         ("80x8 (pause", [IssueCode.UNBALANCED_PARENTHESIS]),
         ("x8", [IssueCode.WEIGHT_MISSING]),
@@ -217,9 +230,93 @@ def test_a_space_after_the_comma_makes_two_weights() -> None:
     assert values("80x7,5") == [(80, 7, None), (80, 5, None)]
 
 
-def test_the_decimal_comma_is_ambiguous_only_for_weights_before_the_first_x() -> None:
-    # After a set, a number is repetitions by rule, so the comma separates sets as written.
-    assert values("80x8, 72,5x8") == [(80, 8, None), (80, 72, None), (5, 8, None)]
+def test_a_comma_separates_sets_unless_one_digit_and_x_follow() -> None:
+    assert values("70,75x9") == [(70, 9, None), (75, 9, None)]
+    assert values("72,5, 80x8") == [(72, 8, None), (5, 8, None), (80, 8, None)]
+    assert values("75x9,9") == [(75, 9, None), (75, 9, None)]
+    assert values("80x8,5x8") == [(80, 8, None), (5, 8, None)]
+
+
+# Set patterns from a real notebook, found in the V0.3.1 review: weights separated by commas
+# without spaces, all for the repetitions after the last one. Only the numbers are kept; the
+# exercise names and dates are left out, and the one written note is replaced by "note".
+REVIEW_COMMA_PATTERNS = [
+    ("70,80,80 x12", [70, 80, 80], 12),
+    ("59,69,59 x12", [59, 69, 59], 12),
+    ("40,50,50 x12 (note)", [40, 50, 50], 12),
+    ("59,52,59 x12", [59, 52, 59], 12),
+    ("70,70,80 x121", [70, 70, 80], 121),
+    ("35,40,40 x12", [35, 40, 40], 12),
+    ("40,35,35 x12", [40, 35, 35], 12),
+    ("20,25x12", [20, 25], 12),
+    ("25,25x12", [25, 25], 12),
+    ("50,60,60 x12", [50, 60, 60], 12),
+    ("53,59,59 x12", [53, 59, 59], 12),
+    ("25,30 x12", [25, 30], 12),
+    ("30,30,20x9", [30, 30, 20], 9),
+    ("20,25,20 x12", [20, 25, 20], 12),
+]
+
+
+@pytest.mark.parametrize(("text", "weights", "reps"), REVIEW_COMMA_PATTERNS)
+def test_review_comma_patterns_are_sets(text: str, weights: list[int], reps: int) -> None:
+    parsed = parse_sets(text)
+    assert not parsed.has_errors, parsed.issues
+    assert [(item.weight_kg, item.repetitions) for item in parsed.sets] == [
+        (weight, reps) for weight in weights
+    ]
+    expected = [IssueCode.MANY_REPETITIONS] if reps > 30 else []
+    assert [issue.code for issue in parsed.issues] == expected
+
+
+def test_many_repetitions_are_a_warning_that_does_not_block() -> None:
+    parsed = parse_sets("74x121, 31")
+    assert [(item.weight_kg, item.repetitions) for item in parsed.sets] == [(74, 121), (74, 31)]
+    assert [(issue.code, issue.token, issue.severity) for issue in parsed.issues] == [
+        (IssueCode.MANY_REPETITIONS, "74x121", Severity.WARNING),
+        (IssueCode.MANY_REPETITIONS, "31", Severity.WARNING),
+    ]
+    assert not parsed.has_errors
+    assert values("80x30, 30") == [(80, 30, None), (80, 30, None)]
+    bodyweight = parse_sets("40", LoadingConvention.BODYWEIGHT)
+    assert [issue.code for issue in bodyweight.issues] == [IssueCode.MANY_REPETITIONS]
+
+
+def test_limits_are_inclusive_at_1000() -> None:
+    parsed = parse_sets("1000x8, 999.5x1000")
+    assert [(item.weight_kg, item.repetitions) for item in parsed.sets] == [
+        (1000, 8),
+        (999.5, 1000),
+    ]
+    assert [issue.code for issue in parsed.issues] == [IssueCode.MANY_REPETITIONS]
+
+
+def test_a_refused_set_does_not_cascade_to_its_repetitions() -> None:
+    assert codes("+14 x 8, 9") == [IssueCode.PLUS_REQUIRES_ASSISTANCE]
+    assert codes("102.5 x0.75, 1") == [IssueCode.INVALID_REPETITIONS]
+
+
+def test_to_failure_makes_every_set_rir_0_with_failure() -> None:
+    parsed = parse_sets("60x12, 10, 50x8(2), 45x10(X), 40x9 r0", to_failure=True)
+    found = [
+        (item.weight_kg, item.repetitions, item.rir, item.muscular_failure) for item in parsed.sets
+    ]
+    assert found == [
+        (60, 12, 0.0, True),
+        (60, 10, 0.0, True),
+        (50, 8, 0.0, True),
+        (50, 8, 0.0, True),
+        (45, 10, 0.0, True),
+        (40, 9, 0.0, True),
+    ]
+    assert not parsed.issues
+
+
+@pytest.mark.parametrize("text", ["60x12, 10(!)", "60x12 r2", "60x12 r0.5"])
+def test_to_failure_contradicts_rir_above_0(text: str) -> None:
+    parsed = parse_sets(text, to_failure=True)
+    assert parsed.has_errors
+    assert [issue.code for issue in parsed.issues] == [IssueCode.CONFLICTING_MARKS]
 
 
 def test_an_unclosed_parenthesis_does_not_cross_a_line() -> None:

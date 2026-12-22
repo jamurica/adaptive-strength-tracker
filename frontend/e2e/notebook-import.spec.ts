@@ -107,3 +107,50 @@ test('notebook import confirms names and equipment, then recognizes them and ski
   await expect(page.getByRole('button', { name: /^Import/ })).toBeDisabled()
   await expectNoHorizontalOverflow(page)
 })
+
+test('notebook import keeps typed text and focus while the preview updates', async ({ page }, testInfo) => {
+  const label = runLabel(testInfo)
+  const year = 1950 + runSlot(testInfo)
+  const title = `Synthetic push day ${label}`
+  // A different workout already stored on the first date, imported through the API.
+  await created(await page.request.post(`${API}/notebook/import`, {
+    data: { text: '05.03\nBench press 60x12', year, today: '2026-12-22' },
+  }))
+
+  await pasteNotebook(page, year, '05.03\nBench press 80x8\n06.03\nBench press 82.5x8')
+  await expect(page.getByText('Ready to import.', { exact: true })).toBeVisible()
+  const [first, second] = [page.getByRole('article').nth(0), page.getByRole('article').nth(1)]
+  await expect(first.getByText(/already has a different workout on this date/)).toBeVisible()
+  await expect(page.getByText(/1 workout to import on a date that already has a workout/)).toBeVisible()
+  await expect(second.getByText(/already has a different workout/)).toHaveCount(0)
+
+  // Each key starts a new preview; the field stays mounted, focused and complete.
+  const titleField = first.getByRole('textbox', { name: 'Title', exact: true })
+  await expect(titleField).toHaveValue(`Notebook workout 05.03.${year}`)
+  await titleField.fill('')
+  await titleField.pressSequentially(title, { delay: 60 })
+  await expect(titleField).toBeFocused()
+  await expect(titleField).toHaveValue(title)
+
+  // Leaving a workout out keeps every card on screen and the box unticked at once.
+  const include = second.getByRole('checkbox', { name: 'Import this workout', exact: true })
+  await include.uncheck()
+  await expect(page.getByRole('article')).toHaveCount(2)
+  await expect(include).not.toBeChecked()
+  await expect(page.getByText('2 workouts found, 1 to import with 1 exercise and 1 set.', { exact: true })).toBeVisible()
+  await expect(titleField).toHaveValue(title)
+
+  // A year the dates cannot be read with says so.
+  const yearField = page.getByRole('spinbutton', { name: 'Year', exact: true })
+  await yearField.fill('19')
+  await expect(page.getByText('Enter a year from 1900 to 2100 to read the dates.', { exact: true })).toBeVisible()
+  await yearField.fill(String(year))
+  await expect(page.getByText('Ready to import.', { exact: true })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Import 1 workout', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Training history', level: 1 })).toBeVisible()
+  const summaries = await (await page.request.get(`${API}/workouts`)).json() as { id: string; title: string }[]
+  const [summary] = summaries.filter((item) => item.title === title)
+  const stored = await (await page.request.get(`${API}/workouts/${summary.id}`)).json() as StoredWorkout & { notes: string }
+  expect([stored.performed_on, stored.notes]).toEqual([`${year}-03-05`, 'Imported from a notebook.'])
+})

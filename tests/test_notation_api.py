@@ -75,11 +75,12 @@ def test_errors_return_no_sets_and_explain_each_issue(client: TestClient) -> Non
     assert result["has_errors"] is True
     assert result["sets"] == []
     assert [(issue["code"], issue["token"], issue["severity"]) for issue in result["issues"]] == [
+        ("ambiguous_decimal_comma", "72,5x8", "error"),
         ("weight_without_repetitions", "70", "error"),
         ("weight_without_repetitions", "75", "error"),
         ("count_with_effort", "80x8(3)(!)", "error"),
     ]
-    first = result["issues"][0]
+    first = result["issues"][1]
     assert first["message"] == MESSAGES[IssueCode.WEIGHT_WITHOUT_REPETITIONS]
     assert (first["start"], first["end"], first["line"], first["column"]) == (14, 16, None, None)
 

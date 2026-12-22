@@ -1,12 +1,15 @@
 """Set grammar of the notebook notation, for the sets of one exercise.
 
 Sets are separated by commas, groups by a semicolon or a new line, and a dot is the decimal
-separator. Within a group:
+separator. A comma at the end of a group is ignored. Within a group:
 
 - ``WxR`` is a set of W kg and R repetitions (``x``, ``X`` or ``×``);
 - bare numbers before the group's first ``x`` are weights done for the repetitions of the next
-  ``WxR`` (``70, 75x9``);
+  ``WxR`` (``70, 75x9`` and ``70,80,80 x12``);
 - a bare number after a set is the repetitions at the previous weight (``80x8, 75x9,9``).
+
+A comma is always a set separator. The one written form that could be a decimal comma, a number,
+a comma and a single digit followed by ``x`` (``72,5x8``), is reported as ambiguous.
 
 Marks after a set: ``(n)`` repeats it n times, ``(!)`` is RIR 1, ``(X)`` or ``(x)`` is RIR 0 with
 muscular failure (the failed repetition is not counted), ``rN`` is RIR N, and any other text in
@@ -28,6 +31,8 @@ from ast_app.notation.issues import Issue, IssueCode
 MAX_COUNT = 20
 MAX_RIR = Decimal(10)
 HALF = Decimal("0.5")
+MANY_REPETITIONS = Decimal(30)  # More than this in one set gets a warning.
+MAX_NUMBER = Decimal(1000)  # The largest weight in kg and the largest repetition count.
 
 NUMBER = r"\d+(?:\.\d+)?"
 TIMES = "xX×"
@@ -38,6 +43,9 @@ CORE = re.compile(
 MULTIPLICATION = re.compile(rf"\s*[{TIMES}]\s*{NUMBER}")
 RIR_MARK = re.compile(rf"[rR]\s*(?P<value>{NUMBER})(?=$|[\s(])")
 COUNT = re.compile(r"\d+")
+# "72,5x8": the item before the comma is a bare number and the item after it one digit and x.
+BARE_NUMBER = re.compile(r"\+?\s*\d+")
+SINGLE_DIGIT_SET = re.compile(rf"\d\s*[{TIMES}]")
 FAILURE_MARKS = frozenset({"X", "x"})
 NEAR_FAILURE_MARK = "!"
 
@@ -148,16 +156,28 @@ class Scanner:
             self.issue(IssueCode.UNBALANCED_PARENTHESIS, opened, len(self.text))
         close_item(len(self.text), next_tight=False)
         for group in groups:
-            # Blank groups (empty lines) and a single trailing blank item end a group quietly.
+            # Blank groups (empty lines) and a single trailing comma end a group quietly.
             if group.items and not group.items[-1].text:
-                trailing = group.items.pop()
-                if group.items:
-                    self.issue(IssueCode.EMPTY_ENTRY, trailing.start - 1, trailing.start)
+                group.items.pop()
             for item in group.items:
                 if not item.text:
                     item.valid = False
                     self.issue(IssueCode.EMPTY_ENTRY, max(item.start - 1, 0), item.start)
         return [group for group in groups if group.items]
+
+    def check_decimal_commas(self, group: Group) -> None:
+        """Report "72,5x8", which could be 72.5 kg or the weights 72 and 5; nothing else."""
+        for previous, item in zip(group.items, group.items[1:], strict=False):
+            if (
+                item.tight_comma
+                and previous.valid
+                and item.valid
+                and BARE_NUMBER.fullmatch(previous.text)
+                and SINGLE_DIGIT_SET.match(item.text)
+            ):
+                self.issue(IssueCode.AMBIGUOUS_DECIMAL_COMMA, previous.start, item.end)
+                previous.valid = False
+                item.valid = False
 
     def read_item(self, item: Item) -> None:
         text = item.text
@@ -273,11 +293,22 @@ class Builder:
     def valid_reps(self, item: Item, reps: str) -> bool:
         """Whole repetitions or a half, at least one after rounding down; reported once."""
         repetitions = Decimal(reps)
+        if repetitions > MAX_NUMBER:
+            self.scanner.issue(IssueCode.NUMBER_OUT_OF_RANGE, item.start, item.end)
+            return False
         if repetitions % 1 not in (0, HALF):
             self.scanner.issue(IssueCode.INVALID_REPETITIONS, item.start, item.end)
             return False
         if repetitions < 1:
             self.scanner.issue(IssueCode.ZERO_REPETITIONS, item.start, item.end)
+            return False
+        if repetitions > MANY_REPETITIONS:
+            self.scanner.issue(IssueCode.MANY_REPETITIONS, item.start, item.end)
+        return True
+
+    def valid_weight(self, item: Item) -> bool:
+        if item.weight is not None and Decimal(item.weight) > MAX_NUMBER:
+            self.scanner.issue(IssueCode.NUMBER_OUT_OF_RANGE, item.start, item.end)
             return False
         return True
 
@@ -318,29 +349,27 @@ class Builder:
             return
         pending: list[Item] = []
         last_weight: str | None = None
-        previous: Item | None = None
         for item in group.items:
             if item.valid:
-                last_weight = self.loaded_item(item, pending, last_weight, previous)
-            previous = item
+                last_weight = self.loaded_item(item, pending, last_weight)
         for item in pending:
             self.scanner.issue(IssueCode.WEIGHT_WITHOUT_REPETITIONS, item.start, item.end)
 
-    def loaded_item(
-        self, item: Item, pending: list[Item], last_weight: str | None, previous: Item | None
-    ) -> str | None:
-        if item.tight_comma and previous is not None and previous in pending:
-            # "72,5x8" could be 72.5 kg or the weights 72 and 5.
-            pending.remove(previous)
-            self.scanner.issue(IssueCode.AMBIGUOUS_DECIMAL_COMMA, previous.start, item.end)
-            return last_weight
+    def loaded_item(self, item: Item, pending: list[Item], last_weight: str | None) -> str | None:
         if item.weight is None:
             self.scanner.issue(IssueCode.WEIGHT_MISSING, item.start, item.end)
             return last_weight
         if item.reps is not None:
-            if not self.plus_allowed(item) or not self.valid_reps(item, item.reps):
+            valid = (
+                self.plus_allowed(item)
+                and self.valid_weight(item)
+                and self.valid_reps(item, item.reps)
+            )
+            if not valid:
+                # The numbers after a refused set are still its repetitions: "+14 x 8, 9"
+                # reports the first entry only.
                 pending.clear()
-                return last_weight
+                return item.weight
             for leading in pending:
                 self.emit(leading, leading.weight, item.reps)
             pending.clear()
@@ -352,7 +381,7 @@ class Builder:
             elif self.valid_reps(item, item.weight):
                 self.emit(item, last_weight, item.weight)
             return last_weight
-        if self.plus_allowed(item):
+        if self.plus_allowed(item) and self.valid_weight(item):
             pending.append(item)
         return None
 
@@ -375,14 +404,25 @@ def parse_sets(
     convention: LoadingConvention = LoadingConvention.UNKNOWN,
     *,
     drop_set: bool = False,
+    to_failure: bool = False,
 ) -> SetParse:
-    """Read the sets of one exercise. With ``drop_set`` every set after the first is a drop set."""
+    """Read the sets of one exercise.
+
+    With ``drop_set`` every set after the first is a drop set. With ``to_failure`` every set is
+    RIR 0 with muscular failure; a set marked with ``(!)`` or a RIR above 0 contradicts it.
+    """
     scanner = Scanner(text)
     groups = scanner.groups()
     for group in groups:
+        scanner.check_decimal_commas(group)
         for item in group.items:
             if item.valid:
                 scanner.read_item(item)
+            if to_failure and item.valid:
+                if item.near_failure or item.rir not in (None, Decimal(0)):
+                    scanner.issue(IssueCode.CONFLICTING_MARKS, item.start, item.end)
+                    item.valid = False
+                item.failure = True
     builder = Builder(scanner, convention)
     for group in groups:
         builder.group(group)

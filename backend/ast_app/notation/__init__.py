@@ -9,14 +9,16 @@ from ast_app.notation.document import (
     NotebookDocument,
     NotebookExercise,
     NotebookWorkout,
+    date_line,
     exercise_sets,
     parse_notebook,
     superset_notes,
 )
-from ast_app.notation.issues import Issue, IssueCode, Severity
+from ast_app.notation.issues import CONVENTION_DEPENDENT, Issue, IssueCode, Severity
 from ast_app.notation.sets import ParsedSet, SetParse, parse_sets
 
 __all__ = [
+    "CONVENTION_DEPENDENT",
     "DEFAULT_TITLE",
     "Issue",
     "IssueCode",
@@ -26,6 +28,7 @@ __all__ = [
     "ParsedSet",
     "SetParse",
     "Severity",
+    "date_line",
     "exercise_sets",
     "parse_notebook",
     "parse_sets",

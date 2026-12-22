@@ -32,22 +32,25 @@ from ast_app.domain import (
     SetStatus,
     WorkoutStatus,
     normalize_name,
+    personal_name_key,
 )
 from ast_app.equipment import find_equipment
 from ast_app.identity import CurrentUserId
 from ast_app.models import Equipment, Exercise, UserExerciseAlias, Workout, WorkoutExercise
 from ast_app.notation import (
+    CONVENTION_DEPENDENT,
+    DEFAULT_TITLE,
     Issue,
     IssueCode,
     NotebookExercise,
     NotebookWorkout,
     ParsedSet,
     Severity,
+    date_line,
     exercise_sets,
     parse_notebook,
     superset_notes,
 )
-from ast_app.notation.document import DATE_LINE
 from ast_app.notation_api import IssueRead, ParsedSetRead, issue_read, set_read
 from ast_app.schemas import (
     NAME_MAX_LENGTH,
@@ -65,8 +68,13 @@ DatabaseSession = Annotated[Session, Depends(get_session)]
 
 TEXT_MAX_LENGTH = 200_000
 CANDIDATES = 3
+# A catalog exercise found only by similarity, not by a shared word or prefix, must score at
+# least this (rapidfuzz WRatio, 0–100) to be offered as a candidate.
+FUZZY_CANDIDATE_SCORE = 80
 DATE_ISSUES = frozenset({IssueCode.FUTURE_DATE, IssueCode.INVALID_DATE})
 NOT_IMPORTABLE = "Resolve the errors and the names in the preview before importing."
+NOTHING_INCLUDED = "No workout is included: tick at least one workout to import it."
+IMPORT_NOTE = "Imported from a notebook."
 
 NotebookText = Annotated[str, StringConstraints(max_length=TEXT_MAX_LENGTH)]
 NotebookName = Annotated[str, StringConstraints(max_length=NAME_MAX_LENGTH)]
@@ -193,6 +201,8 @@ class WorkoutPreview(APIModel):
     gym: str | None
     include: bool
     duplicate: Duplicate | None
+    # The owner's stored workouts on this date, when this one is not a duplicate of one of them.
+    same_date: int
     exercises: list[ExercisePreview]
     issues: list[IssueRead]
 
@@ -205,6 +215,8 @@ class SummaryRead(APIModel):
     errors: int
     warnings: int
     unresolved_names: int
+    # Included workouts on a date that already has another workout.
+    same_date: int
 
 
 class NotebookPreview(APIModel):
@@ -285,6 +297,7 @@ class WorkoutPlan:
     title: str
     include: bool = True
     duplicate: Duplicate | None = None
+    same_date: int = 0
     exercises: list[ExercisePlan] = field(default_factory=list)
     issues: list[Issue] = field(default_factory=list)
 
@@ -329,7 +342,7 @@ class Plan:
 
 
 def name_key(exercise: NotebookExercise) -> str:
-    return normalize_name(exercise.match_name) or normalize_name(exercise.name)
+    return personal_name_key(exercise.match_name) or personal_name_key(exercise.name)
 
 
 def gym_key(gym: str | None) -> str:
@@ -337,11 +350,9 @@ def gym_key(gym: str | None) -> str:
 
 
 def workout_spans(text: str, sources: list[NotebookWorkout]) -> list[tuple[int, int]]:
-    """Lines of each workout: its date line up to the next date line."""
+    """Lines of each workout: its date line up to the next date line, as the parser reads them."""
     boundaries = [
-        number
-        for number, line in enumerate(text.splitlines(), start=1)
-        if DATE_LINE.match(line.strip())
+        number for number, line in enumerate(text.splitlines(), start=1) if date_line(line.strip())
     ]
     spans = []
     for source in sources:
@@ -367,6 +378,19 @@ def chosen_exercise(session: Session, exercise_id: UUID) -> Exercise:
     return exercise
 
 
+def catalog_exact(session: Session, spelling: str, key: str) -> Exercise | None:
+    """An exact catalog name or alias, as written or with the folded letters of ``key``."""
+    return catalog.find_exact_exercise(session, spelling) or catalog.find_exact_exercise(
+        session, key
+    )
+
+
+def strong_candidate(rank: tuple[int, float]) -> bool:
+    """A shared word or prefix, or a fuzzy score of at least ``FUZZY_CANDIDATE_SCORE``."""
+    level, score = rank
+    return level > 0 or score >= FUZZY_CANDIDATE_SCORE
+
+
 def plan_names(
     session: Session,
     sources: Iterable[NotebookExercise],
@@ -380,7 +404,7 @@ def plan_names(
         key = name_key(source)
         spellings.setdefault(key, source.match_name or source.name)
         counts[key] = counts.get(key, 0) + 1
-    by_key = {normalize_name(choice.name): choice for choice in choices}
+    by_key = {personal_name_key(choice.name): choice for choice in choices}
     personal = {
         alias.normalized_name: alias
         for alias in session.scalars(
@@ -400,14 +424,14 @@ def plan_names(
         if alias is not None:
             matched = catalog.resolve_exercise(session, alias.exercise_id)
             match = "personal_alias"
-        elif key and (exact := catalog.find_exact_exercise(session, key)) is not None:
+        elif key and (exact := catalog_exact(session, spelling, key)) is not None:
             matched = catalog.resolve_exercise(session, exact.id)
             match = "catalog"
         else:
             if exercises is None:
                 exercises = active_exercises(session)
             ranked = [(catalog.search_rank(exercise, key), exercise) for exercise in exercises]
-            ranked = [item for item in ranked if key and item[0] > (0, 0)]
+            ranked = [item for item in ranked if key and strong_candidate(item[0])]
             ranked.sort(key=lambda item: (item[0], item[1].canonical_name.casefold()))
             ranked.sort(key=lambda item: item[0], reverse=True)
             candidates = [exercise for _rank, exercise in ranked[:CANDIDATES]]
@@ -465,14 +489,14 @@ def last_used_equipment(
 
 
 def suggested_equipment(history: list[Equipment], gym: str | None) -> Equipment | None:
-    """At a named gym, the last equipment used there; without a gym, the last one used."""
-    if gym:
-        wanted = gym_key(gym)
-        return next(
-            (device for device in history if device.gym and device.gym.normalized_name == wanted),
-            None,
-        )
-    return history[0] if history else None
+    """The last equipment used at the gym named on the date line; without a gym name, none."""
+    if not gym:
+        return None
+    wanted = gym_key(gym)
+    return next(
+        (device for device in history if device.gym and device.gym.normalized_name == wanted),
+        None,
+    )
 
 
 def known(value: str | None) -> str | None:
@@ -487,7 +511,7 @@ def plan_groups(
     *,
     user_id: str,
 ) -> dict[tuple[str, str], GroupPlan]:
-    by_key = {(normalize_name(choice.name), gym_key(choice.gym)): choice for choice in choices}
+    by_key = {(personal_name_key(choice.name), gym_key(choice.gym)): choice for choice in choices}
     exercise_ids = {plan.chosen.id for plan in names.values() if plan.chosen is not None}
     history = last_used_equipment(session, exercise_ids, user_id=user_id)
     groups: dict[tuple[str, str], GroupPlan] = {}
@@ -540,7 +564,8 @@ def fingerprint(entries: Iterable[tuple[str, float | None, int]]) -> tuple:
 
 def existing_fingerprints(
     session: Session, days: set[date], *, user_id: str
-) -> dict[date, set[tuple]]:
+) -> dict[date, list[tuple]]:
+    """The fingerprint of each of the owner's stored workouts on the given days."""
     if not days:
         return {}
     stored = session.scalars(
@@ -548,9 +573,9 @@ def existing_fingerprints(
         .where(Workout.user_id == user_id, Workout.performed_on.in_(days))
         .options(*workouts.WORKOUT_RELATIONS)
     )
-    result: dict[date, set[tuple]] = {}
+    result: dict[date, list[tuple]] = {}
     for workout in stored:
-        result.setdefault(workout.performed_on, set()).add(
+        result.setdefault(workout.performed_on, []).append(
             fingerprint(
                 (entry.exercise_id, item.weight_kg, item.repetitions)
                 for entry in workout.exercises
@@ -580,12 +605,15 @@ def mark_duplicates(
     seen: set[tuple[date, tuple]] = set()
     for plan in plans:
         prints = workout_fingerprint(plan)
+        on_date = stored.get(plan.performed_on, []) if plan.performed_on is not None else []
         if plan.performed_on is not None and prints is not None:
-            if prints in stored.get(plan.performed_on, set()):
+            if prints in on_date:
                 plan.duplicate = "existing"
             elif (plan.performed_on, prints) in seen:
                 plan.duplicate = "paste"
             seen.add((plan.performed_on, prints))
+        if plan.duplicate != "existing":
+            plan.same_date = len(on_date)
         choice = choices.get(plan.index)
         if choice is not None and choice.include is not None:
             plan.include = choice.include
@@ -631,7 +659,11 @@ def build_plan(session: Session, payload: NotebookInput, *, user_id: str) -> Pla
             name = names[name_key(exercise)]
             group = groups[(name.key, gym_key(source.gym))]
             parsed = exercise_sets(exercise, group.loading_convention)
-            plan.exercises.append(ExercisePlan(exercise, name, group, parsed.sets, parsed.issues))
+            issues = parsed.issues
+            if not name.resolved:
+                # The convention follows the exercise chosen for the name, so these wait for it.
+                issues = tuple(issue for issue in issues if issue.code not in CONVENTION_DEPENDENT)
+            plan.exercises.append(ExercisePlan(exercise, name, group, parsed.sets, issues))
         notes = superset_notes(source.exercises, lambda item: names[name_key(item)].display_name)
         for exercise, note in zip(plan.exercises, notes, strict=True):
             exercise.notes = note
@@ -653,7 +685,8 @@ def build_plan(session: Session, payload: NotebookInput, *, user_id: str) -> Pla
 
 
 def default_title(source: NotebookWorkout) -> str:
-    return source.default_title[:NAME_MAX_LENGTH].strip() or "Notebook workout"
+    """The gym name, else "Notebook workout" with the written date."""
+    return source.default_title[:NAME_MAX_LENGTH].strip() or DEFAULT_TITLE
 
 
 # Responses -------------------------------------------------------------------------------------
@@ -725,6 +758,7 @@ def workout_preview(plan: WorkoutPlan) -> WorkoutPreview:
         gym=plan.source.gym,
         include=plan.include,
         duplicate=plan.duplicate,
+        same_date=plan.same_date,
         exercises=[exercise_preview(exercise) for exercise in plan.exercises],
         issues=[issue_read(issue) for issue in plan.issues],
     )
@@ -755,6 +789,7 @@ def preview_response(plan: Plan) -> NotebookPreview:
             errors=len(plan.blocking()),
             warnings=sum(issue.severity == Severity.WARNING for issue in every_issue),
             unresolved_names=len(plan.unresolved()),
+            same_date=sum(workout.same_date > 0 for workout in included),
         ),
         can_import=plan.can_import,
     )
@@ -797,7 +832,18 @@ def workout_input(plan: WorkoutPlan, new_ids: dict[str, str]) -> WorkoutInput:
         title=plan.title,
         performed_on=plan.performed_on,
         status=WorkoutStatus.COMPLETED,
+        notes=IMPORT_NOTE,
         exercises=exercises,
+    )
+
+
+def invalid_workout(plan: WorkoutPlan, error: ValidationError) -> str:
+    """Why a workout that passed the preview cannot be saved: its date, line and first error."""
+    first = error.errors()[0]
+    where = ".".join(str(part) for part in first["loc"])
+    return (
+        f"The workout of {plan.performed_on} (line {plan.source.line}) cannot be saved: "
+        f"{where}: {first['msg']}"
     )
 
 
@@ -843,6 +889,8 @@ def import_notebook(
     """Import the included workouts in one transaction, or nothing."""
     with session.begin():
         plan = build_plan(session, payload, user_id=user_id)
+        if not plan.included:
+            raise HTTPException(422, NOTHING_INCLUDED)
         if not plan.can_import:
             raise HTTPException(422, NOT_IMPORTABLE)
         included = plan.included
@@ -857,7 +905,7 @@ def import_notebook(
             try:
                 payload_input = workout_input(workout, new_ids)
             except ValidationError as error:
-                raise HTTPException(422, NOT_IMPORTABLE) from error
+                raise HTTPException(422, invalid_workout(workout, error)) from error
             created.append(workouts.create_workout(session, payload_input, user_id=user_id).id)
         remembered = remember_names(session, plan, user_id=user_id)
         result = NotebookImportResult(

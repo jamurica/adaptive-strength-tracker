@@ -61,6 +61,29 @@ Numbers before the first `x` of a group are weights, each done for the repetitio
 80 kg × 4
 ```
 
+A comma always separates sets, also without a space after it:
+
+```notation
+70,80,80 x12
+```
+
+```result
+70 kg × 12
+80 kg × 12
+80 kg × 12
+```
+
+A comma at the end, as at the end of a notebook line, is ignored:
+
+```notation
+80x8, 7,
+```
+
+```result
+80 kg × 8
+80 kg × 7
+```
+
 ### Groups
 
 A semicolon or a new line starts a new group, so weights may again come before an `x`:
@@ -90,7 +113,7 @@ A semicolon or a new line starts a new group, so weights may again come before a
 80 kg × 7
 ```
 
-Without a separator, a number after a set always means repetitions. Here 85 is read as 85 repetitions at 80 kg, and the preview shows it. Write `80x8; 85, 90x5` to mean the weights 85 and 90.
+Without a separator, a number after a set always means repetitions. Here 85 is read as 85 repetitions at 80 kg. The preview shows it with a warning, because more than 30 repetitions in one set is unusual. Write `80x8; 85, 90x5` to mean the weights 85 and 90.
 
 ```notation
 80x8, 85, 90x5
@@ -100,6 +123,18 @@ Without a separator, a number after a set always means repetitions. Here 85 is r
 80 kg × 8
 80 kg × 85
 90 kg × 5
+warning many_repetitions: 85
+```
+
+The warning does not block adding. It also catches a slip such as `20x121` for `20x12`:
+
+```notation
+20x121
+```
+
+```result
+20 kg × 121
+warning many_repetitions: 20x121
 ```
 
 ### Repeated sets
@@ -247,7 +282,7 @@ Three factors, where the order of sets and repetitions is unknown. Use `80x8(3)`
 error ambiguous_multiplication: 80x8x3
 ```
 
-A comma between digits after a weight could be a decimal comma. Write `72.5x8` for 72.5 kg, or `72, 5x8` with a space for the weights 72 and 5.
+A number, a comma and a single digit followed by `x` could be a decimal comma. This is the only form of comma that is reported. Write `72.5x8` for 72.5 kg, or `72, 5x8` with a space for the weights 72 and 5.
 
 ```notation
 72,5x8
@@ -264,6 +299,17 @@ error ambiguous_decimal_comma: 72,5x8
 ```result
 72 kg × 8
 5 kg × 8
+```
+
+Two digits after the comma are a weight, so `70,75x9` is the weights 70 and 75:
+
+```notation
+70,75x9
+```
+
+```result
+70 kg × 9
+75 kg × 9
 ```
 
 Weights that no set follows:
@@ -309,6 +355,16 @@ error invalid_rir: r11
 
 ```result
 error invalid_count: (0)
+```
+
+A weight or a repetition count above 1000:
+
+```notation
+80x1200
+```
+
+```result
+error number_out_of_range: 80x1200
 ```
 
 Text that is not part of the notation, a mark without a set, an empty entry, empty parentheses and a parenthesis that is never closed:
@@ -393,7 +449,7 @@ error weight_missing: x8
 
 ### Workouts and exercises
 
-A line with a date `DD.MM` starts a workout. A gym name may follow the date, and it becomes the default title of the workout and preselects equipment from that gym. Each exercise has its own line: a name, then its sets. A colon or a dash between them is optional.
+A line with a date `DD.MM` starts a workout. A gym name may follow the date. It becomes the default title of the workout, and the preview suggests equipment you used at that gym. Without a gym name the title is "Notebook workout" with the date, and no equipment is suggested. Each exercise has its own line: a name, then its sets. A colon or a dash between them is optional.
 
 ```notebook year=2026 today=2026-12-22
 12.03 City Gym
@@ -458,13 +514,35 @@ Workout 2026-03-14
     90 kg × 5
 ```
 
-A name with no sets after it is skipped with a warning. So is a line without sets, such as cardio. A date whose exercises are all skipped is skipped too.
+A line of sets whose first weight looks like a date, such as `12.5 x 10`, still continues the exercise above it. A date line has nothing after the date but a gym name.
+
+```notebook year=2026 today=2026-12-22
+12.03
+Biceps curl 10x12
+12.5 x 12, 10
+22.5 x 8
+Barbell row 80x8
+```
+
+```result
+Workout 2026-03-12
+  Biceps curl
+    10 kg × 12
+    12.5 kg × 12
+    12.5 kg × 10
+    22.5 kg × 8
+  Barbell row
+    80 kg × 8
+```
+
+A name with no sets after it is skipped with a warning. So is a line without sets, such as cardio, and a line with a time or a distance (`m`, `km`, `min`, `s`, `h`) but no set of the form `80x8`. A date whose exercises are all skipped is skipped too.
 
 ```notebook year=2026 today=2026-12-22
 15.03
 Bench press 80x8
 Face pull
 Rower 20 min
+Basen 600m x25 min
 16.03
 Bieżnia 30 min
 ```
@@ -475,8 +553,9 @@ Workout 2026-03-15
     80 kg × 8
 warning name_without_sets (line 3): Face pull
 warning line_without_sets (line 4): Rower 20 min
-warning line_without_sets (line 6): Bieżnia 30 min
-warning workout_without_exercises (line 5): 2026-03-16
+warning line_without_sets (line 5): Basen 600m x25 min
+warning line_without_sets (line 7): Bieżnia 30 min
+warning workout_without_exercises (line 6): 2026-03-16
 ```
 
 ### Supersets
@@ -513,14 +592,15 @@ Workout 2026-03-17
     30 kg × 12
 ```
 
-### Drop sets and words left out of matching
+### Drop sets, sets to failure and words left out of matching
 
-When an exercise name contains `dropset` or `drop set`, its first set is a working set and every later set is a drop set. The words `dropset`, `drop set` and `do odciny` stay in the logged name but are left out when the name is matched to the exercise catalog.
+When an exercise name contains `dropset` or `drop set`, its first set is a working set and every later set is a drop set. When it contains `do odciny` (to failure), every set of that exercise has RIR 0 and muscular failure, as if each were marked `(X)`. The words `dropset`, `drop set` and `do odciny` stay in the logged name but are left out when the name is matched to the exercise catalog.
 
 ```notebook year=2026 today=2026-12-22
 18.03
 Lat pulldown dropset 60x10, 50x8, 40x8
-Leg extension do odciny 50x12(X)
+Leg extension do odciny 50x12, 10
+45x10(2)
 ```
 
 ```result
@@ -531,6 +611,22 @@ Workout 2026-03-18
     40 kg × 8 · drop
   Leg extension do odciny · matched as Leg extension
     50 kg × 12 · RIR 0 · failure
+    50 kg × 10 · RIR 0 · failure
+    45 kg × 10 · RIR 0 · failure
+    45 kg × 10 · RIR 0 · failure
+```
+
+A set marked `(!)` or with a RIR above 0 contradicts `do odciny` and is an error:
+
+```notebook year=2026 today=2026-12-22
+18.03
+Biceps curl do odciny 20x12, 10(!)
+```
+
+```result
+Workout 2026-03-18
+  Biceps curl do odciny · matched as Biceps curl
+    error conflicting_marks (line 2): 10(!)
 ```
 
 ### Dates and years
@@ -621,6 +717,27 @@ error nested_superset (line 9): {
 error unclosed_superset (line 7): {
 ```
 
+Sets glued to a name, with no space or colon between them, would be lost, so they are an error. The exercise and the lines of sets below it are skipped until you rewrite the line. A `{` before sets outside a superset is reported, and the sets after it are still read for the exercise above:
+
+```notebook year=2026 today=2026-12-22
+21.03
+Bench-80x8
+85x5
+Barbell row
+{70x5, 75x5
+}
+```
+
+```result
+Workout 2026-03-21
+  Barbell row
+    70 kg × 5
+    75 kg × 5
+error sets_in_name (line 2): Bench-80x8
+error stray_brace (line 5): {
+error stray_brace (line 6): }
+```
+
 Errors in the sets of an exercise are listed under it, with their line:
 
 ```notebook year=2026 today=2026-12-22
@@ -640,9 +757,11 @@ Workout 2026-03-20
 These steps happen after the text is read. They are described in [README.md](../README.md):
 
 - **Names:** each name is matched to the catalog. A name is *recognized* when it equals an exercise name, a catalog alias or one of your remembered names. It is *uncertain* when it only resembles one, and *unrecognized* otherwise. Uncertain and unrecognized names need your choice: a suggested exercise, one found by searching the catalog, or a new provisional exercise. With **Remember**, ticked by default after a choice, the name is recognized in your next import (marked *Remembered*). Remembered names belong to you only and do not change the shared catalog.
-- **Equipment and convention:** choose them for each exercise and gym. AST suggests the equipment you last used for the exercise, at the gym on the date line when there is one, and never converts loads with a mechanical ratio.
-- **Duplicates:** a workout with the same date and the same exercises, weights and repetitions as one you already have, or as another in the same text, is not imported unless you tick it. RIR and notes are not compared.
-- **Import:** all included workouts are saved as completed workouts in one transaction, or nothing is saved.
+- **Equipment and convention:** choose them for each exercise and gym. When the date line names a gym, AST suggests the equipment you last used for the exercise at that gym. Without a gym name it suggests nothing. It never converts loads with a mechanical ratio.
+- **Uncertain names:** a name is offered a catalog exercise only when the two are clearly similar.
+- **Errors that depend on the convention**, such as a weight without repetitions, are shown once the name is resolved, because the convention follows the chosen exercise.
+- **Duplicates:** a workout with the same date and the same exercises, weights and repetitions as one you already have, or as another in the same text, is not imported unless you tick it. RIR and notes are not compared. A different workout on a date that already has one is imported, with a notice.
+- **Import:** all included workouts are saved as completed workouts in one transaction, or nothing is saved. Each gets the note "Imported from a notebook."
 
 ## Quick reference
 
@@ -650,7 +769,8 @@ These steps happen after the text is read. They are described in [README.md](../
 | --- | --- |
 | `80x8` | 80 kg × 8 |
 | `80x8, 7` | then 7 repetitions at 80 kg |
-| `70, 75x9` | 70 kg × 9 and 75 kg × 9 |
+| `70, 75x9` or `70,75x9` | 70 kg × 9 and 75 kg × 9 |
+| `72,5x8` | ambiguous: write `72.5x8` or `72, 5x8` |
 | `;` or a new line | a new group: weights may again come first |
 | `(3)` | three identical sets |
 | `(!)` | RIR 1 |
@@ -662,3 +782,4 @@ These steps happen after the text is read. They are described in [README.md](../
 | `DD.MM gym` | a new workout (import) |
 | `Superset {` … `}` | a superset (import) |
 | `dropset` in a name | later sets are drop sets (import) |
+| `do odciny` in a name | every set RIR 0 with muscular failure (import) |

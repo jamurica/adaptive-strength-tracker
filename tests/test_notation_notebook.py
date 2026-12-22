@@ -37,9 +37,11 @@ def test_workouts_dates_gyms_and_titles() -> None:
     assert (second.performed_on, second.gym, second.default_title) == (
         date(2026, 3, 13),
         None,
-        DEFAULT_TITLE,
+        f"{DEFAULT_TITLE} 13.03.2026",
     )
     assert document.issues == []
+    (invalid,) = read("31.02\nBench 80x8\n").workouts
+    assert invalid.default_title == DEFAULT_TITLE
 
 
 def test_a_gym_name_may_contain_digits() -> None:
@@ -88,7 +90,10 @@ def test_set_issues_are_mapped_to_their_line_and_column() -> None:
     (workout,) = read("20.03\nBench press 80x8, 72,5x8\n90x5 r11\n").workouts
     parsed = exercise_sets(workout.exercises[0], LoadingConvention.TOTAL)
     found = [(issue.code, issue.line, issue.column, issue.token) for issue in parsed.issues]
-    assert found == [(IssueCode.INVALID_RIR, 3, 6, "r11")]
+    assert found == [
+        (IssueCode.AMBIGUOUS_DECIMAL_COMMA, 2, 19, "72,5x8"),
+        (IssueCode.INVALID_RIR, 3, 6, "r11"),
+    ]
     (workout,) = read("20.03\nBench press: 72,5x8\n").workouts
     (issue,) = exercise_sets(workout.exercises[0], LoadingConvention.TOTAL).issues
     assert (issue.line, issue.column, issue.token) == (2, 14, "72,5x8")
@@ -194,7 +199,12 @@ def test_drop_sets_and_words_left_out_of_matching() -> None:
         True,
     )
     assert (curl.match_name, curl.drop_set) == ("Curl", True)
-    assert (extension.match_name, extension.drop_set) == ("Leg extension", False)
+    assert (extension.match_name, extension.drop_set, extension.to_failure) == (
+        "Leg extension",
+        False,
+        True,
+    )
+    assert not pulldown.to_failure
     types = [item.set_type for item in exercise_sets(pulldown, LoadingConvention.TOTAL).sets]
     assert types == [SetType.WORKING, SetType.DROP]
     assert match_name("Drop Set lat pulldown  DO ODCINY") == "lat pulldown"
@@ -255,9 +265,89 @@ def test_a_continuation_with_a_decimal_weight_is_not_a_date() -> None:
     assert workout.exercises[0].set_text == "10x12\n12.5, 15x10"
 
 
-def test_a_long_name_is_an_error() -> None:
-    document = read("12.03\n" + "A" * 121 + " 80x8\n")
-    assert issue_codes(document)[0] == (IssueCode.NAME_TOO_LONG, 2)
+@pytest.mark.parametrize(
+    "line", ["12.5 x 12, 10", "22.5 x 10", "12.5 x10", "12.05 x 8", "1.5 +2x8"]
+)
+def test_a_line_of_sets_that_starts_like_a_date_continues_the_exercise(line: str) -> None:
+    document = read(f"12.03\nCurl 10x12\n{line}\nRow 50x10\n")
+    (workout,) = document.workouts
+    assert workout.performed_on == date(2026, 3, 12)
+    assert [exercise.name for exercise in workout.exercises] == ["Curl", "Row"]
+    assert workout.exercises[0].set_text == f"10x12\n{line}"
+    assert document.issues == []
+
+
+def test_a_date_with_a_gym_name_stays_a_date() -> None:
+    document = read("12.03\nCurl 10x12\n12.5 Gym\nRow 50x10\n12.5\nRow 50x10\n")
+    assert [(w.performed_on, w.gym) for w in document.workouts] == [
+        (date(2026, 3, 12), None),
+        (date(2026, 5, 12), "Gym"),
+        (date(2026, 5, 12), None),
+    ]
+
+
+def test_a_long_name_is_an_error_and_its_sets_are_not_reported_again() -> None:
+    document = read("12.03\n" + "A" * 121 + " 80x8\n85x5\nRow 50x10\n")
+    assert issue_codes(document) == [(IssueCode.NAME_TOO_LONG, 2)]
+    assert names(document) == [["Row"]]
+
+
+@pytest.mark.parametrize("line", ["Bench-80x8", "Bench80x8, 75x9", "Bench 3x8: 80x8"])
+def test_sets_glued_to_a_name_are_an_error(line: str) -> None:
+    document = read(f"12.03\n{line}\n85x5\nRow 50x10\n")
+    assert issue_codes(document) == [(IssueCode.SETS_IN_NAME, 2)]
+    assert document.issues[0].severity == "error"
+    assert names(document) == [["Row"]]
+
+
+def test_a_brace_before_sets_outside_a_superset_is_reported_and_the_sets_are_read() -> None:
+    document = read("12.03\nBench\n{70x5, 75x5\n80x3\n}\nRow 50x10\n")
+    assert issue_codes(document) == [(IssueCode.STRAY_BRACE, 3), (IssueCode.STRAY_BRACE, 5)]
+    bench, row = document.workouts[0].exercises
+    assert (bench.name, bench.set_text, bench.superset) == ("Bench", "70x5, 75x5\n80x3", None)
+    assert (bench.segments[0].line, bench.segments[0].column) == (3, 1)
+    assert row.name == "Row"
+    nested = read("12.03\nSuperset {\nCurl 10x12\n{Dip x10\n}\n")
+    assert issue_codes(nested) == [(IssueCode.NESTED_SUPERSET, 4)]
+    assert [e.name for e in nested.workouts[0].exercises] == ["Curl", "Dip"]
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Basen 600m x25 min", "Rower 10 km x 2", "Bieżnia 1.2 km 5:20 min", "Plank 60 s, 45 s"],
+)
+def test_cardio_with_units_is_skipped_with_a_warning(line: str) -> None:
+    document = read(f"12.03\n{line}\nRow 50x10\n")
+    assert issue_codes(document) == [(IssueCode.LINE_WITHOUT_SETS, 2)]
+    assert names(document) == [["Row"]]
+
+
+def test_units_with_real_sets_stay_an_exercise() -> None:
+    document = read("12.03\nBench 80x8 (2 min rest), 80x8\nRow 50x10 (60 s)\n")
+    assert names(document) == [["Bench", "Row"]]
+    assert document.issues == []
+
+
+def test_do_odciny_is_rir_0_with_failure_for_every_set() -> None:
+    (workout,) = read("18.03\nLeg extension do odciny 50x12, 10\n45x10(2)\n").workouts
+    (extension,) = workout.exercises
+    assert (extension.match_name, extension.to_failure, extension.drop_set) == (
+        "Leg extension",
+        True,
+        False,
+    )
+    parsed = exercise_sets(extension, LoadingConvention.TOTAL)
+    assert [(s.weight_kg, s.repetitions, s.rir, s.muscular_failure) for s in parsed.sets] == [
+        (50, 12, 0.0, True),
+        (50, 10, 0.0, True),
+        (45, 10, 0.0, True),
+        (45, 10, 0.0, True),
+    ]
+    (conflict,) = read("18.03\nCurl do odciny 20x12, 10(!)\n").workouts
+    issues = exercise_sets(conflict.exercises[0], LoadingConvention.TOTAL).issues
+    assert [(issue.code, issue.token) for issue in issues] == [
+        (IssueCode.CONFLICTING_MARKS, "10(!)")
+    ]
 
 
 def test_blank_lines_windows_line_ends_and_indentation_are_ignored() -> None:
