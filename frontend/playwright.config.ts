@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { defineConfig, devices } from '@playwright/test'
+import { RUN_ID_VARIABLE } from './e2e/server-folders'
 
 // Set both ports to run several suites at the same time, each with its own servers, database and Vite cache.
 const clientPort = Number(process.env.AST_E2E_CLIENT_PORT || 5517)
@@ -6,9 +8,13 @@ const apiPort = Number(process.env.AST_E2E_API_PORT || 8510)
 const viteCache = process.env.AST_E2E_CLIENT_PORT ? `node_modules/.vite-e2e-${clientPort}` : ''
 const clientOrigin = `http://127.0.0.1:${clientPort}`
 const apiOrigin = `http://127.0.0.1:${apiPort}`
+// Marks this run's server folders, so that the run removes them after its servers stop (e2e/global-setup.ts).
+// Workers load this file again and inherit the value.
+const runId = (process.env[RUN_ID_VARIABLE] ||= randomUUID())
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
   forbidOnly: Boolean(process.env.CI),
   workers: 1,
   retries: process.env.CI ? 1 : 0,
@@ -33,11 +39,12 @@ export default defineConfig({
       env: {
         AST_E2E_API_PORT: String(apiPort),
         AST_FRONTEND_ORIGINS: JSON.stringify([clientOrigin]),
+        [RUN_ID_VARIABLE]: runId,
       },
     },
     {
       name: 'Test UI',
-      command: `node ./node_modules/vite/bin/vite.js --port ${clientPort}`,
+      command: `node ./e2e/serve-ui.mjs --port ${clientPort}`,
       url: clientOrigin,
       reuseExistingServer: false,
       env: { VITE_API_PROXY_TARGET: apiOrigin, AST_VITE_CACHE_DIR: viteCache },
