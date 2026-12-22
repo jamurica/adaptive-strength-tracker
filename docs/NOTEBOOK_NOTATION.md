@@ -639,8 +639,8 @@ Workout 2026-03-20
 
 These steps happen after the text is read. They are described in [README.md](../README.md):
 
-- **Names:** each name is matched to the catalog. A name is *recognized* when it equals an exercise name, a catalog alias or one of your remembered names. It is *uncertain* when it only resembles one, and *unrecognized* otherwise. Uncertain and unrecognized names need your choice, which can be a new provisional exercise. A confirmed name is remembered for your next import. Remembered names belong to you only and do not change the shared catalog.
-- **Equipment and convention:** choose them for each exercise and gym. AST suggests the equipment you last used for the exercise and never converts loads with a mechanical ratio.
+- **Names:** each name is matched to the catalog. A name is *recognized* when it equals an exercise name, a catalog alias or one of your remembered names. It is *uncertain* when it only resembles one, and *unrecognized* otherwise. Uncertain and unrecognized names need your choice: a suggested exercise, one found by searching the catalog, or a new provisional exercise. With **Remember**, ticked by default after a choice, the name is recognized in your next import (marked *Remembered*). Remembered names belong to you only and do not change the shared catalog.
+- **Equipment and convention:** choose them for each exercise and gym. AST suggests the equipment you last used for the exercise, at the gym on the date line when there is one, and never converts loads with a mechanical ratio.
 - **Duplicates:** a workout with the same date and the same exercises, weights and repetitions as one you already have, or as another in the same text, is not imported unless you tick it. RIR and notes are not compared.
 - **Import:** all included workouts are saved as completed workouts in one transaction, or nothing is saved.
 

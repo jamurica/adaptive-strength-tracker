@@ -1,6 +1,6 @@
 # Adaptive Strength Tracker
 
-AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.3.0a1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods, and suggests a target for the next session of each exercise, with its reasons, which can be printed and compared with what you then did. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
+AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.3.1a1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. Sets can be typed in a short [notebook notation](docs/NOTEBOOK_NOTATION.md), one exercise at a time or as whole pasted notebook pages. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods, and suggests a target for the next session of each exercise, with its reasons, which can be printed and compared with what you then did. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
 ## Screenshots
 
@@ -9,8 +9,9 @@ AST is a local strength-training journal and a foundation for explainable adapti
 | View | What it shows |
 | --- | --- |
 | [![Dashboard, synthetic demo data](docs/images/dashboard-desktop.png)](docs/images/dashboard-desktop.png) | **Dashboard.** Training activity, the last 28 days against the 28 before, the most trained muscles and the latest sessions. |
-| [![Workout editor, synthetic demo data](docs/images/workout-editor-desktop.png)](docs/images/workout-editor-desktop.png) | **Workout editor.** Each set has a load, repetitions, RIR in half steps, a type and a status. Equipment and loading convention belong to the exercise entry. |
-| [![Training history, synthetic demo data](docs/images/history-desktop.png)](docs/images/history-desktop.png) | **Training history.** A list or a calendar with drafts and completed sessions, and CSV import and export. |
+| [![Workout editor, synthetic demo data](docs/images/workout-editor-desktop.png)](docs/images/workout-editor-desktop.png) | **Workout editor.** Each set has a load, repetitions, RIR in half steps, a type and a status. Equipment and loading convention belong to the exercise entry. Quick entry reads sets typed in the notebook notation and shows them before they are added. |
+| [![Training history, synthetic demo data](docs/images/history-desktop.png)](docs/images/history-desktop.png) | **Training history.** A list or a calendar with drafts and completed sessions, the notebook import, and CSV import and export. |
+| [![Notebook import, synthetic text](docs/images/notebook-import-desktop.png)](docs/images/notebook-import-desktop.png) | **Notebook import.** Pasted notebook pages with names to confirm, equipment and loading per exercise, and each workout's sets before anything is saved. |
 | [![Personal records, synthetic demo data](docs/images/records-desktop.png)](docs/images/records-desktop.png) | **Personal records.** Records per equipment, loading convention and execution, marked as measured or estimated, with the previous best. |
 | [![Strength chart, synthetic demo data](docs/images/strength-chart-desktop.png)](docs/images/strength-chart-desktop.png) | **Strength chart.** The best result of each workout: measured load, estimated 1RM and RIR-adjusted estimate. Lighter deload weeks and a two-week break are visible. |
 | [![Muscle volume, synthetic demo data](docs/images/muscle-volume-desktop.png)](docs/images/muscle-volume-desktop.png) | **Muscle volume.** Direct or weighted sets per muscle and week, with a chart and the volume load of each exercise for the selected muscle. |
@@ -25,6 +26,7 @@ The same pages on a phone-sized screen (*synthetic demo data*):
   <img src="docs/images/dashboard-mobile.png" alt="Dashboard on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/workout-editor-mobile.png" alt="Workout editor on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/history-mobile.png" alt="Training history on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/notebook-import-mobile.png" alt="Notebook import on a narrow screen, synthetic text" width="200">
   <img src="docs/images/records-mobile.png" alt="Personal records on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/strength-chart-mobile.png" alt="Strength chart on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/muscle-volume-mobile.png" alt="Muscle volume on a narrow screen, synthetic demo data" width="200">
@@ -90,6 +92,10 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 
 Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](research/demo-data.md).
 
+### Upgrade a V0.3 database
+
+Version 0.3.1a1 adds migration `0004_v031`, which only creates the table of personal exercise aliases (names you confirm in a notebook import); no existing row changes. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head`. `alembic downgrade 0003_v03` removes the table and logs how many aliases it drops. The start script refuses to start a database that is not migrated.
+
 ### Upgrade a V0.2 database
 
 Version 0.3.0a1 adds migration `0003_v03`, which only creates the tables for saved targets, their outcomes, repetition ranges and rules versions; no existing row changes. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head`. `alembic downgrade 0002_v011` removes the new tables and logs how many rows it drops.
@@ -146,6 +152,8 @@ The task runs under your account and only while you are signed in, so it needs n
 
 1. In **Equipment**, register the bar, machine or other device you use. Select the convention that describes the weight you will enter.
 2. Select **Start workout**, set the training date, choose an exercise such as **Barbell Bench Press**, and select the equipment. Add a set and enter the actual weight and reps. RIR accepts steps of 0.5. Leave it blank when you did not estimate it. **Exercise discomfort** (0–5) is optional: leave it blank when not recorded, and enter 0 for none.
+   - **Quick entry**, below the sets, takes the notebook notation, for example `70, 75x9, 80x8(!)` for 70 and 75 kg × 9 and 80 kg × 8 at RIR 1. The sets and any problems appear as you type. **Add N sets** (or Ctrl+Enter) appends them, and nothing is saved until you save the workout. The [notation guide](docs/NOTEBOOK_NOTATION.md) lists every mark: `(3)` repeats a set, `(X)` is a failed last repetition, `r2` is RIR 2, and other text in parentheses is a note.
+   - **Import notebook** in Training history takes whole pasted pages: a date line such as `12.03 Gym name` starts each workout, followed by one exercise per line. The preview asks you to confirm the names the catalog does not recognize. Tick **Remember** to have them recognized next time, or create a new provisional exercise. Choose the equipment and loading convention, check each workout's date, title and sets, and import them all at once. A workout already in your history with the same date and sets is left out unless you include it.
 3. Use **Save draft** to resume later or **Finish workout** to record it as complete. History lets you edit, copy or delete a session and lists recorded exercise discomfort. A copy starts as a new draft with planned sets and no discomfort values.
 4. Search the **Exercise library** for variants or aliases and their muscles. A new provisional entry appears in **Administration**, where you can approve or merge it while preserving the original logged name, and assign muscles from the vocabulary. Muscle weights are heuristic volume-accounting coefficients, not measured muscle activation.
 5. In **Body measurements**, record dated body mass and optional circumferences. Records and strength estimates use the latest body mass on or before a training date and at most 30 days earlier (`AST_BODY_MASS_MAX_AGE_DAYS`). Without one, bodyweight-exercise loads and relative strength show no data.

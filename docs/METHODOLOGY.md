@@ -11,6 +11,16 @@ V0.1.1 refines the observations without adding calculations:
 - Muscle assignments link exercises to a controlled vocabulary with a role and a weight. Default weights are 1.0 for primary and 0.5 for secondary. They are heuristic volume-accounting coefficients that allocate set counts for comparison across days. They are not EMG activation, measured stimulus or hypertrophy estimates.
 - Body measurements store dated body mass and optional circumferences. Body-mass-dependent analytics use the latest body mass on or before the training date and at most 30 days earlier by default (configurable). Without one, the result is "no data", never zero. See [DATA_DICTIONARY.md](DATA_DICTIONARY.md).
 
+### Notebook notation (V0.3.1)
+
+Quick entry and the notebook import store the same observations as the editor; the notation only changes how they are typed ([NOTEBOOK_NOTATION.md](NOTEBOOK_NOTATION.md), DECISIONS 054–057). Each set is stored as a completed set:
+- `(!)` stores RIR 1. `rN` stores RIR N. Without a mark, RIR stays null, never 0.
+- `(X)` marks a failed last repetition: the counted repetitions, RIR 0 and muscular failure. The failed repetition is not counted, and the set counts in records and estimates like any completed set.
+- A half repetition (`8.5`) is stored as 8, with "8.5 reps" in the set note. The stored repetitions are never rounded up.
+- For the assistance convention, `+N` is N kg of assistance, stored as written. No mechanical ratio is applied, and no conversion is made between conventions.
+- A superset is the order of its exercises plus an exercise note on each ("Superset 1 with …"). It changes no calculation. In a drop set the first set is working and the later ones are `drop`. Each step is its own set: it counts toward volume like any drop set (see "Which sets count toward volume"), and progression does not judge it.
+- Ambiguous text is reported, never guessed: the user rewrites it or decides in the preview.
+
 ## V0.2a personal records and strength estimation (model `ast-strength-v1`)
 
 The rules below are implemented in the pure package `ast_app.analytics`. Parameters live in `ModelConfig`. Changing any formula or limit requires a new `version`, which each API response repeats. [Brzycki (1993)](https://doi.org/10.1080/07303084.1993.10606684) · [STMr model examples](https://github.com/mladenjovanovic/STMr) · [Zourdos et al. (2016)](https://doi.org/10.1519/JSC.0000000000001049)

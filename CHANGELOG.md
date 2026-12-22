@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### 0.3.1a1 · Quick entry, notebook import and convenience (V0.3.1) · 2026-12-22
+
+- Added the **notebook notation**, one pure parser shared by both features (DECISIONS 054–055). [docs/NOTEBOOK_NOTATION.md](docs/NOTEBOOK_NOTATION.md) is the user guide, and every example in it is a test.
+  - `WxR` sets, weights before the first `x` with the same reps, and bare numbers after a set as reps at the previous weight.
+  - `(n)` identical sets, `(!)` RIR 1, `(X)` a failed last repetition (RIR 0 and failure, not counted), `rN` RIR N.
+  - Half repetitions are rounded down with a note. Other text in parentheses is a set note, and `+N` is assistance.
+  - Ambiguous text is reported by code and never guessed.
+- Added **Quick entry** to each exercise of the workout editor: type the notation, see the sets and their problems, then add them with "Add N sets" or Ctrl+Enter. They are saved with the workout as before. Backed by `POST /api/v1/notation/sets`, which stores nothing.
+- Added the **notebook import** (Training history → Import notebook), backed by `POST /api/v1/notebook/preview` and `/import` (DECISIONS 056–057).
+  - It reads pasted text with many workouts: `DD.MM` date lines with a Year field and an optional gym, supersets, drop sets, and lines without sets skipped with a warning.
+  - The preview matches every name to the catalog (personal alias, exact, candidates to confirm, unrecognized). A confirmed name can be remembered, and a new one can become a provisional exercise.
+  - Equipment and the loading convention are chosen per exercise and gym; no mechanical ratio is applied.
+  - Dates and titles can be edited. A workout with the same date and sets as one already in the history, or earlier in the text, is left out unless included.
+  - The import writes in one transaction or not at all.
+- Added migration `0004_v031`: the owner-scoped table `user_exercise_aliases`. No existing row changes, and the downgrade drops the table and logs its rows. A catalog merge moves personal aliases to the target.
+- Added `scripts/start.ps1`.
+  - It starts the API and the frontend in one window, waits until both answer (also through the proxy) and opens the tracker. Ctrl+C or closing the window stops both.
+  - It checks first that the setup exists, that the ports are free and that the database is at the newest migration. It never migrates.
+- Owner scoping now covers 36 endpoints. The notebook import uses only the owner's personal aliases, equipment and workouts.
+- Tests: parser, guide, notation and notebook APIs, migration 0004, owner scoping in both directions, rollback on a failed write, Vitest for the notation and import formatting, and Playwright on desktop and mobile for quick entry and the notebook import.
+
 ### 0.3.0a1 · Adaptive progression (V0.3, Mode A) · 2026-12-21
 
 - Added **Next session**: a target for every comparison group trained recently, with sets, a repetition range, load, aim, target RIR 2 and warm-ups for heavy barbell lifts, grouped by the workout each was last trained in. Rules `ast-progression-v1` (METHODOLOGY "V0.3 adaptive progression", DECISIONS 047–052):

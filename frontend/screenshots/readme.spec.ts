@@ -53,8 +53,47 @@ test('workout editor', async ({ page }, testInfo) => {
   await page.goto(`/#/workouts/${workout.id}`)
   const heading = page.getByRole('heading', { name: 'Barbell Bench Press', exact: true })
   await expect(heading).toBeVisible()
-  await scrollTo(heading)
+  // Quick entry with a preview of typed notation; nothing is added or saved.
+  const editor = page.locator('.exercise-editor').filter({ has: heading })
+  await editor.getByRole('textbox', { name: 'Quick entry', exact: true }).fill('85x5, 82.5x6(!), 6(X)')
+  await expect(editor.getByRole('region', { name: 'Quick entry preview', exact: true })).toBeVisible()
+  const quickEntry = editor.locator('.quick-entry')
+  if (testInfo.project.name === 'mobile') await scrollTo(quickEntry)
+  // On desktop, end the window just below quick entry, with the last recorded sets above it.
+  else await quickEntry.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 32))
   await capture(page, testInfo, 'workout-editor')
+})
+
+// A synthetic page of notebook text, dated within the demo history and unlike any demo workout.
+const notebookText = [
+  '08.12 Synthetic North Gym',
+  'Bench press: 80x8, 82.5x6(!), 6(X)',
+  'Incline DB pres 30x10(2), 9 r1',
+  'Superset {',
+  'Triceps pushdown 30x12(!)',
+  'DB lateral raise 10x15 (slow) }',
+  'Rower 10 min',
+  '',
+  '10.12',
+  'Assisted pull up',
+  '+20 x 8, 7(X)',
+  'Lat pulldown dropset: 60x10, 50x8, 40x8',
+  'Zercher carry thing: 60x20(3)',
+].join('\n')
+
+test('notebook import', async ({ page }, testInfo) => {
+  await page.goto('/#/history/notebook')
+  const text = page.getByRole('textbox', { name: 'Notebook text', exact: true })
+  await text.fill(notebookText)
+  await text.evaluate((element) => { element.scrollTop = 0 })
+  await expect(page.getByText('2 workouts found, 2 to import with 7 exercises and 16 sets.', { exact: true })).toBeVisible()
+  // Confirm the uncertain name with its first suggestion; the unrecognized one is left to confirm.
+  await page.getByRole('combobox', { name: 'Exercise for “Incline DB pres”', exact: true }).selectOption({ index: 1 })
+  await expect(page.getByText('1 name to confirm.', { exact: true })).toBeVisible()
+  await expect(page.locator('.notebook-workout')).toHaveCount(2)
+  await resize(page, testInfo, Math.min(2400, await page.evaluate(() => document.documentElement.scrollHeight)))
+  if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.notebook-workout').first())
+  await capture(page, testInfo, 'notebook-import')
 })
 
 test('history', async ({ page }, testInfo) => {

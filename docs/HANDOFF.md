@@ -1219,7 +1219,7 @@ User decisions with the fixes: default range 5–8 also for Barbell Back Squat a
 
 Done: the replay fix (`e4f7ac1`) and the regenerated report (`020c389`) are on `origin/main` (observed with `git ls-remote` on 2026-12-22). The personal ranges followed in "Stage 6 · V0.3.1".
 
-## Stage 6 · V0.3.1 · quick entry, notebook import and convenience · in progress · 2026-12-22
+## Stage 6 · V0.3.1 · quick entry, notebook import and convenience · verified, awaiting review · 2026-12-22
 
 One agent (Claude) works sequentially, with no subagents. Base commit `020c389` (clean, equal to `origin/main`), branch `feat/v0.3.1-quick-entry`. The approved plan, with the user's decisions and additions, is [plans/V0.3.1.md](plans/V0.3.1.md). Checkpoints 0–6 each end with a commit. No merge and no push.
 
@@ -1378,9 +1378,54 @@ The user paused the work after the first draft of the router and resumed it the 
 
 Not verified: Windows Terminal as the console host. The working database was not used, and a default-port run was not made, because the working database is still at `0003_v03`.
 
+### Checkpoint 6 · docs, versions, screenshots, full verification
+
+- Docs:
+  - README: version and notation link, quick entry and notebook import in the tour and in "Log a session", the start script (checkpoint 5), and "Upgrade a V0.3 database" (backup, then `alembic upgrade head` to `0004_v031`);
+  - ARCHITECTURE: the `notation` package and `notebook.py`, the three endpoints and their contracts, transactions, ownership of personal aliases, migration 0004;
+  - METHODOLOGY: "Notebook notation (V0.3.1)" under Observations, covering how marks become stored values and supersets as notes only;
+  - DATA_DICTIONARY (checkpoint 3);
+  - DECISIONS 054–057;
+  - ROADMAP: the V0.3.1 row, "Out of scope after V0.3.1" and the next step;
+  - CHANGELOG 0.3.1a1;
+  - PROJECT_STATUS.
+- Versions: 0.3.1a1 in `pyproject.toml` and `ast_app/__init__.py`; 0.3.1-alpha.1 in `frontend/package.json` and in both places of `package-lock.json`.
+- Screenshots (`frontend/screenshots/readme.spec.ts`), desktop and mobile, reviewed:
+  - `workout-editor` retaken: quick entry with a preview of `85x5, 82.5x6(!), 6(X)`, nothing added;
+  - new `notebook-import`: synthetic text with two dates in the demo period, a gym, recognized, uncertain (confirmed) and unrecognized names, a superset, assistance with a name line, a dropset and a cardio line. The mobile image shows the first workout card.
+
+  Sizes 76–153 KB, all under 300 KB.
+
+| Command (2026-12-22, after the last code change) | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 563 passed, 1 known HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research`; `pip check` | All checks passed / 79 files already formatted; no broken requirements |
+| Scratch database: `alembic upgrade head`, `check`, `downgrade 0003_v03`, `upgrade head`, `current` | clean, "No new upgrade operations detected", ends at `0004_v031 (head)` |
+| `npm.cmd --prefix frontend run lint`, `run test`, `run build` | clean; 8 files, 56 tests passed; built, `notebook-import` chunk 10.16 kB without Recharts |
+| `npm.cmd --prefix frontend run test:e2e` (Chrome) | 29 passed, 1 skipped (the existing hover test on mobile) |
+| `npx playwright test e2e/quick-entry.spec.ts e2e/notebook-import.spec.ts --repeat-each=3` | 12 passed |
+| `npx playwright test --config playwright.screenshots.config.ts --grep "workout editor\|notebook import"` | 4 passed, images reviewed |
+| `scripts\start.ps1 -ApiPort 8527 -ClientPort 5527 -Check` on a scratch database at head | exit 0 in 5 s, health 200 directly and through the proxy, no listening port afterwards |
+| Read-only check of the working database | `integrity_check` ok, still `0003_v03` (not migrated, no alias table), 35 workouts, the 4 ranges at 10–15 |
+
+This session's `%TEMP%\ast-e2e-*` folders and the scratch databases were removed. 10 older folders remain (known P3).
+
+### Check after the pause (user request, 2026-12-22)
+
+Each plan item is in a commit on this branch:
+- items 1–6 and additions 9–13 (`Super set`, `Super seria`, `Superseria`, `do odciny`, `(BARK!)` and `(ZA DUŻO!)` as notes, a name line followed by its sets, the rep-range endpoint) have tests and guide examples;
+- the commits since `020c389`: `28f8b2c`, `6791e37`, `e37c6da`, `7572bd9`, `a448dd1`, `7c7ae26` and the checkpoint 6 commit.
+
+The full verification above ran after the last change, so nothing written before the pause is broken.
+
+### Known limitations after V0.3.1
+
+- Remembered names cannot be listed or removed in the UI yet. Supersets are notes and order, not a model field. Personal aliases are not part of the CSV export. See ROADMAP, "Out of scope after V0.3.1".
+- `start.ps1` was not tried under Windows Terminal as the console host, nor on the default ports with the working database, which is still at `0003_v03`.
+
 ### Next executable step
 
-Checkpoint 6: docs (README, ARCHITECTURE, METHODOLOGY, DATA_DICTIONARY, DECISIONS 054–057, ROADMAP, CHANGELOG 0.3.1a1, PROJECT_STATUS), versions, screenshots and full verification.
+A review of `020c389..feat/v0.3.1-quick-entry`, then a merge only at the user's request (no push without it). Before using 0.3.1 with the working database, the user backs it up (`scripts/backup_db.py --to G:\backup_repo\ast --keep 8`) and runs `alembic upgrade head` to `0004_v031`; `start.ps1` refuses to start until then.
 
 ## Environment notes
 
