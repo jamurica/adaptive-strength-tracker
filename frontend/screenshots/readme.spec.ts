@@ -174,9 +174,7 @@ test('next session print', async ({ page }, testInfo) => {
 
 // Pages of the user guide (docs/USER_GUIDE.md). Desktop only: their layout adds nothing on a phone.
 test.describe('user guide', () => {
-  test.beforeEach(({}, testInfo) => {
-    test.skip(testInfo.project.name === 'mobile', 'The user guide shows these pages on a desktop screen.')
-  })
+  test.skip(({ isMobile }) => isMobile, 'The user guide shows these pages on a desktop screen.')
 
   test('exercise library', async ({ page }, testInfo) => {
     await page.goto('/#/exercises')

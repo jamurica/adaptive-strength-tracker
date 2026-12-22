@@ -44,4 +44,4 @@
 
 ## Next step
 
-V0.3 (0.3.0a1) is merged. V0.3.1 (0.3.1a1) is implemented and verified on `feat/v0.3.1-quick-entry`, awaiting review before a merge (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)). The user guide follows.
+V0.3 (0.3.0a1) and V0.3.1 (0.3.1a1) are merged. The user guide ([USER_GUIDE.md](USER_GUIDE.md)) is written and checked on the branch `docs/user-guide`, awaiting review (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)). V0.4 · Goal Forecasting follows, after a plan approved by the user.

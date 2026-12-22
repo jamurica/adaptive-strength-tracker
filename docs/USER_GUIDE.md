@@ -1,0 +1,348 @@
+# User guide
+
+This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.3.1a1, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
+
+*Every screenshot shows synthetic demo data.* No value comes from a real person ([how the demo history is made](../research/demo-data.md)).
+
+## Contents
+
+1. [Install and start](#1-install-and-start)
+2. [First run](#2-first-run)
+3. [Register your equipment](#3-register-your-equipment)
+4. [Log a workout](#4-log-a-workout)
+5. [Import pages of a paper notebook](#5-import-pages-of-a-paper-notebook)
+6. [Review and edit your history](#6-review-and-edit-your-history)
+7. [The exercise library, aliases and administration](#7-the-exercise-library-aliases-and-administration)
+8. [Body measurements](#8-body-measurements)
+9. [Records and the strength chart](#9-records-and-the-strength-chart)
+10. [Muscle volume](#10-muscle-volume)
+11. [The muscle map](#11-the-muscle-map)
+12. [Compare two periods](#12-compare-two-periods)
+13. [Plan the next session](#13-plan-the-next-session)
+14. [Move data with CSV files](#14-move-data-with-csv-files)
+15. [Back up and restore the database](#15-back-up-and-restore-the-database)
+16. [Try AST with demo data](#16-try-ast-with-demo-data)
+
+## 1. Install and start
+
+You need Windows with **Python 3.13** and **Node.js 24 LTS with npm** (Node.js 22.12 or newer also works). After installing them, open a new PowerShell in the repository folder and check that `node --version` and `npm.cmd --version` answer.
+
+Set up AST once:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+npm.cmd --prefix frontend ci
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m ast_app.seed
+```
+
+- The fourth line creates your database, `.ast-local\ast.sqlite3`, and the fifth fills the exercise catalog. Git ignores `.ast-local`, so your data never ends up in the repository.
+- If `py -3.13` opens the Microsoft Store, create the environment with the installed Python instead, for example `& "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe" -m venv .venv`.
+
+Then start the tracker with one command:
+
+```powershell
+.\scripts\start.ps1
+```
+
+The script starts the API and the frontend in one window, waits until both answer and opens the tracker at `http://127.0.0.1:5173`. Press **Ctrl+C** or close the window to stop both.
+
+- If PowerShell refuses to run scripts, use `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`. It changes no system setting.
+- `-ApiPort` and `-ClientPort` choose other ports (defaults 8000 and 5173), and `-NoBrowser` leaves the browser closed. `-Check` starts both servers, checks that the tracker answers, stops them and exits.
+- Before it starts, the script checks that the database exists and is at the newest migration. It never creates or migrates a database. If it reports a database that is not migrated, back it up ([section 15](#15-back-up-and-restore-the-database)) and run `.\.venv\Scripts\python.exe -m alembic upgrade head`.
+
+The [README](../README.md#run-on-windows) also shows how to run the two servers in separate terminals and how to upgrade a database from an earlier version.
+
+## 2. First run
+
+The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **History**, **Next session**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
+
+The catalog already holds 56 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
+
+A good order for a first session:
+
+1. Register the equipment you train with ([section 3](#3-register-your-equipment)).
+2. Record your body mass, if you do bodyweight exercises such as pull-ups ([section 8](#8-body-measurements)).
+3. Log a workout ([section 4](#4-log-a-workout)), or import past workouts from a notebook ([section 5](#5-import-pages-of-a-paper-notebook)).
+
+[![Dashboard, synthetic demo data](images/dashboard-desktop.png)](images/dashboard-desktop.png)
+
+With some history, the dashboard counts your completed workouts, logged sets and saved drafts, shows training activity by week, and compares the last 28 days with the 28 before. **Most weighted sets** lists the muscles you trained most, and **Latest sessions** shows the best load (measured) and the estimated 1RM (estimated) of recent exercises.
+
+## 3. Register your equipment
+
+Equipment records describe the bar, machine or dumbbells you use, so that results from different devices are never mixed. A 60 kg leg press on one machine is not the same as 60 kg on another.
+
+1. Open **Equipment** and select **Add equipment**.
+2. Enter a **Name** and, if you train in several places, the **Gym**.
+3. Choose the **Equipment type**, the **Loading convention** and the **Execution**:
+   - **Total load**: the weight you enter is everything you lift, such as a barbell with its plates.
+   - **Per hand** or **Per side**: the weight of one dumbbell, or of one side of a machine.
+   - **Bodyweight only**, **Added load** (a weight belt) or **Assistance** (an assisted pull-up machine).
+4. Optionally enter the **Load increment (kg)**, the smallest step you can add, and the **Available loads (kg)** as comma-separated weights, for example `10, 12.5, 15` for a dumbbell rack. Next session targets use them to choose loads you can actually set ([section 13](#13-plan-the-next-session)).
+5. Select **Save equipment**.
+
+[![Equipment page, synthetic demo data](images/equipment-desktop.png)](images/equipment-desktop.png)
+
+Select the pencil on a card to edit it. You can also add equipment from the workout editor with **Add equipment** next to an exercise.
+
+The weight you log is always kept exactly as you entered it, with its convention. **Mechanical ratio** only records a known ratio of a machine; AST does not convert loads with it.
+
+## 4. Log a workout
+
+1. Select **Start workout** on the dashboard or in **History**.
+2. Enter a **Workout name** and the **Training date**. **Readiness and notes** holds optional sleep, energy, mood, soreness and discomfort values and notes for the whole workout.
+3. Under **Exercises**, type into **Search exercises**, for example `bench`. Small typing errors still find the exercise. Select it in the results.
+   - If the exercise is not in the catalog, select **Add unrecognized exercise "…"**. It is logged under the name you typed and waits for review in **Administration** ([section 7](#7-the-exercise-library-aliases-and-administration)).
+4. In the exercise, choose the **Equipment**. Its loading convention and execution are copied to the exercise; you can change them under **Loading and exercise details**.
+5. Enter the sets. Either:
+   - select **Add set** and fill in **Weight (kg)**, **Reps** and **RIR** (repetitions in reserve, in steps of 0.5; leave it blank when you did not estimate it), or
+   - type them in **Quick entry**, as described below.
+6. Each set has a **Set type** (Working, Warm-up, Back-off, Drop, AMRAP or Failed attempt) and a **Set status** (Completed, Planned or Failed). **Set details** holds the muscular failure mark and a note.
+7. **Exercise discomfort (0–5)** is optional. Leave it blank when you did not record it, and enter 0 for none. A value of 2 or more holds that exercise's next target ([section 13](#13-plan-the-next-session)).
+8. Select **Save draft** to finish later, or **Finish workout** to record it as complete. Only completed workouts count in records and analytics.
+
+[![Workout editor with quick entry, synthetic demo data](images/workout-editor-desktop.png)](images/workout-editor-desktop.png)
+
+### Quick entry
+
+**Quick entry**, below the sets of each exercise, reads the short notation of a paper notebook. For example, `70, 75x9, 80x8(!)` means 70 kg and 75 kg for 9 repetitions, then 80 kg for 8 repetitions at RIR 1.
+
+- As you type, the preview shows each set, and either "3 sets ready to add." or the problems to fix. Nothing is guessed: ambiguous text such as `80x8x3` is reported, with the way to write it, and no set is added.
+- **Add 3 sets** (or **Ctrl+Enter**) appends the sets to the exercise. They are saved with the workout, so save it afterwards.
+- `(3)` repeats a set three times, `(X)` marks a failed last repetition, `r2` is RIR 2, and other text in parentheses is a note on the set.
+
+The [notebook notation guide](NOTEBOOK_NOTATION.md) explains every mark with examples, and its [quick reference](NOTEBOOK_NOTATION.md#quick-reference) fits on one page.
+
+## 5. Import pages of a paper notebook
+
+If you keep a paper notebook, you can type or paste many workouts at once.
+
+1. Open **History** and select **Import notebook**.
+2. Paste the text into **Notebook text**. A date line such as `12.03` or `12.03 Gym name` starts each workout, followed by one exercise per line with its sets in the [notebook notation](NOTEBOOK_NOTATION.md#a-notebook-with-many-workouts). Lines without sets, such as `Bike 10 min`, are skipped with a warning.
+3. Check the **Year**. Dates are written without one, so this year is used, and a date earlier in the calendar than the one before it moves to the next year. A date after today is reported.
+
+The preview below the text shows what will be imported, for example "1 workout found, 1 to import with 2 exercises and 6 sets.", and what still blocks the import.
+
+[![Notebook import preview, synthetic text](images/notebook-import-desktop.png)](images/notebook-import-desktop.png)
+
+4. **Exercise names**: each name in the text is matched to the catalog and marked **Remembered**, **Recognized**, **Uncertain** or **Unrecognized**. For each name that is not recognized, choose the exercise in the list, search the catalog below it, or choose **New provisional exercise**. Tick **Remember** to have the name recognized in your next import.
+5. **Equipment and loading**: choose the equipment, loading convention and execution for each exercise. When the date line names a gym, the equipment you last used there for that exercise is suggested; without a gym name nothing is suggested. Loads are kept as written.
+6. **Workouts**: check each workout's date, title and sets. A workout's title is the gym name from its date line, or "Notebook workout" with the date. Untick **Import this workout** to leave one out.
+   - A workout already in your history with the same date and sets is left out unless you include it, so pasting the same page twice adds nothing unnoticed.
+   - A different workout on a date that already has one is marked; both are kept if you import it.
+7. When the preview says "Ready to import.", select **Import N workouts**. Everything is written at once, or nothing is if an error occurs. Imported workouts carry the note "Imported from a notebook."
+
+The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the-import-preview) explains the messages. If you used AST before version 0.3.1, the README shows how to [remember the names of the workouts you already logged](../README.md#upgrade-a-v03-database).
+
+## 6. Review and edit your history
+
+**History** lists your workouts, newest first.
+
+- **List** and **Calendar** switch the view. In the calendar, select a day to see its workouts, and **Clear selected day** to see all again. **From date**, **Through date** and **Workout status** filter the list.
+- **Edit** opens a workout in the editor; a completed workout is saved with **Save changes**.
+- **Copy** creates a new draft with the same exercises, equipment and sets as planned sets, and no discomfort values. Use it to start a session like an earlier one.
+- **Delete** asks for confirmation, then removes the workout and its sets.
+- Recorded exercise discomfort is listed under each workout, for example "Leg Press: discomfort 1/5".
+
+[![Training history calendar, synthetic demo data](images/history-desktop.png)](images/history-desktop.png)
+
+Records, charts and analytics are recalculated from your history every time, so an edit or a deletion applies immediately.
+
+## 7. The exercise library, aliases and administration
+
+### Find an exercise
+
+**Exercise library** lists the catalog. Search by name or alias, for example `row`. Each card shows the exercise's primary and secondary muscles with their weights, equipment type, loading convention, execution, mechanics, aliases and source, and links to its **Records** and **Strength chart**.
+
+[![Exercise library, synthetic demo data](images/exercise-library-desktop.png)](images/exercise-library-desktop.png)
+
+### Administration
+
+**Administration** maintains the catalog.
+
+[![Administration with aliases and muscle assignments, synthetic demo data](images/administration-desktop.png)](images/administration-desktop.png)
+
+- **Exercise requests** lists the exercises added as unrecognized in a workout or created in a notebook import. Select **Review** to correct the name, category, muscles and other details, then **Approve exercise**.
+- **Create exercise** adds a new catalog exercise.
+- Under **Manage catalog**, search for an exercise and choose it in **Select an exercise**. Then:
+  - **Aliases**: type an **Alias name** and select **Add alias**, or select × on an alias to remove it. An alias is another name that finds the exercise in every search, such as "Flat Barbell Press" for Barbell Bench Press.
+  - **Muscle assignments**: add, remove or change muscles, their role and their weight, then **Save muscles**. The weights are accounting coefficients for volume (by default 1.0 for a primary and 0.5 for a secondary muscle), not measured muscle activation. They change muscle volume and the muscle map.
+  - **Merge exercises** moves every workout of the selected exercise to a surviving exercise you choose, for example a provisional duplicate into its catalog exercise. Workouts keep the name you logged ("Logged as …") and their sets.
+
+## 8. Body measurements
+
+Bodyweight exercises such as pull-ups, and exercises with added load or assistance, need your body mass: their effective load is your body mass plus the added load, or minus the assistance.
+
+1. Open **Body measurements** and select **Add measurement**.
+2. Enter the **Measurement date** and the **Body mass (kg)**, and any circumferences you measure, such as **Waist (cm)**.
+3. Select **Save measurement**.
+
+[![Body measurements, synthetic demo data](images/body-measurements-desktop.png)](images/body-measurements-desktop.png)
+
+Records, estimates and targets use the latest body mass on or before each training date, at most 30 days earlier. Without one, those results show no data. Record your body mass about once a week if you train bodyweight exercises.
+
+## 9. Records and the strength chart
+
+### Records
+
+In the **Exercise library**, select **Records** on an exercise.
+
+[![Personal records, synthetic demo data](images/records-desktop.png)](images/records-desktop.png)
+
+- Records are listed separately for each combination of equipment, loading convention and execution, because results from different devices are not comparable.
+- **Reference date** and **Period** (last 30, 90 or 365 days, or all time) choose the window.
+- The **Type** column tells **measured** from **estimated** results:
+  - **Measured** records come straight from your logged sets: the heaviest load, the heaviest single, the most repetitions at a load, the heaviest load for a number of repetitions, and set and workout volume.
+  - **Estimated** records are estimates of your one-repetition maximum (e1RM) from a set of several repetitions, the mean of the Epley and Brzycki formulas. **Estimated 1RM, RIR-adjusted** also counts the repetitions you had in reserve. An estimate is not a measurement: a heavy single you actually lifted is the measured "Heaviest single".
+- **Previous best** and **Change** show the improvement, and **Achieved** counts ties. A record that improved only because your body mass changed says **Body mass only**.
+- **Estimates per set** lists each set's estimates, both formulas and their divergence, and why an estimate is missing, for example "RIR not recorded" or too many repetitions. Warm-ups and failed attempts are listed as excluded.
+
+### Strength chart
+
+Select **Strength chart** on an exercise or on its Records page.
+
+[![Strength chart, synthetic demo data](images/strength-chart-desktop.png)](images/strength-chart-desktop.png)
+
+Each point is the best result of one workout, one chart per combination of equipment, convention and execution.
+
+- **Measured: best load** is a solid line with filled markers.
+- **Estimated: 1RM** and **Estimated: 1RM, RIR-adjusted** are dashed lines with hollow markers. Only estimates of normal confidence are plotted.
+- Point at a marker, or move to it with the keyboard, for the set behind it. **Data table** lists every plotted value.
+
+## 10. Muscle volume
+
+Open **Analytics**. Its first tab is **Muscle volume**.
+
+[![Muscle volume, synthetic demo data](images/muscle-volume-desktop.png)](images/muscle-volume-desktop.png)
+
+- **Weeks** chooses how many weeks to show, and **Count** switches between:
+  - **Direct sets**: sets of exercises in which the muscle is primary.
+  - **Weighted sets**: each set adds the exercise's weight for the muscle, by default 1.0 primary and 0.5 secondary. Weighted sets of different muscles do not add up to a total.
+- Weeks start on Monday, and the current week is marked "in progress".
+- Select a muscle for its weekly chart and the **volume load** (load × completed repetitions) of each exercise and equipment that trains it. Volume load is never added across exercises or devices.
+- Counted sets are completed sets and failed sets with at least one completed repetition, from completed workouts. Warm-ups, failed attempts and planned sets are not counted.
+
+## 11. The muscle map
+
+The **Muscle map** tab colors 15 body regions, front and back, by weighted sets per week.
+
+[![Muscle map, synthetic demo data](images/muscle-map-desktop.png)](images/muscle-map-desktop.png)
+
+1. Choose the **Period**: **Last 7 days**, **Last 28 days** (as an average per week) or **Current week**.
+2. Point at a region, tap it or move to it with Tab to see its numbers. Select it for **Region details**: its exercises and muscles, and how many of its sets had an RIR of 4 or less.
+3. **All regions**, below the figure, lists the same numbers as a table.
+
+The levels are **None** (0), **Low** (under 10), **Moderate** (10 to 20) and **High** (over 20 weighted sets per week). The colors are a rough guide to training volume. They do not show overtraining, fatigue or recovery. The limits can be changed with `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE` in `.env` (copy `.env.example`, then restart the tracker).
+
+## 12. Compare two periods
+
+The **Period comparison** tab puts two periods side by side: period A is the earlier and B the later one.
+
+[![Period comparison, synthetic demo data](images/period-comparison-desktop.png)](images/period-comparison-desktop.png)
+
+- **Periods** offers the last 4 or 12 weeks with the same number of weeks before, or **Custom dates** with **Period A from**, **Period A through**, **Period B from** and **Period B through**.
+- The tables cover **All training**, **Comparison groups** (each exercise with its equipment) and **Muscles**.
+- Each value shows **n**, the number of sessions it comes from. Sessions, sets and volume load are compared per week, so periods of different lengths stay comparable.
+- A best (best load or estimated 1RM) is compared only when each period has at least 2 sessions with that best; otherwise the cell says **Insufficient data**. **No data** means that a value could not be computed, for example without body mass.
+- The comparison is descriptive. It has no significance test, and a difference does not show its cause.
+
+## 13. Plan the next session
+
+**Next session** suggests a target for every exercise you trained recently: sets, a repetition range, a load, the repetitions to aim for and a target RIR of 2, with warm-ups for heavy barbell lifts. Review it before training.
+
+[![Next session, synthetic demo data](images/next-session-desktop.png)](images/next-session-desktop.png)
+
+- Exercises are grouped by the workout they were last trained in, the one trained longest ago first. Each target has a label such as **Add repetitions**, **Add load**, **Hold** or **Recalibrate**, and a one-line reason.
+- **Reference date** is today by default. An earlier date shows the targets as they were then.
+
+### How targets are made
+
+The rules are double progression:
+
+- Add repetitions until every working set reaches the top of the range, then add the smallest available load step of the equipment.
+- The load is held after exercise discomfort of 2 or more, after one weaker session, once when every set was at RIR 1 or less, and after a gap longer than usual for that exercise.
+- Two weaker sessions in a row at the same load lower it by about 5%.
+- After a long break, a change of range, or results far outside the range, the load is recalibrated from the estimated 1RM.
+
+Targets are suggestions, not medical or coaching advice. Change them as you see fit when you train.
+
+### Why this target
+
+Select **Why this target** under a target for every reason, your last session and how often you usually train the exercise ("Usually every 7 days; last session 3 days ago.").
+
+### Repetition ranges
+
+The default range is 8–10 repetitions, and 5–8 for the barbell bench press, back squat and deadlift. To change it for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the default. A range applies to the exercise with every piece of equipment.
+
+### Print
+
+Select **Print** for a sheet with one table per workout and an empty **Done** column, to take to the gym and fill in by hand.
+
+[![Next session, printed, synthetic demo data](images/next-session-print-desktop.png)](images/next-session-print-desktop.png)
+
+### Save targets and see how they went
+
+1. Select **Save targets**. They are saved for the reference date, which must be today or the date of your latest session. A date before a session you already logged is refused and the message names the exercises with a later session, because those sessions would judge the targets.
+2. Train and log the session as usual.
+3. Select **Saved targets**. Each saved target is compared with the next session of the same exercise, equipment and convention:
+   - before that session it says "Awaiting the next session.";
+   - afterwards it shows what you did, the computed decision (**Followed**, **Modified** or **Not followed**) and the result (**Met**, **Partly met**, **Missed** or **Not comparable**).
+4. If the computed decision is wrong, change it in **Your decision**. **Use computed** returns to it.
+
+Targets that you do not save are only computed and never stored.
+
+## 14. Move data with CSV files
+
+CSV files move your history between AST databases, for example to a new computer. They are not a full backup: use [section 15](#15-back-up-and-restore-the-database) for that.
+
+### Workouts
+
+- **History** → **Export CSV** downloads every workout, including drafts, with its exercises, sets and the equipment those workouts use (AST CSV v2).
+- **History** → **Import CSV** reads such a file (v1 or v2, up to 20 MiB). Workouts whose ID already exists are skipped, so importing the same file twice adds nothing: the second import reports "0 workouts imported". If any row is invalid, nothing is imported. Exercises the target database does not know wait for review in **Administration**.
+- The file does not contain body measurements, catalog edits (aliases, muscle assignments), equipment that no workout uses, saved targets or repetition ranges.
+
+### Body measurements
+
+Body measurements have their own file: **Body measurements** → **Export CSV** and **Import CSV**. Known measurements are skipped, and the whole file is refused if a row is invalid or a date already has a different measurement. Transfer both files to reproduce records of bodyweight exercises.
+
+Keep exports private: they contain your training data. If you open one in a spreadsheet, keep the header, the row order and the IDs.
+
+## 15. Back up and restore the database
+
+Your whole history, catalog edits, equipment, measurements and saved targets are in one file, `.ast-local\ast.sqlite3`. Back it up regularly.
+
+### Make a backup
+
+```powershell
+.\.venv\Scripts\python.exe scripts\backup_db.py --to D:\Backups\AST --keep 8
+```
+
+- Choose a folder outside the repository; the script refuses one inside it (except `.ast-local`).
+- Each copy is named after the date and time, for example `ast-backup-20261221-201500.sqlite3`, and is checked with SQLite's integrity check before it keeps its name. The script reports "integrity ok".
+- `--keep 8` deletes the oldest copies made by the script in that folder, so the newest eight remain. Other files in the folder are left alone.
+- The backup is safe while the tracker is running.
+
+### Back up every week
+
+To back up every Sunday at 20:00 with Windows Task Scheduler, follow [Weekly backup with Windows Task Scheduler](../README.md#weekly-backup-with-windows-task-scheduler) in the README. It also shows how to check, run and remove the task.
+
+### Restore a backup
+
+1. Stop the tracker (Ctrl+C in the window of `start.ps1`).
+2. Rename the current `.ast-local\ast.sqlite3`, for example to `ast-before-restore.sqlite3`, so that nothing is lost.
+3. Copy the backup into `.ast-local` and name it `ast.sqlite3`.
+4. Start the tracker again. If the backup comes from an earlier version, `start.ps1` asks you to migrate it first ([section 1](#1-install-and-start)).
+
+## 16. Try AST with demo data
+
+To look around without entering anything, create a separate database with about five months of synthetic training and start the tracker with it:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\seed_demo.py --end-date (Get-Date -Format yyyy-MM-dd)
+$env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
+.\scripts\start.ps1
+```
+
+The demo database never touches your own. Close the window, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Every demo workout title starts with "Synthetic", and the devices are named "Demo …".

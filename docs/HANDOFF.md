@@ -22,6 +22,7 @@
 - **V0.3, 2026-12-21:** implemented and verified on `feat/v0.3-progression` from `57bea76` (0.3.0a1, checkpoints 0–5 committed). Reviewed read-only (no P1, 1 P2, 5 P3, all accepted); fixes verified on 2026-12-22, then merged into `main` by fast-forward and pushed at the user's request. See "Stage 5 · V0.3" and "Stage 5 · V0.3 · review and fixes" below.
 - **V0.3.1, 2026-12-22:** in progress on `feat/v0.3.1-quick-entry` from `020c389`. Personal repetition ranges are set in the working database. See "Stage 6 · V0.3.1" below.
 - **E2E temporary folders (known P3), 2026-12-22:** fixed and verified on `fix/e2e-temp-cleanup` from `07c2b30`, in an unattended session. Not merged, not pushed. See "Maintenance · E2E and screenshot server folders (known P3)" below.
+- **User guide, 2026-12-22:** written and checked on `docs/user-guide` from `07c2b30`, in an unattended session. Not merged, not pushed. See "Documentation · user guide" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -1658,6 +1659,53 @@ The first Vitest run of the new file in Git Bash failed once with "vitest is imp
 ### Next executable step
 
 The user reviews `fix/e2e-temp-cleanup` and decides about merging and pushing. CI on the push exercises the Linux path.
+
+## Documentation · user guide · checked · 2026-12-22
+
+Unattended session (Claude, no subagents). Branch `docs/user-guide` from `main` at `07c2b30`. Not merged, not pushed. The user's working database, its backups and `.ast-local/` were not opened; every check used scratch databases in the session's temporary folder.
+
+### Delivered
+
+- `docs/USER_GUIDE.md`, task-oriented, in English, 16 sections: install and start (`start.ps1`), first run, equipment, workout editor and quick entry, notebook import (links to NOTEBOOK_NOTATION.md and its sections), history, exercise library and administration (requests, aliases, muscle assignments, merges), body measurements, records and the strength chart (what is measured and what is estimated), muscle volume, muscle map, period comparison, Next session (how targets are made, Why this target, repetition ranges, printing, saving targets, Saved targets with computed and manual decisions), CSV, backups and restoring, demo data.
+- README: a link under the introduction and in "Project reference"; the screenshot sentence names the guide.
+- `frontend/screenshots/readme.spec.ts`: a "user guide" block with four desktop-only shots (`exercise-library`, `administration`, `equipment`, `body-measurements`), skipped on mobile through the `isMobile` fixture, read-only on the demo database.
+- `docs/images`: the four new images and all README images retaken. Several existing images still showed the navigation from before V0.3 (no "Next session" item, observed in `records-desktop.png`), so the retaken ones were kept. 2.9 MB in total; every image is under the script's 300 KB limit.
+- ROADMAP "Next step" and CHANGELOG updated.
+
+### How each step was checked (VERIFIED, 2026-12-22)
+
+| Area | Check and outcome |
+| --- | --- |
+| First run | Scratch database: `alembic upgrade head`, `python -m ast_app.seed` added 56 exercises, a second run added 0 |
+| Start script | `start.ps1 -Check -NoBrowser` on ports 8611/5611 with a demo database by absolute URL, and on 8621/5621 with `sqlite:///./frontend/test-results/guide-demo.sqlite3` (a temporary copy, deleted afterwards): both exit 0 |
+| Walkthrough 1 (Playwright library script against uvicorn 8612 and Vite 5612 on a fresh demo database ending 2026-12-22) | Dashboard; Add equipment with increment, refused invalid available loads; Start workout from History, fuzzy search `bench pres`, equipment copies the convention, Add set, RIR 2.5; Quick entry `70, 75x9, 80x8(!)` → "3 sets ready to add.", Add 3 sets, `80x8x3` blocked; unrecognized exercise; readiness; Save draft; reopen and Finish workout; discomfort listed in History; calendar day and Clear selected day; Copy gives planned sets without discomfort; Delete with confirmation; notebook import with a gym date line, candidate chosen, Remember, "Imported from a notebook." note; a second paste marked as a duplicate; library search and links; Review dialog of a request; Add alias then search by it; Muscle assignments; Merge with the warning text and "Logged as …" kept. 21 checks pass. |
+| Walkthrough 2 | Remembered name in a later import; no equipment suggested without a gym; body measurement added, policy text, CSV controls; records Measured and Estimated, reference date, periods, estimates per set, exclusions; Strength chart link and data table; muscle volume weeks and count, muscle selection; muscle map periods, region details, All regions, 28-day average text; period comparison presets, n, custom dates, Insufficient data; Next session sections, Why this target, last session and rhythm, a range saved and reset; print sheet with Done; saving for 2026-12-10 refused with HTTP 422 naming the exercises with later sessions; saving for 2026-12-22; Saved targets "Awaiting the next session."; a session on 2026-12-23 gave "Computed: Followed" and "Result: Met", and the manual decision changed; workout CSV export then import → "0 workouts imported"; body CSV the same. |
+| Walkthrough 3 | History newest first (78 rows); a copy keeps the equipment; a "New provisional exercise" from an import appears under Exercise requests |
+| CSV into a fresh database | The exported workout CSV into a copy of the first-run database: 77 created, then 77 skipped; body CSV 40 created. Equipment that no workout used was not in the export. |
+| Backups | `backup_db.py --database <demo> --to <scratch> --keep 2` three times: "integrity ok" each time, the oldest copy deleted; `--to ./docs` refused. Restore: API stopped, database renamed, backup copied in its place, API restarted: 77 workouts served through the proxy. |
+| Links | A script checked 64 links in the guide and 56 in the README (files, images, `#anchors` with GitHub slugs): 0 broken. A probe file with a broken anchor and a missing image made it fail as expected. |
+| Screenshots | `npm run screenshots`: 25 passed, 5 skipped; the guide block alone: 4 passed, 4 skipped, images unchanged. All four new images and the retaken records and dashboard images were looked at. |
+| Frontend | `npm run lint` clean (after replacing an empty destructuring pattern with the `isMobile` skip), `npx tsc --noEmit` clean |
+
+The first runs of the walkthrough scripts had failures caused by the scripts' own assumptions (an ambiguous "Add set" match, a candidate that was not offered, the order of period options, a check made before the page loaded); each was investigated on the running tracker and the guide follows what the tracker does. Observed details now in the guide: the records periods are listed as last 30, 90, 365 days and all time; the map periods as last 7 days, last 28 days and current week; a workout imported with a gym is titled with the gym name, otherwise "Notebook workout DD.MM.YYYY".
+
+Each screenshot run on this branch (without the fix on `fix/e2e-temp-cleanup`) left one `ast-demo-*` folder in `%TEMP%`; the four folders created by this session's runs were removed by name. The 19 older folders were not touched.
+
+### Not verified
+
+- The weekly Task Scheduler task was not registered again: the guide links to the README instructions, which were run on 2026-12-21. Registering a task changes the system, so it was left out.
+- Mobile layouts of the new pages (the guide shows them on desktop only).
+
+### Decisions pending user review
+
+1. **Screenshots retaken.** All README images were replaced by current ones from the demo database, because several were stale. Alternative: keep the old images and retake only the stale ones; that would leave mixed versions.
+2. **New images are desktop-only.** Alternative: also take mobile versions (about 0.5 MB more).
+3. **No Polish version.** ROADMAP says a Polish version is kept outside the repository; `.ast-local/` was off limits in this session, so it was not written.
+4. **Overlap with the README.** The README keeps its "Log a session" section, which now partly repeats the guide. Alternative: shorten that README section to a summary with links into the guide.
+
+### Next executable step
+
+The user reads `docs/USER_GUIDE.md` on `docs/user-guide` and decides about merging and pushing.
 
 ## Environment notes
 

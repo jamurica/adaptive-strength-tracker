@@ -2,6 +2,8 @@
 
 AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.3.1a1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. Sets can be typed in a short [notebook notation](docs/NOTEBOOK_NOTATION.md), one exercise at a time or as whole pasted notebook pages. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods, and suggests a target for the next session of each exercise, with its reasons, which can be printed and compared with what you then did. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
+The [user guide](docs/USER_GUIDE.md) walks through every task step by step: installing and starting AST, logging and importing workouts, the exercise library, equipment, records, analytics, next-session targets, CSV transfer and backups.
+
 ## Screenshots
 
 *Synthetic demo data.* No value comes from a real person; [research/demo-data.md](research/demo-data.md) describes how the history is generated.
@@ -222,10 +224,11 @@ npm.cmd --prefix frontend run test:e2e
 
 To check for flaky tests, add `-- --repeat-each=3`. To run two suites at the same time, set `AST_E2E_CLIENT_PORT` and `AST_E2E_API_PORT` to free ports in each terminal, and give each run its own `-- --output=` directory.
 
-To take the README screenshots again, run `npm.cmd --prefix frontend run screenshots` with the same browser setting. It serves a temporary demo database and writes `docs/images/`. It is not part of CI.
+To take the README and user guide screenshots again, run `npm.cmd --prefix frontend run screenshots` with the same browser setting. It serves a temporary demo database and writes `docs/images/`. It is not part of CI.
 
 ## Project reference
 
+- [User guide](docs/USER_GUIDE.md) and [notebook notation](docs/NOTEBOOK_NOTATION.md)
 - [Project specification](docs/PROJECT_SPEC.md) and [architecture and API](docs/ARCHITECTURE.md)
 - [Data dictionary](docs/DATA_DICTIONARY.md), [methodology](docs/METHODOLOGY.md) and [sources](docs/SOURCES.md)
 - [Roadmap](docs/ROADMAP.md), [status and verification](docs/PROJECT_STATUS.md) and [handoff](docs/HANDOFF.md)

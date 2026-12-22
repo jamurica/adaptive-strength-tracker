@@ -10,6 +10,11 @@
   - The API and Vite wrappers stop with Playwright.
 - Tests: both servers stopped by end of input and by a stop signal (pytest), and the folder sweep (Vitest).
 
+### Documentation · user guide · 2026-12-22
+
+- Added [docs/USER_GUIDE.md](docs/USER_GUIDE.md), a task-oriented guide: installation and the start script, the first run, equipment, the workout editor and quick entry, the notebook import, history, the exercise library and administration (aliases, muscles, merges), body measurements, records and the strength chart (measured and estimated results), muscle volume, the muscle map, period comparison, Next session (ranges, printing, saved targets and outcomes), CSV transfer, backups and restoring, and the demo data. Linked from the README.
+- Four desktop screenshots for the guide (exercise library, administration, equipment, body measurements), taken by the screenshot script from the synthetic demo database. The other images were retaken, because several still showed the navigation before V0.3.
+
 ### 0.3.1a1 · Quick entry, notebook import and convenience (V0.3.1) · 2026-12-22
 
 - Added the **notebook notation**, one pure parser shared by both features (DECISIONS 054–055). [docs/NOTEBOOK_NOTATION.md](docs/NOTEBOOK_NOTATION.md) is the user guide, and every example in it is a test.
