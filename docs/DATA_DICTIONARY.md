@@ -1,6 +1,6 @@
 # Data dictionary
 
-## Schema at revision 0004_v031 (V0.3.1)
+## Schema at revision 0005_v04 (V0.4)
 
 Identifiers are UUIDs represented by strings in the API and relational store. Date values use ISO calendar dates. Instant values are UTC. Absent observations are null. Mass and loads use kg, circumferences use cm and sleep uses hours.
 
@@ -20,10 +20,12 @@ Identifiers are UUIDs represented by strings in the API and relational store. Da
 | workout_sets | Workout exercise FK, ordered position, set type, attempt status, weight entered, repetitions, RIR (0–10 in steps of 0.5), muscular failure and notes. |
 | readiness_logs | One row per workout when recorded, sleep hours, energy, mood, soreness and discomfort. |
 | body_measurements | Local owner FK, `measured_on` date (one row per owner and date), optional `body_mass_kg` in (0, 500], optional circumferences in (0, 300] cm (`neck_cm`, `chest_cm`, `waist_cm`, `hips_cm`, `arm_cm`, `thigh_cm`, `calf_cm`), notes and timestamps. At least one value is required. |
-| model_versions | Shared reference data, no owner (DECISIONS 052). One row per rules version: unique `version` (`ast-progression-v1`), `kind` (`progression`), `config` (the full configuration as JSON, decimals as strings), `config_hash` (SHA-256 of the sorted compact JSON) and creation time. Created on first save; a different hash under a stored version is refused. |
+| model_versions | Shared reference data, no owner (DECISIONS 052). One row per rules version: unique `version` (`ast-progression-v1`, `ast-forecast-v1`), `kind` (`progression` or `forecast`, from 0005), `config` (the full configuration as JSON, decimals as strings), `config_hash` (SHA-256 of the sorted compact JSON) and creation time. Created on first save; a different hash under a stored version is refused. |
 | progression_rep_ranges | Owner FK, exercise FK, `rep_min` and `rep_max` (1 ≤ min < max ≤ 20), timestamps. One row per owner and exercise. |
 | recommendations | A saved next-session target. Owner FK, `model_version_id`, the comparison key (`exercise_id`, nullable `equipment_id`, `loading_convention`, `execution`), `generated_on` (the reference date), `status` (`open`, `evaluated`, `superseded`), `action`, the target (`load_kg`, null for bodyweight; `rep_min`, `rep_max`, `rep_range_source`, `target_reps`, `sets` ≥ 1, `target_rir` in 0.5 steps, `warm_ups` JSON), `explanation` (reason codes with parameters, JSON), `inputs` (the snapshot of everything the rules read, JSON, never changed) and creation time. Only groups with a target are saved. |
 | recommendation_outcomes | One row per saved target (FK cascade): owner FK, `workout_id` of the next session (set null when the workout is deleted), `performed_on`, `computed_decision` and `result` (both null while no next session exists), `manual_decision`, `actual` (load, sets, repetitions, RIR and discomfort as JSON) and `evaluated_at`. Responses evaluate outcomes live; this row keeps the last stored evaluation. |
+| goals | A training goal of one comparison group (V0.4, DECISIONS 059). Owner FK, exercise FK (moved to the survivor by a catalog merge), nullable equipment FK, `loading_convention`, `execution`, `goal_type` (`load_for_reps` or `reps_at_load`), `target_load_kg` (≥ 0, in the group's recorded convention: total, per hand, per side, added or assistance kg; null for bodyweight), `target_repetitions` (1–100), nullable `deadline`, `priority` (1 high, 2 medium, 3 low), nullable `planned_sessions_per_week` (1–14), `status` (`active` or `abandoned`), notes, `revision` (≥ 1) and timestamps. "Reached" and "expired" are computed on request from the logged sets, never stored. Not in the CSV export in V0.4; the SQLite backup covers it. |
+| goal_forecast_snapshots | A saved goal forecast (DECISIONS 059), reached only through its goal (FK with `ON DELETE CASCADE`). `model_version_id` of the forecast rules, `generated_on` (the reference date), `snapshot` (the goal forecast response of that date as JSON, plus `config_hash`, never changed) and creation time. |
 
 `mechanical_ratio` is the displayed load divided by the nominal handle load when known. AST stores it as equipment metadata and retains the original weight in each set. `loading_convention` describes what a recorded weight means. `execution` records bilateral, unilateral or unknown. History retains both fields when equipment metadata changes.
 
@@ -64,7 +66,6 @@ Body-mass-dependent analytics match a training date to the latest measurement wi
 | --- | --- |
 | user_profiles | One profile per user, locale, units, timezone, training profile and preferences |
 | training_plans, training_plan_items | User-owned plan and ordered exercise, equipment and target parameters |
-| goals | User, exercise and equipment FKs, target kg and reps, date, frequency and priority |
 | audit_events | Add when edits require retained before/after provenance beyond the maintained fields |
 
 Migrate incrementally with Alembic. SQLite migrations run with foreign-key enforcement off and finish with `PRAGMA foreign_key_check`, as described in [ARCHITECTURE.md](ARCHITECTURE.md). For PostgreSQL, rehearse migration and export/import with private copies, verify referential constraints, UTC instants, revision handling, normalized name uniqueness and record counts, then switch the URL. Scope reads and mutations to an authenticated owner before exposing the service.

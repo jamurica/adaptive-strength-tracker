@@ -1,4 +1,4 @@
-"""Walk-forward replay of goal forecasts on session-best raw e1RM (V0.4 checkpoint 1, research only).
+"""Walk-forward replay of goal forecasts on session-best raw e1RM (V0.4, research only).
 
 Nothing here is product code, and nothing is written to a database. For every comparison group the
 series has one point per training date: the best raw e1RM (Epley and Brzycki ensemble, completed
@@ -17,6 +17,10 @@ By default the script builds the synthetic demo database (``scripts/seed_demo.py
 end date) in a temporary folder and writes ``research/forecast-replay.md``. The demo is periodized
 and its loads come from Epley, so it shows the procedure, not which model is better for real
 training.
+
+The configuration is the accepted ``ast-forecast-v1`` (2026-12-23). The product holds the same values
+in ``ast_app.forecasting.ForecastConfig``, and a test checks that they agree. The stagnation section
+uses the product's own ``assess_stagnation``.
 
 To replay your own database, pass ``--database``. It is opened read-only, and the report holds your
 training data, so it must be written outside the repository or into the Git-ignored ``.ast-local``
@@ -52,6 +56,14 @@ from ast_app.analytics import (
 from ast_app.analytics.estimation import estimate_e1rm, set_strength
 from ast_app.analytics.observations import group_by_key, key_order, set_exclusion
 from ast_app.config import ROOT_DIR, Settings
+from ast_app.forecasting import (
+    DEFAULT_FORECAST_CONFIG,
+    GroupHistory,
+    StagnationState,
+    assess_stagnation,
+    build_histories,
+    is_active,
+)
 from ast_app.identity import current_user_id
 
 DEMO_REPORT = ROOT_DIR / "research" / "forecast-replay.md"
@@ -82,9 +94,12 @@ check_output = progression_replay.check_output
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ReplayConfig:
-    """The proposal for ``ast-forecast-v1``: fixed before any evaluation, never tuned per user."""
+    """The accepted ``ast-forecast-v1``: fixed before any evaluation, never tuned per user.
 
-    version: str = "ast-forecast-v1 (proposal, not fixed)"
+    Proposed in checkpoint 1 and accepted by the user on 2026-12-23 (DECISIONS 059–065).
+    """
+
+    version: str = "ast-forecast-v1 (accepted 2026-12-23)"
     # Days ahead. The longest forecast is min(26 weeks, span of usable history) (decision D8).
     horizons: tuple[int, ...] = (14, 28, 56, 84, 126, 182)
     target_window_days: int = 7
@@ -93,7 +108,7 @@ class ReplayConfig:
     # Measurability (plan section 3): points with the series in the last 12 weeks.
     measurable_points: int = 6
     measurable_days: int = 84
-    # The one trend model of the proposal (decision D7); see MODELS.
+    # The one trend model (decision D7); see MODELS. The name is kept from the proposal.
     proposed_trend: str = "linear_84_range"
     trend_days: int = 84
     trend_points: int = 6
@@ -305,7 +320,7 @@ MODELS = (
     Model(
         "linear_84_range",
         "Least squares, last 84 days, ≥ 6 points in the current repetition range spanning "
-        "≥ 42 days (proposal)",
+        "≥ 42 days (`ast-forecast-v1`)",
         True,
         least_squares(
             DEFAULT_CONFIG.trend_days,
@@ -453,7 +468,7 @@ def skill(forecasts: Sequence[Forecast], model: str, reference: str = "naive") -
 
 @dataclass(frozen=True, slots=True)
 class Gate:
-    """Evidence gate (D5) of the proposed trend at one horizon, on the user's pooled history."""
+    """Evidence gate (D5) of the trend at one horizon, on the user's pooled history."""
 
     horizon: int
     forecasts: int
@@ -512,7 +527,7 @@ def measurable(line: Sequence[Point], as_of: date, config: ReplayConfig) -> bool
 
 
 def trend_ready(line: Sequence[Point], as_of: date, config: ReplayConfig) -> bool:
-    """The proposed trend could be fitted on the history up to as_of."""
+    """The trend could be fitted on the history up to as_of."""
     usable = [point for point in line if point.performed_on <= as_of]
     if not usable:
         return False
@@ -721,6 +736,8 @@ class Context:
     as_of: date | None
     config: ReplayConfig
     strength: ModelConfig
+    histories: Mapping[ComparisonKey, GroupHistory] | None = None
+    phase: Callable[[date], str] | None = None
 
 
 def render(
@@ -731,8 +748,13 @@ def render(
     config: ReplayConfig = DEFAULT_CONFIG,
     strength: ModelConfig = DEFAULT_MODEL,
     phase: Callable[[date], str] | None = None,
+    histories: Mapping[ComparisonKey, GroupHistory] | None = None,
 ) -> str:
-    """The Markdown report. The same points and manifest always give the same text."""
+    """The Markdown report. The same points and manifest always give the same text.
+
+    ``histories`` are the product's group histories of the same observations; with them the report
+    adds the stagnation section.
+    """
 
     def label(key: ComparisonKey) -> str:
         return progression_replay.group_label(key, inputs)
@@ -746,6 +768,8 @@ def render(
         as_of=max(dates) if dates else None,
         config=config,
         strength=strength,
+        histories=histories,
+        phase=phase,
     )
     lines = header_section(context, manifest)
     lines += series_section(context)
@@ -753,6 +777,7 @@ def render(
     lines += horizons_section(context, phase)
     lines += repetitions_section(context)
     lines += thresholds_section(context)
+    lines += stagnation_section(context)
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -802,7 +827,7 @@ def header_section(context: Context, manifest: Mapping[str, str]) -> list[str]:
                 f"repetitions within ±{config.rep_tolerance} of the "
                 f"median of the last {config.rep_reference_points} points",
             ),
-            ("Proposed trend", f"`{config.proposed_trend}`"),
+            ("Trend", f"`{config.proposed_trend}`"),
             (
                 "Gate",
                 f"≥ {config.gate_forecasts} forecasts, ≥ {config.gate_groups} groups with "
@@ -1156,7 +1181,7 @@ def thresholds_section(context: Context) -> list[str]:
         "",
         "Groups and forecasts that pass each threshold. Measurability and the trend's own "
         f"requirement are judged on {as_of}, the last training date of the input. The gate pools "
-        "the forecasts at one horizon for which both naive and the proposed trend gave a value. "
+        "the forecasts at one horizon for which both naive and the trend gave a value. "
         "Past error is shown only with enough evidence, for the trend only where it is shown.",
         "",
     ]
@@ -1176,7 +1201,7 @@ def thresholds_section(context: Context) -> list[str]:
                     else 0,
                 ),
                 (
-                    "Proposed trend can be fitted (current repetition range, span)",
+                    "Trend can be fitted (current repetition range, span)",
                     sum(trend_ready(lines_by_key[k], as_of, config) for k in with_points)
                     if as_of
                     else 0,
@@ -1227,9 +1252,119 @@ def thresholds_section(context: Context) -> list[str]:
             for key in context.keys
             if any(counts[(key, h)] for h in config.horizons)
         ]
-        lines += ["", f"Forecasts per group ({variant}, naive and proposed trend both given):", ""]
+        lines += ["", f"Forecasts per group ({variant}, naive and trend both given):", ""]
         lines += table(("Group", *(f"{h} d" for h in config.horizons)), rows) if rows else ["None."]
         lines.append("")
+    return lines
+
+
+STATE_ORDER = (
+    StagnationState.STALLED,
+    StagnationState.DECLINING,
+    StagnationState.NOT_STALLED,
+    StagnationState.NOT_ASSESSED,
+)
+REASON_ORDER = (
+    "no_estimate",
+    "rep_range_changed",
+    "few_sessions",
+    "no_recent_session",
+    "after_break",
+    "inconsistent_history",
+)
+
+
+def reference_dates(as_of: date, first: date, step_days: int = 7) -> list[date]:
+    """Every step_days back from as_of, down to the first training date, oldest first."""
+    result = []
+    day = as_of
+    while day >= first:
+        result.append(day)
+        day -= timedelta(days=step_days)
+    return result[::-1]
+
+
+def stagnation_section(context: Context) -> list[str]:
+    """The product's stagnation state of every active group, assessed every 7 days."""
+    histories, as_of = context.histories, context.as_of
+    if histories is None or as_of is None:
+        return []
+    config = DEFAULT_FORECAST_CONFIG
+    first = min(day for item in histories.values() for day in item.training_dates)
+    dates = reference_dates(as_of, first)
+    keys = sorted(histories, key=lambda key: (context.label(key), key_order(key)))
+    assessed = {
+        key: [
+            assess_stagnation(histories[key], day, config)
+            for day in dates
+            if is_active(histories[key], day, config)
+        ]
+        for key in keys
+    }
+    lines = [
+        "## Stagnation",
+        "",
+        "The stagnation state of `ast-forecast-v1` (`ast_app.forecasting.assess_stagnation`, "
+        'METHODOLOGY "V0.4 goal forecasting") of every active group, assessed every 7 days '
+        f"back from {as_of} as Next session would show it on that day. A noise band above "
+        f'{config.stagnation_max_noise_pct:g}% gives "not assessed" (`inconsistent_history`), '
+        'never "stalled" or "declining".',
+        "",
+    ]
+    pooled = Counter((item.state, item.reason) for results in assessed.values() for item in results)
+    in_deload = Counter(
+        (item.state, item.reason)
+        for results in assessed.values()
+        for item in results
+        if context.phase is not None and context.phase(item.as_of) == "deload"
+    )
+    rows = []
+    for state in STATE_ORDER:
+        reasons = REASON_ORDER if state == StagnationState.NOT_ASSESSED else (None,)
+        for reason in reasons:
+            count = pooled[(state, reason)]
+            if state == StagnationState.NOT_ASSESSED and not count:
+                continue
+            row: tuple[object, ...] = (state.value, reason or "–", count)
+            if context.phase is not None:
+                row += (in_deload[(state, reason)],)
+            rows.append(row)
+    header: tuple[str, ...] = ("State", "Reason", "Group-dates")
+    if context.phase is not None:
+        header += ("Of which in deload weeks",)
+    lines += table(header, rows)
+    rows = []
+    for key in keys:
+        results = assessed[key]
+        if not results:
+            continue
+        counts = Counter(item.state for item in results)
+        last = results[-1]
+        bands = [item.noise_band_pct for item in results if item.noise_band_pct is not None]
+        rows.append(
+            (
+                context.label(key),
+                len(results),
+                *(counts[state] for state in STATE_ORDER),
+                f"{last.state.value} ({last.reason})" if last.reason else last.state.value,
+                pct(max(bands)) if bands else "–",
+            )
+        )
+    lines += ["", f"Per group (states on the {len(dates)} reference dates when it was active):", ""]
+    lines += table(
+        (
+            "Group",
+            "Dates active",
+            "Stalled",
+            "Declining",
+            "Not stalled",
+            "Not assessed",
+            f"On {as_of}",
+            "Largest noise band (%)",
+        ),
+        rows,
+    )
+    lines.append("")
     return lines
 
 
@@ -1287,7 +1422,8 @@ def run(
         "base commit (HEAD)": progression_replay.commit(),
     }
     points = session_points(observations, body_mass=inputs.body_mass, strength=strength)
-    report = render(points, inputs, manifest, strength=strength, phase=phase)
+    histories = build_histories(observations, body_mass=inputs.body_mass, strength=strength)
+    report = render(points, inputs, manifest, strength=strength, phase=phase, histories=histories)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(report, encoding="utf-8", newline="\n")
     return output

@@ -414,6 +414,7 @@ select {
 .snapshot-list { list-style: none; padding: 0; display: grid; gap: .375rem; font-size: .9375rem; }
 .goal-page .table-scroll { width: 100%; }
 .goal-page .data-table td.wrap { white-space: normal; min-width: 14rem; }
+.goal-page .data-table .cell-line { display: block; }
 .legend-band { display: inline-block; width: 36px; height: 12px; border-radius: 2px; background: rgb(51 140 237 / .16); border: 1px solid rgb(51 140 237 / .4); }
 .saved-table th span, .saved-table td > span { display: block; margin-top: .25rem; }
 .saved-table td { white-space: normal; min-width: 10rem; }

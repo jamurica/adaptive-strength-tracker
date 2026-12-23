@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### 0.4.0a1 · Goal forecasting (V0.4) · 2026-12-23
+
+- Added **goals** (Goals in the navigation, DECISIONS 059–065, rules `ast-forecast-v1` in METHODOLOGY "V0.4 goal forecasting").
+  - A goal is a load for repetitions or repetitions at a load in one comparison group. Only a logged working, AMRAP or back-off set of the group reaches it, never an estimate.
+  - Each goal shows the best measured result beside the current level (the median of the last 3 sessions in the current repetition range), the remaining difference, the required and observed pace, the fastest 12-week pace in the history and a schedule.
+  - Measurable, partly measurable or not measurable, with reasons, checked live while the form is filled in.
+  - A target far outside the current repetition range (for example 115 kg × 1 against sets of 3–7) carries `target_outside_rep_range`: the remaining difference depends on the e1RM conversion, and the page gives its range under three published repetition curves, next to the best measured result.
+  - Reached, expired and abandoned goals; edit, abandon, make active again and delete.
+- Added **goal forecasts** on the goal page: a chart and a data table with the no-change line, the recent pace (a least-squares trend over 84 days) and the required pace.
+  - The trend is shown only at distances where an evidence gate passes. The gate is judged per horizon on the owner's own walk-forward history: at least 20 past forecasts from 3 groups and 10 target dates, and an error at least 10% below assuming no change.
+  - The past forecast error (median and 80th percentile) is shown with its counts. No probability of reaching a goal is shown anywhere, and a Vitest scan of the copy enforces it.
+  - Saved forecasts store what the page showed for a reference date.
+  - Plan effectiveness sets saved Next session targets beside the level change once 5 are evaluated, as an association.
+- Added **stagnation**: stalled, declining, not stalled or not assessed with a reason, per group. A noise band above 10% gives "not assessed" (`inconsistent_history`), never "stalled". Next session shows one line for a stalled or declining group. `GET /api/v1/analytics/stagnation` lists every active group.
+- Added the pure package `ast_app.forecasting` and the owner-scoped router `goals.py` (10 endpoints, see ARCHITECTURE).
+- Added migration `0005_v04`: `goals` and `goal_forecast_snapshots`, and `model_versions.kind` accepts `forecast`. No existing row changes. The downgrade logs and drops goals, saved forecasts and forecast rules versions. A catalog merge moves goals to the surviving exercise.
+- Demo: five synthetic goals. The forecast replay now uses the accepted configuration and counts the product's stagnation states every 7 days.
+- User guide section 14, "Set goals and follow their forecasts"; README, ARCHITECTURE, DATA_DICTIONARY and ROADMAP updated; screenshots of Goals and a goal on desktop and mobile; the other screenshots retaken for the new navigation item.
+- Tests:
+  - the pure package (80): equality with the research replay, no look-ahead, stagnation scenarios including a very noisy group, `target_outside_rep_range` and the conversion spread;
+  - the API (26, including 10,000 sets in under a second);
+  - migration 0005; owner scoping with two owners (46 scoped endpoints);
+  - the demo goals; Vitest for the formatting and copy;
+  - Playwright for creating, forecasting, saving and deleting a goal and for the stagnation line, on desktop and mobile.
+- Fixed while testing: the goal form and goal page no longer widen narrow screens. The muscle map E2E test moves the pointer off the figure before focusing a region.
+
 ### Research · V0.4 goal forecasting, checkpoint 1 · 2026-12-23
 
 - The V0.4 plan is [docs/plans/V0.4.md](docs/plans/V0.4.md), with the user's decisions D1–D17 (D4, D5 and D7 changed) and a proposal for the forecast rules `ast-forecast-v1` that awaits acceptance. No product code.

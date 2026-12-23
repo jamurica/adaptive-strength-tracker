@@ -4,7 +4,7 @@ import { goalLabels, locale, messages } from './messages'
 import { loadText } from './progression-format'
 import { formatKg } from './records-format'
 import type {
-  ForecastAt, Gate, GoalForecast, GoalInput, GoalType, LoadingConvention, MeasuredSet, NamedComparisonGroup,
+  ForecastAt, Gate, GoalForecast, GoalInput, GoalState, GoalType, LoadingConvention, MeasuredSet, NamedComparisonGroup,
   Pace, PastError, ProgressionReason, Stagnation,
 } from './types'
 
@@ -51,11 +51,14 @@ export function goalTarget(goal: TargetFields): string {
   return copy.target[goal.goal_type](load, goal.target_repetitions)
 }
 
-/** The remaining difference with its share of the level, or a note when the level is at the target. */
+/**
+ * The remaining difference with its share of the level, or a note when the level is at the target.
+ * None once a logged set has reached the goal: the estimated level no longer decides anything.
+ */
 export function remainingText(
-  data: { required_change: number | null; required_change_pct: number | null; unit: 'kg' | 'reps' },
+  data: { state: GoalState; required_change: number | null; required_change_pct: number | null; unit: 'kg' | 'reps' },
 ): string | null {
-  if (data.required_change === null) return null
+  if (data.state === 'reached' || data.required_change === null) return null
   if (data.required_change <= 0) return copy.alreadyAbove
   const pct = data.required_change_pct === null ? null : percentText(data.required_change_pct)
   return copy.remainingValue(signedValue(data.required_change, data.unit), pct)

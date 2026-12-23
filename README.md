@@ -1,8 +1,8 @@
 # Adaptive Strength Tracker
 
-AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.3.1a1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. Sets can be typed in a short [notebook notation](docs/NOTEBOOK_NOTATION.md), one exercise at a time or as whole pasted notebook pages. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods, and suggests a target for the next session of each exercise, with its reasons, which can be printed and compared with what you then did. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
+AST is a local strength-training journal and a foundation for explainable adaptive progression. Version 0.4.0a1 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. Sets can be typed in a short [notebook notation](docs/NOTEBOOK_NOTATION.md), one exercise at a time or as whole pasted notebook pages. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods, and suggests a target for the next session of each exercise, with its reasons, which can be printed and compared with what you then did. Goals for one exercise show the best measured set, the remaining difference, the pace so far and two simple forecasts with how wrong such forecasts were in your own history, never a probability of success. It is designed for entering sessions after training, for example from a paper notebook, on a desktop browser. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
-The [user guide](docs/USER_GUIDE.md) walks through every task step by step: installing and starting AST, logging and importing workouts, the exercise library, equipment, records, analytics, next-session targets, CSV transfer and backups.
+The [user guide](docs/USER_GUIDE.md) walks through every task step by step: installing and starting AST, logging and importing workouts, the exercise library, equipment, records, analytics, next-session targets, goals, CSV transfer and backups.
 
 ## Screenshots
 
@@ -21,6 +21,8 @@ The [user guide](docs/USER_GUIDE.md) walks through every task step by step: inst
 | [![Period comparison, synthetic demo data](docs/images/period-comparison-desktop.png)](docs/images/period-comparison-desktop.png) | **Period comparison.** Two periods side by side with the number of sessions behind each value. Descriptive, without a significance test. |
 | [![Next session, synthetic demo data](docs/images/next-session-desktop.png)](docs/images/next-session-desktop.png) | **Next session.** A target for each recently trained exercise, grouped by the workout it was last trained in, with warm-ups, the reasons and the repetition range. |
 | [![Next session printed, synthetic demo data](docs/images/next-session-print-desktop.png)](docs/images/next-session-print-desktop.png) | **Next session, printed.** One table per workout with an empty column to write down what you did. |
+| [![Goals, synthetic demo data](docs/images/goals-desktop.png)](docs/images/goals-desktop.png) | **Goals.** Each goal with its best measured set, current level, remaining difference and stagnation state; reached and abandoned goals apart. |
+| [![A goal, synthetic demo data](docs/images/goal-desktop.png)](docs/images/goal-desktop.png) | **A goal.** Required and observed pace, a chart with the no-change, recent-pace and required-pace lines and the past forecast error, and the evidence behind each forecast. A single outside the current repetition range says how much the conversion can shift the remaining difference. |
 
 The same pages on a phone-sized screen (*synthetic demo data*):
 
@@ -35,6 +37,8 @@ The same pages on a phone-sized screen (*synthetic demo data*):
   <img src="docs/images/muscle-map-mobile.png" alt="Muscle map on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/period-comparison-mobile.png" alt="Period comparison on a narrow screen, synthetic demo data" width="200">
   <img src="docs/images/next-session-mobile.png" alt="Next session on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/goals-mobile.png" alt="Goals on a narrow screen, synthetic demo data" width="200">
+  <img src="docs/images/goal-mobile.png" alt="A goal on a narrow screen, synthetic demo data" width="200">
 </p>
 
 ## Run on Windows
@@ -93,6 +97,10 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 ```
 
 Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](research/demo-data.md).
+
+### Upgrade a V0.3.1 database
+
+Version 0.4.0a1 adds migration `0005_v04`, which creates the tables for goals and saved goal forecasts and lets the rules versions table hold forecast rules; no existing row changes. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head`. `alembic downgrade 0004_v031` removes the new tables and logs how many goals, saved forecasts and forecast rules versions it drops. Goals are not in the CSV export; the database backup keeps them.
 
 ### Upgrade a V0.3 database
 
@@ -163,7 +171,7 @@ The task runs under your account and only while you are signed in, so it needs n
 
 Register your equipment in **Equipment**, then select **Start workout**, choose an exercise and its equipment, and enter each set's actual weight and repetitions, with RIR when you estimated it. **Quick entry** takes the [notebook notation](docs/NOTEBOOK_NOTATION.md), and **Import notebook** in **History** takes whole pasted pages. Save a draft or finish the workout. Records, the strength chart, **Analytics** and **Next session** are then calculated from your history.
 
-The [user guide](docs/USER_GUIDE.md) describes each step and page: [logging a workout](docs/USER_GUIDE.md#4-log-a-workout), [notebook import](docs/USER_GUIDE.md#5-import-pages-of-a-paper-notebook), [records and the strength chart](docs/USER_GUIDE.md#9-records-and-the-strength-chart) (what is measured and what is estimated), [muscle volume](docs/USER_GUIDE.md#10-muscle-volume), [the muscle map](docs/USER_GUIDE.md#11-the-muscle-map), [period comparison](docs/USER_GUIDE.md#12-compare-two-periods) and [next-session targets](docs/USER_GUIDE.md#13-plan-the-next-session). To replay the next-session rules over your own history read-only, see [research/README.md](research/README.md).
+The [user guide](docs/USER_GUIDE.md) describes each step and page: [logging a workout](docs/USER_GUIDE.md#4-log-a-workout), [notebook import](docs/USER_GUIDE.md#5-import-pages-of-a-paper-notebook), [records and the strength chart](docs/USER_GUIDE.md#9-records-and-the-strength-chart) (what is measured and what is estimated), [muscle volume](docs/USER_GUIDE.md#10-muscle-volume), [the muscle map](docs/USER_GUIDE.md#11-the-muscle-map), [period comparison](docs/USER_GUIDE.md#12-compare-two-periods), [next-session targets](docs/USER_GUIDE.md#13-plan-the-next-session) and [goals](docs/USER_GUIDE.md#14-set-goals-and-follow-their-forecasts). To replay the next-session rules or the goal forecasts over your own history read-only, see [research/README.md](research/README.md).
 
 ## CSV transfer
 

@@ -1,9 +1,9 @@
-"""The forecast replay of V0.4 checkpoint 1: no look-ahead, the models, the gate and private data."""
+"""The V0.4 forecast replay: no look-ahead, the models, the gate, stagnation and private data."""
 
 import importlib.util
 import random
 import sys
-from dataclasses import replace
+from dataclasses import fields, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -18,6 +18,7 @@ from ast_app.analytics import (
 )
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.domain import LoadingConvention
+from ast_app.forecasting import ForecastConfig, StagnationState, build_histories
 from fastapi.testclient import TestClient
 from test_progression import START, group, session
 
@@ -306,6 +307,32 @@ def test_the_report_is_deterministic(fr: ModuleType) -> None:
     assert "Naive error by training phase" not in report
 
 
+def test_the_replay_uses_the_accepted_product_rules(fr: ModuleType) -> None:
+    product, replayed = ForecastConfig(), fr.DEFAULT_CONFIG
+    for item in fields(replayed):
+        if item.name in {"version", "proposed_trend"}:
+            continue
+        assert getattr(replayed, item.name) == getattr(product, item.name), item.name
+    assert replayed.version.startswith(f"{product.version} (accepted")
+
+
+def test_the_stagnation_section_counts_the_product_states(fr: ModuleType) -> None:
+    observations, body_mass = history(random.Random(11))
+    inputs = fr.Inputs(exercise_names={"exercise-a": "Synthetic Press"}, body_mass=body_mass)
+    points = fr.session_points(observations, body_mass=body_mass)
+    histories = build_histories(observations, body_mass=body_mass)
+    report = fr.render(points, inputs, MANIFEST, histories=histories)
+    assert "## Stagnation" not in fr.render(points, inputs, MANIFEST)
+    section = report.split("## Stagnation", 1)[1]
+    assert "| State | Reason | Group-dates |" in section
+    assert "deload" not in section
+    for state in (StagnationState.STALLED, StagnationState.DECLINING, StagnationState.NOT_STALLED):
+        assert f"| {state.value} | – |" in section
+    # Reference dates step back 7 days from the last date, down to the first training date.
+    dates = fr.reference_dates(date(2026, 3, 1), date(2026, 2, 14))
+    assert dates == [date(2026, 2, 15), date(2026, 2, 22), date(2026, 3, 1)]
+
+
 def test_a_database_is_replayed_read_only(
     fr: ModuleType,
     client: TestClient,
@@ -347,6 +374,7 @@ def test_a_database_is_replayed_read_only(
     report = output.read_text(encoding="utf-8")
     assert "| input | Your database (read-only) |" in report
     assert "| Barbell Bench Press · no device · total · bilateral | 5 | 1 |" in report
+    assert "## Stagnation" in report
     with pytest.raises(SystemExit, match="inside the repository"):
         fr.run(database, ROOT_DIR / "research" / "mine.md", user_id=fr.current_user_id())
     assert not (ROOT_DIR / "research" / "mine.md").exists()

@@ -48,9 +48,12 @@ describe('numbers and targets', () => {
   })
 
   it('describes the remaining difference or a level already at the target', () => {
-    expect(remainingText({ required_change: 5.5, required_change_pct: 4.62, unit: 'kg' })).toBe('+5.5 kg (4.6% of the current level)')
-    expect(remainingText({ required_change: -1, required_change_pct: -1, unit: 'kg' })).toBe(messages.goals.alreadyAbove)
-    expect(remainingText({ required_change: null, required_change_pct: null, unit: 'kg' })).toBeNull()
+    const active = 'active' as const
+    expect(remainingText({ state: active, required_change: 5.5, required_change_pct: 4.62, unit: 'kg' })).toBe('+5.5 kg (4.6% of the current level)')
+    expect(remainingText({ state: active, required_change: -1, required_change_pct: -1, unit: 'kg' })).toBe(messages.goals.alreadyAbove)
+    expect(remainingText({ state: active, required_change: null, required_change_pct: null, unit: 'kg' })).toBeNull()
+    // A logged set reached the goal: an estimated level below the target says nothing more.
+    expect(remainingText({ state: 'reached', required_change: 2.51, required_change_pct: 6.7, unit: 'kg' })).toBeNull()
   })
 
   it('shows paces with their percent of the level', () => {

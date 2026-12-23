@@ -22,8 +22,9 @@ from ast_app.catalog import find_exact_exercise
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.database import database_url, make_engine
 from ast_app.equipment import create_equipment
+from ast_app.goals import GoalInput, apply_goal, checked_group
 from ast_app.identity import current_user_id
-from ast_app.models import BodyMeasurement, Workout
+from ast_app.models import BodyMeasurement, Goal, Workout
 from ast_app.schemas import BodyMeasurementInput, EquipmentInput, WorkoutInput
 from ast_app.seed import seed_catalog
 from ast_app.workouts import create_workout
@@ -183,6 +184,32 @@ VOLUME_CHANGES = {("Upper A", "row"): Slot("row", 5, 10)}
 VOLUME_EXTRA = {"Upper A": (Slot("face_pull", 5, 15),)}
 
 
+@dataclass(frozen=True)
+class DemoGoal:
+    """A goal of one demo lift. The deadline counts from the end of the demo."""
+
+    lift: str
+    goal_type: str
+    load: float | None
+    repetitions: int
+    days: int
+    priority: int = 2
+    sessions_per_week: int | None = None
+    status: str = "active"
+
+
+# Goals for the goals pages: a single outside the bench press's current range of 3–7 repetitions
+# (target_outside_rep_range), a squat goal within its range, a pull-up repetition goal, an incline
+# press goal already reached, and an abandoned deadlift goal that needs more than its fastest pace.
+GOALS = (
+    DemoGoal("bench", "load_for_reps", 115, 1, 105, priority=1, sessions_per_week=1),
+    DemoGoal("squat", "load_for_reps", 135, 5, 74, sessions_per_week=1),
+    DemoGoal("pull_up", "reps_at_load", None, 15, 135, priority=3),
+    DemoGoal("incline", "load_for_reps", 32, 8, 15, priority=3),
+    DemoGoal("deadlift", "load_for_reps", 180, 4, 46, status="abandoned"),
+)
+
+
 def session_slots(plan: SessionPlan, week: int) -> tuple[Slot, ...]:
     """The exercises of a session in a training week."""
     slots = plan.slots
@@ -200,6 +227,7 @@ class DemoHistory:
 
     measurements: list[dict] = field(default_factory=list)
     workouts: list[dict] = field(default_factory=list)
+    goals: list[dict] = field(default_factory=list)
 
 
 def demo_id(*parts: object) -> str:
@@ -447,9 +475,35 @@ class HistoryGenerator:
         }
 
 
+def demo_goals(end: date) -> list[dict]:
+    result = []
+    for index, goal in enumerate(GOALS):
+        lift = LIFTS[goal.lift]
+        result.append(
+            {
+                "id": demo_id("goal", index),
+                "exercise": lift.exercise,
+                "device": lift.device,
+                "loading_convention": lift.convention,
+                "execution": lift.execution,
+                "goal_type": goal.goal_type,
+                "target_load_kg": goal.load,
+                "target_repetitions": goal.repetitions,
+                "deadline": end + timedelta(days=goal.days),
+                "priority": goal.priority,
+                "planned_sessions_per_week": goal.sessions_per_week,
+                "status": goal.status,
+                "notes": LABEL,
+            }
+        )
+    return result
+
+
 def demo_history(*, end: date = DEFAULT_END, seed: int = DEFAULT_SEED) -> DemoHistory:
     generator = HistoryGenerator(end=end, seed=seed)
-    return DemoHistory(measurements=generator.measurements(), workouts=generator.workouts())
+    return DemoHistory(
+        measurements=generator.measurements(), workouts=generator.workouts(), goals=demo_goals(end)
+    )
 
 
 def save_history(session: Session, history: DemoHistory, *, user_id: str) -> None:
@@ -493,6 +547,20 @@ def save_history(session: Session, history: DemoHistory, *, user_id: str) -> Non
         create_workout(
             session, payload, user_id=user_id, workout_id=item["id"], preserve_child_ids=True
         )
+    for item in history.goals:
+        fields = {key: value for key, value in item.items() if key not in {"id", "status"}}
+        payload = GoalInput.model_validate(
+            {key: value for key, value in fields.items() if key not in {"exercise", "device"}}
+            | {
+                "exercise_id": exercises[item["exercise"]],
+                "equipment_id": devices.get(item["device"]),
+            }
+        )
+        goal = Goal(id=item["id"], user_id=user_id)
+        apply_goal(goal, payload, checked_group(session, payload, user_id=user_id))
+        goal.status = item["status"]
+        session.add(goal)
+        session.flush()
 
 
 def is_demo_database(path: Path) -> bool:
@@ -566,8 +634,9 @@ def main() -> None:
         options.output, end=options.end_date, seed=options.seed, replace=options.replace
     )
     print(
-        f"Created {options.output.resolve()} with {len(history.workouts)} synthetic workouts and "
-        f"{len(history.measurements)} body measurements up to {options.end_date}."
+        f"Created {options.output.resolve()} with {len(history.workouts)} synthetic workouts, "
+        f"{len(history.measurements)} body measurements and {len(history.goals)} goals up to "
+        f"{options.end_date}."
     )
 
 

@@ -172,6 +172,28 @@ test('next session print', async ({ page }, testInfo) => {
   await capture(page, testInfo, 'next-session-print')
 })
 
+test('goals', async ({ page }, testInfo) => {
+  await resize(page, testInfo, 1400)
+  await page.goto('/#/goals')
+  const list = page.getByRole('region', { name: 'Your goals' })
+  await expect(list.getByRole('listitem')).toHaveCount(4)
+  if (testInfo.project.name === 'mobile') await scrollTo(list)
+  await capture(page, testInfo, 'goals')
+})
+
+test('goal', async ({ page }, testInfo) => {
+  await resize(page, testInfo, 1700)
+  await page.goto('/#/goals')
+  await page.getByRole('link', { name: 'Open the goal for Barbell Bench Press' }).click()
+  const summary = page.getByRole('region', { name: 'Where it stands' })
+  await expect(summary).toContainText('may be understated or overstated by a few percent')
+  await expect(page.locator('.recharts-line').first()).toBeVisible()
+  await scrollTo(testInfo.project.name === 'mobile'
+    ? page.getByRole('figure', { name: 'Progress towards the goal for Barbell Bench Press' })
+    : summary)
+  await capture(page, testInfo, 'goal')
+})
+
 // Pages of the user guide (docs/USER_GUIDE.md). Desktop only: their layout adds nothing on a phone.
 test.describe('user guide', () => {
   test.skip(({ isMobile }) => isMobile, 'The user guide shows these pages on a desktop screen.')

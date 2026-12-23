@@ -444,7 +444,8 @@ Descriptive, per comparison group, on the current-range points of the e1RM serie
 The output is facts, never advice: "no new best in 7 sessions since 3 Nov; level 102–104 kg; change −0.8% in 4 weeks, noise band 4.7%". It appears on the goal page, in Next session's "Why this target" as one line for a stalled or declining group (D10), and in `GET /analytics/stagnation`.
 
 **The noise limit of 10%** (proposed for the user's addition, which suggested 15% as a starting point):
-- On the demo every group's band is 3.7–7.1% and the pooled median is 5.4%, so 10% is about twice the noise of a periodized plan with deloads and above every demo group.
+- On the demo every group's band is 3.7–7.1% at the end date and the pooled median is 5.4%, so 10% is about twice the noise of a periodized plan with deloads and above every demo group then.
+- Over the demo history, assessed every 7 days ([research/forecast-replay.md](../research/forecast-replay.md), "Stagnation"), bands reached 13.8% at some dates, after deload weeks and the break, and 16 of 300 group-dates were not assessed for `inconsistent_history`.
 - At 15%, a level fall of up to 15% in four weeks would read as "stalled" instead of "declining", which is more than a demo deload week lowers the raw e1RM (10–15%).
 - A band above 10% points to mixed machines in one group, alternating heavy and light days within ±2 repetitions, or inconsistent logging. None of these is a plateau.
 

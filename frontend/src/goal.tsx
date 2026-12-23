@@ -178,7 +178,14 @@ function ForecastTable({ data }: { data: GoalForecast }) {
               <th scope="row">{forecastDateText(item)}</th>
               <td>{item.no_change === null ? t.none : valueText(item.no_change, data.unit)}</td>
               <td>{item.trend === null ? t.none : valueText(item.trend, data.unit)}</td>
-              <td>{item.trend_error ? `${pastErrorText(item.naive_error)} / ${pastErrorText(item.trend_error)}` : pastErrorText(item.naive_error)}</td>
+              <td className="wrap">
+                {item.trend_error ? (
+                  <>
+                    <span className="cell-line">{t.noChange}: {pastErrorText(item.naive_error)}</span>
+                    <span className="cell-line">{t.trend}: {pastErrorText(item.trend_error)}</span>
+                  </>
+                ) : pastErrorText(item.naive_error)}
+              </td>
               <td className="wrap">{item.reasons.map(forecastReasonText).join(' ') || t.none}</td>
             </tr>
           ))}
@@ -226,6 +233,8 @@ function Facts({ data }: { data: GoalForecast }) {
   const convention = data.goal.group.loading_convention
   const estimated = data.unit === 'kg'
   const remaining = remainingText(data)
+  // A logged set reached the goal, so the pace and sessions still needed no longer apply.
+  const reached = data.state === 'reached'
   return (
     <dl className="goal-facts">
       <div>
@@ -242,10 +251,12 @@ function Facts({ data }: { data: GoalForecast }) {
         )}
       </div>
       {remaining && <div><dt>{copy.remaining}</dt><dd>{remaining}</dd></div>}
-      <div>
-        <dt>{copy.requiredPace}</dt>
-        <dd>{data.required_pace ? paceText(data.required_pace, data.unit) : copy.noDeadlinePace}</dd>
-      </div>
+      {!reached && (
+        <div>
+          <dt>{copy.requiredPace}</dt>
+          <dd>{data.required_pace ? paceText(data.required_pace, data.unit) : copy.noDeadlinePace}</dd>
+        </div>
+      )}
       <div>
         <dt>{copy.observedPace}</dt>
         <dd>{data.observed_pace ? paceText(data.observed_pace, data.unit) : copy.noPace}</dd>
@@ -254,7 +265,7 @@ function Facts({ data }: { data: GoalForecast }) {
           <dd className="muted">{copy.fastestPace}: {paceText(data.fastest_pace, data.unit)}</dd>
         )}
       </div>
-      <div>
+      {!reached && <div>
         <dt>{copy.schedule}</dt>
         {data.schedule ? (
           <>
@@ -271,7 +282,7 @@ function Facts({ data }: { data: GoalForecast }) {
             )}
           </>
         ) : <dd>{copy.noSchedule}</dd>}
-      </div>
+      </div>}
       <div>
         <dt>{copy.stagnation}</dt>
         <dd>{stagnationLabel(data.stagnation)}: {stagnationText(data.stagnation)}</dd>

@@ -197,7 +197,11 @@ function GoalRow({ goal }: { goal: GoalSummary }) {
       <p><strong>{goalTarget(goal)}</strong> · {deadlineText(goal.deadline)}</p>
       {goal.reached_on && <p>{copy.reachedOn(formatDate(goal.reached_on), goal.reached_late)}</p>}
       <BestMeasuredLine data={goal} convention={goal.group.loading_convention} />
-      {goal.level !== null && <p className="muted">{copy.level}: {valueText(goal.level, goal.unit)}{remaining && ` · ${copy.remaining}: ${remaining}`}</p>}
+      {goal.level !== null && (
+        <p className="muted">
+          {copy.level}: {copy.levelValue(valueText(goal.level, goal.unit), goal.unit === 'kg')}{remaining && ` · ${copy.remaining}: ${remaining}`}
+        </p>
+      )}
       <p className="muted">{copy.stagnation}: {stagnationLabel(goal.stagnation)}</p>
     </li>
   )

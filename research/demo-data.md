@@ -4,9 +4,9 @@
 
 | Manifest | Value |
 | --- | --- |
-| Label | Every workout title starts with "Synthetic". Every workout and body measurement carries the note "Synthetic demo data. Not a real training log." Devices are named "Demo …" in the "Synthetic demo gym". |
+| Label | Every workout title starts with "Synthetic". Every workout, body measurement and goal carries the note "Synthetic demo data. Not a real training log." Devices are named "Demo …" in the "Synthetic demo gym". |
 | Seed and end date | `20261216` and 2026-12-16 (`--seed`, `--end-date`) |
-| Span | 22 calendar weeks, up to 4 sessions per week, 73 completed workouts with the default seed, one planned draft and 39 body measurements |
+| Span | 22 calendar weeks, up to 4 sessions per week, 73 completed workouts with the default seed, one planned draft, 39 body measurements and 5 goals |
 | Units | kg, cm, RIR in steps of 0.5 |
 | Identities | UUID version 5 from the training date and position, so they do not depend on the run |
 
@@ -19,6 +19,7 @@
 5. **Performance.** The maximum of a day varies by a normal term (1.5%, limited to two standard deviations), and each set adds fatigue. When fewer repetitions are possible than planned, the set ends early or is recorded as failed.
 6. **Recording.** RIR is noted with an error (0.3) and is missing in about 18% of the sets. Warm-ups have no RIR. Bench tests add heavy singles and failed attempts. Some sessions have readiness values or exercise discomfort.
 7. **Body mass** rises slowly from about 82 to 84 kg with daily variation of 0.35 kg and is measured twice a week outside the break.
+8. **Goals.** Five goals, saved through the application's goal functions with the demo note. Deadlines count from the end date. Bench press 115 kg × 1, a single outside the 3–7 repetitions of the demo's sets, so it shows `target_outside_rep_range`. Back squat 135 kg × 5. 15 pull-ups at bodyweight. Incline dumbbell press 32 kg × 8, reached in the last week. Barbell deadlift 180 kg × 4, abandoned, with a required pace above the fastest in the history.
 
 Because loads are derived with Epley, the estimates of AST, which average Epley and Brzycki, fit this history better than they would fit real data. Do not evaluate the strength model on it.
 

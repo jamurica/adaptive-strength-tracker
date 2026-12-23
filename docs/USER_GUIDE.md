@@ -1,6 +1,6 @@
 # User guide
 
-This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.3.1a1, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
+This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.4.0a1, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
 
 *Every screenshot shows synthetic demo data.* No value comes from a real person ([how the demo history is made](../research/demo-data.md)).
 
@@ -19,9 +19,10 @@ This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.3.1a1, f
 11. [The muscle map](#11-the-muscle-map)
 12. [Compare two periods](#12-compare-two-periods)
 13. [Plan the next session](#13-plan-the-next-session)
-14. [Move data with CSV files](#14-move-data-with-csv-files)
-15. [Back up and restore the database](#15-back-up-and-restore-the-database)
-16. [Try AST with demo data](#16-try-ast-with-demo-data)
+14. [Set goals and follow their forecasts](#14-set-goals-and-follow-their-forecasts)
+15. [Move data with CSV files](#15-move-data-with-csv-files)
+16. [Back up and restore the database](#16-back-up-and-restore-the-database)
+17. [Try AST with demo data](#17-try-ast-with-demo-data)
 
 ## 1. Install and start
 
@@ -50,7 +51,7 @@ The script starts the API and the frontend in one window, waits until both answe
 
 - If PowerShell refuses to run scripts, use `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`. It changes no system setting.
 - `-ApiPort` and `-ClientPort` choose other ports (defaults 8000 and 5173), and `-NoBrowser` leaves the browser closed. `-Check` starts both servers, checks that the tracker answers, stops them and exits.
-- Before it starts, the script checks that the database exists and is at the newest migration. It never creates or migrates a database. If it reports a database that is not migrated, back it up ([section 15](#15-back-up-and-restore-the-database)) and run `.\.venv\Scripts\python.exe -m alembic upgrade head`.
+- Before it starts, the script checks that the database exists and is at the newest migration. It never creates or migrates a database. If it reports a database that is not migrated, back it up ([section 16](#16-back-up-and-restore-the-database)) and run `.\.venv\Scripts\python.exe -m alembic upgrade head`.
 
 The [README](../README.md#run-on-windows) also shows how to run the two servers in separate terminals and how to upgrade a database from an earlier version.
 
@@ -272,6 +273,8 @@ Targets are suggestions, not medical or coaching advice. Change them as you see 
 
 Select **Why this target** under a target for every reason, your last session and how often you usually train the exercise ("Usually every 7 days; last session 3 days ago.").
 
+When an exercise has stalled or is declining, its target also shows one line such as "Stagnation: No new best in 8 sessions since Nov 3, 2026; level 102–104 kg." It states what your logs show and does not change the target. [Section 14](#14-set-goals-and-follow-their-forecasts) explains when an exercise counts as stalled.
+
 ### Repetition ranges
 
 The default range is 8–10 repetitions, and 5–8 for the barbell bench press, back squat and deadlift. To change it for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the default. A range applies to the exercise with every piece of equipment.
@@ -293,9 +296,72 @@ Select **Print** for a sheet with one table per workout and an empty **Done** co
 
 Targets that you do not save are only computed and never stored.
 
-## 14. Move data with CSV files
+## 14. Set goals and follow their forecasts
 
-CSV files move your history between AST databases, for example to a new computer. They are not a full backup: use [section 15](#15-back-up-and-restore-the-database) for that.
+**Goals** keeps target sets, such as 115 kg × 1 on the bench press or 15 pull-ups. For each goal it shows the best set you logged, how far the goal is, your pace so far and two simple forecasts from your own history. It states facts from your logs and how wrong such forecasts were before. It never gives a chance of reaching a goal.
+
+[![Goals, synthetic demo data](images/goals-desktop.png)](images/goals-desktop.png)
+
+### Create a goal
+
+1. Select **New goal**.
+2. Choose the **Exercise**, then the **Group from your history**: the equipment, loading convention and execution of sets you have logged. A goal belongs to one group, so dumbbell presses never reach a barbell bench press goal.
+3. Choose the **Goal type**:
+   - **Load for repetitions**, for example 115 kg × 1 or 90 kg × 5;
+   - **Repetitions at a load**, for example 12 at 30 kg per hand, or 15 pull-ups at bodyweight. A bodyweight-only group takes only this type, without a load.
+4. Enter the **Load** as you log it for that group: total kg, kg per hand, added kg or assistance kg.
+5. Optionally enter a **Deadline**, a **Priority**, the **Planned sessions per week** and **Notes**.
+6. **Check before saving** updates while you type. It shows whether the goal is measurable and why, the best set that counts for it, your current level and the remaining difference. Select **Save goal**.
+
+**Reference date** is today by default. An earlier date shows every goal as it was then.
+
+### When a goal is reached
+
+Only a logged set of the goal's group reaches it: a completed working, AMRAP or back-off set with at least the target repetitions at the target load or heavier (for assistance, with at most the target assistance). Warm-ups, drop sets, failed attempts and estimates never reach a goal.
+
+**Reached** and **Expired** (the deadline passed first) follow your history at once, also after you edit an earlier workout. **Abandon** moves a goal to **Abandoned goals**, and **Make active again** brings it back. **Delete** removes the goal and its saved forecasts.
+
+### Measurable, partly measurable, not measurable
+
+- **Measurable:** at least 6 sessions of the group in its current repetition range in the last 12 weeks, and a recent one.
+- **Partly measurable:** the tracker can tell when the goal is reached, but there is too little recent history for a pace, for example after a change of repetitions or a long absence.
+- **Not measurable:** for example a load for more than 10 repetitions, which the estimated 1RM cannot use ("Repetitions at a load" can), or a bodyweight convention without a recent body mass.
+
+### The goal page
+
+Open a goal from the list.
+
+[![A goal, synthetic demo data](images/goal-desktop.png)](images/goal-desktop.png)
+
+- **Where it stands:**
+  - the best measured result;
+  - the **Current level**, the median of your last 3 sessions in the current repetition range, as an estimated 1RM for load goals;
+  - the remaining difference and the **Required pace** to the deadline;
+  - the **Pace of the last 12 weeks**, with the fastest 12-week pace in your history for comparison;
+  - a **Schedule** with the days and usual sessions left;
+  - the stagnation state.
+- **The chart** shows your sessions, the target and the deadline. It also draws three lines: **No change**, **Recent pace continues** (only where it is shown, see below) and **Required pace**. Sessions outside your current repetition range and low-confidence estimates (11–15 repetitions) are marked. The shaded band is the past forecast error: 80% of earlier forecasts at that distance were closer. **Data table** lists every session and forecast.
+- **Forecasts** lists the deadline and the dates 4, 8 and 12 weeks ahead.
+  - **No change** is always given while the goal is measurable.
+  - **Recent pace continues** is shown only where such forecasts, replayed over your own history, beat assuming no change by at least 10% at that distance. **Evidence from your history** shows the counts behind that test for each distance.
+  - Beyond the span of your history, neither forecast is given.
+  - Repetition goals show the no-change line and the paces, but no "recent pace continues".
+- A goal whose repetitions are far from your current sets, such as 115 kg × 1 when you train sets of 3–7, says so. The remaining difference then converts between repetition ranges, so it may be understated or overstated by a few percent. The page gives the range under three published repetition curves, and the best measured result is shown beside it.
+- **Saved targets and progress** sets your saved Next session targets beside the change of your level once 5 of them have been evaluated. It is an association in your own history, not proof that the plan caused the change.
+- **Save this forecast** stores what the page shows for the reference date, so you can later compare it with what happened. Saved forecasts never change.
+
+### Stagnation
+
+The stagnation state describes an exercise group over the last 8 weeks:
+
+- **Stalled:** no new best in the last 6 sessions, and a level within your usual session-to-session variation.
+- **Declining:** a fall over 4 weeks larger than that variation.
+- **Not assessed**, with the reason: fewer than 6 sessions in 8 weeks, a recent change of repetitions, a recent break, no recent session, or sessions that vary by more than 10% from one to the next. With that much variation a stall cannot be told from noise.
+- Otherwise **Not stalled**.
+
+## 15. Move data with CSV files
+
+CSV files move your history between AST databases, for example to a new computer. They are not a full backup, and goals are not in them: use [section 16](#16-back-up-and-restore-the-database) for that.
 
 ### Workouts
 
@@ -309,7 +375,7 @@ Body measurements have their own file: **Body measurements** → **Export CSV** 
 
 Keep exports private: they contain your training data. If you open one in a spreadsheet, keep the header, the row order and the IDs.
 
-## 15. Back up and restore the database
+## 16. Back up and restore the database
 
 Your whole history, catalog edits, equipment, measurements and saved targets are in one file, `.ast-local\ast.sqlite3`. Back it up regularly.
 
@@ -335,7 +401,7 @@ To back up every Sunday at 20:00 with Windows Task Scheduler, follow [Weekly bac
 3. Copy the backup into `.ast-local` and name it `ast.sqlite3`.
 4. Start the tracker again. If the backup comes from an earlier version, `start.ps1` asks you to migrate it first ([section 1](#1-install-and-start)).
 
-## 16. Try AST with demo data
+## 17. Try AST with demo data
 
 To look around without entering anything, create a separate database with about five months of synthetic training and start the tracker with it:
 
@@ -345,4 +411,4 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 .\scripts\start.ps1
 ```
 
-The demo database never touches your own. Close the window, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Every demo workout title starts with "Synthetic", and the devices are named "Demo …".
+The demo also has five synthetic goals: active goals for the bench press (a single, outside the demo's sets of 3–7 repetitions), the back squat and pull-ups, a reached incline press goal and an abandoned deadlift goal. The demo database never touches your own. Close the window, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Every demo workout title starts with "Synthetic", and the devices are named "Demo …".

@@ -133,6 +133,37 @@ def test_the_last_seven_days_show_every_map_level(
     assert shrug["source"] == "AST starter catalog v1"
 
 
+def test_the_demo_goals_fill_the_goals_pages(
+    demo: ModuleType, database: Path, client_factory: Callable[[Settings], TestClient]
+) -> None:
+    client = client_factory(settings_for(database))
+    as_of = {"as_of": demo.DEFAULT_END.isoformat()}
+    goals = client.get(f"{API}/goals", params=as_of).json()
+    assert {item["notes"] for item in goals} == {demo.LABEL}
+    by_name = {item["group"]["exercise_name"]: item for item in goals}
+    assert {name: item["state"] for name, item in by_name.items()} == {
+        "Barbell Bench Press": "active",
+        "Barbell Back Squat": "active",
+        "Pull-Up": "active",
+        "Incline Dumbbell Press": "reached",
+        "Barbell Deadlift": "abandoned",
+    }
+    # The single is outside the bench press's current range: the note and the best measured set.
+    bench = by_name["Barbell Bench Press"]
+    assert bench["measurability"] == "measurable"
+    [note] = bench["notes_codes"]
+    assert note["code"] == "target_outside_rep_range"
+    assert note["params"]["repetitions"] == 1 and note["params"]["range_low"] > 1
+    assert bench["best"]["for_target"]["repetitions"] == 1
+    assert by_name["Barbell Back Squat"]["notes_codes"] == []
+    assert by_name["Pull-Up"]["goal_type"] == "reps_at_load"
+    codes = [item["code"] for item in by_name["Barbell Deadlift"]["notes_codes"]]
+    assert "faster_than_history" in codes
+    for item in goals:
+        response = client.get(f"{API}/goals/{item['id']}/forecast", params=as_of)
+        assert response.status_code == 200, response.text
+
+
 @pytest.mark.parametrize("end", [date(2026, 11, 1), date(2027, 3, 1), date(2027, 2, 26)])
 def test_other_end_dates_are_valid(demo: ModuleType, tmp_path: Path, end: date) -> None:
     history = demo.create_demo_database(tmp_path / "ast-demo.sqlite3", end=end)

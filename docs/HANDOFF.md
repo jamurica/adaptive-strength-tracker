@@ -25,7 +25,7 @@
 - **User guide, 2026-12-22:** written and checked on `docs/user-guide` from `07c2b30`, in an unattended session. README section shortened, rebased, merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Documentation · user guide" and "Integration of the unattended session's branches" below.
 - **V0.4 plan draft, 2026-12-22 (unattended session):** `plans/V0.4-draft.md` (now [plans/V0.4.md](plans/V0.4.md)) on `docs/v0.4-plan-draft` from `07c2b30`. Documentation only, awaiting the user's decisions D1–D17. Rebased onto `main` and pushed to `origin` for review on 2026-12-23 at the user's request; not merged. See "V0.4 · plan draft" below.
 - **V0.4 decisions and checkpoint 1, 2026-12-23:** the user decided D1–D17 (D4, D5 and D7 changed). Branch `feat/v0.4-goal-forecasting` from `1385f67`: the plan as [plans/V0.4.md](plans/V0.4.md) and the research replay of checkpoint 1, verified (676 pytest, Ruff). Research only; its proposal awaits the user's acceptance before any product code. Not merged, not pushed. See "V0.4 · decisions and checkpoint 1" below.
-- **V0.4 implementation, 2026-12-23:** the user accepted P1–P7, D18, P5 per horizon and two additions, and asked for checkpoints 2–5 on `feat/v0.4-goal-forecasting`, one commit each, without merge or push. The working database is not touched, and migration 0005 is applied to it only after the merge and at the user's request. See "V0.4 · implementation (checkpoints 2–5)" below.
+- **V0.4 implementation, 2026-12-23:** the user accepted P1–P7, D18, P5 per horizon and two additions, and asked for checkpoints 2–5 on `feat/v0.4-goal-forecasting`, one commit each, without merge or push. The working database is not touched, and migration 0005 is applied to it only after the merge and at the user's request. Checkpoints 2–5 are done and verified, with a review checklist at the end of "V0.4 · implementation (checkpoints 2–5)" below. Not merged, not pushed, migration 0005 not applied to the working database.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -1859,7 +1859,7 @@ Not run: the frontend checks and Playwright, because no frontend file changed; A
 1. The user reviews plan section 14 and the demo report, and decides P1–P7 and D18.
 2. Then: METHODOLOGY "V0.4 goal forecasting" and DECISIONS entries for the accepted values (D1–D18, P1–P7), and checkpoint 2, the pure package `ast_app.forecasting`, on this branch. Done on 2026-12-23: see the next section.
 
-## V0.4 · implementation (checkpoints 2–5) · in progress · 2026-12-23
+## V0.4 · implementation (checkpoints 2–5) · done, awaiting review · 2026-12-23
 
 Session with the user (Claude, no subagents) on `feat/v0.4-goal-forecasting` from `7b8d358`, clean worktree at the start.
 
@@ -2006,6 +2006,109 @@ Session with the user (Claude, no subagents) on `feat/v0.4-goal-forecasting` fro
   - Screenshots of the new pages, reviewed.
   - The replay regenerated with the accepted config and a stagnation section.
   - Full verification and the review checklist.
+
+### Checkpoint 5 · demo goals, versions, screenshots, replay, docs · done
+
+- **Demo goals** (`scripts/seed_demo.py`, D16):
+  - `GOALS` holds five goals, saved through `GoalInput`, `checked_group` and `apply_goal` with the demo note. Deadlines count from the end date, so other `--end-date` values still work.
+  - Bench press 115 kg × 1 shows `target_outside_rep_range` against the demo's 3–7, spread −2.5 to +1.8%, best measured 105 × 1.
+  - Back squat 135 × 5, within its range.
+  - 15 pull-ups, a repetition goal.
+  - Incline 32 × 8, reached on 2026-12-10.
+  - Deadlift 180 × 4, abandoned, with `faster_than_history`.
+  - `is_demo_database` still checks only workouts and measurements, so an older demo without the goals table can still be replaced.
+  - New test `test_the_demo_goals_fill_the_goals_pages`.
+- **Versions:** 0.4.0a1 in `pyproject.toml` and `ast_app/__init__.py`; 0.4.0-alpha.1 in `frontend/package.json` and both places of `package-lock.json`.
+- **Screenshots:** `goals` and `goal` (desktop and mobile) added to `screenshots/readme.spec.ts`. Every other image was retaken because the navigation gained "Goals".
+- **Found in the screenshots, fixed:**
+  - A reached goal also showed "Remaining: +2.51 kg", the estimated level against the target. That contradicts a goal a logged set already reached. `remainingText` now gives nothing for a reached goal, and the goal page hides the required pace and the schedule for it (Vitest case added).
+  - In the list, "Current level: 143.23 kg" next to "135 kg × 5" read like a load. The list now uses the goal page's wording: "… estimated 1RM (median of the last 3 sessions)".
+  - The forecasts table was wider than its panel on desktop. Its past-error cell puts the two forecasts on labeled lines, which wrap.
+- **Replay** (`research/forecast_replay.py`, `research/forecast-replay.md`):
+  - The configuration is labeled "ast-forecast-v1 (accepted 2026-12-23)".
+  - A test checks every shared value against the product's `ForecastConfig`.
+  - New section "Stagnation" counts the product's `assess_stagnation` states of every active group every 7 days. The demo gives:
+
+    | State | Group-dates |
+    | --- | --- |
+    | Stalled | 31 (3 in deload weeks) |
+    | Declining | 6 |
+    | Not stalled | 131 |
+    | Not assessed, `few_sessions` | 100 |
+    | Not assessed, `inconsistent_history` | 16 |
+    | Not assessed, `rep_range_changed` | 8 |
+
+  - Noise bands reached 13.8% (leg press) at some dates. METHODOLOGY's paragraph on the noise limit now says so.
+  - Two new tests, 37 in the file.
+  - The report was regenerated after the commit, so its manifest names a clean base commit. It is committed on its own, next.
+- **Docs:**
+  - ARCHITECTURE: the forecasting package and router, 10 endpoints, the goal contracts, write consistency, owner scoping and migration 0005.
+  - DATA_DICTIONARY: schema at `0005_v04`, `goals`, `goal_forecast_snapshots`, and the `model_versions` kinds; `goals` removed from the planned extensions.
+  - USER_GUIDE: new section 14 "Set goals and follow their forecasts", the stagnation line in section 13, sections 15–17 renumbered with their links, the demo goals, and "goals are not in CSV".
+  - README: version, summary, screenshots, "Upgrade a V0.3.1 database", guide links.
+  - Also CHANGELOG 0.4.0a1, ROADMAP (V0.4 row, "Out of scope after V0.4", next step), PROJECT_STATUS, `research/README.md` and `research/demo-data.md`.
+- **VERIFIED, 2026-12-23**, after the last code change (repository root unless noted):
+  - `pytest -q -p no:cacheprovider`: 792 passed.
+  - `ruff check` and `ruff format --check` (backend, scripts, tests, research): clean, 97 files.
+  - `pip check`: no broken requirements.
+  - Alembic on a new scratch database in the session scratchpad (`AST_DATABASE_URL`):
+    - `upgrade head`, then `check`: "No new upgrade operations detected";
+    - `downgrade 0004_v031`, then `current`: `0004_v031`;
+    - `upgrade head`, then `current`: `0005_v04 (head)`; `check` clean.
+  - From `frontend`:
+    - `npx.cmd tsc --noEmit` and `npm.cmd run lint`: clean.
+    - `npm.cmd test`: 78 passed.
+    - `npm.cmd run build`: no chunk warning; main chunk 349.82 kB; `goal` 34.75 kB, `goals` 7.89 kB, `goals-format` 12.36 kB.
+  - `npx.cmd playwright test e2e/goals.spec.ts --repeat-each=3`: 12 passed.
+  - Full Playwright suite, once: 35 passed, 1 skipped (the hover test on mobile).
+  - `npm.cmd run screenshots`: 29 passed, 5 skipped (desktop-only and print cases), then the goals cases again after the fixes, 4 passed. Every new image reviewed on desktop and mobile; each is under 300 KB.
+  - The working database `.ast-local/ast.sqlite3` was not opened. Migration 0005 is not applied to it.
+
+### Review checklist · V0.4 (for the user, or a separate read-only session)
+
+Review `7b8d358..feat/v0.4-goal-forecasting` against [plans/V0.4.md](plans/V0.4.md) sections 13–14, METHODOLOGY "V0.4 goal forecasting" and DECISIONS 059–065.
+
+1. **The noise limit (P8): 10%, not the suggested 15%.** Confirm or change `stagnation_max_noise_pct`.
+   - At the demo's end date bands are 3.7–7.1%.
+   - Over its history they reach 13.8%, and 16 of 300 group-dates are `inconsistent_history` (replay, "Stagnation").
+   - A change needs a new rules version, because the config hash is stored with saved forecasts.
+2. **Choices made while implementing** (plan 14.7), each to confirm:
+   - Repetition goals show no trend (`trend_not_validated`).
+   - A forecast's gate horizon counts from the series' last point, not from the reference date. In the demo screenshot, the date "in 4 weeks" is judged at 56 days, because the last point is 2 days before the reference date.
+   - "Recent break" is a note, not a state.
+   - `no_recent_session` makes a goal partly measurable.
+3. **Reached goals** hide the remaining difference, the required pace and the schedule. This was decided from the screenshots, not in the plan.
+4. **`target_outside_rep_range`:**
+   - The text on the bench press goal page: "may be understated or overstated by a few percent", the range "2.5% smaller and 1.8% larger", and the best measured result beside it.
+   - The sign convention of `conversion_spread`: positive means the true difference is larger than shown.
+5. **No probability:**
+   - read `messages.goals` and both pages;
+   - the Vitest scan bans probability words except "low confidence";
+   - the past error is labeled "80% of past forecasts were closer", which describes past errors and makes no claim about the goal.
+6. **Owner scoping** (DECISIONS 039):
+   - `goals.user_id` is not null;
+   - snapshots are reached only through `get_goal`;
+   - a foreign goal or equipment returns 404;
+   - `tests/test_owner_scoping.py` counts 46 scoped endpoints.
+7. **Migration 0005:**
+   - Upgrade, downgrade and upgrade on V0.3.1 data (`tests/test_migration_0005.py`).
+   - The downgrade deletes the forecast rows of `model_versions` before restoring the kind check.
+   - The rebuild of `ck_model_versions_kind` is a batch operation with foreign keys off (ARCHITECTURE "Write consistency").
+8. **Performance:** 10,000 sets in 0.54 s (`test_goals_api.py`). `walk_forward` and the fastest pace read each origin's windows by bisection; the equality and leakage tests guard this.
+9. **Frontend:**
+   - The goal chart's band appears only at distances with evidence (4 and 8 weeks in the demo), so it is a trapezoid rather than a full band.
+   - Keyboard access to the data table and the evidence `details`.
+   - No horizontal overflow at 412 px (E2E).
+10. **Main chunk** 349.82 kB (320.15 kB last recorded, at V0.2c). `messages.ts` with the goals copy is in it; the pages are lazy.
+11. **Changed outside V0.4's files:**
+    - `e2e/muscle-map.spec.ts` moves the pointer off the figure before focusing a region (the strength chart test's P3-4 pattern). The extra navigation item had shifted the mobile layout under the resting pointer.
+    - The progression 409 text is now generic.
+    - `test_migration_0003/0004` are pinned to their own revisions.
+12. **After the review, at the user's request only:**
+    - merge;
+    - back up the working database: `.\.venv\Scripts\python.exe scripts\backup_db.py --to <backup folder>`, which checks the copy with `PRAGMA integrity_check`;
+    - `.\.venv\Scripts\python.exe -m alembic upgrade head` to `0005_v04`;
+    - push.
 
 ## Environment notes
 
