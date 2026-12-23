@@ -12,20 +12,20 @@ The demo history is synthetic and periodized (research/demo-data.md), and its lo
 | seed | 20261216 |
 | end date | 2026-12-16 |
 | strength model | ast-strength-v1 |
-| base commit (HEAD) | 4e82944 |
+| base commit (HEAD) | f833198 |
 
 ## Configuration
 
 | Parameter | Value |
 | --- | --- |
-| Forecast rules | ast-forecast-v1 (proposal, not fixed) |
+| Forecast rules | ast-forecast-v1 (accepted 2026-12-23) |
 | Strength model | ast-strength-v1; normal confidence up to 10 repetitions, low up to 15 |
 | Horizons h (days) | 14, 28, 56, 84, 126, 182 |
 | Target | first point dated from t + h to t + h + 7 |
 | Origins | every point with at least 4 points up to it |
 | Measurable | ≥ 6 points in the last 84 days |
 | Current repetition range | repetitions within ±2 of the median of the last 3 points |
-| Proposed trend | `linear_84_range` |
+| Trend | `linear_84_range` |
 | Gate | ≥ 20 forecasts, ≥ 3 groups with ≥ 3 forecasts each, ≥ 10 distinct target dates; trend MAE ≥ 10% below naive; judged per horizon (a stricter alternative also requires every shorter horizon) |
 
 ### Models
@@ -38,7 +38,7 @@ The demo history is synthetic and periodized (research/demo-data.md), and its lo
 | `ses_0.3` | flat | Simple exponential smoothing, α 0.3 |
 | `linear_56` | trend | Least squares, last 56 days, ≥ 3 points (draft) |
 | `linear_84` | trend | Least squares, last 84 days, ≥ 6 points |
-| `linear_84_range` | trend | Least squares, last 84 days, ≥ 6 points in the current repetition range spanning ≥ 42 days (proposal) |
+| `linear_84_range` | trend | Least squares, last 84 days, ≥ 6 points in the current repetition range spanning ≥ 42 days (`ast-forecast-v1`) |
 | `holt` | trend | Holt, α 0.3, β 0.1 per day (draft) |
 | `theil_sen_84` | trend | Theil–Sen, last 84 days, ≥ 6 points |
 
@@ -341,7 +341,7 @@ Origins at which the filter left out at least one point of the trend window beca
 
 ## Thresholds
 
-Groups and forecasts that pass each threshold. Measurability and the trend's own requirement are judged on 2026-12-15, the last training date of the input. The gate pools the forecasts at one horizon for which both naive and the proposed trend gave a value. Past error is shown only with enough evidence, for the trend only where it is shown.
+Groups and forecasts that pass each threshold. Measurability and the trend's own requirement are judged on 2026-12-15, the last training date of the input. The gate pools the forecasts at one horizon for which both naive and the trend gave a value. Past error is shown only with enough evidence, for the trend only where it is shown.
 
 ### n ≤ 10
 
@@ -349,7 +349,7 @@ Groups and forecasts that pass each threshold. Measurability and the trend's own
 | --- | --- |
 | With at least one point | 11 |
 | Measurable (≥ 6 points in 84 days) | 10 |
-| Proposed trend can be fitted (current repetition range, span) | 10 |
+| Trend can be fitted (current repetition range, span) | 10 |
 
 | h | Forecasts (≥ 20) | Groups | Groups with ≥ 3 | Target dates (≥ 10) | Skill | Trend shown (gate passes) | Shorter horizons pass too | Past error, naive: median / P80 % | Past error, trend: median / P80 % |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -360,7 +360,7 @@ Groups and forecasts that pass each threshold. Measurability and the trend's own
 | 126 | 0 (no) | 0 | 0 (no) | 0 (no) | – | no | no | – | – |
 | 182 | 0 (no) | 0 | 0 (no) | 0 (no) | – | no | no | – | – |
 
-Forecasts per group (n ≤ 10, naive and proposed trend both given):
+Forecasts per group (n ≤ 10, naive and trend both given):
 
 | Group | 14 d | 28 d | 56 d | 84 d | 126 d | 182 d |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -381,7 +381,7 @@ Forecasts per group (n ≤ 10, naive and proposed trend both given):
 | --- | --- |
 | With at least one point | 17 |
 | Measurable (≥ 6 points in 84 days) | 13 |
-| Proposed trend can be fitted (current repetition range, span) | 12 |
+| Trend can be fitted (current repetition range, span) | 12 |
 
 | h | Forecasts (≥ 20) | Groups | Groups with ≥ 3 | Target dates (≥ 10) | Skill | Trend shown (gate passes) | Shorter horizons pass too | Past error, naive: median / P80 % | Past error, trend: median / P80 % |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -392,7 +392,7 @@ Forecasts per group (n ≤ 10, naive and proposed trend both given):
 | 126 | 0 (no) | 0 | 0 (no) | 0 (no) | – | no | no | – | – |
 | 182 | 0 (no) | 0 | 0 (no) | 0 (no) | – | no | no | – | – |
 
-Forecasts per group (n ≤ 15, naive and proposed trend both given):
+Forecasts per group (n ≤ 15, naive and trend both given):
 
 | Group | 14 d | 28 d | 56 d | 84 d | 126 d | 182 d |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -409,3 +409,38 @@ Forecasts per group (n ≤ 15, naive and proposed trend both given):
 | Seated Cable Row · Demo cable station · total · bilateral | 19 | 17 | 11 | 7 | 0 | 0 |
 | Seated Leg Curl · Demo leg curl · total · bilateral | 7 | 5 | 4 | 0 | 0 | 0 |
 | Weighted Pull-Up · no device · added · bilateral | 9 | 8 | 5 | 3 | 0 | 0 |
+
+## Stagnation
+
+The stagnation state of `ast-forecast-v1` (`ast_app.forecasting.assess_stagnation`, METHODOLOGY "V0.4 goal forecasting") of every active group, assessed every 7 days back from 2026-12-15 as Next session would show it on that day. A noise band above 10% gives "not assessed" (`inconsistent_history`), never "stalled" or "declining".
+
+| State | Reason | Group-dates | Of which in deload weeks |
+| --- | --- | --- | --- |
+| stalled | – | 31 | 3 |
+| declining | – | 6 | 0 |
+| not_stalled | – | 131 | 23 |
+| not_assessed | rep_range_changed | 8 | 1 |
+| not_assessed | few_sessions | 100 | 11 |
+| not_assessed | inconsistent_history | 16 | 1 |
+
+Per group (states on the 22 reference dates when it was active):
+
+| Group | Dates active | Stalled | Declining | Not stalled | Not assessed | On 2026-12-15 | Largest noise band (%) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Barbell Back Squat · Demo barbell · total · bilateral | 22 | 0 | 0 | 10 | 12 | not_stalled | 11.5 |
+| Barbell Bench Press · Demo barbell · total · bilateral | 22 | 0 | 0 | 13 | 9 | not_stalled | 11.5 |
+| Barbell Deadlift · Demo barbell · total · bilateral | 21 | 0 | 0 | 16 | 5 | not_stalled | 6.9 |
+| Barbell Hip Thrust · Demo barbell · total · bilateral | 3 | 0 | 0 | 0 | 3 | not_assessed (few_sessions) | – |
+| Barbell Romanian Deadlift · Demo barbell · total · bilateral | 22 | 1 | 0 | 9 | 12 | not_stalled | 11.3 |
+| Cable Face Pull · Demo cable station · total · bilateral | 1 | 0 | 0 | 0 | 1 | not_assessed (few_sessions) | – |
+| Cable Triceps Pushdown · Demo cable station · total · bilateral | 21 | 3 | 0 | 12 | 6 | not_stalled | 9.1 |
+| Dumbbell Lateral Raise · Demo dumbbells · per_hand · bilateral | 22 | 8 | 0 | 8 | 6 | not_stalled | 10.0 |
+| Dumbbell Shrug · Demo dumbbells · per_hand · bilateral | 3 | 0 | 0 | 0 | 3 | not_assessed (few_sessions) | – |
+| Hanging Knee Raise · no device · bodyweight · bilateral | 4 | 0 | 0 | 0 | 4 | not_assessed (few_sessions) | – |
+| Incline Dumbbell Press · Demo dumbbells · per_hand · bilateral | 21 | 8 | 0 | 6 | 7 | not_stalled | 10.2 |
+| Leg Press · Demo leg press · total · bilateral | 22 | 1 | 1 | 8 | 12 | not_stalled | 13.8 |
+| Machine Standing Calf Raise · Demo calf machine · total · bilateral | 22 | 3 | 0 | 6 | 13 | not_assessed (rep_range_changed) | 11.8 |
+| Pull-Up · no device · bodyweight · bilateral | 22 | 0 | 3 | 7 | 12 | not_assessed (few_sessions) | 5.0 |
+| Seated Cable Row · Demo cable station · total · bilateral | 22 | 0 | 1 | 17 | 4 | not_stalled | 8.1 |
+| Seated Leg Curl · Demo leg curl · total · bilateral | 21 | 7 | 0 | 6 | 8 | not_assessed (few_sessions) | 5.9 |
+| Weighted Pull-Up · no device · added · bilateral | 21 | 0 | 1 | 13 | 7 | not_stalled | 10.2 |

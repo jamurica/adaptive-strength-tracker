@@ -2040,7 +2040,7 @@ Session with the user (Claude, no subagents) on `feat/v0.4-goal-forecasting` fro
 
   - Noise bands reached 13.8% (leg press) at some dates. METHODOLOGY's paragraph on the noise limit now says so.
   - Two new tests, 37 in the file.
-  - The report was regenerated after the commit, so its manifest names a clean base commit. It is committed on its own, next.
+  - The report was regenerated on the clean tree after the checkpoint 5 commit `f833198`, so its manifest names that base commit. It is committed on its own, together with this note.
 - **Docs:**
   - ARCHITECTURE: the forecasting package and router, 10 endpoints, the goal contracts, write consistency, owner scoping and migration 0005.
   - DATA_DICTIONARY: schema at `0005_v04`, `goals`, `goal_forecast_snapshots`, and the `model_versions` kinds; `goals` removed from the planned extensions.
