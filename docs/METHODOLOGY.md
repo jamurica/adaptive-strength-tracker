@@ -111,7 +111,7 @@ With RIR 0, the sets 80 kg × 9, 95 kg × 8 and 100 kg × 1 give weight and sing
 
 ### Deferred
 
-Historical records, current strength and trend are distinct quantities. V0.2a reports only records and per-set estimates, and V0.2b adds per-session bests and descriptive period comparisons. Neither is a current-strength estimate or a trend. Before choosing current-strength and trend estimators, evaluate session medians or quality-weighted summaries and EWMA on chronological data. An optional later comparator is Lombardi, `w × n^0.10`.
+Historical records, current strength and trend are distinct quantities. V0.2a reports only records and per-set estimates, and V0.2b adds per-session bests and descriptive period comparisons. Neither is a current-strength estimate or a trend. V0.4 chose its current level and trend after a walk-forward comparison on chronological data; see "V0.4 goal forecasting" below. Records stay as they are. Lombardi, `w × n^0.10`, serves V0.4 only as one of three repetition curves that bound a conversion error, not as an estimate.
 
 ## V0.2b training analytics (rules `ast-training-v2`)
 
@@ -332,13 +332,148 @@ The outcome of a saved target is the group's first session dated on or after the
 
 **Limits:** these are conservative rules of thumb for one person's log, not a validated training model. The walk-forward replay in `research/` measures how often a rule agrees with what was done next on synthetic data; it cannot show that the rule improves training.
 
+## V0.4 goal forecasting (rules `ast-forecast-v1`)
+
+The user accepted these rules on 2026-12-23: decisions D1–D18, proposals P1–P7 of [plans/V0.4.md](plans/V0.4.md) section 14, P5 with a clarification, and two additions (the noise limit of stagnation and goals outside the current repetition range). They are implemented in the pure package `ast_app.forecasting`, and their parameters in `ForecastConfig`, version `ast-forecast-v1`, which every response repeats. The parameters were fixed on the synthetic demo and by reasoning before the user's history was replayed, and nothing is tuned per user (D7). Strength estimates follow `ast-strength-v1` unchanged. A goal stores only its definition. Everything else is computed on request from the current snapshot (DECISIONS 013), and a forecast snapshot stores only what was shown.
+
+**No probability.** Nothing here is a probability, likelihood or odds of reaching a goal, and no wording implies one. The page shows the required change, the observed pace, what two simple forecasts give and how wrong such forecasts were in this history, each with its counts. "Not enough history" is a normal answer with its reason.
+
+### Goals
+
+- **Types** (D1): *load for repetitions*, W kg for R repetitions (110 kg × 1, 90 kg × 5), and *repetitions at a load*, R repetitions at W kg (12 at 30 kg per hand; 10 pull-ups at bodyweight).
+- **Group** (D3): one comparison group, chosen explicitly. W is in the group's recorded convention: total, per hand, per side, added kg or assistance kg. A bodyweight group has only repetition goals.
+- **Reached** (D2): by a set of the group dated on or before the reference date, of type working, AMRAP or back-off, with status completed, at least R repetitions and a load of at least W. For assistance, at most W, because less assistance is harder. For bodyweight, any set. The first such date is the date reached; after the deadline the goal is reached late. Warm-ups, drop sets, failed attempts, failed and planned sets never reach a goal, and neither does an estimate.
+- **Status**, computed on request: reached, expired (deadline before the reference date and not reached) or active. Only "abandoned" is stored.
+- **Best measured result**, always shown next to the level, because a goal is reached by a measurement and not by an estimate:
+  - load for repetitions: the heaviest set with at least R repetitions;
+  - repetitions at a load: the most repetitions at W or harder;
+  - in both cases also the heaviest set at any repetitions.
+
+  These use the same set types as "Reached".
+- Priority (1–3) orders the list. A planned frequency only feeds the schedule (D15). Goals are not in the CSV export; the SQLite backup covers them (D14).
+
+### Series
+
+- **Load for repetitions** (D4, P3): one point per training date, the best raw e1RM of the date. The sets are those of the V0.2a records: completed, not a warm-up or failed attempt, a known convention and an available load. The point is the ensemble of Epley and Brzycki at the completed repetitions, ignoring RIR, with normal confidence (at most 10 repetitions). Several workouts on one date give one point, and each point keeps the repetitions of its set. Body-mass conventions use effective loads under the usual policy: the latest measurement on or before the date, at most 30 days old.
+- **Low-confidence fallback:** when the group has fewer than 6 normal-confidence points in the last 84 days, a date without a normal point takes its best estimate from 11–15 repetitions. A normal point is always preferred. Everything built on such a series carries `low_confidence_series`, and the chart marks those points.
+- **Repetitions at a load:** one point per training date, the most repetitions in a counted set at exactly W (within 0.01 kg). For bodyweight, every set counts.
+- **Current repetition range** (e1RM series only, section 14.4 of the plan):
+  - The reference is the lower median of the repetitions of the last 3 points.
+  - The range is the points within ±2 repetitions of the reference.
+  - The level, trend, observed pace, noise band, stagnation and "new best" use only these points. The others stay on the chart, marked, and are never compared with them.
+  - A change of range dates from the first point in the range after the latest point outside it, and reports the repetitions before.
+- **Rhythm and break**, as in V0.3:
+  - The rhythm T is the median of the last 3 gaps between the group's distinct training dates before the reference date, or 7 days with fewer than 2 gaps.
+  - A break is a gap of more than max(28, 2 × T) days.
+
+### Level, required change and pace
+
+- **Current level** (D18, P2): the median of the last 3 points of the current range, or of the 1 or 2 that exist. One deload, test or off day does not move it. The best measured result is a record, not a level.
+- **Target value:** for load for repetitions, the ensemble e1RM of the target set at W and R. For body-mass conventions, the effective W uses the body mass on the reference date. For repetitions at a load, R itself.
+- **Required change:** the target value minus the level, in kg or repetitions and in percent of the level. **Required pace:** that change per week until the deadline.
+- **Observed pace:** the trend's slope per week, in kg or repetitions and in percent of the level, shown whenever the trend can be fitted. The gate decides only whether its forecast is shown. Otherwise the page says "no pace shown" with the reason.
+- **Context, not a verdict:**
+  - The fastest pace in the group's own history is the largest slope of the trend fitted at each earlier training date.
+  - A required pace above it carries `faster_than_history`: "faster than any 12 weeks in your history so far".
+  - This covers unrealistic goals without a probability.
+- **Target outside the current range** (user addition): when R differs by more than 2 from the reference repetitions, for example 105 kg × 1 against sets of 6–8, the goal carries `target_outside_rep_range`.
+  - The remaining difference compares estimates across repetition ranges, so it depends on the e1RM conversion and can be understated or overstated by a few percent.
+  - The response quantifies this. Under each of three published repetition curves (Epley, Brzycki, Lombardi, at RIR 0) and at constant true strength, the curve gives AST's e1RM at R and at the reference repetitions. The shown difference is off by the negative of their relative offset, in percent of the level. The response gives the lowest and highest of the three. For 1 repetition against a reference of 7, the true difference is 0.2–1.9% of the level larger than shown.
+  - The best measured result is shown next to it.
+
+### Forecasts
+
+- **Trend** (P1), the one trend model, fixed in advance (D7): ordinary least squares of the value on the date. It uses the current-range points dated in the last 84 days up to the reference date, at least 6 of them, spanning at least 42 days. The forecast is the fitted line at the target date. Flat models (moving average, exponential smoothing) are never "recent pace continues".
+- **Scenarios:**
+  - *No change:* a flat line at the current level.
+  - *Recent pace continues:* the trend, only where it is shown.
+  - *Required pace:* a line from the level at the reference date to the target at the deadline.
+
+  None is called likely.
+- **Dates:** the deadline and 4, 8 and 12 weeks after the reference date.
+- **Longest horizon** (D8): min(182 days, the span of the current-range series, from its first to its last point). Beyond it, neither forecast is given: "too far ahead to forecast from your history". The level and the required pace stay.
+- **When the trend is shown:** the goal is measurable; it is a load-for-repetitions goal; the trend can be fitted; the date is within the longest horizon; and the evidence gate passes at the forecast's horizon.
+  - The forecast's horizon is the number of days from the last point of the series to the target date, because the walk-forward measures from the last point.
+  - It is judged at the smallest evaluated horizon at or above it (14, 28, 56, 84, 126 or 182 days). For a date between two horizons the next longer one decides, and beyond 182 days no trend is shown (P5, user clarification). Each horizon has its own gate; a shorter horizon need not pass.
+- **Repetition goals:** the walk-forward and its gate cover only the e1RM series. A repetition goal therefore shows the no-change scenario, the required pace and the observed pace, but no "recent pace continues" (`trend_not_validated`).
+
+### Evidence gate and past error
+
+- **Walk-forward** over the owner's e1RM series of every group, using only training dates on or before the reference date:
+  - An origin is the end of each training date with at least 4 points up to it.
+  - The series at an origin is built only from data up to it, including the choice of the low-confidence fallback.
+  - The target is the first point dated from 14, 28, 56, 84, 126 or 182 days after the origin up to 7 days later.
+  - Naive (the last point) is the reference. The trend is P1 at the origin.
+- **Errors** are forecast minus observed in percent of the observed value. They are pooled across groups only in percent, never in kg (D5).
+- **Evidence** (P4) at one horizon, over the forecasts that both naive and the trend gave:
+  - at least 20 forecasts;
+  - at least 3 groups with at least 3 forecasts each;
+  - at least 10 distinct target dates.
+- **Pass:** with that evidence, skill 1 − MAE(trend) / MAE(naive) of at least 0.10. The response gives, per horizon, the forecasts, groups, groups with the minimum, target dates, n per group, skill and the decision.
+- **Past forecast error** (D6, P6): at a horizon with the evidence, the median and 80th percentile of the absolute relative errors, with n, groups and target dates. It is given for naive next to the no-change line, and for the trend only where it is shown. The chart draws ±80th percentile as a labeled band. It describes how wrong such forecasts were in this history, not how likely a goal is.
+
+### Measurability
+
+Checked when a goal is created, while the form is filled in and on every request (P7):
+
+| State | When | Reasons |
+| --- | --- | --- |
+| Not measurable | The tracker cannot follow the goal from the logs | `unknown_convention`; `reps_above_estimation_range` (load for repetitions with R > 10: offer repetitions at a load instead); `no_body_mass` (load for repetitions in a body-mass convention without a body mass on the reference date); `deadline_passed` |
+| Partly measurable | Attainment can be checked, but there is too little recent history for a pace | `few_sessions` (fewer than 6 current-range points in the last 84 days); `rep_range_changed` (fewer than 6 because the repetitions changed: with all points there would be 6); `no_recent_session` (the last point is older than the break threshold) |
+| Measurable | At least 6 current-range points in the last 84 days and a point within the break threshold | – |
+
+Notes in any state: `low_confidence_series`, `recent_break` (a break inside the last 84 days, which the trend spans), `target_outside_rep_range`, `faster_than_history`. A measurable goal can still show no pace, for example `short_span` when its points span less than 42 days.
+
+### Stagnation
+
+Descriptive, per comparison group, on the current-range points of the e1RM series (D9). It answers "stalled", "declining", "not stalled" or "not assessed" with a reason, checked in this order:
+
+1. **Not assessed:**
+   - `no_estimate`: the group has no e1RM points.
+   - `rep_range_changed`: fewer than 6 current-range points in the last 56 days, while all points would give 6.
+   - `few_sessions`: fewer than 6 current-range points in the last 56 days, or no level 28 days earlier.
+   - `no_recent_session`: the last point is older than the break threshold.
+   - `after_break`: suppressed for 21 days after the first session following a break.
+   - `inconsistent_history` (user addition): the noise band is above 10%. A history this noisy is never called stalled or declining.
+2. The **noise band** is the group's median absolute relative change between consecutive current-range points in the last 84 days.
+3. The **level change** compares the level now with the level from the points dated at least 28 days before the reference date.
+4. **Declining:** the level fell by more than the noise band.
+5. **Stalled:** none of the last 6 points set a new best of the current range (higher than every earlier point in it), and the level changed by no more than the noise band either way.
+6. Otherwise **not stalled**.
+
+The output is facts, never advice: "no new best in 7 sessions since 3 Nov; level 102–104 kg; change −0.8% in 4 weeks, noise band 4.7%". It appears on the goal page, in Next session's "Why this target" as one line for a stalled or declining group (D10), and in `GET /analytics/stagnation`.
+
+**The noise limit of 10%** (proposed for the user's addition, which suggested 15% as a starting point):
+- On the demo every group's band is 3.7–7.1% and the pooled median is 5.4%, so 10% is about twice the noise of a periodized plan with deloads and above every demo group.
+- At 15%, a level fall of up to 15% in four weeks would read as "stalled" instead of "declining", which is more than a demo deload week lowers the raw e1RM (10–15%).
+- A band above 10% points to mixed machines in one group, alternating heavy and light days within ±2 repetitions, or inconsistent logging. None of these is a plateau.
+
+### Schedule and plan effectiveness
+
+- **Schedule** (D12), descriptive:
+  - the days until the deadline;
+  - the sessions left at the rhythm T, ⌊days / T⌋, and at the planned frequency, ⌊days × frequency / 7⌋, when one is set;
+  - the change needed per session.
+
+  It never changes a plan or a target.
+- **Plan effectiveness** (D11), for the goal's group: the saved V0.3 targets with an evaluated outcome on or before the reference date.
+  - It counts those targets, those followed (the manual decision, else the computed one) and those met when followed.
+  - The level change over the same period stands beside them: from the generation date of the first such target to the reference date.
+  - It is shown with at least 5 evaluated targets, otherwise `few_evaluated_targets`.
+  - The text says that this is an association within the user's own history, and that targets and progress influence each other.
+- **Forecast snapshots** (D13): saved on request with the rules version and its configuration hash, so a forecast can later be compared with what happened. A snapshot never changes.
+
+### Limits
+
+These are simple descriptive forecasts on one person's sparse and noisy log. The demo history that fixed the parameters is synthetic, periodized and built with Epley, so it favours AST's own estimates. Its figures illustrate the procedure; they show neither that a model suits real training nor how likely a goal is. The gate exists so that a trend appears only where it beat "no change" in the same history. State-space, Monte Carlo, Bayesian and hierarchical models stay deferred (V1.0).
+
 ## Planned muscle, fatigue and decisions
 
 The Exercise–Muscle matrix (stored since V0.1.1) assigns 1.0 for primary and 0.5 for secondary sets by default, and 0.0 for unassigned muscles. Coefficients need not sum to one. They allocate counts for comparison across days. Direct sets, weighted sets and volume load are defined above (V0.2b), and body regions under V0.2c. Goal attainment, estimated stimulus, balance and fatigue are later work with their own definitions and legends. No EMG, hypertrophy or atrophy measurement is implied by these assignments.
 
 A candidate fatigue score for muscle m at time t is `F_m(t) = Σ L(j,m) × exp(−(t−t_j)/tau_m)`. Use time in days, positive configurable decay `tau_m` and a documented heuristic session contribution informed by sets, effort, RIR and performance. Assess readiness and workout spacing separately before combining signals. Report low, moderate, high or insufficient data. A sustained pattern can support a deload suggestion. A recorded exercise discomfort of 2 or more holds progression for the affected group (V0.3). This score measures no clinical state or injury likelihood.
 
-Fixed-plan progression is defined in "V0.3 adaptive progression" above. For adaptive selection, measure how often solutions meet equipment, time, volume, balance and continuity constraints. For goal forecasts, compare simple chronological baselines before more complex models and report scenarios or insufficient data.
+Fixed-plan progression is defined in "V0.3 adaptive progression" above, and goal forecasts in "V0.4 goal forecasting". For adaptive selection, measure how often solutions meet equipment, time, volume, balance and continuity constraints.
 
 ## Validation and research
 

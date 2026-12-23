@@ -25,6 +25,7 @@
 - **User guide, 2026-12-22:** written and checked on `docs/user-guide` from `07c2b30`, in an unattended session. README section shortened, rebased, merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Documentation · user guide" and "Integration of the unattended session's branches" below.
 - **V0.4 plan draft, 2026-12-22 (unattended session):** `plans/V0.4-draft.md` (now [plans/V0.4.md](plans/V0.4.md)) on `docs/v0.4-plan-draft` from `07c2b30`. Documentation only, awaiting the user's decisions D1–D17. Rebased onto `main` and pushed to `origin` for review on 2026-12-23 at the user's request; not merged. See "V0.4 · plan draft" below.
 - **V0.4 decisions and checkpoint 1, 2026-12-23:** the user decided D1–D17 (D4, D5 and D7 changed). Branch `feat/v0.4-goal-forecasting` from `1385f67`: the plan as [plans/V0.4.md](plans/V0.4.md) and the research replay of checkpoint 1, verified (676 pytest, Ruff). Research only; its proposal awaits the user's acceptance before any product code. Not merged, not pushed. See "V0.4 · decisions and checkpoint 1" below.
+- **V0.4 implementation, 2026-12-23:** the user accepted P1–P7, D18, P5 per horizon and two additions, and asked for checkpoints 2–5 on `feat/v0.4-goal-forecasting`, one commit each, without merge or push. The working database is not touched, and migration 0005 is applied to it only after the merge and at the user's request. See "V0.4 · implementation (checkpoints 2–5)" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -1856,7 +1857,38 @@ Not run: the frontend checks and Playwright, because no frontend file changed; A
 ### Next executable step
 
 1. The user reviews plan section 14 and the demo report, and decides P1–P7 and D18.
-2. Then: METHODOLOGY "V0.4 goal forecasting" and DECISIONS entries for the accepted values (D1–D18, P1–P7), and checkpoint 2, the pure package `ast_app.forecasting`, on this branch.
+2. Then: METHODOLOGY "V0.4 goal forecasting" and DECISIONS entries for the accepted values (D1–D18, P1–P7), and checkpoint 2, the pure package `ast_app.forecasting`, on this branch. Done on 2026-12-23: see the next section.
+
+## V0.4 · implementation (checkpoints 2–5) · in progress · 2026-12-23
+
+Session with the user (Claude, no subagents) on `feat/v0.4-goal-forecasting` from `7b8d358`, clean worktree at the start.
+
+### The user's instructions (2026-12-23)
+
+- **Decisions:**
+  - P1–P7 accepted.
+  - D18: the median of the last 3 points.
+  - P5: the gate per horizon. For a deadline between evaluated horizons the next longer horizon decides, and beyond the longest evaluated horizon no trend is shown.
+- **Addition 1:** in stagnation, a noise band above a configured limit gives "not assessed" with `inconsistent_history`, never "stalled". The limit is to be proposed from a starting point of 15%. Test: a very noisy group is neither stalled nor declining.
+- **Addition 2:** a target outside the group's current repetition range (105 kg × 1 against sets of 6–8) gets `target_outside_rep_range`. It carries a note that the remaining difference depends on the e1RM conversion and can be understated or overstated by a few percent, and the best measured result always beside it. Tests.
+- **Order of work:** first the accepted values in the plan, METHODOLOGY and DECISIONS; then checkpoints 2–5, a commit after each; USER_GUIDE and the demo replay updated too.
+- **Working database:** not touched. Migration 0005 is applied to it only after the merge and at the user's request.
+- **Verification:** pytest, Ruff, Alembic up and down, ESLint, `tsc`, Vitest, build, and Playwright with `--repeat-each=3` for the new tests. Screenshots of the new pages are reviewed.
+- **Limits:** stop after a finished checkpoint if the limit nears, with the next step here. No merge, no push. A review checklist here at the end.
+
+### Stage 0 · accepted values in the documents · done
+
+- METHODOLOGY: new section "V0.4 goal forecasting (rules `ast-forecast-v1`)". "Deferred" (V0.2a) and the planned-work paragraph now point to it.
+- DECISIONS 059–065.
+- Plan: status approved, D18 and the additions in section 13, a new section 14.7 (P8 noise limit 10%, P9 spread of `target_outside_rep_range`, choices made while implementing), measurability table and checkpoint states.
+- PROJECT_STATUS: header and rows.
+- **The noise limit (P8): 10%, not 15%.** Demo bands are 3.7–7.1% (pooled 5.4%). At 15%, a four-week fall of up to 15%, more than a deload week, would read as "stalled". For the user to confirm (review checklist).
+- **The spread in addition 2, computed:** for 1 against 7 repetitions, 0.15 / 1.37 / 1.90% of the level under Lombardi / Brzycki / Epley. For 8 against 12, −2.44 to +8.03% (scratch computation with `estimate_e1rm`, the same as the replay's constant-strength table).
+- **Choices for the user's review:**
+  - Repetition goals show no trend scenario (`trend_not_validated`).
+  - A forecast's gate horizon counts from the last point.
+  - "Recent break" is a note, not a state.
+  - `no_recent_session` makes a goal partly measurable.
 
 ## Environment notes
 
