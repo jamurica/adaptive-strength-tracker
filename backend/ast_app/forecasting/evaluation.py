@@ -7,15 +7,16 @@ pooled only in percent (D5).
 
 import math
 import statistics
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 
 from ast_app.analytics import ComparisonKey
 from ast_app.analytics.observations import key_order
 from ast_app.forecasting.config import DEFAULT_FORECAST_CONFIG, ForecastConfig
-from ast_app.forecasting.series import DatePoints, Point, current_range, e1rm_series, in_window
+from ast_app.forecasting.series import DatePoints, Point, current_range, in_window
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -109,33 +110,42 @@ def walk_forward(
 ) -> list[ScoredForecast]:
     """Every origin of every group up to as_of, each forecast made only from data up to its origin.
 
-    The series at an origin, including the choice of the low-confidence fallback, is built from the
-    dates up to the origin. The target is the first later point of the same kind (normal, or normal
-    or low when the origin used the fallback) dated from h to h + ``target_window_days`` days after
-    the origin and not after as_of.
+    The series at an origin, including the choice of the low-confidence fallback (D4), is built from
+    the dates up to the origin. The target is the first later point of the same kind (normal, or
+    normal or low when the origin used the fallback) dated from h to h + ``target_window_days`` days
+    after the origin and not after as_of.
+
+    Equivalent to building ``e1rm_series`` and ``e1rm_trend`` at every origin, but each origin
+    reads only its own windows by bisection: the trend needs ``trend_points`` points in its window,
+    so a window of fewer than ``rep_reference_points`` points gives no trend either way.
     """
     result: list[ScoredForecast] = []
     for key in sorted(histories, key=key_order):
         days = [day for day in histories[key] if day.performed_on <= as_of]
-        for index, day in enumerate(days):
+        normal = [day.normal for day in days if day.normal is not None]
+        mixed = [point for day in days if (point := day.normal or day.low) is not None]
+        normal_dates = [point.performed_on.toordinal() for point in normal]
+        mixed_dates = [point.performed_on.toordinal() for point in mixed]
+        for day in days:
             origin = day.performed_on
-            series = e1rm_series(days[: index + 1], origin, config)
-            history = series.points
-            if len(history) < config.min_history_points or history[-1].performed_on != origin:
+            today = origin.toordinal()
+            recent = bisect_right(normal_dates, today) - bisect_left(
+                normal_dates, today - config.measurable_days + 1
+            )
+            fallback = recent < config.measurable_points
+            points, dates = (mixed, mixed_dates) if fallback else (normal, normal_dates)
+            end = bisect_right(dates, today)
+            if end < config.min_history_points or points[end - 1].performed_on != origin:
                 continue
-            trend = e1rm_trend(history, origin, config).line
-            later = [
-                point
-                for item in days[index + 1 :]
-                for point in (item.normal or (item.low if series.fallback else None),)
-                if point is not None
-            ]
+            start = bisect_left(dates, today - config.trend_days + 1)
+            trend = e1rm_trend(points[start:end], origin, config).line
+            naive = points[end - 1].value
             for horizon in config.horizons:
-                first = origin + timedelta(days=horizon)
-                end = origin + timedelta(days=horizon + config.target_window_days)
-                target = next((p for p in later if first <= p.performed_on <= end), None)
-                if target is None:
+                first = today + horizon
+                index = bisect_left(dates, first)
+                if index == len(dates) or dates[index] > first + config.target_window_days:
                     continue
+                target = points[index]
                 result.append(
                     ScoredForecast(
                         key=key,
@@ -143,7 +153,7 @@ def walk_forward(
                         origin=origin,
                         target=target.performed_on,
                         observed=target.value,
-                        naive=history[-1].value,
+                        naive=naive,
                         trend=trend.at(target.performed_on) if trend else None,
                     )
                 )

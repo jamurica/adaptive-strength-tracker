@@ -9,6 +9,7 @@ rounded only here, to 0.01.
 
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
@@ -43,6 +44,14 @@ from ast_app.catalog import get_catalog_exercise
 from ast_app.config import Settings
 from ast_app.database import get_session
 from ast_app.domain import Execution, LoadingConvention, RecommendationStatus, SetStatus, SetType
+from ast_app.forecasting import (
+    DEFAULT_FORECAST_CONFIG,
+    ForecastConfig,
+    Stagnation,
+    StagnationState,
+    assess_stagnation,
+    build_histories,
+)
 from ast_app.identity import CurrentUserId
 from ast_app.models import (
     ModelVersion,
@@ -68,6 +77,7 @@ router = APIRouter(prefix="/progression", tags=["Progression"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
 CONFIG: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG
+FORECAST: ForecastConfig = DEFAULT_FORECAST_CONFIG
 RepCount = Annotated[int, Field(strict=True, ge=1, le=CONFIG.max_repetitions)]
 ParamRead = bool | int | float | str | None
 
@@ -130,6 +140,28 @@ class RhythmRead(APIModel):
     days_since_last: int | None
 
 
+class StagnationRead(APIModel):
+    """Descriptive stagnation of a group (ast-forecast-v1): facts, never advice."""
+
+    state: StagnationState
+    # Why it was not assessed; null when assessed.
+    reason: str | None
+    sessions: int
+    noise_band_pct: float | None
+    noise_limit_pct: float | None
+    level_now_kg: float | None
+    level_before_kg: float | None
+    change_pct: float | None
+    sessions_since_best: int | None
+    last_best_on: date | None
+    value_low_kg: float | None
+    value_high_kg: float | None
+    low_confidence: bool
+    resumed_on: date | None
+    last_session_on: date | None
+    break_after_days: float | None
+
+
 class SavedTargetRead(APIModel):
     id: UUID
     generated_on: date
@@ -148,6 +180,7 @@ class GroupTargetRead(APIModel):
     last_session: LastSessionRead | None
     rhythm: RhythmRead
     saved: SavedTargetRead | None
+    stagnation: StagnationRead
 
 
 class NextSessionRead(APIModel):
@@ -300,6 +333,36 @@ def rhythm_read(proposal: Proposal) -> RhythmRead:
         active_until_days=rounded(rhythm.active_until),
         days_since_last=proposal.days_since_last,
     )
+
+
+def optional_round(value: float | None, digits: int = 2) -> float | None:
+    return round(value, digits) if value is not None else None
+
+
+def stagnation_read(item: Stagnation) -> StagnationRead:
+    return StagnationRead(
+        state=item.state,
+        reason=item.reason,
+        sessions=item.sessions,
+        noise_band_pct=optional_round(item.noise_band_pct),
+        noise_limit_pct=item.noise_limit_pct,
+        level_now_kg=optional_round(item.level_now),
+        level_before_kg=optional_round(item.level_before),
+        change_pct=optional_round(item.change_pct),
+        sessions_since_best=item.sessions_since_best,
+        last_best_on=item.last_best_on,
+        value_low_kg=optional_round(item.value_low),
+        value_high_kg=optional_round(item.value_high),
+        low_confidence=item.low_confidence,
+        resumed_on=item.resumed_on,
+        last_session_on=item.last_session_on,
+        break_after_days=optional_round(item.break_after_days),
+    )
+
+
+NOT_ASSESSED = Stagnation(
+    state=StagnationState.NOT_ASSESSED, reason="no_estimate", as_of=date.min, sessions=0
+)
 
 
 # Stored recommendations.
@@ -589,6 +652,11 @@ def get_next_session(
         user_id=user_id,
     )
     saved = awaiting_targets(session, user_id=user_id, grouped=observations_by_key(observations))
+    histories = build_histories(
+        (item for item in observations if item.performed_on <= reference),
+        body_mass=load_body_mass(session, settings.body_mass_max_age_days, user_id=user_id),
+        strength=strength_model(settings),
+    )
     groups = []
     for proposal in proposals:
         target = target_read(proposal.target) if proposal.target else None
@@ -618,6 +686,11 @@ def get_next_session(
                 last_session=last_session_read(proposal, titles),
                 rhythm=rhythm_read(proposal),
                 saved=saved_read,
+                stagnation=stagnation_read(
+                    assess_stagnation(histories[proposal.key], reference, FORECAST)
+                    if proposal.key in histories
+                    else replace(NOT_ASSESSED, as_of=reference)
+                ),
             )
         )
     return NextSessionRead(
@@ -628,13 +701,18 @@ def get_next_session(
     )
 
 
-def model_version(session: Session, config: ProgressionConfig) -> ModelVersion:
+def model_version(
+    session: Session,
+    config: ProgressionConfig | ForecastConfig,
+    *,
+    kind: Literal["progression", "forecast"] = "progression",
+) -> ModelVersion:
     """The stored rules version, created on first use. A changed configuration is refused."""
     digest = config.payload_hash()
     row = session.scalar(select(ModelVersion).where(ModelVersion.version == config.version))
     if row is None:
         row = ModelVersion(
-            version=config.version, kind="progression", config=config.payload(), config_hash=digest
+            version=config.version, kind=kind, config=config.payload(), config_hash=digest
         )
         session.add(row)
         session.flush()
@@ -642,7 +720,7 @@ def model_version(session: Session, config: ProgressionConfig) -> ModelVersion:
         raise HTTPException(
             409,
             f"The rules {config.version} changed without a new version. "
-            "Targets are not saved, so saved targets stay reproducible.",
+            "Nothing is saved, so saved results stay reproducible.",
         )
     return row
 

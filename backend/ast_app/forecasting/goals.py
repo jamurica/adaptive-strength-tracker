@@ -396,12 +396,16 @@ def _series_points(
 def _fastest_pace(
     points: Sequence[Point], as_of: date, repetition_goal: bool, config: ForecastConfig
 ) -> Pace | None:
-    """The largest trend slope fitted at any training date up to as_of, in percent per week."""
+    """The largest trend slope fitted at any training date up to as_of, in percent per week.
+
+    Each fit reads only its trend window: with a fitted line the window holds the last points of
+    the current range, so the range and the level come out as from the whole history.
+    """
     best: Pace | None = None
     for index, point in enumerate(points):
         if point.performed_on > as_of:
             break
-        history = points[: index + 1]
+        history = in_window(points[: index + 1], point.performed_on, config.trend_days)
         if repetition_goal:
             usable: Sequence[Point] = history
         else:

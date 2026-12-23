@@ -1915,11 +1915,48 @@ Session with the user (Claude, no subagents) on `feat/v0.4-goal-forecasting` fro
   - `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider`: 756 passed.
   - `ruff check backend scripts tests research`: clean.
   - `ruff format --check backend scripts tests research`: 93 files formatted.
-- **Next step:** checkpoint 3.
-  - Migration `0005_v04`: `goals`, `goal_forecast_snapshots`, model-version kind `forecast`.
-  - Models; router `goals.py` with the 10 scoped endpoints; the next-session `stagnation` field; catalog merge moving goals.
-  - Tests: API, owner scoping 36 → 46, `test_migration_0005.py`.
-  - Alembic round trip on a scratch database only.
+- **Next step:** checkpoint 3 (done, below).
+
+### Checkpoint 3 · migration 0005, models, API, owner scoping · done
+
+- **Migration `0005_v04`** (`backend/migrations/versions/0005_v04_goals.py`):
+  - creates `goals` (owner FK, choice and range checks, `revision`) and `goal_forecast_snapshots` (`goal_id` with ON DELETE CASCADE, `model_version_id`, `generated_on`, JSON);
+  - rebuilds `ck_model_versions_kind` to accept `forecast`;
+  - the downgrade logs the counts of goals, snapshots and forecast rules versions, deletes those versions and restores the 0004 check.
+- **Models:** `Goal`, `GoalForecastSnapshot`; `domain.GoalRecordStatus` (`active`, `abandoned`).
+- **API** `backend/ast_app/goals.py`, 10 owner-scoped endpoints:
+  - `GET`/`POST /goals`, `POST /goals/preview` (writes nothing);
+  - `GET`/`PUT`/`DELETE /goals/{id}`, with `PUT` refusing a stale `revision` with 409;
+  - `GET /goals/{id}/forecast`;
+  - `POST`/`GET /goals/{id}/forecast-snapshots`;
+  - `GET /analytics/stagnation`.
+  - A foreign or unknown goal returns 404, and foreign equipment returns 404 "Equipment not found.".
+  - A merged exercise resolves to the survivor.
+- **Next session:** each group carries `stagnation` (`StagnationRead`, shared from `progression.py`).
+- **Progression:**
+  - `progression.model_version` takes `kind`, so the forecast rules get a `forecast` row on the first snapshot.
+  - Its 409 text is now generic: "Nothing is saved, so saved results stay reproducible." The existing test checks only the first sentence.
+- **Catalog merge:** moves goals to the surviving exercise and raises their revision.
+- **Performance:** the 10,000-set forecast took 1.09 s at first, against the plan's 1 s.
+  - `walk_forward` and the fastest pace now read only each origin's windows by bisection.
+  - This is equivalent: a window of fewer than 3 points cannot hold the 6 a trend needs. The replay-equality and leakage tests pass unchanged.
+  - Measured afterwards: 0.54 s.
+- **Tests:**
+  - `tests/test_goals_api.py`, 26 tests: CRUD, validation, preview, revision, abandon, reached and expired, `as_of`, recomputation after a workout edit, snapshots with the 409 on a changed hash, merge, stagnation in both places, plateau, calendar ends, performance.
+  - `tests/test_migration_0005.py`, 5 tests.
+  - `test_owner_scoping.py`: 36 → 46 scoped endpoints; `/goals` and `/analytics/stagnation` added to the personal reads; a two-way goals test. The "every response differs" check skips `/goals`, which is empty for both owners in that test.
+  - `test_migration_0003/0004`: pinned to their own revision, and expect 0005's tables in the difference from head.
+- **VERIFIED, 2026-12-23:**
+  - `pytest`: 789 passed.
+  - `ruff check` and `ruff format --check`: clean.
+  - Alembic on a scratch database in the session scratchpad: `upgrade head`, `check` gave "No new upgrade operations detected", `downgrade 0004_v031`, `current` gave `0004_v031`, `upgrade head`, `current` gave `0005_v04 (head)`, `check` clean.
+  - The working database was not opened.
+- **Next step:** checkpoint 4, the frontend.
+  - Types and `messages.goals`.
+  - Goals page and form with preview.
+  - Goal page with chart and table.
+  - The stagnation line in Next session.
+  - Vitest and Playwright `goals.spec.ts` with `--repeat-each=3`.
 
 ## Environment notes
 

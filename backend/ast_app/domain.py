@@ -98,6 +98,13 @@ class RecommendationStatus(StrEnum):
     SUPERSEDED = "superseded"
 
 
+class GoalRecordStatus(StrEnum):
+    """The stored status of a goal. "Reached" and "expired" are computed on request (V0.4)."""
+
+    ACTIVE = "active"
+    ABANDONED = "abandoned"
+
+
 # Heuristic volume-accounting coefficients, not EMG or hypertrophy measurements.
 DEFAULT_MUSCLE_WEIGHTS = {MuscleRole.PRIMARY: 1.0, MuscleRole.SECONDARY: 0.5}
 

@@ -13,6 +13,7 @@ from ast_app.models import (
     ExerciseAlias,
     ExerciseMuscle,
     ExerciseRequest,
+    Goal,
     ProgressionRepRange,
     Recommendation,
     UserExerciseAlias,
@@ -321,6 +322,12 @@ def merge_exercise(
         update(ProgressionRepRange)
         .where(ProgressionRepRange.exercise_id == source.id)
         .values(exercise_id=target.id, updated_at=utc_now())
+    )
+    # Goals follow the exercise with their group; their snapshots keep what was shown then.
+    session.execute(
+        update(Goal)
+        .where(Goal.exercise_id == source.id)
+        .values(exercise_id=target.id, revision=Goal.revision + 1, updated_at=utc_now())
     )
     # Personal aliases follow the exercise; each stays with its owner and keeps its name.
     session.execute(

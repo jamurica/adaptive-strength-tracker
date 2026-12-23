@@ -227,6 +227,8 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
         ),
         ("/analytics/overview", {"as_of": AS_OF}),
         ("/progression/next-session", {"as_of": AS_OF}),
+        ("/goals", {"as_of": AS_OF}),
+        ("/analytics/stagnation", {"as_of": AS_OF}),
         (WORKOUT_CSV, {}),
         (BODY_CSV, {}),
     ]
@@ -283,7 +285,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 36
+    assert len(scoped) == 46
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -307,7 +309,10 @@ def test_a_second_owner_changes_no_response_of_the_first(
     # The second owner's data is really there, for the second owner only.
     foreign = snapshot(other_client, reads)
     assert second.workout["id"] in foreign["/workouts {}"]
-    assert all(foreign[key] != text for key, text in before.items())
+    # Neither owner has goals here, so both lists are empty; the goals test covers them.
+    assert all(
+        foreign[key] != text for key, text in before.items() if not key.startswith("/goals ")
+    )
 
 
 def test_no_list_analytics_dashboard_or_export_reveals_foreign_data(
@@ -473,6 +478,68 @@ def test_saved_targets_and_rep_ranges_stay_with_their_owner(
     assert (foreign_range["rep_min"], foreign_range["rep_max"]) == (3, 6)
     [own_range] = viewer.get("/progression/rep-ranges")
     assert (own_range["rep_min"], own_range["rep_max"]) == (10, 12)
+
+
+def bench_goal(owner: Owner, exercises: dict[str, str], **changes: object) -> dict:
+    return {
+        "exercise_id": exercises[BENCH],
+        "equipment_id": owner.equipment["id"],
+        "loading_convention": "total",
+        "execution": "bilateral",
+        "goal_type": "load_for_reps",
+        "target_load_kg": 250,
+        "target_repetitions": 3,
+        "deadline": "2027-03-01",
+        "notes": owner.label,
+    } | changes
+
+
+def test_goals_and_saved_forecasts_stay_with_their_owner(
+    owners: tuple[Owner, Owner], exercises: dict[str, str]
+) -> None:
+    viewer, foreign = owners
+    goal = created(foreign.client, "/goals", bench_goal(foreign, exercises))
+    snapshot_path = f"/goals/{goal['id']}/forecast-snapshots"
+    saved = created(foreign.client, snapshot_path, {"as_of": AS_OF})
+    assert viewer.get("/goals") == []
+
+    # The viewer's own goal: its forecast, gates and preview hold nothing of the other owner.
+    own = created(viewer.client, "/goals", bench_goal(viewer, exercises))
+    forecast = viewer.get(f"/goals/{own['id']}/forecast", as_of=AS_OF)
+    preview = viewer.client.post(f"{API}/goals/preview", json=bench_goal(viewer, exercises))
+    for text in (str(forecast), preview.text, str(viewer.get("/goals"))):
+        leaked = {value for value in (*foreign.private_values(), goal["id"]) if value in text}
+        assert not leaked
+    assert (
+        forecast["best"]["heaviest"]["weight_kg"]
+        == viewer.workout["exercises"][0]["sets"][0]["weight_kg"]
+    )
+
+    def attempts(goal_id: str) -> list[tuple[int, dict]]:
+        path = f"{API}/goals/{goal_id}"
+        update = bench_goal(foreign, exercises, status="abandoned", revision=1)
+        update["equipment_id"] = None
+        responses = [
+            viewer.client.get(path),
+            viewer.client.put(path, json=update),
+            viewer.client.get(f"{path}/forecast", params={"as_of": AS_OF}),
+            viewer.client.post(f"{path}/forecast-snapshots", json={"as_of": AS_OF}),
+            viewer.client.get(f"{path}/forecast-snapshots"),
+            viewer.client.delete(path),
+        ]
+        return [(item.status_code, item.json()) for item in responses]
+
+    found = attempts(goal["id"])
+    assert [status for status, _body in found] == [404] * 6
+    assert found == attempts(str(uuid4()))
+    # A goal cannot name the other owner's equipment.
+    for path in ("/goals", "/goals/preview"):
+        response = viewer.client.post(f"{API}{path}", json=bench_goal(foreign, exercises))
+        assert (response.status_code, response.json()) == (404, {"detail": "Equipment not found."})
+
+    [stored] = foreign.get("/goals")
+    assert (stored["id"], stored["status"], stored["revision"]) == (goal["id"], "active", 1)
+    assert [item["id"] for item in foreign.get(snapshot_path)] == [saved["id"]]
 
 
 def notebook_text(owner: Owner) -> str:

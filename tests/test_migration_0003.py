@@ -44,6 +44,17 @@ NEW_TABLES = {
 }
 
 
+# Tables and indexes of 0005, which compare_metadata reports below head.
+LATER_TABLES = (
+    "goals",
+    "ix_goals_owner",
+    "ix_goals_exercise_id",
+    "ix_goals_equipment_id",
+    "goal_forecast_snapshots",
+    "ix_goal_forecast_snapshots_goal",
+)
+
+
 def full_snapshot(engine: Engine) -> dict[str, list[tuple]]:
     """Every row of every table, with the SQLite storage class of every value."""
     with engine.connect() as connection:
@@ -159,12 +170,14 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v02(
     } <= tables["recommendations"]
     assert "uq_progression_rep_ranges_owner" in tables["progression_rep_ranges"]
     with engine.connect() as connection:
-        # The models match head, which test_migration_0004 compares; here only 0004's table differs.
+        # The models match head, which test_migration_0005 compares; here only the tables of
+        # 0004 and 0005 differ.
         differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
-        assert [item[1].name for item in differences] == [
+        assert {item[1].name for item in differences} == {
             "user_exercise_aliases",
             "ix_user_exercise_aliases_exercise_id",
-        ]
+            *LATER_TABLES,
+        }
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 
     add_progression_rows(engine)

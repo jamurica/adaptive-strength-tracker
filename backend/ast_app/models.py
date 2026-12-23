@@ -28,6 +28,7 @@ from ast_app.domain import (
     EquipmentType,
     Execution,
     ExerciseStatus,
+    GoalRecordStatus,
     LoadingConvention,
     Mechanics,
     MuscleGroup,
@@ -39,6 +40,7 @@ from ast_app.domain import (
     SetType,
     WorkoutStatus,
 )
+from ast_app.forecasting import GoalType
 
 LOCAL_USER_ID = "00000000-0000-4000-8000-000000000001"
 # RIR is 0–10 in 0.5 steps. CAST comparison rejects other fractions on SQLite and PostgreSQL.
@@ -472,7 +474,9 @@ class ModelVersion(CreatedAt, Base):
     """
 
     __tablename__ = "model_versions"
-    __table_args__ = (CheckConstraint("kind IN ('progression')", name="ck_model_versions_kind"),)
+    __table_args__ = (
+        CheckConstraint("kind IN ('progression', 'forecast')", name="ck_model_versions_kind"),
+    )
 
     id: Mapped[Identifier]
     version: Mapped[str] = mapped_column(String(64), unique=True)
@@ -600,3 +604,73 @@ class RecommendationOutcome(Base):
     evaluated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now)
 
     recommendation: Mapped[Recommendation] = relationship(back_populates="outcome")
+
+
+class Goal(CreatedAt, Base):
+    """A training goal of one comparison group (V0.4, DECISIONS 059).
+
+    The load is recorded in the group's convention: total, per hand, per side, added or assistance
+    kg; null for a bodyweight goal. "Reached" and "expired" are computed on request.
+    """
+
+    __tablename__ = "goals"
+    __table_args__ = (
+        Index("ix_goals_owner", "user_id", "status"),
+        choice_constraint(
+            "loading_convention", LoadingConvention, name="ck_goals_loading_convention"
+        ),
+        choice_constraint("execution", Execution, name="ck_goals_execution"),
+        choice_constraint("goal_type", GoalType, name="ck_goals_goal_type"),
+        choice_constraint("status", GoalRecordStatus, name="ck_goals_status"),
+        CheckConstraint(
+            "target_load_kg IS NULL OR target_load_kg >= 0", name="ck_goals_target_load"
+        ),
+        CheckConstraint("target_repetitions BETWEEN 1 AND 100", name="ck_goals_target_repetitions"),
+        CheckConstraint("priority BETWEEN 1 AND 3", name="ck_goals_priority"),
+        CheckConstraint(
+            "planned_sessions_per_week IS NULL OR planned_sessions_per_week BETWEEN 1 AND 14",
+            name="ck_goals_planned_sessions",
+        ),
+        CheckConstraint("revision >= 1", name="ck_goals_revision"),
+    )
+
+    id: Mapped[Identifier]
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), index=True)
+    equipment_id: Mapped[str | None] = mapped_column(ForeignKey("equipment.id"), index=True)
+    loading_convention: Mapped[Choice]
+    execution: Mapped[Choice]
+    goal_type: Mapped[Choice]
+    target_load_kg: Mapped[float | None]
+    target_repetitions: Mapped[int]
+    deadline: Mapped[date | None]
+    priority: Mapped[int] = mapped_column(default=2)
+    planned_sessions_per_week: Mapped[int | None]
+    status: Mapped[Choice] = mapped_column(default=GoalRecordStatus.ACTIVE)
+    notes: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+    revision: Mapped[int] = mapped_column(default=1)
+
+    exercise: Mapped[Exercise] = relationship()
+    snapshots: Mapped[list[GoalForecastSnapshot]] = relationship(
+        back_populates="goal", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class GoalForecastSnapshot(CreatedAt, Base):
+    """A saved goal forecast (D13): what the page showed on ``generated_on``. Never changed.
+
+    Reached only through an owned goal.
+    """
+
+    __tablename__ = "goal_forecast_snapshots"
+    __table_args__ = (Index("ix_goal_forecast_snapshots_goal", "goal_id", "generated_on"),)
+
+    id: Mapped[Identifier]
+    goal_id: Mapped[str] = mapped_column(ForeignKey("goals.id", ondelete="CASCADE"))
+    model_version_id: Mapped[str] = mapped_column(ForeignKey("model_versions.id"))
+    generated_on: Mapped[date]
+    snapshot: Mapped[dict] = mapped_column(JSON)
+
+    goal: Mapped[Goal] = relationship(back_populates="snapshots")
+    model_version: Mapped[ModelVersion] = relationship(lazy="joined")
