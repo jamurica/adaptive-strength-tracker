@@ -438,7 +438,7 @@ Descriptive, per comparison group, on the current-range points of the e1RM serie
 2. The **noise band** is the group's median absolute relative change between consecutive current-range points in the last 84 days.
 3. The **level change** compares the level now with the level from the points dated at least 28 days before the reference date.
 4. **Declining:** the level fell by more than the noise band.
-5. **Stalled:** none of the last 6 points set a new best of the current range (higher than every earlier point in it), and the level changed by no more than the noise band either way.
+5. **Stalled:** none of the last 6 points set a new best of the current range, and the level changed by no more than the noise band either way. A new best is higher than every earlier point in the range, and the first point of the range counts as its first best, so "stalled" needs at least 7 points.
 6. Otherwise **not stalled**.
 
 The output is facts, never advice: "no new best in 7 sessions since 3 Nov; level 102–104 kg; change −0.8% in 4 weeks, noise band 4.7%". It appears on the goal page, in Next session's "Why this target" as one line for a stalled or declining group (D10), and in `GET /analytics/stagnation`.

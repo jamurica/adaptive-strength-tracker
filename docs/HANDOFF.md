@@ -1890,6 +1890,37 @@ Session with the user (Claude, no subagents) on `feat/v0.4-goal-forecasting` fro
   - "Recent break" is a note, not a state.
   - `no_recent_session` makes a goal partly measurable.
 
+### Checkpoint 2 · pure package `ast_app.forecasting` · done
+
+- **Files:**
+  - `backend/ast_app/forecasting/config.py`: `ForecastConfig` `ast-forecast-v1` and its payload hash.
+  - `series.py`: group histories, the e1RM series with the 11–15 fallback, the current range, the level, the rhythm and breaks.
+  - `evaluation.py`: the trend `fit_trend`, `walk_forward`, past error and the per-horizon gate with `Gates.judged_at`.
+  - `stagnation.py`: ordered checks, with the noise limit before any label.
+  - `goals.py`: `GoalSpec`, attainment, the best measured result, the repetition series, measurability, the conversion spread, forecasts at the display dates and the deadline, the fastest pace, the schedule, plan effectiveness and `forecast_goal`.
+  - `__init__.py`.
+- **Imports:** only the stdlib, `ast_app.domain` and `ast_app.analytics`. A test enforces this.
+- **Tests:** `tests/test_forecasting.py`, 80 tests:
+  - equality with the research replay's `naive` and `linear_84_range`, including the gates, on 12 random histories without low points;
+  - nothing after as_of changes the gates or a goal forecast (10 seeds);
+  - stagnation scenarios: steady gain, plateau, five sessions without a best, one weak session, sustained decline, a very noisy flat or falling group (not assessed, `inconsistent_history`; stalled or declining without the limit), after a break, repetition change, sparse history, old last session;
+  - `target_outside_rep_range` for 105 × 1 against 6–8 (spread 0.2–1.9%, best measured result beside it, still measurable) and within tolerance (no note);
+  - the spread table from P9;
+  - attainment (working, AMRAP, back-off only; assistance; bodyweight);
+  - measurability codes, gates, horizons, schedule, effectiveness.
+- **Findings while testing:**
+  - The longest horizon (min(182, span)) always comes before the evaluated horizons, because the config forbids `max_horizon_days` above the longest evaluated horizon. Beyond it, both forecasts are empty (`beyond_longest_horizon`). `beyond_evaluated_horizons` remains only as a defensive branch.
+  - Without the noise limit, the very noisy falling test history reads as "stalled", not "declining": its four-week change stays inside a 25% band. This is the case the limit exists for.
+- **VERIFIED, 2026-12-23:**
+  - `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider`: 756 passed.
+  - `ruff check backend scripts tests research`: clean.
+  - `ruff format --check backend scripts tests research`: 93 files formatted.
+- **Next step:** checkpoint 3.
+  - Migration `0005_v04`: `goals`, `goal_forecast_snapshots`, model-version kind `forecast`.
+  - Models; router `goals.py` with the 10 scoped endpoints; the next-session `stagnation` field; catalog merge moving goals.
+  - Tests: API, owner scoping 36 → 46, `test_migration_0005.py`.
+  - Alembic round trip on a scratch database only.
+
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.
