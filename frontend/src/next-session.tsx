@@ -12,6 +12,7 @@ import {
 } from './progression-format'
 import type { GroupTarget, NextSessionData, RepRangeSetting, SaveTargetsResult } from './types'
 import { Feedback, PageHeader, ResourceFeedback } from './ui'
+import { stagnationLine } from './goals-format'
 import { groupTitle } from './records-format'
 
 const copy = messages.progression
@@ -77,6 +78,7 @@ function TargetRow({ group, notify, onChange }: {
   const warmUps = group.target ? warmUpText(group.target.warm_ups) : null
   const reason = mainReason(group.reasons, convention, group.action)
   const saved = savedNote(group)
+  const stalled = stagnationLine(group.stagnation)
   const last = group.last_session
   return (
     <li className="target-row">
@@ -96,12 +98,14 @@ function TargetRow({ group, notify, onChange }: {
         </dl>
       ) : <p><strong>{copy.noTarget}</strong></p>}
       {reason && <p className="target-reason">{reason}</p>}
+      {stalled && <p className="stagnation-line">{stalled}</p>}
       {saved && <p className={saved.differs ? 'saved-note differs' : 'saved-note'}>{saved.text}</p>}
       <details className="editor-details">
         <summary aria-label={copy.whyLabel(name)}>{copy.why}</summary>
         <div className="target-why">
           <ul className="reason-list">
             {group.reasons.map((item, index) => <li key={`${item.code}-${index}`}>{reasonText(item, convention, group.action)}</li>)}
+            {stalled && <li>{stalled}</li>}
           </ul>
           <h3>{copy.lastSession}</h3>
           {last ? (

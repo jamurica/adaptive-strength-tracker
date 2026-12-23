@@ -1958,6 +1958,55 @@ Session with the user (Claude, no subagents) on `feat/v0.4-goal-forecasting` fro
   - The stagnation line in Next session.
   - Vitest and Playwright `goals.spec.ts` with `--repeat-each=3`.
 
+### Checkpoint 4 · frontend · done
+
+- **Types and copy:**
+  - `types.ts`: the goal, forecast, gate, schedule, effectiveness and stagnation types; `GroupTarget.stagnation`.
+  - `messages.ts`: `goalLabels` and `messages.goals`. No probability words. A Vitest scan of the whole goals copy enforces this, allowing only "low confidence".
+- **Formatting:** `goals-format.ts` holds the pure helpers.
+  - Target, remaining difference, deadline, the best set, reasons, notes with the conversion spread, pace, forecasts, the gate result, stagnation, the chart data and its summary, and the form state to `GoalInput`.
+  - Tested in `tests/goals-format.test.ts`.
+- **Pages:**
+  - `goals.tsx` (lazy) holds the list, active and abandoned.
+    - The form picks the exercise and a group from the exercise's session bests.
+    - A live check (`POST /goals/preview`, 300 ms debounce) shows measurability, the reasons, the `target_outside_rep_range` note and the best measured result before saving.
+  - `goal.tsx` (lazy) is the goal page:
+    - the state, measurability and facts;
+    - a Recharts chart with the noise band, target, deadline, no-change and trend lines, and the series with low-confidence and outside-range points marked;
+    - a data table twin;
+    - forecasts by date;
+    - "Evidence from your history", the gate per horizon;
+    - effectiveness and saved forecasts;
+    - Edit, Abandon or Make active again, and Delete behind a dialog.
+  - Navigation: a "Goals" item (`Flag` icon), `#/goals` and `#/goals/{id}`.
+- **Next session:**
+  - A stalled or declining group shows one line: "Stagnation: …" under its target, and the same in the "Why" list.
+  - Other states show nothing.
+- **Found by E2E:**
+  - Long group names in the form's select, and the wide gate table, widened the page: 691 px at 412 px on mobile, and 1422 px at 1280 px on desktop.
+  - Fixed as for `.records-group`: `minmax(0, 1fr)` columns on `.goal-page-wrapper`, `.goal-form` and `.goal-page`, and the form's selects shrink.
+- **Existing test adjusted:** `e2e/muscle-map.spec.ts` (mobile) failed in the full suite.
+  - Cause: the extra navigation item makes the mobile header taller. Focusing the chest region scrolls the page, and the pointer left over the shoulders by the earlier tap then hovers that region and swaps the tooltip.
+  - As in the strength chart test (P3-4), the pointer moves off the figure before the focus.
+  - The app is unchanged.
+- **VERIFIED, 2026-12-23** (from `frontend` in PowerShell):
+  - `npx.cmd tsc --noEmit`: clean.
+  - `npm.cmd run lint`: clean.
+  - `npm.cmd test`: 10 files, 78 tests passed.
+  - `npm.cmd run build`: built, no chunk warning.
+    - Main chunk 349.82 kB (gzip 106.02). The last recorded size was 320.15 kB, at V0.2c; V0.3 recorded none. `messages.ts`, with V0.4's goals copy, is in the main chunk.
+    - Lazy chunks: `goals` 7.87 kB, `goals-format` 12.34 kB, `goal` 34.56 kB (Recharts stays in `charts`).
+  - `npx.cmd playwright test e2e/goals.spec.ts --repeat-each=3` (`AST_E2E_BROWSER_CHANNEL=chrome`): 12 passed.
+  - `e2e/muscle-map.spec.ts --repeat-each=3`: 15 passed, 3 skipped (the hover test on mobile, as before).
+  - Full Playwright suite, once: 35 passed, 1 skipped (the hover test on mobile).
+- **Next step:** checkpoint 5.
+  - Docs: ARCHITECTURE, DATA_DICTIONARY, USER_GUIDE, README, CHANGELOG, ROADMAP, PROJECT_STATUS.
+  - Versions 0.4.0a1 / 0.4.0-alpha.1.
+  - Demo goals in `scripts/seed_demo.py`.
+  - Screenshots of the new pages, reviewed.
+  - The replay regenerated with the accepted config and a stagnation section.
+  - Full verification and the review checklist.
+
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.

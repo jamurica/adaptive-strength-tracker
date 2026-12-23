@@ -12,6 +12,8 @@ export const links = {
   analyticsMap: '#/analytics/map',
   progression: '#/progression',
   progressionHistory: '#/progression/history',
+  goals: '#/goals',
+  goal: (id: string) => `#/goals/${encodeURIComponent(id)}`,
   equipment: '#/equipment',
   body: '#/body',
   administration: '#/administration',

@@ -123,6 +123,9 @@ test('shows the weekly sets of each region on the figure, in the details and in 
     .toHaveText(['Exercise', 'Counted sets in 28 days', 'Weighted sets in 28 days'])
   await expect(chestDetail.getByRole('region', { name: 'Muscles: Chest', exact: true }).getByRole('columnheader'))
     .toHaveText(['Muscle', 'Direct sets in 28 days', 'Weighted sets in 28 days'])
+  // As in the strength chart test: a pointer left over another region would replace the focused
+  // region's tooltip once focus scrolls the page, so it moves off the figure first.
+  await page.mouse.move(0, 0)
   await front.getByRole('button', { name: 'Chest: 4 weighted sets per week, low', exact: true }).focus()
   const tooltip = page.getByRole('tooltip')
   await expect(tooltip.getByRole('list', { name: 'Weighted sets in 28 days by exercise', exact: true }))

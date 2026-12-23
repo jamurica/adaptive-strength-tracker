@@ -399,6 +399,22 @@ select {
 .action-badge[data-tone="hold"] { background: #3b3222; color: #f0d7a4; border-color: #7a6644; }
 .action-badge[data-tone="decrease"] { background: #382221; color: var(--danger); border-color: #6e443e; }
 .action-badge[data-tone="recalibrate"] { background: #22304a; color: #cddcff; border: 1px dashed #7d96c4; }
+/* Goals (V0.4): facts and forecasts, never a probability. */
+/* As for .records-group: long select options and wide tables stay inside the column instead of widening the page. */
+.goal-page-wrapper { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; min-width: 0; }
+.goal-form, .goal-page { grid-template-columns: minmax(0, 1fr); }
+.goal-form select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.goal-form > .field-grid, .goal-form > .goal-preview, .goal-page > .goal-facts { width: 100%; max-width: 45rem; }
+.goal-preview { display: grid; gap: .5rem; border-top: 1px solid var(--line); padding-top: .75rem; }
+.goal-facts { display: grid; gap: .75rem; margin: 0; }
+.goal-facts > div { display: grid; gap: .125rem; }
+.goal-facts dt { color: var(--muted); font-size: .8125rem; font-weight: 650; }
+.goal-facts dd { margin: 0; }
+.stagnation-line { font-size: .9375rem; color: #f0d7a4; }
+.snapshot-list { list-style: none; padding: 0; display: grid; gap: .375rem; font-size: .9375rem; }
+.goal-page .table-scroll { width: 100%; }
+.goal-page .data-table td.wrap { white-space: normal; min-width: 14rem; }
+.legend-band { display: inline-block; width: 36px; height: 12px; border-radius: 2px; background: rgb(51 140 237 / .16); border: 1px solid rgb(51 140 237 / .4); }
 .saved-table th span, .saved-table td > span { display: block; margin-top: .25rem; }
 .saved-table td { white-space: normal; min-width: 10rem; }
 .saved-table tbody th { min-width: 11rem; }

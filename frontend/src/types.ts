@@ -793,6 +793,7 @@ export interface GroupTarget {
   last_session: LastSession | null
   rhythm: GroupRhythm
   saved: SavedTarget | null
+  stagnation: Stagnation
 }
 
 export interface NextSessionData {
@@ -846,4 +847,248 @@ export interface RepRangeSetting {
   rep_min: number
   rep_max: number
   updated_at: string
+}
+
+// V0.4 goal forecasting (rules ast-forecast-v1). Nothing here is a probability.
+
+export type GoalType = 'load_for_reps' | 'reps_at_load'
+export type GoalRecordStatus = 'active' | 'abandoned'
+export type GoalState = 'active' | 'reached' | 'expired' | 'abandoned'
+export type Measurability = 'measurable' | 'partly_measurable' | 'not_measurable'
+export type StagnationState = 'stalled' | 'declining' | 'not_stalled' | 'not_assessed'
+
+export interface GoalInput {
+  exercise_id: string
+  equipment_id: string | null
+  loading_convention: LoadingConvention
+  execution: Execution
+  goal_type: GoalType
+  /** Recorded in the group's convention; null for a bodyweight goal. */
+  target_load_kg: number | null
+  target_repetitions: number
+  deadline: string | null
+  priority: number
+  planned_sessions_per_week: number | null
+  notes: string | null
+}
+
+export interface Stagnation {
+  state: StagnationState
+  reason: string | null
+  sessions: number
+  noise_band_pct: number | null
+  noise_limit_pct: number | null
+  level_now_kg: number | null
+  level_before_kg: number | null
+  change_pct: number | null
+  sessions_since_best: number | null
+  last_best_on: string | null
+  value_low_kg: number | null
+  value_high_kg: number | null
+  low_confidence: boolean
+  resumed_on: string | null
+  last_session_on: string | null
+  break_after_days: number | null
+}
+
+/** A logged set: measured, never estimated. */
+export interface MeasuredSet {
+  performed_on: string
+  workout_id: string
+  set_id: string
+  weight_kg: number | null
+  repetitions: number
+  load_kg: number | null
+}
+
+export interface BestMeasured {
+  for_target: MeasuredSet | null
+  heaviest: MeasuredSet | null
+}
+
+export interface Pace {
+  per_week: number
+  pct_per_week: number | null
+  origin: string | null
+}
+
+export interface GoalRepRange {
+  reference: number
+  low: number
+  high: number
+  changed_on: string | null
+  previous_repetitions: number | null
+}
+
+export interface ConversionSpread {
+  low_pct: number
+  high_pct: number
+}
+
+interface GoalComputed {
+  as_of: string
+  state: GoalState
+  reached_on: string | null
+  measurability: Measurability
+  reasons: ProgressionReason[]
+  notes_codes: ProgressionReason[]
+  unit: 'kg' | 'reps'
+  best: BestMeasured
+  level: number | null
+  target_value: number | null
+  required_change: number | null
+  required_change_pct: number | null
+}
+
+export interface Goal {
+  id: string
+  group: NamedComparisonGroup
+  goal_type: GoalType
+  target_load_kg: number | null
+  target_repetitions: number
+  deadline: string | null
+  priority: number
+  planned_sessions_per_week: number | null
+  status: GoalRecordStatus
+  notes: string | null
+  created_at: string
+  updated_at: string
+  revision: number
+}
+
+export interface GoalSummary extends Goal, GoalComputed {
+  reached_late: boolean
+  required_pace: Pace | null
+  observed_pace: Pace | null
+  stagnation: Stagnation
+}
+
+export interface GoalPreview extends GoalComputed {
+  rep_range: GoalRepRange | null
+  low_confidence: boolean
+  conversion_spread: ConversionSpread | null
+}
+
+export interface SeriesPoint {
+  performed_on: string
+  value: number
+  repetitions: number | null
+  low_confidence: boolean
+  in_range: boolean
+}
+
+/** How wrong past forecasts at one horizon were, in percent of the observed value. */
+export interface PastError {
+  horizon: number
+  median_pct: number
+  p80_pct: number
+  mae_pct: number
+  bias_pct: number
+  forecasts: number
+  groups: number
+  target_dates: number
+}
+
+export interface GateGroup {
+  group: NamedComparisonGroup
+  forecasts: number
+}
+
+export interface Gate {
+  horizon: number
+  forecasts: number
+  groups: number
+  groups_with_minimum: number
+  target_dates: number
+  per_group: GateGroup[]
+  skill: number | null
+  evidence: boolean
+  passes: boolean
+  naive_error: PastError | null
+  trend_error: PastError | null
+}
+
+export interface GateRules {
+  forecasts: number
+  groups: number
+  group_forecasts: number
+  target_dates: number
+  skill: number
+}
+
+export interface ForecastAt {
+  on: string
+  is_deadline: boolean
+  days_ahead: number
+  days_from_last: number | null
+  gate_horizon: number | null
+  no_change: number | null
+  trend: number | null
+  naive_error: PastError | null
+  trend_error: PastError | null
+  reasons: ProgressionReason[]
+}
+
+export interface TrendLine {
+  start_on: string
+  start_value: number
+  end_on: string
+  end_value: number
+}
+
+export interface GoalSchedule {
+  days_left: number
+  rhythm_days: number
+  sessions_left: number
+  change_per_session: number | null
+  planned_sessions_left: number | null
+  change_per_planned_session: number | null
+}
+
+export interface Effectiveness {
+  shown: boolean
+  evaluated: number
+  followed: number
+  met_when_followed: number
+  start: string | null
+  level_start: number | null
+  level_now: number | null
+  level_change: number | null
+  level_change_pct: number | null
+  required: number
+}
+
+export interface GoalForecast extends GoalComputed {
+  goal: Goal
+  version: string
+  strength_version: string
+  reached_late: boolean
+  reached_by: MeasuredSet | null
+  low_confidence: boolean
+  series: SeriesPoint[]
+  rep_range: GoalRepRange | null
+  target_load_kg: number | null
+  required_pace: Pace | null
+  observed_pace: Pace | null
+  pace_reasons: ProgressionReason[]
+  fastest_pace: Pace | null
+  trend_line: TrendLine | null
+  longest_horizon_days: number | null
+  forecasts: ForecastAt[]
+  gates: Gate[]
+  gate_rules: GateRules
+  stagnation: Stagnation
+  schedule: GoalSchedule | null
+  effectiveness: Effectiveness
+  conversion_spread: ConversionSpread | null
+  body_mass_kg: number | null
+}
+
+export interface ForecastSnapshot {
+  id: string
+  goal_id: string
+  generated_on: string
+  created_at: string
+  version: string
+  snapshot: GoalForecast & { config_hash: string }
 }

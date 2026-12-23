@@ -52,6 +52,12 @@ function group(
       gaps: [7], rhythm_days: 7, gap_after_days: 14, break_after_days: 28, active_until_days: 42, days_since_last: 3,
     },
     saved: null,
+    stagnation: {
+      state: 'not_assessed', reason: 'few_sessions', sessions: 2, noise_band_pct: null, noise_limit_pct: null,
+      level_now_kg: null, level_before_kg: null, change_pct: null, sessions_since_best: null, last_best_on: null,
+      value_low_kg: null, value_high_kg: null, low_confidence: false, resumed_on: null, last_session_on: null,
+      break_after_days: null,
+    },
     ...changes,
   }
 }
