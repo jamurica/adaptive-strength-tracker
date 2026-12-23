@@ -2110,6 +2110,46 @@ Review `7b8d358..feat/v0.4-goal-forecasting` against [plans/V0.4.md](plans/V0.4.
     - `.\.venv\Scripts\python.exe -m alembic upgrade head` to `0005_v04`;
     - push.
 
+## V0.4 · independent review (checkpoint 6) · findings recorded, fixes in progress · 2026-12-23
+
+A separate read-only session (Claude) reviewed `c256a34..3a966d5` against plan sections 13–14, METHODOLOGY "V0.4 goal forecasting" and DECISIONS 059–065, with an acceptance test on a copy of the user's database (copy made with `scripts/backup_db.py`, migrated up, down and up, API on loopback; working database opened read-only, hash unchanged). Personal figures are only in `.ast-local/review-v04-20261223.md`.
+
+### Result
+
+- **No P1.** 5 P2 and 15 P3.
+- **VERIFIED in the review, 2026-12-23:** 792 pytest, Ruff check and format, `tsc`, ESLint, 78 Vitest, build (main chunk 349.82 kB), `e2e/goals.spec.ts --repeat-each=3` (12 passed).
+- **Confirmed correct:** no future leakage (code and a probe on the user's history at three reference dates with later sets changed and a later body mass added); relative errors pooled only in percent; attainment only by a logged working, AMRAP or back-off set; recomputation after a workout edit and a delete; body mass on or before each date; inverted hardness of assistance; catalog merge; migration 0005 both ways, also with goals and a snapshot; owner scoping on the running API with a second owner (all 404); no probability or causal wording.
+- **Accepted by the user (before the review):** noise limit 10%; reached goals hide the remaining difference; no trend for repetition goals; "recent break" as a note; main chunk size.
+
+### Findings (all accepted by the user on 2026-12-23, with the clarifications below)
+
+| # | Finding | Where | Fix (accepted) |
+| --- | --- | --- | --- |
+| P2-1 | The walk-forward scores horizon h on targets h to h + 7 days after the origin, but `Gates.judged_at` picks the smallest h ≥ H, so a forecast 29–35 days after the last point is judged at 56 days. | `forecasting/evaluation.py` `walk_forward`, `Gates.judged_at` | Judge H at the smallest h with H ≤ h + `target_window_days`. Boundary tests 28, 35, 36 (and 21, 22, 63, 64, 189, 190). |
+| P2-2 | `rep_range_changed` fires for a single session outside the range (a one-rep test day among sets of 4–8, one 13-rep set among 8–12); `previous_repetitions` can lie inside the current range. On the user's data both `rep_range_changed` groups were such cases. | `forecasting/goals.py` measurability, `forecasting/stagnation.py`, `forecasting/series.py` `current_range` | A change only when most of the last points before `changed_on` (2 of 3) are outside the range and their median is too; `previous_repetitions` from outside points only; otherwise `few_sessions`. Tests: single test day, single AMRAP, real 12 → 8, alternating 5/10. |
+| P2-3 | The past-error band and the "No change" error column use naive (the last point), but the no-change line is the median of the last 3 points. | `forecasting/goals.py` `_forecast_at`, `frontend/src/goals-format.ts` `goalChartData` | **User clarification:** the median of 3 becomes a walk-forward model; the band and the no-change error use it. The trend passes a gate only if its MAE is at least 10% below both naive and the median of 3. |
+| P2-4 | `faster_than_history` can rest on one fitted window, and gives no count. | `forecasting/goals.py` `_fastest_pace`, `forecast_goal` | Report the number of fitted windows and their span; the note needs at least 4 windows whose origins span at least 28 days, otherwise `fastest_pace` is reported as not comparable. |
+| P2-5 | The gate pools every series quality: on the user's data all forecasts came from low-confidence fallback series, several from a group above the noise limit, and some compare points outside the origin's current range. | `forecasting/evaluation.py` `walk_forward`, `gate` | **All four points:** evidence only from the goal series' confidence class (normal or low-confidence fallback); groups whose noise band is above the limit at the origin are left out; targets outside the origin's current range are skipped, and naive is the last current-range point; the evidence table shows the class. |
+| P3-1 | "Not assessed: Not assessed: …" on the goal page. | `frontend/src/goal.tsx` (stagnation row of `Facts`) | Label only once. |
+| P3-2 | Stagnation returns `few_sessions` when there is no level 28 days earlier, whose text ("fewer than 6 sessions in the last 8 weeks") is then false; `level_before` has no recency limit. | `forecasting/stagnation.py` | Own reason `no_level_before`; the earlier level only from points within the stagnation window. |
+| P3-3 | "Too far ahead … (more than N days)" for a deadline fewer than N days ahead (the limit counts from the last session); "more than 0 days" for one session. | `messages.ts` `forecastReasons.beyond_longest_horizon`, `forecasting/goals.py` | Say "more than N days after your last session on …"; for a series spanning 0 days, its own reason `single_session`. |
+| P3-4 | The default rhythm (7 days) is called "your usual rhythm" with fewer than 2 gaps; "median of the last 3 sessions" with fewer than 3. | `messages.ts` `scheduleLine`, `levelValue`; schedule in `forecasting/goals.py` | Flag a default rhythm and the number of points behind the level. |
+| P3-5 | A reached goal still shows the `target_outside_rep_range` note about the hidden remaining difference. | `forecasting/goals.py` notes | No such note for a reached goal. |
+| P3-6 | Percent per week rounded to one decimal gives "+0%". | `frontend/src/goals-format.ts` `paceText`, `noteText` | Two decimals for weekly paces. |
+| P3-7 | The stalled line reads "level X kg–X kg" (both ends equal) for estimates. | `messages.ts` `stagnationText.stalled`, `goals-format.ts` | "estimated 1RM …", one value when equal, low-confidence flagged. |
+| P3-8 | `not_stalled` text is generic; with a band near 0 a tiny change decides between stalled, not stalled and declining. | `forecasting/stagnation.py`, `forecasting/config.py`, `messages.ts` | **User decision:** a lower bound of the noise band, 2% (`stagnation_min_noise_pct`); the text says which condition holds. |
+| P3-9 | The form preview shows "Current level" without "estimated 1RM". | `frontend/src/goals.tsx` preview | Use `levelValue`. |
+| P3-10 | "a logged set reaches the goal" reads like a promise. | `messages.ts` `alreadyAbove` | "only a logged set … counts". |
+| P3-11 | "a few percent" next to a spread that can be larger than the remaining difference itself. | `messages.ts` `notes.target_outside_rep_range` | Drop "a few percent"; give the spread. |
+| P3-12 | A normal point is preferred on a date even when only its low-confidence set lies in the range, so the date drops out. | `forecasting/series.py` `build_histories`, `e1rm_series` | **User decision:** in the low-confidence fallback series a date's point is the highest e1RM of its sets up to 15 repetitions; the normal series still uses only sets up to 10. |
+| P3-13 | The goal page and the walk-forward choose points, the trend window and the horizon differently (trend window from the reference date, horizon from the last in-range point, naive from any range). | `forecasting/goals.py`, `forecasting/evaluation.py` | **User decision:** one set of functions for both: points, trend window anchored at the last point, horizon from it. |
+| P3-14 | No API test for a delete, or an edit lowering a load, reverting a reached goal; an assistance target at or above body mass gives no target value without a reason. | `tests/test_goals_api.py`, `forecasting/goals.py` `effective_target_load` | Tests; reason `assistance_above_body_mass`. |
+| P3-15 | DECISIONS 063 still says repetition goals are pending review. | `docs/DECISIONS.md` | Record the user's acceptance. |
+
+### Next executable step
+
+Stage A of the user's instructions: implement the table above on `feat/v0.4-goal-forecasting`, a commit per stage, then METHODOLOGY, DECISIONS, USER_GUIDE, the demo replay, screenshots, full verification including the whole Playwright suite, and a repeat of the acceptance test on a fresh copy of the user's database.
+
 ## Environment notes
 
 - Use the commands in README.md from a normal Windows PowerShell at the repository root.
