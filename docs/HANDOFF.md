@@ -23,7 +23,8 @@
 - **V0.3.1, 2026-12-22:** in progress on `feat/v0.3.1-quick-entry` from `020c389`. Personal repetition ranges are set in the working database. See "Stage 6 · V0.3.1" below.
 - **E2E temporary folders (known P3), 2026-12-22:** fixed and verified on `fix/e2e-temp-cleanup` from `07c2b30`, in an unattended session. Merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Maintenance · E2E and screenshot server folders (known P3)" below.
 - **User guide, 2026-12-22:** written and checked on `docs/user-guide` from `07c2b30`, in an unattended session. README section shortened, rebased, merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Documentation · user guide" and "Integration of the unattended session's branches" below.
-- **V0.4 plan draft, 2026-12-22 (unattended session):** [plans/V0.4-draft.md](plans/V0.4-draft.md) on `docs/v0.4-plan-draft` from `07c2b30`. Documentation only, awaiting the user's decisions D1–D17. Rebased onto `main` and pushed to `origin` for review on 2026-12-23 at the user's request; not merged. See "V0.4 · plan draft" below.
+- **V0.4 plan draft, 2026-12-22 (unattended session):** `plans/V0.4-draft.md` (now [plans/V0.4.md](plans/V0.4.md)) on `docs/v0.4-plan-draft` from `07c2b30`. Documentation only, awaiting the user's decisions D1–D17. Rebased onto `main` and pushed to `origin` for review on 2026-12-23 at the user's request; not merged. See "V0.4 · plan draft" below.
+- **V0.4 decisions and checkpoint 1, 2026-12-23:** the user decided D1–D17 (D4, D5 and D7 changed). Branch `feat/v0.4-goal-forecasting` from `1385f67`: the plan as [plans/V0.4.md](plans/V0.4.md) and the research replay of checkpoint 1, verified (676 pytest, Ruff). Research only; its proposal awaits the user's acceptance before any product code. Not merged, not pushed. See "V0.4 · decisions and checkpoint 1" below.
 
 ## Inherited uncommitted V0.2 draft
 
@@ -1654,8 +1655,8 @@ The first Vitest run of the new file in Git Bash failed once with "vitest is imp
 ### Decisions pending user review
 
 1. **Old folders without a marker are not removed.** The 19 folders that existed before this fix (17 from earlier runs and the two that need an administrator, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`) carry no marker, so the sweep leaves them, and this session did not delete them because they were not created by its tests. Safest variant chosen: no age-based deletion in code. To remove them by hand, from PowerShell: `Get-ChildItem $env:TEMP -Directory -Filter 'ast-e2e-*' | Where-Object { -not (Test-Path (Join-Path $_.FullName 'ast-server.json')) } | Remove-Item -Recurse -Force`, and the same with `ast-demo-*`. Alternative: add a rule that removes unmarked folders older than one day. **Resolved 2026-12-23:** at the user's request 17 were removed; the 2 that deny access remain.
-2. **Folder location unchanged.** The folders stay in the system temporary folder with the same prefixes, rather than moving to a repository folder such as `frontend/test-results/`. Alternative: a repository folder, which is easier to find but sits inside the checkout.
-3. **A shell value of `AST_E2E_RUN_ID` is reused.** If someone sets it permanently, two concurrent suites share it; the only effect is that the first one to finish waits up to 10 s for the other's server and prints "still in use". Not worth extra code unless the user wants it.
+2. **Folder location unchanged.** The folders stay in the system temporary folder with the same prefixes, rather than moving to a repository folder such as `frontend/test-results/`. Alternative: a repository folder, which is easier to find but sits inside the checkout. **Resolved 2026-12-23:** accepted unchanged by the user.
+3. **A shell value of `AST_E2E_RUN_ID` is reused.** If someone sets it permanently, two concurrent suites share it; the only effect is that the first one to finish waits up to 10 s for the other's server and prints "still in use". Not worth extra code unless the user wants it. **Resolved 2026-12-23:** accepted unchanged by the user.
 
 ### Next executable step
 
@@ -1700,7 +1701,7 @@ Each screenshot run on this branch (without the fix on `fix/e2e-temp-cleanup`) l
 ### Decisions pending user review
 
 1. **Screenshots retaken.** All README images were replaced by current ones from the demo database, because several were stale. Alternative: keep the old images and retake only the stale ones; that would leave mixed versions. **Resolved 2026-12-23:** the user keeps them.
-2. **New images are desktop-only.** Alternative: also take mobile versions (about 0.5 MB more).
+2. **New images are desktop-only.** Alternative: also take mobile versions (about 0.5 MB more). **Resolved 2026-12-23:** accepted unchanged by the user (desktop only).
 3. **No Polish version.** ROADMAP says a Polish version is kept outside the repository; `.ast-local/` was off limits in this session, so it was not written. **Resolved 2026-12-23:** later, at the user's request.
 4. **Overlap with the README.** The README keeps its "Log a session" section, which now partly repeats the guide. Alternative: shorten that README section to a summary with links into the guide. **Resolved 2026-12-23:** the README section is shortened.
 
@@ -1726,7 +1727,7 @@ At the user's request (2026-12-23):
   - No conflict markers are left in any Markdown file.
   - ESLint on `screenshots`, `e2e` and `playwright.config.ts` is clean, and `tsc --noEmit` is clean.
 - **Old temporary folders:** the folders without a marker were removed from `%TEMP%` (decision 1 under "Maintenance · E2E and screenshot server folders"). No AST test server was running at the time. 17 were removed. 2 were skipped because access is denied even for listing them: `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, both from 2026-12-04. Removing them needs an administrator.
-- **CI "Verify":** runs for `b8fad2f` and `6a9a943` had started (in progress when this was written). Their outcome is reported in the session's final message and in the next handoff entry.
+- **CI "Verify":** runs for `b8fad2f` and `6a9a943` had started (in progress when this was written). **Outcome, checked on 2026-12-23 through the public GitHub API (`/repos/…/actions/runs?head_sha=…`; `gh` is not installed):** the push runs for `b8fad2f`, `6a9a943` and `c256a34` on `main` each completed with `success` (finished 23:55, 23:56 and 23:58 UTC on 2026-12-22). The workflow runs on pushes to `main` and on pull requests only, so the pushed `docs/v0.4-plan-draft` has no run.
 
 ### Decisions taken by the user
 
@@ -1739,10 +1740,10 @@ At the user's request (2026-12-23):
 ### Waiting for review
 
 - **V0.4 plan draft** on `docs/v0.4-plan-draft` (on `origin`): `docs/plans/V0.4-draft.md` on that branch, with decisions D1–D17. No V0.4 code before the plan is approved.
-- **Still open from the E2E fix:**
+- **From the E2E fix** (resolved 2026-12-23, accepted unchanged):
   - decision 2: the folder location stays in `%TEMP%`;
   - decision 3: a shell value of `AST_E2E_RUN_ID` is reused.
-- **Still open from the user guide:** decision 2, the new images are desktop only.
+- **From the user guide** (resolved 2026-12-23, accepted unchanged): decision 2, the new images are desktop only.
 
 ### Next executable step
 
@@ -1755,7 +1756,7 @@ Unattended session. The user asked for a V0.4 Goal Forecasting plan draft with n
 
 ### What was done
 
-- [plans/V0.4-draft.md](plans/V0.4-draft.md), commit `3e7f136`, has 13 sections:
+- `plans/V0.4-draft.md`, commit `d987835` on `docs/v0.4-plan-draft` after the rebase onto `c256a34` (it was `3e7f136` before the rebase; the status commit is `1385f67`), has 13 sections. On `feat/v0.4-goal-forecasting` the file is renamed to [plans/V0.4.md](plans/V0.4.md) with the user's decisions (see "V0.4 · decisions and checkpoint 1"):
   1. Goals from PROJECT_SPEC, ROADMAP and METHODOLOGY, and the principles (no probability of reaching a goal).
   2. Available data and its limits, checked on the demo data.
   3. Goal types and measurability.
@@ -1798,13 +1799,64 @@ Unattended session. The user asked for a V0.4 Goal Forecasting plan draft with n
 ### Decisions pending user review
 
 - **D1–D17 in section 13 of the draft.** Each has a recommendation and alternatives. Nothing in V0.4 should be built before the user decides them and approves the plan (AGENTS.md: build and test the current release before the next one).
-- **decision pending user review:** the file is named `V0.4-draft.md`, not `V0.4.md` as earlier plans were. The safest variant keeps "draft" in the name until approval; rename it on approval.
+- **decision pending user review:** the file is named `V0.4-draft.md`, not `V0.4.md` as earlier plans were. The safest variant keeps "draft" in the name until approval; rename it on approval. **Resolved 2026-12-23:** renamed to `V0.4.md` with the user's decisions on `feat/v0.4-goal-forecasting`; the status stays "proposal" until the user accepts checkpoint 1.
 - **decision pending user review:** ROADMAP "Next step" is edited on this branch and on `docs/user-guide`. Merging both gives a one-line conflict; keep the V0.4 sentence and drop "The user guide follows" once the guide is merged. **Resolved 2026-12-23:** in the rebase onto `main` the V0.4 sentence was kept, as the user asked.
 
 ### Next executable step
 
 1. The user reviews the draft and decides D1–D17.
-2. Rename the draft to `plans/V0.4.md` with the decisions applied, then start checkpoint 0 on a new branch from `main`.
+2. Rename the draft to `plans/V0.4.md` with the decisions applied, then start checkpoint 0 on a new branch from `main`. Done on 2026-12-23 on `feat/v0.4-goal-forecasting`: see the next section.
+
+## V0.4 · decisions and checkpoint 1 (research only) · done, awaiting the user's acceptance · 2026-12-23
+
+Session with the user (Claude, no subagents). Branch `feat/v0.4-goal-forecasting` from `docs/v0.4-plan-draft` at `1385f67`, clean worktree at the start. No product code in this stage: the user accepts checkpoint 1 before any of it. Not merged, not pushed.
+
+The user's decisions: D1–D3, D6 and D8–D17 as recommended; D4, D5 and D7 changed (recorded in [plans/V0.4.md](plans/V0.4.md), section 13). Tasks: the plan with the decisions; `research/forecast_replay.py` with leakage tests and a demo report, including why naive at 56 days had a smaller error than at 14 days in the draft; a read-only replay of the working database written only to `.ast-local/`; a proposal of model, parameters and thresholds; the stale CI status and draft hash in this file (fixed above); E2E decisions 2 and 3 and the desktop-only screenshots accepted unchanged (marked above).
+
+### Delivered
+
+| Item | Where |
+| --- | --- |
+| Plan with the decisions, renamed from `V0.4-draft.md` | [plans/V0.4.md](plans/V0.4.md): sections 2–5, 8–13 revised; section 14 holds the results and proposals P1–P7 and the open decision D18 (current level). The pure rename was staged by `git mv` and landed in the research commit `4e82944`; the content changes are in the docs commit after it. |
+| Replay script | `research/forecast_replay.py` (commit `4e82944`). Reuses the progression replay's database reading and output rules (`check_output`, `read_only_engine`, `load_inputs`) by loading that script. |
+| Demo report | [research/forecast-replay.md](../research/forecast-replay.md), generated on a clean tree at `4e82944` |
+| Tests | `tests/test_forecast_replay.py`, 35 tests (25 of them the generated-history leakage property) |
+| Private report | `.ast-local/forecast-replay.md` (Git-ignored, `git check-ignore` confirms); not committed, and its counts are not copied into the repository |
+| Docs | PROJECT_STATUS (header and two rows), ROADMAP "Next step", CHANGELOG "Unreleased", research/README |
+
+### Findings
+
+- **The draft's naive figures are reproduced exactly** (8.38, 8.24, 4.37 kg; n 115, 103, 70), so the smaller 56-day error is not a bug. It comes from the demo's deload cycle (the raw e1RM ignores RIR; 8 weeks is the distance between two deloads) and from a smaller, earlier set of 56-day forecasts. On common origins naive is 4.1 / 5.3 / 4.1% at 14 / 28 / 56 days. Plan section 14.2.
+- **Repetition changes create artificial jumps:** at constant strength 12 → 8 repetitions moves the raw e1RM by −8.7% to +3.7% depending on the person's curve. Proposal: a current repetition range (±2 around the median of the last 3 points) for level, trend, pace and stagnation, with `rep_range_changed`. Plan section 14.4.
+- **Proposed trend (fixed before the user's replay):** least squares over the last 84 days of the current range, ≥ 6 points spanning ≥ 42 days. Gate per horizon: ≥ 20 forecasts, ≥ 3 groups with ≥ 3 each, ≥ 10 distinct target dates, MAE ≥ 10% below naive. On the demo it passes only at 14 days (skill +0.1009) and 84 days (+0.16).
+- **The user's database is too short and sparse for a trend:** no horizon meets the gate's evidence with either series. Counts per threshold are in the private report and in the session's final message.
+- **Data-quality observations** from the private replay were given to the user in the session only.
+
+### Checks (VERIFIED, 2026-12-23)
+
+| Check | Outcome |
+| --- | --- |
+| `python -m pytest -q -p no:cacheprovider` | 676 passed (641 before + 35 new), 1 known HTTPX warning |
+| `ruff check backend scripts tests research`; `ruff format --check …` | All checks passed; 86 files already formatted |
+| Negative leakage checks (temporary edits of the script, restored byte for byte from a scratch copy) | A forecast that saw the next point: 25 of 25 leakage cases failed. A load that used the latest body mass of all: 25 of 25 failed, at the assertion on points up to the cutoff. Restored: 35 passed. |
+| Demo report determinism | A second run gave a byte-identical file |
+| Working database read-only | SHA-256 of `.ast-local/ast.sqlite3` identical before and after every replay; no `-wal` or `-shm` file appeared |
+| Links (scratch link checker: files and `#anchors`) | plan, HANDOFF, PROJECT_STATUS, ROADMAP, CHANGELOG, research README, the report and README: 96 links, 0 broken |
+| CI status of `b8fad2f`, `6a9a943`, `c256a34` | `success` each (public GitHub API) |
+
+Not run: the frontend checks and Playwright, because no frontend file changed; Alembic, because no migration changed.
+
+### Decisions pending user review
+
+1. **Accept or change proposals P1–P7** (plan section 14.6): model, series, gate, horizons, past error, measurability.
+2. **D18, the current level:** median of the last 3 points of the current range (recommended) or the last point.
+3. **P5, gate per horizon or the stricter rule** (every shorter horizon must pass too).
+4. **The plan's own approval** (checkpoint 0), together with the above.
+
+### Next executable step
+
+1. The user reviews plan section 14 and the demo report, and decides P1–P7 and D18.
+2. Then: METHODOLOGY "V0.4 goal forecasting" and DECISIONS entries for the accepted values (D1–D18, P1–P7), and checkpoint 2, the pure package `ast_app.forecasting`, on this branch.
 
 ## Environment notes
 

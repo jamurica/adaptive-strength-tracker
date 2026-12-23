@@ -44,4 +44,4 @@
 
 ## Next step
 
-V0.3 (0.3.0a1) and V0.3.1 (0.3.1a1) are merged. A V0.4 plan draft, [plans/V0.4-draft.md](plans/V0.4-draft.md), awaits the user's decisions and approval before any V0.4 code (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)).
+V0.3 (0.3.0a1) and V0.3.1 (0.3.1a1) are merged. The V0.4 plan, [plans/V0.4.md](plans/V0.4.md), holds the user's decisions D1–D17 and the research of checkpoint 1 ([research/forecast-replay.md](../research/forecast-replay.md)). Its proposal for `ast-forecast-v1` (section 14) awaits the user's acceptance before any V0.4 product code (see [PROJECT_STATUS.md](PROJECT_STATUS.md) and [HANDOFF.md](HANDOFF.md)).

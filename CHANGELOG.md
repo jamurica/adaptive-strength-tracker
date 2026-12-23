@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Research · V0.4 goal forecasting, checkpoint 1 · 2026-12-23
+
+- The V0.4 plan is [docs/plans/V0.4.md](docs/plans/V0.4.md), with the user's decisions D1–D17 (D4, D5 and D7 changed) and a proposal for the forecast rules `ast-forecast-v1` that awaits acceptance. No product code.
+- Added `research/forecast_replay.py`, a walk-forward replay of goal-forecast models on the raw e1RM per training date, with normal-confidence and low-confidence series, relative errors, an evidence gate that counts forecasts, groups and target dates, and an analysis of repetition-range changes. Its demo report is [research/forecast-replay.md](research/forecast-replay.md). With `--database` it replays a database read-only into `.ast-local`.
+- Tests: no forecast changes when anything after its origin changes (generated histories), the models on hand-computed series, the current repetition range, the gate's counts, a deterministic report and a read-only database replay.
+
 ### Maintenance · E2E and screenshot server folders · 2026-12-22
 
 - Fixed the known P3: E2E and screenshot runs no longer leave `ast-e2e-*` and `ast-demo-*` folders in the temporary folder, and a killed Playwright process no longer leaves servers running.
