@@ -1,8 +1,9 @@
-"""The trend model, the walk-forward evaluation and the evidence gate (P1, P4–P6).
+"""The walk-forward evaluation and the evidence gate (P1, P4–P6, review P2-1, P2-3, P2-5).
 
-A forecast made at an origin sees only the points dated on or before it. Errors are relative
-(forecast minus observed, in percent of the observed value), so groups with different loads are
-pooled only in percent (D5).
+A forecast made at an origin sees only the points dated on or before it, through the same
+``SeriesState`` as the goal page. Errors are relative (forecast minus observed, in percent of the
+observed value), so groups with different loads are pooled only in percent (D5), and only within
+one confidence class: normal series with normal series, fallback series with fallback series.
 """
 
 import math
@@ -16,79 +17,42 @@ from datetime import date
 from ast_app.analytics import ComparisonKey
 from ast_app.analytics.observations import key_order
 from ast_app.forecasting.config import DEFAULT_FORECAST_CONFIG, ForecastConfig
-from ast_app.forecasting.series import DatePoints, Point, current_range, in_window
+from ast_app.forecasting.series import (
+    DatePoints,
+    Point,
+    SeriesState,
+    TrendFit,
+    TrendLine,
+    e1rm_state,
+    fit_trend,
+)
 
+__all__ = [
+    "MODELS",
+    "Gate",
+    "GateSet",
+    "Gates",
+    "PastError",
+    "ScoredForecast",
+    "TrendFit",
+    "TrendLine",
+    "evaluate_gates",
+    "fit_trend",
+    "gate",
+    "gate_set",
+    "origin_forecasts",
+    "past_error",
+    "walk_forward",
+]
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class TrendLine:
-    """A least-squares line: the value on ``origin`` and the change per day."""
-
-    origin: date
-    intercept: float
-    slope_per_day: float
-    points: int
-    first: date
-    last: date
-
-    def at(self, day: date) -> float:
-        return self.intercept + self.slope_per_day * (day - self.origin).days
-
-    @property
-    def slope_per_week(self) -> float:
-        return 7 * self.slope_per_day
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class TrendFit:
-    line: TrendLine | None
-    # Why no line: "few_points" or "short_span", with the counts.
-    reason: str | None = None
-    points: int = 0
-    span_days: int = 0
-
-
-def fit_trend(
-    points: Sequence[Point], as_of: date, config: ForecastConfig = DEFAULT_FORECAST_CONFIG
-) -> TrendFit:
-    """P1: least squares of value on date over the given points of the last ``trend_days`` days.
-
-    The caller passes the points that may enter: the current range of an e1RM series, or a whole
-    repetition series. At least ``trend_points`` points spanning ``trend_span_days`` days.
-    """
-    used = in_window(points, as_of, config.trend_days)
-    if len(used) < config.trend_points:
-        return TrendFit(line=None, reason="few_points", points=len(used))
-    span = (used[-1].performed_on - used[0].performed_on).days
-    if span < config.trend_span_days:
-        return TrendFit(line=None, reason="short_span", points=len(used), span_days=span)
-    xs = [float((point.performed_on - as_of).days) for point in used]
-    ys = [point.value for point in used]
-    mean_x, mean_y = statistics.fmean(xs), statistics.fmean(ys)
-    spread = sum((x - mean_x) ** 2 for x in xs)
-    slope = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys, strict=True)) / spread
-    line = TrendLine(
-        origin=as_of,
-        intercept=mean_y - slope * mean_x,
-        slope_per_day=slope,
-        points=len(used),
-        first=used[0].performed_on,
-        last=used[-1].performed_on,
-    )
-    return TrendFit(line=line, points=len(used), span_days=span)
-
-
-def e1rm_trend(
-    points: Sequence[Point], as_of: date, config: ForecastConfig = DEFAULT_FORECAST_CONFIG
-) -> TrendFit:
-    """The trend of an e1RM series up to as_of on its current repetition range."""
-    dated = [point for point in points if point.performed_on <= as_of]
-    found = current_range(dated, config)
-    return fit_trend(found.points if found else (), as_of, config)
+# The trend and its two reference models: naive (the last point) and the median of the last points
+# (the no-change line, review P2-3).
+MODELS = ("naive", "median", "trend")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ScoredForecast:
-    """One walk-forward forecast of naive and of the trend, against the observed target."""
+    """One walk-forward forecast of every model, against the observed target."""
 
     key: ComparisonKey
     horizon: int
@@ -96,11 +60,71 @@ class ScoredForecast:
     target: date
     observed: float
     naive: float
-    trend: float | None
+    median: float
+    trend: float
+    # The origin's series is the low-confidence fallback (its confidence class, review P2-5).
+    low_confidence: bool = False
 
-    def error(self, model: str) -> float | None:
-        value = self.naive if model == "naive" else self.trend
-        return None if value is None else 100 * (value - self.observed) / self.observed
+    def value(self, model: str) -> float:
+        return {"naive": self.naive, "median": self.median, "trend": self.trend}[model]
+
+    def error(self, model: str) -> float:
+        return 100 * (self.value(model) - self.observed) / self.observed
+
+
+def eligible(state: SeriesState, config: ForecastConfig = DEFAULT_FORECAST_CONFIG) -> bool:
+    """An origin enters the walk-forward with a trend, its own point in range and a usable band.
+
+    Groups whose noise band is above the stagnation limit at the origin are left out (P2-5).
+    """
+    if state.anchor != state.as_of or state.fit.line is None:
+        return False
+    if len(state.usable) < config.min_history_points:
+        return False
+    band = state.noise_band(config)
+    return band is not None and band <= config.stagnation_max_noise_pct
+
+
+def origin_forecasts(
+    key: ComparisonKey,
+    state: SeriesState,
+    points: Sequence[Point],
+    config: ForecastConfig = DEFAULT_FORECAST_CONFIG,
+    *,
+    ordinals: Sequence[int] | None = None,
+) -> list[ScoredForecast]:
+    """The forecasts from one eligible origin against the points of the same class.
+
+    The target of horizon h is the first point of the origin's current range dated from h to
+    h + ``target_window_days`` days after the origin; points outside that range are skipped.
+    ``ordinals`` are the points' dates as ordinals, when the caller has them already.
+    """
+    assert state.fit.line is not None and state.found is not None and state.level is not None
+    assert state.naive is not None
+    dates = ordinals if ordinals is not None else [p.performed_on.toordinal() for p in points]
+    today = state.as_of.toordinal()
+    result = []
+    for horizon in config.horizons:
+        first = today + horizon
+        end = bisect_right(dates, first + config.target_window_days)
+        candidates = points[bisect_left(dates, first) : end]
+        target = next((point for point in candidates if state.found.contains(point)), None)
+        if target is None:
+            continue
+        result.append(
+            ScoredForecast(
+                key=key,
+                horizon=horizon,
+                origin=state.as_of,
+                target=target.performed_on,
+                observed=target.value,
+                naive=state.naive,
+                median=state.level,
+                trend=state.fit.line.at(target.performed_on),
+                low_confidence=state.fallback,
+            )
+        )
+    return result
 
 
 def walk_forward(
@@ -108,55 +132,28 @@ def walk_forward(
     as_of: date,
     config: ForecastConfig = DEFAULT_FORECAST_CONFIG,
 ) -> list[ScoredForecast]:
-    """Every origin of every group up to as_of, each forecast made only from data up to its origin.
+    """Every eligible origin of every group up to as_of, each made only from data up to it.
 
-    The series at an origin, including the choice of the low-confidence fallback (D4), is built from
-    the dates up to the origin. The target is the first later point of the same kind (normal, or
-    normal or low when the origin used the fallback) dated from h to h + ``target_window_days`` days
-    after the origin and not after as_of.
-
-    Equivalent to building ``e1rm_series`` and ``e1rm_trend`` at every origin, but each origin
-    reads only its own windows by bisection: the trend needs ``trend_points`` points in its window,
-    so a window of fewer than ``rep_reference_points`` points gives no trend either way.
+    The state at an origin is ``e1rm_state`` of the dates in its trend window: a trend needs
+    ``trend_points`` points there, so the fallback decision, the current range, the level and the
+    noise band come out as from the whole history whenever a forecast is made.
     """
     result: list[ScoredForecast] = []
     for key in sorted(histories, key=key_order):
         days = [day for day in histories[key] if day.performed_on <= as_of]
-        normal = [day.normal for day in days if day.normal is not None]
-        mixed = [point for day in days if (point := day.normal or day.low) is not None]
-        normal_dates = [point.performed_on.toordinal() for point in normal]
-        mixed_dates = [point.performed_on.toordinal() for point in mixed]
-        for day in days:
+        ordinals = [day.performed_on.toordinal() for day in days]
+        classes = {}
+        for low in (False, True):
+            points = [p for day in days if (p := day.fallback if low else day.normal) is not None]
+            classes[low] = (points, [point.performed_on.toordinal() for point in points])
+        for index, day in enumerate(days):
             origin = day.performed_on
-            today = origin.toordinal()
-            recent = bisect_right(normal_dates, today) - bisect_left(
-                normal_dates, today - config.measurable_days + 1
-            )
-            fallback = recent < config.measurable_points
-            points, dates = (mixed, mixed_dates) if fallback else (normal, normal_dates)
-            end = bisect_right(dates, today)
-            if end < config.min_history_points or points[end - 1].performed_on != origin:
+            start = bisect_left(ordinals, origin.toordinal() - config.trend_days + 1)
+            state = e1rm_state(days[start : index + 1], origin, config)
+            if not eligible(state, config):
                 continue
-            start = bisect_left(dates, today - config.trend_days + 1)
-            trend = e1rm_trend(points[start:end], origin, config).line
-            naive = points[end - 1].value
-            for horizon in config.horizons:
-                first = today + horizon
-                index = bisect_left(dates, first)
-                if index == len(dates) or dates[index] > first + config.target_window_days:
-                    continue
-                target = points[index]
-                result.append(
-                    ScoredForecast(
-                        key=key,
-                        horizon=horizon,
-                        origin=origin,
-                        target=target.performed_on,
-                        observed=target.value,
-                        naive=naive,
-                        trend=trend.at(target.performed_on) if trend else None,
-                    )
-                )
+            points, dates = classes[state.fallback]
+            result += origin_forecasts(key, state, points, config, ordinals=dates)
     return result
 
 
@@ -185,20 +182,19 @@ def past_error(
     horizon: int,
     config: ForecastConfig = DEFAULT_FORECAST_CONFIG,
 ) -> PastError | None:
-    values = [(item, item.error(model)) for item in forecasts]
-    scored = [(item, value) for item, value in values if value is not None]
-    if not scored:
+    if not forecasts:
         return None
-    absolute = [abs(value) for _, value in scored]
+    signed = [item.error(model) for item in forecasts]
+    absolute = [abs(value) for value in signed]
     return PastError(
         horizon=horizon,
         median_pct=statistics.median(absolute),
         p80_pct=nearest_rank(absolute, config.past_error_share),
         mae_pct=statistics.fmean(absolute),
-        bias_pct=statistics.fmean(value for _, value in scored),
-        forecasts=len(scored),
-        groups=len({item.key for item, _ in scored}),
-        target_dates=len({item.target for item, _ in scored}),
+        bias_pct=statistics.fmean(signed),
+        forecasts=len(forecasts),
+        groups=len({item.key for item in forecasts}),
+        target_dates=len({item.target for item in forecasts}),
     )
 
 
@@ -212,10 +208,14 @@ class Gate:
     groups_with_minimum: int
     target_dates: int
     per_group: tuple[tuple[ComparisonKey, int], ...]
+    # Skill of the trend against naive and against the median of the last points.
     skill: float | None
+    skill_median: float | None
     naive: PastError | None
+    median: PastError | None
     trend: PastError | None
     config: ForecastConfig
+    low_confidence: bool = False
 
     @property
     def enough_forecasts(self) -> bool:
@@ -236,22 +236,37 @@ class Gate:
 
     @property
     def passes(self) -> bool:
-        return self.evidence and self.skill is not None and self.skill >= self.config.gate_skill
+        """With evidence, the trend beats every reference model by at least gate_skill."""
+        skills = {"naive": self.skill, "median": self.skill_median}
+        chosen = [skills[name] for name in self.config.gate_reference_models]
+        return self.evidence and all(
+            value is not None and value >= self.config.gate_skill for value in chosen
+        )
+
+
+def _skill(trend: PastError | None, reference: PastError | None) -> float | None:
+    if trend is None or reference is None or reference.mae_pct <= 0:
+        return None
+    return 1 - trend.mae_pct / reference.mae_pct
 
 
 def gate(
     forecasts: Iterable[ScoredForecast],
     horizon: int,
     config: ForecastConfig = DEFAULT_FORECAST_CONFIG,
+    *,
+    low_confidence: bool = False,
 ) -> Gate:
-    """The gate at one horizon over the forecasts both naive and the trend gave."""
-    shared = [item for item in forecasts if item.horizon == horizon and item.trend is not None]
+    """The gate at one horizon over the forecasts of one confidence class."""
+    shared = [
+        item
+        for item in forecasts
+        if item.horizon == horizon and item.low_confidence == low_confidence
+    ]
     per_group = Counter(item.key for item in shared)
     naive = past_error(shared, "naive", horizon, config)
+    median = past_error(shared, "median", horizon, config)
     trend = past_error(shared, "trend", horizon, config)
-    skill = None
-    if naive is not None and trend is not None and naive.mae_pct > 0:
-        skill = 1 - trend.mae_pct / naive.mae_pct
     return Gate(
         horizon=horizon,
         forecasts=len(shared),
@@ -259,37 +274,74 @@ def gate(
         groups_with_minimum=sum(n >= config.gate_group_forecasts for n in per_group.values()),
         target_dates=len({item.target for item in shared}),
         per_group=tuple(sorted(per_group.items(), key=lambda item: key_order(item[0]))),
-        skill=skill,
+        skill=_skill(trend, naive),
+        skill_median=_skill(trend, median),
         naive=naive,
+        median=median,
         trend=trend,
         config=config,
+        low_confidence=low_confidence,
     )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Gates:
-    """The gate of every evaluated horizon for one owner and reference date."""
+    """The gate of every evaluated horizon for one owner, reference date and confidence class."""
 
     as_of: date
     by_horizon: tuple[Gate, ...]
     config: ForecastConfig
+    low_confidence: bool = False
 
     def judged_at(self, days_ahead: int) -> Gate | None:
-        """The gate that decides a forecast ``days_ahead`` days after the last point (P5).
+        """The gate that decides a forecast ``days_ahead`` days after the last point (P5, P2-1).
 
-        The smallest evaluated horizon at or above it; None beyond the longest.
+        The smallest evaluated horizon h whose scored window, h to h + target_window_days, reaches
+        the forecast; None beyond that of the longest.
         """
-        return next((item for item in self.by_horizon if item.horizon >= days_ahead), None)
+        window = self.config.target_window_days
+        return next((item for item in self.by_horizon if days_ahead <= item.horizon + window), None)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GateSet:
+    """The gates of both confidence classes; a goal is judged by the class of its series."""
+
+    normal: Gates
+    fallback: Gates
+
+    def for_class(self, low_confidence: bool) -> Gates:
+        return self.fallback if low_confidence else self.normal
+
+    @classmethod
+    def empty(cls, as_of: date, config: ForecastConfig = DEFAULT_FORECAST_CONFIG) -> "GateSet":
+        return cls(
+            normal=Gates(as_of=as_of, by_horizon=(), config=config),
+            fallback=Gates(as_of=as_of, by_horizon=(), config=config, low_confidence=True),
+        )
+
+
+def gate_set(
+    forecasts: Sequence[ScoredForecast],
+    as_of: date,
+    config: ForecastConfig = DEFAULT_FORECAST_CONFIG,
+) -> GateSet:
+    def gates(low: bool) -> Gates:
+        return Gates(
+            as_of=as_of,
+            by_horizon=tuple(
+                gate(forecasts, horizon, config, low_confidence=low) for horizon in config.horizons
+            ),
+            config=config,
+            low_confidence=low,
+        )
+
+    return GateSet(normal=gates(False), fallback=gates(True))
 
 
 def evaluate_gates(
     histories: Mapping[ComparisonKey, Sequence[DatePoints]],
     as_of: date,
     config: ForecastConfig = DEFAULT_FORECAST_CONFIG,
-) -> Gates:
-    forecasts = walk_forward(histories, as_of, config)
-    return Gates(
-        as_of=as_of,
-        by_horizon=tuple(gate(forecasts, horizon, config) for horizon in config.horizons),
-        config=config,
-    )
+) -> GateSet:
+    return gate_set(walk_forward(histories, as_of, config), as_of, config)

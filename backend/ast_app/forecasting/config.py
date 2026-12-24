@@ -14,13 +14,15 @@ from dataclasses import dataclass
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ForecastConfig:
     version: str = "ast-forecast-v1"
-    # Evaluated horizons in days (P5). A forecast H days after the series' last point is judged at
-    # the smallest of them at or above H; beyond the largest no trend is shown.
+    # Evaluated horizons in days (P5). The walk-forward scores horizon h on targets h to
+    # h + target_window_days after the origin, so a forecast H days after the series' last point is
+    # judged at the smallest h with H <= h + target_window_days; beyond that of the largest, no
+    # trend is shown (review P2-1).
     horizons: tuple[int, ...] = (14, 28, 56, 84, 126, 182)
     # Dates shown besides the deadline, in days after the reference date.
     display_days: tuple[int, ...] = (28, 56, 84)
-    # Walk-forward: the target is the first point dated from h to h + this many days after the
-    # origin; an origin needs at least this many points up to it.
+    # Walk-forward: the target is the first current-range point dated from h to h + this many days
+    # after the origin; an origin needs at least this many current-range points up to it.
     target_window_days: int = 7
     min_history_points: int = 4
     # Measurability (P7) and the low-confidence fallback: points in the last N days.
@@ -38,12 +40,19 @@ class ForecastConfig:
     level_points: int = 3
     # Longest horizon (D8): min(this, the span of the usable series).
     max_horizon_days: int = 182
-    # Evidence gate (P4) and decision (P5) at one horizon.
+    # Evidence gate (P4) and decision (P5) at one horizon. The trend passes only if its MAE is at
+    # least gate_skill below that of every reference model (review P2-3): naive (the last point)
+    # and the median of the last level_points points, the no-change line.
     gate_forecasts: int = 20
     gate_groups: int = 3
     gate_group_forecasts: int = 3
     gate_target_dates: int = 10
     gate_skill: float = 0.10
+    gate_reference_models: tuple[str, ...] = ("naive", "median")
+    # The fastest pace in the group's history is compared only with at least this many fitted
+    # windows whose origins span at least this many days (review P2-4).
+    fastest_min_windows: int = 4
+    fastest_min_span_days: int = 28
     # Past forecast error (P6): the median and this share of the absolute relative errors.
     past_error_share: float = 0.80
     # Stagnation (D9) and its noise limit (user addition, P8).
@@ -54,6 +63,9 @@ class ForecastConfig:
     stagnation_suppress_days: int = 21
     stagnation_noise_days: int = 84
     stagnation_max_noise_pct: float = 10.0
+    # A noise band below this is raised to it before "stalled" and "declining" are decided, so
+    # identical sessions do not make a tiny change decisive (review P3-8, user decision).
+    stagnation_min_noise_pct: float = 2.0
     # Rhythm, break and active groups, as in V0.3 (DECISIONS 049).
     rhythm_gaps: int = 3
     min_rhythm_gaps: int = 2
@@ -86,6 +98,15 @@ class ForecastConfig:
             raise ValueError("The past error share lies between 0 and 1.")
         if self.stagnation_max_noise_pct <= 0:
             raise ValueError("The noise limit must be positive.")
+        if not 0 <= self.stagnation_min_noise_pct < self.stagnation_max_noise_pct:
+            raise ValueError("The noise floor lies between 0 and the noise limit.")
+        if not self.gate_reference_models or not set(self.gate_reference_models) <= {
+            "naive",
+            "median",
+        }:
+            raise ValueError("Unknown reference model of the gate.")
+        if self.fastest_min_windows < 1 or self.fastest_min_span_days < 0:
+            raise ValueError("The fastest pace needs at least one window.")
         if not set(self.conversion_curves) <= {"epley", "brzycki", "lombardi"}:
             raise ValueError("Unknown repetition curve.")
 

@@ -1,14 +1,12 @@
 """V0.4 checkpoint 2: the pure forecasting package (rules ast-forecast-v1) on synthetic histories."""
 
 import ast
-import importlib.util
 import random
 import sys
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal as D
 from pathlib import Path
-from types import ModuleType
 
 import pytest
 from ast_app.analytics import (
@@ -19,19 +17,21 @@ from ast_app.analytics import (
     Result,
     SetObservation,
 )
-from ast_app.config import ROOT_DIR
+from ast_app.analytics.observations import key_order
 from ast_app.domain import LoadingConvention, SetStatus, SetType
 from ast_app.forecasting import (
     DEFAULT_FORECAST_CONFIG,
     ForecastConfig,
     Gate,
     Gates,
+    GateSet,
     GoalSpec,
     GoalStatus,
     GoalType,
     Measurability,
     PastError,
     Point,
+    ScoredForecast,
     StagnationState,
     TargetOutcome,
     assess_stagnation,
@@ -41,12 +41,15 @@ from ast_app.forecasting import (
     conversion_spread,
     current_range,
     e1rm_series,
+    e1rm_state,
+    eligible,
     evaluate_gates,
     fit_trend,
     forecast_goal,
     gate,
     is_active,
     level,
+    origin_forecasts,
     plan_effectiveness,
     repetition_series,
     walk_forward,
@@ -105,27 +108,43 @@ def past(horizon: int, mae: float = 2.0) -> PastError:
     )
 
 
-def fixed_gates(as_of: date, *, skill: float | None = 0.5, forecasts: int = 30) -> Gates:
-    """Gates with chosen evidence and skill at every horizon."""
-    return Gates(
-        as_of=as_of,
-        by_horizon=tuple(
-            Gate(
-                horizon=horizon,
-                forecasts=forecasts,
-                groups=3,
-                groups_with_minimum=3,
-                target_dates=12,
-                per_group=(),
-                skill=skill,
-                naive=past(horizon, 3.0),
-                trend=past(horizon, 1.5),
-                config=CFG,
-            )
-            for horizon in CFG.horizons
-        ),
-        config=CFG,
-    )
+def fixed_gates(
+    as_of: date,
+    *,
+    skill: float | None = 0.5,
+    skill_median: float | None = None,
+    forecasts: int = 30,
+    fallback_skill: float | None = None,
+) -> GateSet:
+    """Gates with chosen evidence and skill at every horizon, for both confidence classes."""
+
+    def gates(low: bool) -> Gates:
+        value = fallback_skill if low and fallback_skill is not None else skill
+        return Gates(
+            as_of=as_of,
+            by_horizon=tuple(
+                Gate(
+                    horizon=horizon,
+                    forecasts=forecasts,
+                    groups=3,
+                    groups_with_minimum=3,
+                    target_dates=12,
+                    per_group=(),
+                    skill=value,
+                    skill_median=value if skill_median is None else skill_median,
+                    naive=past(horizon, 3.0),
+                    median=past(horizon, 2.5),
+                    trend=past(horizon, 1.5),
+                    config=CFG,
+                    low_confidence=low,
+                )
+                for horizon in CFG.horizons
+            ),
+            config=CFG,
+            low_confidence=low,
+        )
+
+    return GateSet(normal=gates(False), fallback=gates(True))
 
 
 def load_goal(load: str, reps: int, deadline: date | None = None, key=KEY, **kwargs) -> GoalSpec:
@@ -186,8 +205,24 @@ def test_a_date_gives_its_best_normal_and_low_point_and_skips_excluded_sets() ->
     assert history is not None
     (point,) = history.days
     assert point.normal is not None and point.normal.repetitions == 8
-    assert point.low is not None and point.low.repetitions == 12 and point.low.low
+    # The fallback point is the best estimate up to 15 reps: here the 8-rep set again.
+    assert point.fallback == point.normal
     assert len(history.sets) == 3  # Two working sets and the 12-rep set; no warm-up or failure.
+
+
+def test_the_fallback_point_is_the_highest_estimate_up_to_15_reps() -> None:
+    """Review P3-12: a weaker normal set does not hide a stronger 12-rep set in the fallback."""
+    observations = session(
+        START, "26", [8], extra=((SetType.WORKING, SetStatus.COMPLETED, "26", 12),)
+    )
+    history = history_of(observations)
+    assert history is not None
+    (point,) = history.days
+    assert point.normal is not None and point.normal.repetitions == 8
+    assert point.fallback is not None and point.fallback.repetitions == 12 and point.fallback.low
+    assert point.fallback.value > point.normal.value
+    only_high = session(START, "20", [16, 18])
+    assert history_of(only_high) is not None and history_of(only_high).days == ()
 
 
 def test_low_points_enter_only_as_a_fallback() -> None:
@@ -215,6 +250,33 @@ def test_current_range_follows_the_last_three_points() -> None:
     assert current_range([]) is None
 
 
+def reps_points(reps: list[int]) -> list[Point]:
+    return [Point(START + timedelta(days=7 * i), 100.0, count) for i, count in enumerate(reps)]
+
+
+@pytest.mark.parametrize(
+    ("reps", "changed", "previous"),
+    [
+        ([6, 8, 4, 1, 4, 8, 6, 6], False, None),  # One single on a test day among sets of 4-8.
+        ([10, 12, 12, 13, 12, 12, 10, 9], False, None),  # One 13-rep AMRAP among sets of 8-12.
+        ([5, 10, 5, 10, 5, 10], False, None),  # Alternating schemes beyond the tolerance.
+        ([12, 12, 12, 12, 8, 8, 8], True, 12),  # A real change from 12 to 8.
+        ([3, 3, 12, 12, 8, 8, 8], True, 12),  # The run before the change decides.
+    ],
+)
+def test_only_a_run_outside_the_range_is_a_change_of_range(
+    reps: list[int], changed: bool, previous: int | None
+) -> None:
+    """Review P2-2: isolated sessions outside the range are left out but are not a change."""
+    points = reps_points(reps)
+    found = current_range(points)
+    assert found is not None
+    assert (found.changed_on is not None) == changed
+    assert found.previous_repetitions == previous
+    if previous is not None:
+        assert not found.low <= previous <= found.high
+
+
 def test_level_is_the_median_of_the_last_three_points() -> None:
     points = [Point(START + timedelta(days=i), value) for i, value in enumerate([90, 100, 130, 95])]
     assert level(points) == 100
@@ -234,19 +296,7 @@ def test_trend_needs_six_points_spanning_42_days() -> None:
     assert fit_trend(dense, as_of).reason == "short_span"
 
 
-# Walk-forward evaluation, against the research replay.
-
-
-@pytest.fixture(scope="module")
-def fr() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "forecast_replay", ROOT_DIR / "research" / "forecast_replay.py"
-    )
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["forecast_replay"] = module
-    spec.loader.exec_module(module)
-    return module
+# Walk-forward evaluation.
 
 
 def random_history(
@@ -273,61 +323,146 @@ def random_history(
     return observations, measurements
 
 
+def brute_force_walk_forward(histories, as_of: date) -> list[ScoredForecast]:
+    """The walk-forward by its definition: the whole history up to every origin, no windows."""
+    result = []
+    for key in sorted(histories, key=key_order):
+        days = [day for day in histories[key] if day.performed_on <= as_of]
+        for day in days:
+            state = e1rm_state(days, day.performed_on)
+            if not eligible(state):
+                continue
+            points = [p for d in days if (p := d.fallback if state.fallback else d.normal)]
+            result += origin_forecasts(key, state, points)
+    return result
+
+
 @pytest.mark.parametrize("seed", range(12))
-def test_walk_forward_equals_the_research_naive_and_linear_84_range(
-    fr: ModuleType, seed: int
-) -> None:
-    """Without low-confidence points the accepted trend is the replay's linear_84_range."""
-    observations, measurements = random_history(random.Random(seed))
+def test_the_windowed_walk_forward_equals_its_definition(seed: int) -> None:
+    """Reading only each origin's trend window gives what the whole history gives."""
+    observations, measurements = random_history(random.Random(seed), max_reps=14)
     body_mass = BodyMassSeries(measurements, max_age_days=30)
     as_of = last_day(observations)
-    histories = build_histories(observations, body_mass=body_mass)
-    ours = walk_forward({key: item.days for key, item in histories.items()}, as_of)
-    theirs = fr.replay(fr.session_points(observations, body_mass=body_mass), variant=fr.N10)
+    days = {
+        key: item.days for key, item in build_histories(observations, body_mass=body_mass).items()
+    }
+    ours = walk_forward(days, as_of)
     assert ours
-    assert len(ours) == len(theirs)
-    for mine, other in zip(ours, theirs, strict=True):
-        assert (mine.key, mine.horizon, mine.origin, mine.target) == (
-            other.key,
-            other.horizon,
-            other.origin,
-            other.target,
-        )
-        assert mine.observed == other.observed
-        assert mine.naive == other.predictions["naive"]
-        expected = other.predictions["linear_84_range"]
-        assert (mine.trend is None) == (expected is None)
-        if expected is not None:
-            assert mine.trend == pytest.approx(expected, rel=1e-12)
-    for horizon in CFG.horizons:
-        mine, other = gate(ours, horizon), fr.gate(theirs, horizon)
-        assert (mine.forecasts, mine.groups_with_minimum, mine.target_dates) == (
-            other.forecasts,
-            other.groups_with_minimum,
-            other.target_dates,
-        )
-        assert mine.evidence == other.evidence and mine.passes == other.passes
-        if other.skill is None:
-            assert mine.skill is None
-        else:
-            assert mine.skill == pytest.approx(other.skill, rel=1e-9)
+    assert ours == brute_force_walk_forward(days, as_of)
 
 
-def test_gates_are_judged_at_the_nearest_longer_horizon() -> None:
-    gates = fixed_gates(START)
-    assert gates.judged_at(1).horizon == 14
-    assert gates.judged_at(14).horizon == 14
-    assert gates.judged_at(40).horizon == 56
-    assert gates.judged_at(182).horizon == 182
-    assert gates.judged_at(183) is None
+def scored(
+    key,
+    horizon: int,
+    day: int,
+    observed: float,
+    naive: float,
+    median: float,
+    trend: float,
+    low=False,
+):
+    return ScoredForecast(
+        key=key,
+        horizon=horizon,
+        origin=START + timedelta(days=day),
+        target=START + timedelta(days=day + horizon),
+        observed=observed,
+        naive=naive,
+        median=median,
+        trend=trend,
+        low_confidence=low,
+    )
+
+
+def evidence_forecasts(
+    trend_error: float, median_error: float, *, low=False
+) -> list[ScoredForecast]:
+    keys = [KEY, ADDED, group(exercise="exercise-e")]
+    return [
+        scored(key, 14, 7 * i + k, 100.0, 110.0, 100 + median_error, 100 + trend_error, low)
+        for i in range(8)
+        for k, key in enumerate(keys)
+    ]
+
+
+def test_the_trend_must_beat_naive_and_the_median_of_three() -> None:
+    """Review P2-3: the gate needs 10% skill against both reference models."""
+    both = gate(evidence_forecasts(5.0, 8.0), 14)
+    assert (
+        both.evidence
+        and both.skill == pytest.approx(0.5)
+        and both.skill_median == pytest.approx(0.375)
+    )
+    assert both.passes
+    only_naive = gate(evidence_forecasts(5.0, 5.2), 14)
+    assert only_naive.skill == pytest.approx(0.5) and only_naive.skill_median < CFG.gate_skill
+    assert not only_naive.passes
+    assert only_naive.median is not None and only_naive.median.mae_pct == pytest.approx(5.2)
+    naive_only_rule = ForecastConfig(gate_reference_models=("naive",))
+    assert gate(evidence_forecasts(5.0, 5.2), 14, naive_only_rule).passes
+
+
+def test_the_gate_pools_one_confidence_class() -> None:
+    """Review P2-5: normal and fallback forecasts never share a gate."""
+    mixed = evidence_forecasts(5.0, 8.0) + evidence_forecasts(20.0, 8.0, low=True)
+    normal, low = gate(mixed, 14), gate(mixed, 14, low_confidence=True)
+    assert normal.forecasts == low.forecasts == 24
+    assert normal.passes and not low.passes and low.low_confidence
+
+
+def test_origins_skip_noisy_groups_and_targets_outside_their_range() -> None:
+    """Review P2-5: a band above the limit leaves a group out; naive is the last in-range point."""
+    steady_days = build_histories(sessions([100 + i for i in range(20)])).get(KEY)
+    assert steady_days is not None
+    assert walk_forward({KEY: steady_days.days}, steady_days.training_dates[-1])
+    noisy = build_histories(sessions([100, 125, 98, 122, 101, 126, 99, 124, 100, 125] * 2)).get(KEY)
+    assert noisy is not None
+    assert walk_forward({KEY: noisy.days}, noisy.training_dates[-1]) == []
+    # A single outside the range two weeks later is skipped as a target, and the next is used.
+    loads = [100 + i for i in range(10)]
+    data = sessions(loads) + session(START + timedelta(days=77), "130", [1])
+    history = build_histories(data).get(KEY)
+    assert history is not None
+    state = e1rm_state(history.days, START + timedelta(days=63))
+    assert eligible(state) and state.naive == pytest.approx(state.usable[-1].value)
+    points = [day.normal for day in history.days if day.normal]
+    targets = {item.horizon: item.target for item in origin_forecasts(KEY, state, points)}
+    assert START + timedelta(days=77) not in targets.values()
+
+
+@pytest.mark.parametrize(
+    ("days", "horizon"),
+    [
+        (1, 14),
+        (14, 14),
+        (21, 14),
+        (22, 28),
+        (28, 28),
+        (35, 28),
+        (36, 56),
+        (40, 56),
+        (63, 56),
+        (64, 84),
+        (182, 182),
+        (189, 182),
+        (190, None),
+    ],
+)
+def test_a_forecast_is_judged_at_the_horizon_whose_window_reaches_it(
+    days: int, horizon: int | None
+) -> None:
+    """Review P2-1: horizon h scores targets h to h + 7 days ahead, so it judges them."""
+    judged = fixed_gates(START).normal.judged_at(days)
+    assert (judged.horizon if judged else None) == horizon
 
 
 def test_the_gate_needs_evidence_and_skill() -> None:
-    weak = fixed_gates(START, forecasts=19).by_horizon[0]
+    weak = fixed_gates(START, forecasts=19).normal.by_horizon[0]
     assert not weak.evidence and not weak.passes
-    poor = fixed_gates(START, skill=0.05).by_horizon[0]
+    poor = fixed_gates(START, skill=0.05).normal.by_horizon[0]
     assert poor.evidence and not poor.passes
-    assert fixed_gates(START).by_horizon[0].passes
+    assert fixed_gates(START).normal.by_horizon[0].passes
+    assert not fixed_gates(START, skill_median=0.05).normal.by_horizon[0].passes
 
 
 @pytest.mark.parametrize("seed", range(10))
@@ -476,6 +611,38 @@ def test_sparse_history_and_an_old_last_session_are_not_assessed() -> None:
     assert result.last_session_on == last_day(dense)
 
 
+def test_a_noise_band_of_zero_is_raised_to_the_configured_floor() -> None:
+    """Review P3-8: identical sets give a band of 0, and a 1% dip is not a decline."""
+    loads = [100, 101, 102, 103, 104, 105, 105, 105, 105, 105, 105, 104, 104, 104]
+    result = stagnation(sessions(loads))
+    assert result.noise_band_pct == 0 and result.noise_floor_pct == CFG.stagnation_min_noise_pct
+    assert -CFG.stagnation_min_noise_pct < result.change_pct < 0
+    assert result.state == StagnationState.STALLED
+    no_floor = ForecastConfig(stagnation_min_noise_pct=0.0)
+    assert stagnation(sessions(loads), config=no_floor).state == StagnationState.DECLINING
+
+
+def test_not_stalled_says_which_condition_holds() -> None:
+    """Review P3-8: a recent best, or a level that rose by more than the band without a best."""
+    rising = stagnation(sessions([100 * 1.01**i for i in range(14)]))
+    assert rising.not_stalled_by == "recent_best"
+    spike = [100, 101, 102, 103, 104, 120, 104, 105, 106, 107, 108, 109, 110]
+    level_rise = stagnation(sessions(spike))
+    assert level_rise.state == StagnationState.NOT_STALLED
+    assert level_rise.sessions_since_best >= CFG.stagnation_no_best_sessions
+    assert level_rise.change_pct > max(level_rise.noise_band_pct, CFG.stagnation_min_noise_pct)
+    assert level_rise.not_stalled_by == "level_rise"
+    assert stagnation(sessions([104, 105] * 7)).not_stalled_by is None
+
+
+def test_without_points_28_days_back_in_the_window_there_is_no_earlier_level() -> None:
+    """Review P3-2: the earlier level is never read from before the stagnation window."""
+    # Six sessions within 20 days: enough sessions, but none 28 days before as_of.
+    result = stagnation(sessions([110, 111, 110, 111, 110, 111], step=4))
+    assert result.reason == "no_level_before"
+    assert result.state == StagnationState.NOT_ASSESSED
+
+
 def test_an_active_group_was_trained_within_42_days_or_three_rhythms() -> None:
     history = history_of(sessions([100 + i for i in range(6)]))
     assert history is not None
@@ -596,13 +763,14 @@ def test_a_measurable_goal_shows_both_forecasts_where_the_gate_passes() -> None:
     assert result.observed_pace is not None
     assert result.observed_pace.per_week == pytest.approx(result.level / 99, rel=0.02)
     at_deadline = next(item for item in result.forecasts if item.is_deadline)
-    assert at_deadline.gate_horizon == 84
+    assert at_deadline.gate_horizon == 56  # 60 days after the last point: the 56-63 window.
     assert at_deadline.no_change == result.level
     assert at_deadline.trend == pytest.approx(
         result.level + 60 / 7 * result.observed_pace.per_week, rel=0.01
     )
-    assert at_deadline.naive_error == past(84, 3.0)
-    assert at_deadline.trend_error == past(84, 1.5)
+    # The no-change line's past error is that of the median of the last points (P2-3).
+    assert at_deadline.no_change_error == past(56, 2.5)
+    assert at_deadline.trend_error == past(56, 1.5)
     assert [item.days_ahead for item in result.forecasts] == [28, 56, 60, 84]
     assert result.trend_line is not None and result.trend_line[2] == as_of + timedelta(days=84)
     assert result.schedule is not None
@@ -632,7 +800,7 @@ def test_the_trend_is_hidden_without_a_passing_gate(gates, code: str) -> None:
     for item in result.forecasts:
         assert item.trend is None and item.no_change == result.level
         assert item.reasons[0].code == code
-        assert (item.naive_error is None) == (code == "gate_no_evidence")
+        assert (item.no_change_error is None) == (code == "gate_no_evidence")
     assert result.trend_line is None
 
 
@@ -670,7 +838,7 @@ def test_a_repetition_goal_shows_no_change_but_no_trend() -> None:
     for item in result.forecasts:
         assert item.no_change == 9 and item.trend is None
         assert item.reasons[0].code == "trend_not_validated"
-        assert item.naive_error is None
+        assert item.no_change_error is None
 
 
 @pytest.mark.parametrize(
@@ -770,8 +938,114 @@ def test_a_required_pace_beyond_the_fastest_observed_is_a_note() -> None:
     note = next(item for item in result.notes if item.code == "faster_than_history")
     params = dict(note.params)
     assert params["required_pct"] > params["fastest_pct"]
+    assert result.fastest_pace is not None and result.fastest_pace.comparable
+    assert result.fastest_pace.pace.pct_per_week == pytest.approx(params["fastest_pct"], abs=0.01)
+    assert params["windows"] == result.fastest_pace.windows >= CFG.fastest_min_windows
+
+
+def test_a_single_session_gives_no_forecast_and_says_why() -> None:
+    """Review P3-3: one session has no span, so there is no longest horizon to count from."""
+    data = sessions([100])
+    as_of = last_day(data) + timedelta(days=3)
+    result = forecast_goal(
+        load_goal("120", 8, as_of + timedelta(days=30)),
+        history_of(data),
+        as_of=as_of,
+        gates=fixed_gates(as_of),
+    )
+    assert result.longest_horizon_days == 0
+    assert result.forecasts
+    for item in result.forecasts:
+        assert item.no_change is None and item.reasons[0].code == "single_session"
+
+
+def test_beyond_the_longest_horizon_counts_from_the_last_session() -> None:
+    """Review P3-3: the reason names the last session and the days from it."""
+    data = steady(weeks=10)
+    as_of = last_day(data) + timedelta(days=5)
+    result = forecast_goal(
+        load_goal("120", 8, as_of + timedelta(days=70)),
+        history_of(data),
+        as_of=as_of,
+        gates=fixed_gates(as_of),
+    )
+    beyond = next(
+        item
+        for item in result.forecasts
+        if item.reasons and item.reasons[0].code == "beyond_longest_horizon"
+    )
+    params = dict(beyond.reasons[0].params)
+    assert params["last_on"] == last_day(data).isoformat()
+    assert params["days_from_last"] == beyond.days_ahead + 5
+    assert params["longest_days"] == result.longest_horizon_days == 63
+
+
+def test_assistance_above_body_mass_is_not_measurable() -> None:
+    """Review P3-14: assistance heavier than the body leaves no load to lift."""
+    data = sessions([30, 28, 26, 24, 22, 20, 18, 16], 8, key=ASSISTED)
+    mass = BodyMassSeries([BodyMassMeasurement(START, D("80"))], max_age_days=400)
+    as_of = last_day(data)
+    goal = load_goal("90", 8, as_of + timedelta(days=30), key=ASSISTED)
+    result = forecast_goal(
+        goal,
+        history_of(data, ASSISTED, body_mass=mass),
+        as_of=as_of,
+        gates=fixed_gates(as_of),
+        body_mass=mass,
+    )
+    assert result.measurability == Measurability.NOT_MEASURABLE
+    assert "assistance_above_body_mass" in {item.code for item in result.reasons}
+    assert all(item.trend is None for item in result.forecasts)
+
+
+def test_a_reached_goal_has_no_rep_range_note() -> None:
+    """Review P3-5: a reached goal needs no advice about its repetitions."""
+    observations = six_to_eight()
+    as_of = last_day(observations)
+    result = forecast_goal(
+        load_goal("80", 1, as_of + timedelta(days=56)),
+        history_of(observations),
+        as_of=as_of,
+        gates=fixed_gates(as_of),
+    )
+    assert result.status == GoalStatus.REACHED
+    assert "target_outside_rep_range" not in {item.code for item in result.notes}
+
+
+def test_the_fastest_pace_needs_enough_windows_to_compare() -> None:
+    """Review P2-4: one or two early fits are not a fastest pace to compare with."""
+    observations = steady(weeks=8)
+    as_of = last_day(observations)
+    goal = load_goal("140", 8, deadline=as_of + timedelta(days=28))
+    result = forecast_goal(goal, history_of(observations), as_of=as_of, gates=fixed_gates(as_of))
     assert result.fastest_pace is not None
-    assert result.fastest_pace.pct_per_week == pytest.approx(params["fastest_pct"], abs=0.01)
+    assert result.fastest_pace.windows < CFG.fastest_min_windows
+    assert not result.fastest_pace.comparable
+    assert "faster_than_history" not in {item.code for item in result.notes}
+
+
+def test_walk_forward_and_gates_on_10000_sets_take_under_a_second() -> None:
+    """Twenty groups with 100 sessions of five sets each."""
+    import time
+
+    rng = random.Random(7)
+    observations: list[SetObservation] = []
+    for number in range(20):
+        key = group(exercise=f"exercise-{number}")
+        for index in range(100):
+            day = START + timedelta(days=3 * index)
+            load = 60 + 0.2 * index + rng.uniform(-2, 2)
+            observations += session(
+                day, f"{load:.2f}", [8, 8, 7, 7, 6], key=key, workout=f"w-{number}-{index}"
+            )
+    assert len(observations) == 10_000
+    as_of = last_day(observations)
+    started = time.perf_counter()
+    histories = build_histories(observations)
+    gates = evaluate_gates({key: item.days for key, item in histories.items()}, as_of)
+    elapsed = time.perf_counter() - started
+    assert gates.normal.by_horizon[0].forecasts > 0
+    assert elapsed < 1.0, elapsed
 
 
 # User addition 2: a target outside the group's current repetition range.

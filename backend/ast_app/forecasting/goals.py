@@ -5,6 +5,7 @@ rules of ``ast-forecast-v1`` (METHODOLOGY "V0.4 goal forecasting"). Nothing is a
 """
 
 import math
+from bisect import bisect_left
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -26,19 +27,22 @@ from ast_app.analytics.observations import BODY_MASS_CONVENTIONS
 from ast_app.analytics.progression import Reason, reason
 from ast_app.domain import LoadingConvention, SetStatus, SetType
 from ast_app.forecasting.config import DEFAULT_FORECAST_CONFIG, ForecastConfig
-from ast_app.forecasting.evaluation import Gates, PastError, TrendFit, fit_trend
+from ast_app.forecasting.evaluation import Gate, Gates, GateSet, PastError
 from ast_app.forecasting.series import (
     CountedSet,
     CurrentRange,
     GroupHistory,
     Point,
+    SeriesState,
+    TrendFit,
     break_threshold,
-    current_range,
-    e1rm_series,
+    e1rm_state,
     in_window,
     last_break,
     level,
     rhythm_days,
+    rhythm_is_default,
+    state_of,
 )
 from ast_app.forecasting.stagnation import Stagnation, assess_stagnation
 
@@ -144,18 +148,35 @@ class Pace:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class FastestPace:
+    """The largest trend slope fitted at the group's earlier training dates (P2-4).
+
+    ``comparable`` holds with at least ``fastest_min_windows`` windows whose origins span at
+    least ``fastest_min_span_days`` days; only then is a required pace compared with it.
+    """
+
+    pace: Pace
+    windows: int
+    first_origin: date
+    last_origin: date
+    comparable: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ForecastAt:
     """The two forecasts at one date, with the reasons for what is missing."""
 
     on: date
     is_deadline: bool
     days_ahead: int
-    # Days after the series' last point; the gate is judged at the next evaluated horizon.
+    # Days after the series' last point; the gate is judged at the horizon whose scored window
+    # reaches it (P2-1).
     days_from_last: int | None
     gate_horizon: int | None
     no_change: float | None
     trend: float | None
-    naive_error: PastError | None
+    # Past error of the no-change line (the median of the last points, P2-3) and of the trend.
+    no_change_error: PastError | None
     trend_error: PastError | None
     reasons: tuple[Reason, ...] = ()
 
@@ -164,6 +185,8 @@ class ForecastAt:
 class Schedule:
     days_left: int
     rhythm_days: float
+    # Too few sessions to measure the rhythm, so T is the configured default (P3-4).
+    rhythm_default: bool
     sessions_left: int
     change_per_session: float | None
     planned_sessions_left: int | None
@@ -211,6 +234,8 @@ class GoalForecast:
     low_confidence: bool
     rep_range: CurrentRange | None
     level: float | None
+    # How many points the level is the median of: up to level_points (P3-4).
+    level_points: int
     target_load_kg: Decimal | None
     target_value: float | None
     required_change: float | None
@@ -218,10 +243,11 @@ class GoalForecast:
     required_pace: Pace | None
     observed_pace: Pace | None
     pace_reasons: tuple[Reason, ...]
-    fastest_pace: Pace | None
+    fastest_pace: FastestPace | None
     trend_line: tuple[date, float, date, float] | None
     longest_horizon_days: int | None
     forecasts: tuple[ForecastAt, ...]
+    # The gates of the goal series' confidence class (P2-5).
     gates: Gates
     stagnation: Stagnation
     schedule: Schedule | None
@@ -350,6 +376,16 @@ def effective_target_load(goal: GoalSpec, mass: BodyMassMeasurement | None) -> D
     return value if value > 0 else None
 
 
+def assistance_above_body_mass(goal: GoalSpec, mass: BodyMassMeasurement | None) -> bool:
+    """An assistance target at or above the body mass leaves no load to compare (P3-14)."""
+    return (
+        goal.key.loading_convention == LoadingConvention.ASSISTANCE
+        and goal.target_load_kg is not None
+        and mass is not None
+        and mass.body_mass_kg - goal.target_load_kg <= 0
+    )
+
+
 def conversion_spread(
     reference: int,
     target: int,
@@ -393,36 +429,60 @@ def _series_points(
     )
 
 
-def _fastest_pace(
-    points: Sequence[Point], as_of: date, repetition_goal: bool, config: ForecastConfig
-) -> Pace | None:
-    """The largest trend slope fitted at any training date up to as_of, in percent per week.
+def goal_state(
+    goal: GoalSpec, history: GroupHistory | None, as_of: date, config: ForecastConfig
+) -> SeriesState:
+    """The series state of a goal: the group's e1RM series or the repetition series at W."""
+    if goal.is_load_goal:
+        return e1rm_state(history.days if history else (), as_of, config)
+    return state_of(repetition_series(goal, history, as_of), as_of, config, e1rm=False)
 
-    Each fit reads only its trend window: with a fitted line the window holds the last points of
-    the current range, so the range and the level come out as from the whole history.
+
+def _fastest_pace(
+    goal: GoalSpec, history: GroupHistory | None, state: SeriesState, config: ForecastConfig
+) -> FastestPace | None:
+    """The largest trend slope at any earlier date, in percent per week, with its windows.
+
+    Each fit is the series state at a date of the series, as the walk-forward builds it at an
+    origin, counted only where that date's own point is the last usable one.
     """
     best: Pace | None = None
-    for index, point in enumerate(points):
-        if point.performed_on > as_of:
-            break
-        history = in_window(points[: index + 1], point.performed_on, config.trend_days)
-        if repetition_goal:
-            usable: Sequence[Point] = history
+    origins: list[date] = []
+    # A fit needs trend_points points in its window, so each state reads only that window, as
+    # the walk-forward does; the range, level and fallback come out as from the whole history.
+    days = [item for item in (history.days if history else ()) if item.performed_on <= state.as_of]
+    day_ordinals = [item.performed_on.toordinal() for item in days]
+    point_ordinals = [item.performed_on.toordinal() for item in state.points]
+    dates = [item.performed_on for item in (days if goal.is_load_goal else state.points)]
+    for index, day in enumerate(dates):
+        first = day.toordinal() - config.trend_days + 1
+        if goal.is_load_goal:
+            earlier = e1rm_state(days[bisect_left(day_ordinals, first) : index + 1], day, config)
         else:
-            found = current_range(history, config)
-            usable = found.points if found else ()
-        fit = fit_trend(usable, point.performed_on, config).line
-        base = level(usable, config)
-        if fit is None or not base:
+            window = state.points[bisect_left(point_ordinals, first) : index + 1]
+            earlier = state_of(window, day, config, e1rm=False)
+        fit = earlier.fit.line
+        if fit is None or earlier.anchor != day or not earlier.level:
             continue
+        origins.append(day)
         pace = Pace(
             per_week=fit.slope_per_week,
-            pct_per_week=100 * fit.slope_per_week / base,
-            origin=point.performed_on,
+            pct_per_week=100 * fit.slope_per_week / earlier.level,
+            origin=day,
         )
         if best is None or (pace.pct_per_week or 0) > (best.pct_per_week or 0):
             best = pace
-    return best
+    if best is None:
+        return None
+    span = (origins[-1] - origins[0]).days
+    return FastestPace(
+        pace=best,
+        windows=len(origins),
+        first_origin=origins[0],
+        last_origin=origins[-1],
+        comparable=len(origins) >= config.fastest_min_windows
+        and span >= config.fastest_min_span_days,
+    )
 
 
 def _pace_reasons(fit: TrendFit, config: ForecastConfig) -> tuple[Reason, ...]:
@@ -488,7 +548,7 @@ def forecast_goal(
     history: GroupHistory | None,
     *,
     as_of: date,
-    gates: Gates,
+    gates: GateSet,
     body_mass: BodyMassSeries = NO_BODY_MASS,
     outcomes: Iterable[TargetOutcome] = (),
     config: ForecastConfig = DEFAULT_FORECAST_CONFIG,
@@ -510,19 +570,16 @@ def forecast_goal(
     best = best_measured(goal, history, as_of)
     training_dates = history.training_dates if history else ()
 
-    # The series, the points that may enter the level and the trend, and the current range.
-    found: CurrentRange | None = None
-    low_confidence = False
-    if load_goal:
-        e1rm = e1rm_series(history.days if history else (), as_of, config)
-        points = list(e1rm.points)
-        found = current_range(points, config)
-        usable = list(found.points) if found else []
-        low_confidence = e1rm.low_confidence
-    else:
-        points = repetition_series(goal, history, as_of)
-        usable = list(points)
-    current = level(usable, config)
+    # The series state: points, the current range, the usable points, the level and the trend
+    # anchored at the last usable point, built as the walk-forward builds it (P3-13).
+    state = goal_state(goal, history, as_of, config)
+    points = list(state.points)
+    found: CurrentRange | None = state.found
+    usable = list(state.usable)
+    current = state.level
+    low_confidence = state.low_confidence
+    fit = state.fit
+    class_gates = gates.for_class(state.fallback if load_goal else False)
 
     # Measurability (P7).
     blocking: list[Reason] = []
@@ -538,16 +595,26 @@ def forecast_goal(
     mass = body_mass.on(as_of)
     if load_goal and key.loading_convention in BODY_MASS_CONVENTIONS and mass is None:
         blocking.append(reason("no_body_mass", max_age_days=body_mass.max_age_days))
+    if load_goal and assistance_above_body_mass(goal, mass):
+        blocking.append(
+            reason(
+                "assistance_above_body_mass",
+                assistance_kg=float(goal.target_load_kg),  # type: ignore[arg-type]
+                body_mass_kg=float(mass.body_mass_kg),  # type: ignore[union-attr]
+            )
+        )
     if status == GoalStatus.EXPIRED:
         blocking.append(reason("deadline_passed", deadline=goal.deadline.isoformat()))  # type: ignore[union-attr]
     recent = in_window(usable, as_of, config.measurable_days)
     if len(recent) < config.measurable_points:
         every = in_window(points, as_of, config.measurable_days)
-        if load_goal and found is not None and len(every) >= config.measurable_points:
+        changed = load_goal and found is not None and found.changed_on is not None
+        if changed and len(every) >= config.measurable_points:
+            assert found is not None and found.changed_on is not None
             partial.append(
                 reason(
                     "rep_range_changed",
-                    changed_on=found.changed_on.isoformat() if found.changed_on else None,
+                    changed_on=found.changed_on.isoformat(),
                     previous_repetitions=found.previous_repetitions,
                     repetitions=found.reference,
                     points=len(recent),
@@ -605,17 +672,19 @@ def forecast_goal(
             strength=strength,
             curves=config.conversion_curves,
         )
-        notes.append(
-            reason(
-                "target_outside_rep_range",
-                repetitions=goal.target_repetitions,
-                range_low=found.low,
-                range_high=found.high,
-                reference=found.reference,
-                spread_low_pct=round(spread[0], 1) if spread else None,
-                spread_high_pct=round(spread[1], 1) if spread else None,
+        # A reached goal shows no remaining difference, so the note about it is left out (P3-5).
+        if status != GoalStatus.REACHED:
+            notes.append(
+                reason(
+                    "target_outside_rep_range",
+                    repetitions=goal.target_repetitions,
+                    range_low=found.low,
+                    range_high=found.high,
+                    reference=found.reference,
+                    spread_low_pct=round(spread[0], 1) if spread else None,
+                    spread_high_pct=round(spread[1], 1) if spread else None,
+                )
             )
-        )
 
     # Target, required change and paces.
     target_load = None
@@ -638,52 +707,48 @@ def forecast_goal(
             per_week=required / weeks,
             pct_per_week=100 * required / weeks / current if current else None,
         )
-    fit = fit_trend(usable, as_of, config)
     observed = None
     if fit.line is not None:
         observed = Pace(
             per_week=fit.line.slope_per_week,
             pct_per_week=100 * fit.line.slope_per_week / current if current else None,
         )
-    fastest = _fastest_pace(points, as_of, not load_goal, config)
+    fastest = _fastest_pace(goal, history, state, config)
     if (
         required_pace is not None
         and required_pace.pct_per_week is not None
         and required_pace.pct_per_week > 0
         and fastest is not None
-        and fastest.pct_per_week is not None
-        and required_pace.pct_per_week > fastest.pct_per_week
+        and fastest.comparable
+        and fastest.pace.pct_per_week is not None
+        and required_pace.pct_per_week > fastest.pace.pct_per_week
     ):
         notes.append(
             reason(
                 "faster_than_history",
                 required_pct=round(required_pace.pct_per_week, 2),
-                fastest_pct=round(fastest.pct_per_week, 2),
+                fastest_pct=round(fastest.pace.pct_per_week, 2),
+                windows=fastest.windows,
+                first_origin=fastest.first_origin.isoformat(),
             )
         )
 
     # Forecasts at the deadline and at the display dates.
-    longest = None
-    if usable:
-        span = (usable[-1].performed_on - usable[0].performed_on).days
-        longest = min(config.max_horizon_days, span)
-    forecasts = []
-    for on, is_deadline in _forecast_dates(goal, as_of, config):
-        forecasts.append(
-            _forecast_at(
-                on,
-                is_deadline,
-                as_of=as_of,
-                usable=usable,
-                current=current,
-                longest=longest,
-                fit=fit,
-                gates=gates,
-                load_goal=load_goal,
-                measurable=measurability == Measurability.MEASURABLE,
-                config=config,
-            )
+    longest = min(config.max_horizon_days, state.span_days) if usable else None
+    forecasts = [
+        _forecast_at(
+            on,
+            is_deadline,
+            as_of=as_of,
+            state=state,
+            longest=longest,
+            gates=class_gates,
+            load_goal=load_goal,
+            measurable=measurability == Measurability.MEASURABLE,
+            config=config,
         )
+        for on, is_deadline in _forecast_dates(goal, as_of, config)
+    ]
     trend_line = None
     shown = [item for item in forecasts if item.trend is not None]
     if fit.line is not None and shown:
@@ -699,6 +764,7 @@ def forecast_goal(
         schedule = Schedule(
             days_left=days_left,
             rhythm_days=rhythm,
+            rhythm_default=rhythm_is_default(training_dates, as_of, config),
             sessions_left=sessions,
             change_per_session=required / sessions if required is not None and sessions else None,
             planned_sessions_left=planned_left,
@@ -726,6 +792,7 @@ def forecast_goal(
         low_confidence=low_confidence,
         rep_range=found,
         level=current,
+        level_points=min(len(usable), config.level_points),
         target_load_kg=target_load,
         target_value=target_value,
         required_change=required,
@@ -737,7 +804,7 @@ def forecast_goal(
         trend_line=trend_line,
         longest_horizon_days=longest,
         forecasts=tuple(forecasts),
-        gates=gates,
+        gates=class_gates,
         stagnation=stagnation,
         schedule=schedule,
         effectiveness=plan_effectiveness(outcomes, usable, as_of, config),
@@ -747,53 +814,47 @@ def forecast_goal(
     )
 
 
+def _no_forecast(base: dict, why: Reason) -> ForecastAt:
+    return ForecastAt(
+        **base, no_change=None, trend=None, no_change_error=None, trend_error=None, reasons=(why,)
+    )
+
+
 def _forecast_at(
     on: date,
     is_deadline: bool,
     *,
     as_of: date,
-    usable: Sequence[Point],
-    current: float | None,
+    state: SeriesState,
     longest: int | None,
-    fit: TrendFit,
     gates: Gates,
     load_goal: bool,
     measurable: bool,
     config: ForecastConfig,
 ) -> ForecastAt:
     days_ahead = (on - as_of).days
-    if not usable or current is None or longest is None:
-        return ForecastAt(
-            on=on,
-            is_deadline=is_deadline,
-            days_ahead=days_ahead,
-            days_from_last=None,
-            gate_horizon=None,
-            no_change=None,
-            trend=None,
-            naive_error=None,
-            trend_error=None,
-            reasons=(reason("no_points"),),
+    base: dict = {"on": on, "is_deadline": is_deadline, "days_ahead": days_ahead}
+    if state.anchor is None or state.level is None or longest is None:
+        return _no_forecast(
+            base | {"days_from_last": None, "gate_horizon": None}, reason("no_points")
         )
-    from_last = (on - usable[-1].performed_on).days
-    judged = gates.judged_at(from_last)
-    base = {
-        "on": on,
-        "is_deadline": is_deadline,
-        "days_ahead": days_ahead,
-        "days_from_last": from_last,
-        "gate_horizon": judged.horizon if judged else None,
-    }
+    from_last = (on - state.anchor).days
+    judged: Gate | None = gates.judged_at(from_last)
+    base |= {"days_from_last": from_last, "gate_horizon": judged.horizon if judged else None}
+    if longest == 0:
+        return _no_forecast(base, reason("single_session", last_on=state.anchor.isoformat()))
     if from_last > longest:
-        return ForecastAt(
-            **base,
-            no_change=None,
-            trend=None,
-            naive_error=None,
-            trend_error=None,
-            reasons=(reason("beyond_longest_horizon", longest_days=longest),),
+        return _no_forecast(
+            base,
+            reason(
+                "beyond_longest_horizon",
+                longest_days=longest,
+                last_on=state.anchor.isoformat(),
+                days_from_last=from_last,
+            ),
         )
-    naive_error = judged.naive if load_goal and judged and judged.evidence else None
+    no_change_error = judged.median if load_goal and judged and judged.evidence else None
+    fit: TrendFit = state.fit
     why: Reason | None = None
     if not load_goal:
         why = reason("trend_not_validated")
@@ -810,28 +871,30 @@ def _forecast_at(
             forecasts=judged.forecasts,
             groups=judged.groups_with_minimum,
             target_dates=judged.target_dates,
+            low_confidence=judged.low_confidence,
         )
     elif not judged.passes:
         why = reason(
             "gate_not_passed",
             horizon=judged.horizon,
             skill=round(judged.skill, 3) if judged.skill is not None else None,
+            skill_median=round(judged.skill_median, 3) if judged.skill_median is not None else None,
             required=config.gate_skill,
         )
     if why is not None:
         return ForecastAt(
             **base,
-            no_change=current,
+            no_change=state.level,
             trend=None,
-            naive_error=naive_error,
+            no_change_error=no_change_error,
             trend_error=None,
             reasons=(why,),
         )
     assert fit.line is not None and judged is not None
     return ForecastAt(
         **base,
-        no_change=current,
+        no_change=state.level,
         trend=fit.line.at(on),
-        naive_error=naive_error,
+        no_change_error=no_change_error,
         trend_error=judged.trend,
     )

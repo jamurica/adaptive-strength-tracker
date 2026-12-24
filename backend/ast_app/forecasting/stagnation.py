@@ -1,11 +1,9 @@
 """Descriptive stagnation per comparison group (D9, D10; noise limit: user addition, P8).
 
-It reads the current-range points of the group's e1RM series up to the reference date and states
-facts. It never advises.
+It reads the current-range points of the group's e1RM series up to the reference date, through
+the same ``SeriesState`` as the goal page, and states facts. It never advises.
 """
 
-import statistics
-from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
@@ -15,13 +13,24 @@ from ast_app.forecasting.series import (
     GroupHistory,
     Point,
     break_threshold,
-    current_range,
-    e1rm_series,
+    changes_pct,
+    e1rm_state,
     in_window,
     last_break,
     level,
+    noise_band,
     rhythm_days,
 )
+
+__all__ = [
+    "Stagnation",
+    "StagnationState",
+    "assess_stagnation",
+    "changes_pct",
+    "is_active",
+    "new_bests",
+    "noise_band",
+]
 
 
 class StagnationState(StrEnum):
@@ -35,12 +44,14 @@ class StagnationState(StrEnum):
 class Stagnation:
     state: StagnationState
     # Why it was not assessed: no_estimate, rep_range_changed, few_sessions, no_recent_session,
-    # after_break or inconsistent_history. None when assessed.
+    # after_break, inconsistent_history or no_level_before. None when assessed.
     reason: str | None
     as_of: date
     # Current-range points in the stagnation window (the last 8 weeks).
     sessions: int
+    # The measured band, the floor it is raised to before a decision, and the limit.
     noise_band_pct: float | None = None
+    noise_floor_pct: float | None = None
     noise_limit_pct: float | None = None
     level_now: float | None = None
     level_before: float | None = None
@@ -52,24 +63,15 @@ class Stagnation:
     value_low: float | None = None
     value_high: float | None = None
     low_confidence: bool = False
+    # Why "not stalled": a new best among the last sessions, or a level rise beyond the band.
+    not_stalled_by: str | None = None
     # For after_break and no_recent_session: the dates involved.
     resumed_on: date | None = None
     last_session_on: date | None = None
     break_after_days: float | None = None
 
 
-def changes_pct(points: Sequence[Point]) -> list[float]:
-    """Relative change between consecutive points, in percent."""
-    return [100 * (b.value - a.value) / a.value for a, b in zip(points, points[1:], strict=False)]
-
-
-def noise_band(points: Sequence[Point]) -> float | None:
-    """The median absolute relative change between consecutive points, in percent."""
-    moves = changes_pct(points)
-    return statistics.median(abs(value) for value in moves) if moves else None
-
-
-def new_bests(points: Sequence[Point]) -> list[int]:
+def new_bests(points: list[Point]) -> list[int]:
     """Indexes of points higher than every earlier point (the first point is not a new best)."""
     found = []
     best = None
@@ -84,20 +86,20 @@ def assess_stagnation(
     history: GroupHistory, as_of: date, config: ForecastConfig = DEFAULT_FORECAST_CONFIG
 ) -> Stagnation:
     """Stalled, declining, not stalled or not assessed, with the facts behind it."""
-    series = e1rm_series(history.days, as_of, config)
-    points = list(series.points)
-    base = {"as_of": as_of, "low_confidence": series.low_confidence}
-    found = current_range(points, config)
+    state = e1rm_state(history.days, as_of, config)
+    base = {"as_of": as_of, "low_confidence": state.low_confidence}
+    found = state.found
     if found is None:
         return Stagnation(
             state=StagnationState.NOT_ASSESSED, reason="no_estimate", sessions=0, **base
         )
-    in_range = list(found.points)
+    in_range = list(state.usable)
     recent = in_window(in_range, as_of, config.stagnation_window_days)
-    every = in_window(points, as_of, config.stagnation_window_days)
+    every = in_window(state.points, as_of, config.stagnation_window_days)
     sessions = len(recent)
     if sessions < config.stagnation_min_sessions:
-        changed = len(every) >= config.stagnation_min_sessions
+        # Only a real change of range (P2-2) explains the missing sessions.
+        changed = found.changed_on is not None and len(every) >= config.stagnation_min_sessions
         return Stagnation(
             state=StagnationState.NOT_ASSESSED,
             reason="rep_range_changed" if changed else "few_sessions",
@@ -127,7 +129,11 @@ def assess_stagnation(
             **base,
         )
     band = noise_band(in_window(in_range, as_of, config.stagnation_noise_days))
-    facts = {"noise_band_pct": band, "noise_limit_pct": config.stagnation_max_noise_pct}
+    facts: dict = {
+        "noise_band_pct": band,
+        "noise_floor_pct": config.stagnation_min_noise_pct,
+        "noise_limit_pct": config.stagnation_max_noise_pct,
+    }
     if band is None or band > config.stagnation_max_noise_pct:
         return Stagnation(
             state=StagnationState.NOT_ASSESSED,
@@ -136,17 +142,20 @@ def assess_stagnation(
             **facts,
             **base,
         )
+    # The earlier level comes from points of the stagnation window dated at least 28 days before
+    # as_of, so it is never taken from before a long gap (P3-2).
     before_date = as_of - timedelta(days=config.stagnation_level_days)
-    earlier = [point for point in in_range if point.performed_on <= before_date]
+    earlier = [point for point in recent if point.performed_on <= before_date]
     now, before = level(in_range, config), level(earlier, config)
     if now is None or before is None:
         return Stagnation(
             state=StagnationState.NOT_ASSESSED,
-            reason="few_sessions",
+            reason="no_level_before",
             sessions=sessions,
             **facts,
             **base,
         )
+    decisive = max(band, config.stagnation_min_noise_pct)
     change = 100 * (now - before) / before
     bests = new_bests(in_range)
     last_best = bests[-1] if bests else 0
@@ -161,13 +170,17 @@ def assess_stagnation(
         "value_low": min(point.value for point in tail),
         "value_high": max(point.value for point in tail),
     }
-    if change < -band:
-        state = StagnationState.DECLINING
-    elif since_best >= config.stagnation_no_best_sessions and abs(change) <= band:
-        state = StagnationState.STALLED
+    by = None
+    if change < -decisive:
+        result = StagnationState.DECLINING
+    elif since_best >= config.stagnation_no_best_sessions and abs(change) <= decisive:
+        result = StagnationState.STALLED
     else:
-        state = StagnationState.NOT_STALLED
-    return Stagnation(state=state, reason=None, sessions=sessions, **facts, **base)
+        result = StagnationState.NOT_STALLED
+        by = "recent_best" if since_best < config.stagnation_no_best_sessions else "level_rise"
+    return Stagnation(
+        state=result, reason=None, sessions=sessions, not_stalled_by=by, **facts, **base
+    )
 
 
 def is_active(

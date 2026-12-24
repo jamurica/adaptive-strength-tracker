@@ -148,6 +148,7 @@ class StagnationRead(APIModel):
     reason: str | None
     sessions: int
     noise_band_pct: float | None
+    noise_floor_pct: float | None
     noise_limit_pct: float | None
     level_now_kg: float | None
     level_before_kg: float | None
@@ -157,6 +158,8 @@ class StagnationRead(APIModel):
     value_low_kg: float | None
     value_high_kg: float | None
     low_confidence: bool
+    # Why "not stalled": recent_best or level_rise; null otherwise.
+    not_stalled_by: str | None
     resumed_on: date | None
     last_session_on: date | None
     break_after_days: float | None
@@ -345,6 +348,7 @@ def stagnation_read(item: Stagnation) -> StagnationRead:
         reason=item.reason,
         sessions=item.sessions,
         noise_band_pct=optional_round(item.noise_band_pct),
+        noise_floor_pct=item.noise_floor_pct,
         noise_limit_pct=item.noise_limit_pct,
         level_now_kg=optional_round(item.level_now),
         level_before_kg=optional_round(item.level_before),
@@ -354,6 +358,7 @@ def stagnation_read(item: Stagnation) -> StagnationRead:
         value_low_kg=optional_round(item.value_low),
         value_high_kg=optional_round(item.value_high),
         low_confidence=item.low_confidence,
+        not_stalled_by=item.not_stalled_by,
         resumed_on=item.resumed_on,
         last_session_on=item.last_session_on,
         break_after_days=optional_round(item.break_after_days),

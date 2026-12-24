@@ -27,10 +27,11 @@ from ast_app.equipment import find_equipment
 from ast_app.forecasting import (
     DEFAULT_FORECAST_CONFIG,
     Effectiveness,
+    FastestPace,
     ForecastAt,
     ForecastConfig,
     Gate,
-    Gates,
+    GateSet,
     GoalForecast,
     GoalSpec,
     GoalType,
@@ -189,6 +190,16 @@ class PaceRead(APIModel):
     origin: date | None
 
 
+class FastestPaceRead(PaceRead):
+    """The fastest fitted pace so far, with the windows it is taken from (review P2-4)."""
+
+    windows: int
+    first_origin: date
+    last_origin: date
+    # Enough windows to compare a required pace with it.
+    comparable: bool
+
+
 class PastErrorRead(APIModel):
     """How wrong past forecasts at this horizon were, in percent of the observed value."""
 
@@ -214,10 +225,13 @@ class GateRead(APIModel):
     groups_with_minimum: int
     target_dates: int
     per_group: list[GateGroupRead]
+    # Skill of the trend against naive and against the median of the last points (P2-3).
     skill: float | None
+    skill_median: float | None
     evidence: bool
     passes: bool
     naive_error: PastErrorRead | None
+    median_error: PastErrorRead | None
     trend_error: PastErrorRead | None
 
 
@@ -227,6 +241,8 @@ class GateRulesRead(APIModel):
     group_forecasts: int
     target_dates: int
     skill: float
+    reference_models: list[str]
+    target_window_days: int
 
 
 class ForecastAtRead(APIModel):
@@ -237,7 +253,8 @@ class ForecastAtRead(APIModel):
     gate_horizon: int | None
     no_change: float | None
     trend: float | None
-    naive_error: PastErrorRead | None
+    # Past error of the no-change line (the median of the last points) and of the trend.
+    no_change_error: PastErrorRead | None
     trend_error: PastErrorRead | None
     reasons: list[ReasonRead]
 
@@ -252,6 +269,7 @@ class TrendLineRead(APIModel):
 class ScheduleRead(APIModel):
     days_left: int
     rhythm_days: float
+    rhythm_default: bool
     sessions_left: int
     change_per_session: float | None
     planned_sessions_left: int | None
@@ -291,6 +309,7 @@ class GoalSummaryRead(GoalRead):
     unit: Literal["kg", "reps"]
     best: BestRead
     level: float | None
+    level_points: int
     target_value: float | None
     required_change: float | None
     required_change_pct: float | None
@@ -309,6 +328,7 @@ class GoalPreviewRead(APIModel):
     unit: Literal["kg", "reps"]
     best: BestRead
     level: float | None
+    level_points: int
     target_value: float | None
     required_change: float | None
     required_change_pct: float | None
@@ -335,6 +355,7 @@ class GoalForecastRead(APIModel):
     series: list[SeriesPointRead]
     rep_range: RepRangeRead | None
     level: float | None
+    level_points: int
     target_load_kg: float | None
     target_value: float | None
     required_change: float | None
@@ -342,10 +363,12 @@ class GoalForecastRead(APIModel):
     required_pace: PaceRead | None
     observed_pace: PaceRead | None
     pace_reasons: list[ReasonRead]
-    fastest_pace: PaceRead | None
+    fastest_pace: FastestPaceRead | None
     trend_line: TrendLineRead | None
     longest_horizon_days: int | None
     forecasts: list[ForecastAtRead]
+    # The confidence class whose forecasts the gates pool (P2-5).
+    gate_class: Literal["normal", "low_confidence"]
     gates: list[GateRead]
     gate_rules: GateRulesRead
     stagnation: StagnationRead
@@ -405,6 +428,20 @@ def pace_read(item: Pace | None) -> PaceRead | None:
     )
 
 
+def fastest_read(item: FastestPace | None) -> FastestPaceRead | None:
+    if item is None:
+        return None
+    return FastestPaceRead(
+        per_week=round(item.pace.per_week, 3),
+        pct_per_week=r2(item.pace.pct_per_week),
+        origin=item.pace.origin,
+        windows=item.windows,
+        first_origin=item.first_origin,
+        last_origin=item.last_origin,
+        comparable=item.comparable,
+    )
+
+
 def past_error_read(item: PastError | None) -> PastErrorRead | None:
     if item is None:
         return None
@@ -431,9 +468,11 @@ def gate_read(item: Gate, names: "Names") -> GateRead:
             GateGroupRead(group=names.group(key), forecasts=count) for key, count in item.per_group
         ],
         skill=optional_round(item.skill, 3),
+        skill_median=optional_round(item.skill_median, 3),
         evidence=item.evidence,
         passes=item.passes,
         naive_error=past_error_read(item.naive) if item.evidence else None,
+        median_error=past_error_read(item.median) if item.evidence else None,
         trend_error=past_error_read(item.trend) if item.evidence else None,
     )
 
@@ -447,7 +486,7 @@ def forecast_at_read(item: ForecastAt) -> ForecastAtRead:
         gate_horizon=item.gate_horizon,
         no_change=r2(item.no_change),
         trend=r2(item.trend),
-        naive_error=past_error_read(item.naive_error),
+        no_change_error=past_error_read(item.no_change_error),
         trend_error=past_error_read(item.trend_error),
         reasons=reasons_read(item.reasons),
     )
@@ -508,6 +547,7 @@ def common_fields(result: GoalForecast, row_status: str | None) -> dict:
             heaviest=measured_read(result.best.heaviest),
         ),
         "level": r2(result.level),
+        "level_points": result.level_points,
         "target_value": r2(result.target_value),
         "required_change": r2(result.required_change),
         "required_change_pct": r2(result.required_change_pct),
@@ -535,11 +575,11 @@ class Context:
     grouped: dict
     session: Session
     user_id: str
-    _gates: Gates | None = None
+    _gates: GateSet | None = None
 
     @property
-    def gates(self) -> Gates:
-        """The owner's gates at as_of, computed once per request and only when needed."""
+    def gates(self) -> GateSet:
+        """The owner's gates of both classes at as_of, computed once per request when needed."""
         if self._gates is None:
             self._gates = evaluate_gates(
                 {key: item.days for key, item in self.histories.items()}, self.as_of, CONFIG
@@ -571,7 +611,7 @@ class Context:
         return result
 
     def forecast(self, spec: GoalSpec, *, with_gates: bool = True) -> GoalForecast:
-        gates = self.gates if with_gates else Gates(as_of=self.as_of, by_horizon=(), config=CONFIG)
+        gates = self.gates if with_gates else GateSet.empty(self.as_of, CONFIG)
         return forecast_goal(
             spec,
             self.histories.get(spec.key),
@@ -699,7 +739,7 @@ def forecast_read(
         required_pace=pace_read(result.required_pace),
         observed_pace=pace_read(result.observed_pace),
         pace_reasons=reasons_read(result.pace_reasons),
-        fastest_pace=pace_read(result.fastest_pace),
+        fastest_pace=fastest_read(result.fastest_pace),
         trend_line=(
             TrendLineRead(
                 start_on=trend[0],
@@ -712,6 +752,7 @@ def forecast_read(
         ),
         longest_horizon_days=result.longest_horizon_days,
         forecasts=[forecast_at_read(item) for item in result.forecasts],
+        gate_class="low_confidence" if result.gates.low_confidence else "normal",
         gates=[gate_read(item, gate_names) for item in result.gates.by_horizon],
         gate_rules=GateRulesRead(
             forecasts=CONFIG.gate_forecasts,
@@ -719,12 +760,15 @@ def forecast_read(
             group_forecasts=CONFIG.gate_group_forecasts,
             target_dates=CONFIG.gate_target_dates,
             skill=CONFIG.gate_skill,
+            reference_models=list(CONFIG.gate_reference_models),
+            target_window_days=CONFIG.target_window_days,
         ),
         stagnation=stagnation_read(result.stagnation),
         schedule=(
             ScheduleRead(
                 days_left=result.schedule.days_left,
                 rhythm_days=round(result.schedule.rhythm_days, 2),
+                rhythm_default=result.schedule.rhythm_default,
                 sessions_left=result.schedule.sessions_left,
                 change_per_session=r2(result.schedule.change_per_session),
                 planned_sessions_left=result.schedule.planned_sessions_left,

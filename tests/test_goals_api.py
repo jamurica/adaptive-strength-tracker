@@ -115,9 +115,15 @@ def test_a_goal_is_created_listed_and_forecast(client: TestClient, weekly: dict)
     # One group cannot pass the gate: the trend is not shown, the no-change forecast is.
     assert deadline["trend"] is None and deadline["no_change"] == forecast["level"]
     assert codes(deadline["reasons"]) == ["gate_no_evidence"]
-    assert deadline["gate_horizon"] == 84
+    # 60 days after the last session fall in the 56-day horizon's window of 56 to 63 days.
+    assert deadline["gate_horizon"] == 56
+    assert deadline["no_change_error"] is None
+    assert forecast["gate_class"] == "normal"
     assert [gate["horizon"] for gate in forecast["gates"]] == [14, 28, 56, 84, 126, 182]
-    assert all(not gate["evidence"] and gate["naive_error"] is None for gate in forecast["gates"])
+    assert all(
+        not gate["evidence"] and gate["naive_error"] is None and gate["median_error"] is None
+        for gate in forecast["gates"]
+    )
     assert forecast["gates"][0]["per_group"][0]["group"]["exercise_name"] == "Barbell Bench Press"
     assert forecast["gate_rules"] == {
         "forecasts": 20,
@@ -125,6 +131,8 @@ def test_a_goal_is_created_listed_and_forecast(client: TestClient, weekly: dict)
         "group_forecasts": 3,
         "target_dates": 10,
         "skill": 0.1,
+        "reference_models": ["naive", "median"],
+        "target_window_days": 7,
     }
     assert forecast["schedule"]["sessions_left"] == 8
     assert forecast["schedule"]["planned_sessions_left"] == 17
@@ -270,6 +278,46 @@ def test_a_forecast_follows_edits_of_the_history(client: TestClient, weekly: dic
     after = get(client, f"{GOALS}/{goal['id']}/forecast", as_of=AS_OF)
     assert after["state"] == "reached" and before["state"] == "active"
     assert after["series"][-1]["value"] > before["series"][-1]["value"]
+
+
+def put_last_workout(client: TestClient, workout: dict, weight: float) -> dict:
+    entry = workout["exercises"][0]
+    payload = {
+        "title": workout["title"],
+        "performed_on": workout["performed_on"],
+        "status": "completed",
+        "notes": workout["notes"],
+        "readiness": workout["readiness"],
+        "revision": workout["revision"],
+        "exercises": [
+            {
+                key: value
+                for key, value in entry.items()
+                if key not in {"exercise_name", "equipment_name"}
+            }
+            | {"sets": [item | {"weight_kg": weight} for item in entry["sets"]]}
+        ],
+    }
+    response = client.put(f"{API}/workouts/{workout['id']}", json=payload)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_lowering_or_deleting_the_reaching_set_makes_the_goal_active_again(
+    client: TestClient, weekly: dict
+) -> None:
+    """Review P3-14: attainment is recomputed from the sets that remain."""
+    goal = create(client, goal_payload(weekly))
+    path = f"{GOALS}/{goal['id']}"
+    raised = put_last_workout(client, weekly["workouts"][-1], 100)
+    assert get(client, path, as_of=AS_OF)["state"] == "reached"
+    put_last_workout(client, raised, 95)
+    assert get(client, path, as_of=AS_OF)["state"] == "active"
+    raised = put_last_workout(client, get(client, f"{API}/workouts/{raised['id']}"), 100)
+    assert get(client, path, as_of=AS_OF)["reached_on"] == raised["performed_on"]
+    assert client.delete(f"{API}/workouts/{raised['id']}").status_code == 204
+    after = get(client, path, as_of=AS_OF)
+    assert (after["state"], after["reached_on"]) == ("active", None)
 
 
 def test_snapshots_are_saved_listed_and_deleted_with_their_goal(
