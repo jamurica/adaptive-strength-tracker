@@ -22,10 +22,10 @@ const group: NamedComparisonGroup = {
 }
 
 const notAssessed: Stagnation = {
-  state: 'not_assessed', reason: 'few_sessions', sessions: 2, noise_band_pct: null, noise_limit_pct: null,
-  level_now_kg: null, level_before_kg: null, change_pct: null, sessions_since_best: null, last_best_on: null,
-  value_low_kg: null, value_high_kg: null, low_confidence: false, resumed_on: null, last_session_on: null,
-  break_after_days: null,
+  state: 'not_assessed', reason: 'few_sessions', sessions: 2, noise_band_pct: null, noise_floor_pct: null,
+  noise_limit_pct: null, level_now_kg: null, level_before_kg: null, change_pct: null, sessions_since_best: null,
+  last_best_on: null, value_low_kg: null, value_high_kg: null, low_confidence: false, resumed_on: null,
+  last_session_on: null, break_after_days: null, not_stalled_by: null,
 }
 
 describe('numbers and targets', () => {
@@ -56,8 +56,10 @@ describe('numbers and targets', () => {
     expect(remainingText({ state: 'reached', required_change: 2.51, required_change_pct: 6.7, unit: 'kg' })).toBeNull()
   })
 
-  it('shows paces with their percent of the level', () => {
-    expect(paceText({ per_week: 1.25, pct_per_week: 1.02, origin: null }, 'kg')).toBe('+1.25 kg a week (+1%)')
+  it('shows paces with their percent of the level, to two decimals', () => {
+    expect(paceText({ per_week: 1.25, pct_per_week: 1.02, origin: null }, 'kg')).toBe('+1.25 kg a week (+1.02%)')
+    // A slow pace is not rounded to 0% (review P3-6).
+    expect(paceText({ per_week: 0.04, pct_per_week: 0.043, origin: null }, 'kg')).toBe('+0.04 kg a week (+0.04%)')
     expect(paceText({ per_week: -0.5, pct_per_week: null, origin: null }, 'reps')).toBe('−0.5 reps a week')
   })
 })
@@ -70,15 +72,18 @@ describe('reasons and notes', () => {
       .toContain('Choose "Repetitions at a load" instead.')
     expect(reasonText(reason('rep_range_changed', { points: 3, required: 6, previous_repetitions: 5, repetitions: 10 })))
       .toBe('Your repetitions changed from about 5 to about 10; 3 of 6 sessions in the new range so far.')
+    expect(reasonText(reason('assistance_above_body_mass', { assistance_kg: 90, body_mass_kg: 80 })))
+      .toBe('The target assistance of 90 kg is at or above your body mass of 80 kg, so there is no load left to compare.')
     expect(reasonText(reason('something_new'))).toBe('Rule something_new.')
   })
 
-  it('says a target outside the repetition range may be off by a few percent, with the spread', () => {
+  it('says a target outside the repetition range may be off, with the spread', () => {
     const note = noteText(reason('target_outside_rep_range', {
       repetitions: 1, range_low: 5, range_high: 9, reference: 7, spread_low_pct: 0.2, spread_high_pct: 1.9,
     }))
     expect(note).toContain('1 rep is outside your current range of 5–9 reps.')
-    expect(note).toContain('may be understated or overstated by a few percent')
+    expect(note).toContain('may be understated or overstated: under three published repetition curves')
+    expect(note).not.toContain('a few percent')
     expect(note).toContain('0.2% to 1.9% of your level larger than shown')
     expect(note).toContain('The best measured result is shown beside it.')
     const without = noteText(reason('target_outside_rep_range', {
@@ -97,10 +102,29 @@ describe('reasons and notes', () => {
     expect(forecastReasonText(reason('gate_no_evidence', { horizon: 84 })))
       .toBe('Not enough past forecasts yet to judge a pace forecast at 84 days.')
     expect(forecastReasonText(reason('gate_not_passed', { horizon: 28 })))
-      .toBe('At 28 days, past pace forecasts were not more accurate than assuming no change.')
-    expect(forecastReasonText(reason('beyond_longest_horizon', { longest_days: 63 })))
-      .toBe('Too far ahead to forecast from your history (more than 63 days).')
+      .toBe('At 28 days, past pace forecasts were not clearly more accurate than the last session and the median of the last 3 sessions.')
+    // Counted from the last session, not from the reference date (review P3-3).
+    expect(forecastReasonText(reason('beyond_longest_horizon', { longest_days: 63, last_on: '2026-11-16', days_from_last: 98 })))
+      .toBe('98 days after your last session on Nov 16, 2026, more than the 63 days your history spans, so too far ahead to forecast.')
+    expect(forecastReasonText(reason('single_session', { last_on: '2026-11-16' })))
+      .toBe('Only one session so far (Nov 16, 2026); a forecast needs sessions spread over time.')
     expect(forecastReasonText(reason('trend_not_validated'))).toContain('Repetition goals')
+  })
+
+  it('gives the fastest pace with its windows', () => {
+    expect(noteText(reason('faster_than_history', {
+      required_pct: 2.5, fastest_pct: 1.234, windows: 9, first_origin: '2026-09-07',
+    }))).toBe('The required pace of 2.5% a week is faster than any 12 weeks in your history so far (fastest 1.23% a week, from 9 windows since Sep 7, 2026).')
+  })
+
+  it('names the basis of the level and an assumed rhythm', () => {
+    const t = messages.goals
+    expect(t.levelValue('100 kg', true, 3)).toBe('100 kg estimated 1RM (median of the last 3 sessions)')
+    expect(t.levelValue('100 kg', true, 2)).toBe('100 kg estimated 1RM (median of the last 2 sessions)')
+    expect(t.levelValue('9 reps', false, 1)).toBe('9 reps (the only session so far)')
+    expect(t.scheduleLine(30, '7', 4, true)).toContain('assuming one session every 7 days')
+    expect(t.scheduleLine(30, '3.5', 9, false)).toContain('at your usual rhythm of one session every 3.5 days')
+    expect(t.alreadyAbove).toContain('Only a logged set that meets the target counts')
   })
 
   it('names the result of a gate', () => {
@@ -117,20 +141,43 @@ describe('stagnation', () => {
       ...notAssessed, state: 'stalled', reason: null, sessions: 8, sessions_since_best: 8, last_best_on: '2026-09-07',
       value_low_kg: 130.4, value_high_kg: 131.7, noise_band_pct: 0.96, noise_limit_pct: 10, change_pct: 0,
     }
-    expect(stagnationText(stalled)).toBe('No new best in 8 sessions since Sep 7, 2026; level 130.4 kg–131.7 kg.')
+    expect(stagnationText(stalled)).toBe('No new best in 8 sessions since Sep 7, 2026; estimated 1RM 130.4–131.7 kg.')
     expect(stagnationLine(stalled)).toBe(`Stagnation: ${stagnationText(stalled)}`)
-    const declining: Stagnation = { ...stalled, state: 'declining', change_pct: -4.2, noise_band_pct: 1.5 }
-    expect(stagnationText(declining)).toBe(
-      'The level fell 4.2% over the last 4 weeks, more than the usual change of 1.5% between sessions.',
+    // One value when both ends are equal, and low-confidence estimates are flagged (review P3-7).
+    expect(stagnationText({ ...stalled, value_low_kg: 37.5, value_high_kg: 37.5, low_confidence: true })).toBe(
+      'No new best in 8 sessions since Sep 7, 2026; estimated 1RM 37.5 kg. Estimates from sets of 11–15 reps, which are less reliable.',
     )
+    const declining: Stagnation = { ...stalled, state: 'declining', change_pct: -4.2, noise_band_pct: 2.5, noise_floor_pct: 2 }
+    expect(stagnationText(declining)).toBe(
+      'The level fell 4.2% over the last 4 weeks, more than the usual change of 2.5% between sessions.',
+    )
+    // The band shown is the one that decided: never below the floor (review P3-8).
+    expect(stagnationText({ ...declining, noise_band_pct: 0 })).toContain('usual change of 2% between sessions')
     expect(stagnationLine({ ...stalled, state: 'not_stalled' })).toBeNull()
     expect(stagnationLine(undefined)).toBeNull()
+  })
+
+  it('says which condition keeps a group from being stalled', () => {
+    const base: Stagnation = { ...notAssessed, state: 'not_stalled', reason: null, noise_band_pct: 1, noise_floor_pct: 2 }
+    expect(stagnationText({ ...base, not_stalled_by: 'recent_best', sessions_since_best: 0 })).toBe('A new best in the last session.')
+    expect(stagnationText({ ...base, not_stalled_by: 'recent_best', sessions_since_best: 3 }))
+      .toBe('A new best 3 sessions ago, within the last 6.')
+    expect(stagnationText({ ...base, not_stalled_by: 'level_rise', sessions_since_best: 7, change_pct: 3.8 })).toBe(
+      'No new best in the last 6 sessions, but the level rose 3.8% over the last 4 weeks, more than the usual change of 2%.',
+    )
+  })
+
+  it('labels the state once, and has a reason for a missing earlier level', () => {
+    for (const reason of ['few_sessions', 'no_level_before', 'rep_range_changed', 'no_recent_session', 'no_estimate']) {
+      expect(stagnationText({ ...notAssessed, reason })).not.toMatch(/not assessed/i)
+    }
+    expect(stagnationText({ ...notAssessed, reason: 'no_level_before' })).toBe('No session 4 to 8 weeks ago to compare the level with.')
   })
 
   it('never labels a very noisy group, and says why', () => {
     const noisy: Stagnation = { ...notAssessed, reason: 'inconsistent_history', noise_band_pct: 24.6, noise_limit_pct: 10 }
     expect(stagnationText(noisy)).toBe(
-      'Not assessed: sessions vary by 24.6% from one to the next, above the 10% limit, so a stall cannot be told from noise.',
+      'Sessions vary by 24.6% from one to the next, above the 10% limit, so a stall cannot be told from noise.',
     )
     expect(stagnationLine(noisy)).toBeNull()
   })
@@ -151,8 +198,8 @@ describe('chart data', () => {
       { performed_on: '2026-11-16', value: 118, repetitions: 8, low_confidence: false, in_range: true },
     ],
     forecasts: [
-      { on: '2026-12-14', no_change: 117.9, naive_error: { p80_pct: 4 }, is_deadline: false },
-      { on: '2027-06-01', no_change: null, naive_error: null, is_deadline: false },
+      { on: '2026-12-14', no_change: 117.9, no_change_error: { p80_pct: 4 }, is_deadline: false },
+      { on: '2027-06-01', no_change: null, no_change_error: null, is_deadline: false },
     ],
   } as unknown as GoalForecast
 

@@ -243,6 +243,9 @@ class GateRulesRead(APIModel):
     skill: float
     reference_models: list[str]
     target_window_days: int
+    # The fastest observed pace is compared only with this many windows over this span (P2-4).
+    fastest_windows: int
+    fastest_span_days: int
 
 
 class ForecastAtRead(APIModel):
@@ -762,6 +765,8 @@ def forecast_read(
             skill=CONFIG.gate_skill,
             reference_models=list(CONFIG.gate_reference_models),
             target_window_days=CONFIG.target_window_days,
+            fastest_windows=CONFIG.fastest_min_windows,
+            fastest_span_days=CONFIG.fastest_min_span_days,
         ),
         stagnation=stagnation_read(result.stagnation),
         schedule=(

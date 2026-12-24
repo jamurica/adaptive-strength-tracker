@@ -99,7 +99,7 @@ test('a goal is created with a live check, forecast, saved and removed', async (
   const check = form.getByRole('region', { name: 'Check before saving' })
   await expect(check).toContainText('Measurable')
   await expect(check).toContainText('1 rep is outside your current range of 6–10 reps.')
-  await expect(check).toContainText('may be understated or overstated by a few percent')
+  await expect(check).toContainText('may be understated or overstated')
   await expect(check).toContainText(`Best set that counts: 87 kg × 8 on ${monthDay(reference)}`)
   await expectNoHorizontalOverflow(page)
   await form.getByRole('button', { name: 'Save goal' }).click()
@@ -116,6 +116,7 @@ test('a goal is created with a live check, forecast, saved and removed', async (
   await expect(summary).toContainText('Measurable')
   await expect(summary).toContainText('Best measured result')
   await expect(summary).toContainText('Pace of the last 12 weeks')
+  await expect(summary).toContainText('estimated 1RM (median of the last 3 sessions)')
   const forecasts = page.getByRole('region', { name: 'Forecasts by date' })
   await expect(forecasts.getByRole('row').filter({ hasText: '(deadline)' })).toContainText(monthDay(deadline))
   await expect(page.getByRole('figure', { name: 'Progress towards the goal for Barbell Bench Press' })).toBeVisible()
@@ -129,6 +130,8 @@ test('a goal is created with a live check, forecast, saved and removed', async (
   await page.getByText('Evidence from your history').focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('region', { name: 'Evidence by horizon' }).getByRole('row')).toHaveCount(7)
+  // The evidence pools only the goal series' confidence class (review P2-5).
+  await expect(page.getByText('This goal uses sets of up to 10 reps')).toBeVisible()
   await expectNoHorizontalOverflow(page)
 
   await page.getByRole('button', { name: 'Save this forecast' }).click()

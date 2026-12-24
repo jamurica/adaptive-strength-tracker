@@ -168,7 +168,9 @@ export function GoalForm({ goal, asOf, onSaved, onCancel }: {
               <p><MeasurabilityBadge value={result.measurability} /> <StateBadge value={result.state} /></p>
               <MeasurabilityDetails data={result} />
               <BestMeasuredLine data={result} convention={chosen.loading_convention} />
-              {result.level !== null && <p>{copy.level}: {valueText(result.level, result.unit)}</p>}
+              {result.level !== null && (
+                <p>{copy.level}: {copy.levelValue(valueText(result.level, result.unit), result.unit === 'kg', result.level_points)}</p>
+              )}
               {remainingText(result) && <p>{copy.remaining}: {remainingText(result)}</p>}
             </>
           )}
@@ -199,7 +201,7 @@ function GoalRow({ goal }: { goal: GoalSummary }) {
       <BestMeasuredLine data={goal} convention={goal.group.loading_convention} />
       {goal.level !== null && (
         <p className="muted">
-          {copy.level}: {copy.levelValue(valueText(goal.level, goal.unit), goal.unit === 'kg')}{remaining && ` · ${copy.remaining}: ${remaining}`}
+          {copy.level}: {copy.levelValue(valueText(goal.level, goal.unit), goal.unit === 'kg', goal.level_points)}{remaining && ` · ${copy.remaining}: ${remaining}`}
         </p>
       )}
       <p className="muted">{copy.stagnation}: {stagnationLabel(goal.stagnation)}</p>

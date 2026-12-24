@@ -133,6 +133,8 @@ def test_a_goal_is_created_listed_and_forecast(client: TestClient, weekly: dict)
         "skill": 0.1,
         "reference_models": ["naive", "median"],
         "target_window_days": 7,
+        "fastest_windows": 4,
+        "fastest_span_days": 28,
     }
     assert forecast["schedule"]["sessions_left"] == 8
     assert forecast["schedule"]["planned_sessions_left"] == 17

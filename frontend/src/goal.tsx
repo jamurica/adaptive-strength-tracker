@@ -181,10 +181,10 @@ function ForecastTable({ data }: { data: GoalForecast }) {
               <td className="wrap">
                 {item.trend_error ? (
                   <>
-                    <span className="cell-line">{t.noChange}: {pastErrorText(item.naive_error)}</span>
+                    <span className="cell-line">{t.noChange}: {pastErrorText(item.no_change_error)}</span>
                     <span className="cell-line">{t.trend}: {pastErrorText(item.trend_error)}</span>
                   </>
-                ) : pastErrorText(item.naive_error)}
+                ) : pastErrorText(item.no_change_error)}
               </td>
               <td className="wrap">{item.reasons.map(forecastReasonText).join(' ') || t.none}</td>
             </tr>
@@ -218,7 +218,8 @@ function GateTable({ data }: { data: GoalForecast }) {
               <td>{gate.forecasts}</td>
               <td>{gate.groups_with_minimum} / {gate.groups}</td>
               <td>{gate.target_dates}</td>
-              <td>{gate.skill === null ? '–' : signedPercent(gate.skill * 100)}</td>
+              <td>{gate.skill === null ? '–' : signedPercent(gate.skill * 100)}
+                {' · '}{gate.skill_median === null ? '–' : signedPercent(gate.skill_median * 100)}</td>
               <td>{gateResult(gate)}</td>
               <td className="wrap">{gate.per_group.map((item) => `${item.group.exercise_name} ${item.forecasts}`).join(', ') || '–'}</td>
             </tr>
@@ -243,7 +244,7 @@ function Facts({ data }: { data: GoalForecast }) {
       </div>
       <div>
         <dt>{copy.level}</dt>
-        <dd>{data.level === null ? copy.noLevel : copy.levelValue(valueText(data.level, data.unit), estimated)}</dd>
+        <dd>{data.level === null ? copy.noLevel : copy.levelValue(valueText(data.level, data.unit), estimated, data.level_points)}</dd>
         {data.target_value !== null && <dd className="muted">{copy.targetValue(valueText(data.target_value, data.unit), estimated)}</dd>}
         {data.body_mass_kg !== null && <dd className="muted">{copy.detail.bodyMass(formatKg(data.body_mass_kg))}</dd>}
         {data.target_load_kg !== null && convention !== 'total' && convention !== 'per_hand' && convention !== 'per_side' && (
@@ -262,14 +263,23 @@ function Facts({ data }: { data: GoalForecast }) {
         <dd>{data.observed_pace ? paceText(data.observed_pace, data.unit) : copy.noPace}</dd>
         {data.pace_reasons.map((item) => <dd key={item.code} className="muted">{paceReasonText(item)}</dd>)}
         {data.fastest_pace?.pct_per_week != null && (
-          <dd className="muted">{copy.fastestPace}: {paceText(data.fastest_pace, data.unit)}</dd>
+          <dd className="muted">
+            {copy.fastestPace}: {paceText(data.fastest_pace, data.unit)}, {copy.fastestWindows(
+              data.fastest_pace.windows, formatDate(data.fastest_pace.first_origin), formatDate(data.fastest_pace.last_origin),
+            )}.
+            {!data.fastest_pace.comparable && <> {copy.fastestNotComparable(
+              data.fastest_pace.windows, data.gate_rules.fastest_windows, data.gate_rules.fastest_span_days,
+            )}</>}
+          </dd>
         )}
       </div>
       {!reached && <div>
         <dt>{copy.schedule}</dt>
         {data.schedule ? (
           <>
-            <dd>{copy.scheduleLine(data.schedule.days_left, String(data.schedule.rhythm_days), data.schedule.sessions_left)}</dd>
+            <dd>{copy.scheduleLine(
+              data.schedule.days_left, String(data.schedule.rhythm_days), data.schedule.sessions_left, data.schedule.rhythm_default,
+            )}</dd>
             {data.schedule.change_per_session !== null && data.schedule.change_per_session > 0 && (
               <dd className="muted">{copy.perSession(valueText(data.schedule.change_per_session, data.unit))}</dd>
             )}
@@ -442,8 +452,9 @@ export function GoalPage({ goalId, notify }: { goalId: string; notify: (text: st
               <summary>{d.gates}</summary>
               <p className="muted">{d.gatesIntro(
                 data.gate_rules.forecasts, data.gate_rules.groups, data.gate_rules.group_forecasts,
-                data.gate_rules.target_dates, percentText(data.gate_rules.skill * 100),
+                data.gate_rules.target_dates, percentText(data.gate_rules.skill * 100), data.gate_rules.target_window_days,
               )}</p>
+              <p className="muted">{d.gateClass[data.gate_class]}</p>
               <GateTable data={data} />
             </details>
           </section>

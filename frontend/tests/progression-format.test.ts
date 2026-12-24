@@ -53,10 +53,10 @@ function group(
     },
     saved: null,
     stagnation: {
-      state: 'not_assessed', reason: 'few_sessions', sessions: 2, noise_band_pct: null, noise_limit_pct: null,
-      level_now_kg: null, level_before_kg: null, change_pct: null, sessions_since_best: null, last_best_on: null,
-      value_low_kg: null, value_high_kg: null, low_confidence: false, resumed_on: null, last_session_on: null,
-      break_after_days: null,
+      state: 'not_assessed', reason: 'few_sessions', sessions: 2, noise_band_pct: null, noise_floor_pct: null,
+      noise_limit_pct: null, level_now_kg: null, level_before_kg: null, change_pct: null, sessions_since_best: null,
+      last_best_on: null, value_low_kg: null, value_high_kg: null, low_confidence: false, resumed_on: null,
+      last_session_on: null, break_after_days: null, not_stalled_by: null,
     },
     ...changes,
   }

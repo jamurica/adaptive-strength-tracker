@@ -938,22 +938,29 @@ export const messages = {
     noBest: 'No set counts towards this goal yet.',
     setLine: (load: string, reps: number, date: string) => `${load} × ${reps} on ${date}`,
     level: 'Current level',
-    levelValue: (value: string, estimated: boolean) => estimated ? `${value} estimated 1RM (median of the last 3 sessions)` : `${value} (median of the last 3 sessions)`,
+    levelValue: (value: string, estimated: boolean, points: number) => {
+      const basis = points === 1 ? 'the only session so far' : `median of the last ${points} sessions`
+      return estimated ? `${value} estimated 1RM (${basis})` : `${value} (${basis})`
+    },
     noLevel: 'No level yet.',
     targetValue: (value: string, estimated: boolean) => estimated ? `Target: ${value} estimated 1RM` : `Target: ${value}`,
     remaining: 'Remaining',
     remainingValue: (value: string, pct: string | null) => pct ? `${value} (${pct} of the current level)` : value,
-    alreadyAbove: 'The current level is already at or above the target; a logged set reaches the goal.',
+    alreadyAbove: 'The estimated level is already at or above the target. Only a logged set that meets the target counts as reaching the goal.',
     requiredPace: 'Required pace',
     observedPace: 'Pace of the last 12 weeks',
     fastestPace: 'Fastest 12-week pace so far',
+    fastestWindows: (windows: number, first: string, last: string) =>
+      `from ${windows} ${windows === 1 ? 'window' : 'windows'} ending ${first} to ${last}`,
+    fastestNotComparable: (windows: number, required: number, days: number) =>
+      `Too few windows to compare with (${windows}; ${required} spanning ${days} days needed).`,
     paceValue: (value: string, pct: string | null) => pct ? `${value} a week (${pct})` : `${value} a week`,
     noPace: 'No pace shown.',
     noDeadlinePace: 'Set a deadline to see the required pace.',
     stagnation: 'Stagnation',
     schedule: 'Schedule',
-    scheduleLine: (days: number, rhythm: string, sessions: number) =>
-      `${days} ${days === 1 ? 'day' : 'days'} left; at your usual rhythm of one session every ${rhythm} days, about ${sessions} ${sessions === 1 ? 'session' : 'sessions'}.`,
+    scheduleLine: (days: number, rhythm: string, sessions: number, assumed: boolean) =>
+      `${days} ${days === 1 ? 'day' : 'days'} left; ${assumed ? `assuming one session every ${rhythm} days (too few sessions to tell your rhythm)` : `at your usual rhythm of one session every ${rhythm} days`}, about ${sessions} ${sessions === 1 ? 'session' : 'sessions'}.`,
     perSession: (value: string) => `About ${value} more each session.`,
     plannedLine: (sessions: number, value: string | null) =>
       `At your planned frequency, about ${sessions} ${sessions === 1 ? 'session' : 'sessions'}${value ? `, ${value} more each` : ''}.`,
@@ -996,8 +1003,12 @@ export const messages = {
       forecasts: 'Forecasts',
       forecastsIntro: 'Two simple forecasts from your own history, not predictions of success: the first assumes no change, the second that the pace of the last 12 weeks continues, and is shown only where such forecasts beat assuming no change in your past data.',
       gates: 'Evidence from your history',
-      gatesIntro: (forecasts: number, groups: number, perGroup: number, dates: number, skill: string) =>
-        `The pace forecast is shown at a horizon only with at least ${forecasts} past forecasts from at least ${groups} groups with ${perGroup} or more each, ${dates} different target dates, and an average error at least ${skill} below assuming no change.`,
+      gatesIntro: (forecasts: number, groups: number, perGroup: number, dates: number, skill: string, window: number) =>
+        `The pace forecast is shown at a horizon only with at least ${forecasts} past forecasts from at least ${groups} groups with ${perGroup} or more each, ${dates} different target dates, and an average error at least ${skill} below both the last session and the median of the last 3 sessions. A horizon of N days covers dates N to N + ${window} days after the last session.`,
+      gateClass: {
+        normal: 'This goal uses sets of up to 10 reps, so only past forecasts from such series count here.',
+        low_confidence: 'This goal uses the less reliable estimates from sets of 11–15 reps, so only past forecasts from such series count here.',
+      },
       snapshots: 'Saved forecasts',
       snapshotsIntro: 'Save what this page shows today, to compare it later with what happened.',
       saveSnapshot: 'Save this forecast',
@@ -1061,7 +1072,7 @@ export const messages = {
       forecasts: 'Past forecasts',
       groups: 'Groups with enough',
       dates: 'Target dates',
-      skill: 'Better than no change by',
+      skill: 'Better than the last session · median of 3 by',
       result: 'Result',
       perGroup: 'Per group',
       days: (days: number) => `${days} days`,
@@ -1071,6 +1082,8 @@ export const messages = {
     },
     reasons: {
       unknown_convention: 'The loading convention of this group is unknown, so its loads cannot be compared.',
+      assistance_above_body_mass: (assistance: string, mass: string) =>
+        `The target assistance of ${assistance} is at or above your body mass of ${mass}, so there is no load left to compare.`,
       reps_above_estimation_range: (reps: number, max: number) =>
         `${reps} reps is above the ${max} reps an estimate can use. Choose "Repetitions at a load" instead.`,
       no_body_mass: (days: number) => `No body mass recorded within ${days} days, so the target load of this group cannot be computed.`,
@@ -1086,12 +1099,12 @@ export const messages = {
       low_confidence_series: 'Some estimates come from sets of 11–15 reps, which are less reliable; they are marked on the chart.',
       recent_break: (days: number, date: string) => `A break of ${days} days ended on ${date}; the pace spans it.`,
       target_outside_rep_range: (reps: number, low: number, high: number, spread: string | null) =>
-        `${reps} ${reps === 1 ? 'rep' : 'reps'} is outside your current range of ${low}–${high} reps. The remaining difference relies on converting between repetition ranges, so it may be understated or overstated by a few percent${spread ? `: under three published repetition curves the true difference would be ${spread}` : ''}. The best measured result is shown beside it.`,
+        `${reps} ${reps === 1 ? 'rep' : 'reps'} is outside your current range of ${low}–${high} reps. The remaining difference relies on converting between repetition ranges, so it may be understated or overstated${spread ? `: under three published repetition curves the true difference would be ${spread}` : ''}. The best measured result is shown beside it.`,
       spreadLarger: (low: string, high: string) => `${low} to ${high} of your level larger than shown`,
       spreadSmaller: (low: string, high: string) => `${low} to ${high} of your level smaller than shown`,
       spreadBoth: (smaller: string, larger: string) => `between ${smaller} of your level smaller and ${larger} larger than shown`,
-      faster_than_history: (required: string, fastest: string) =>
-        `The required pace of ${required} a week is faster than any 12 weeks in your history so far (fastest ${fastest} a week).`,
+      faster_than_history: (required: string, fastest: string, windows: number, first: string) =>
+        `The required pace of ${required} a week is faster than any 12 weeks in your history so far (fastest ${fastest} a week, from ${windows} windows since ${first}).`,
       unknown: (code: string) => `Note ${code}.`,
     },
     pace: {
@@ -1101,7 +1114,9 @@ export const messages = {
     },
     forecastReasons: {
       no_points: 'No sessions to start from.',
-      beyond_longest_horizon: (days: number) => `Too far ahead to forecast from your history (more than ${days} days).`,
+      beyond_longest_horizon: (days: number, last: string, fromLast: number) =>
+        `${fromLast} days after your last session on ${last}, more than the ${days} days your history spans, so too far ahead to forecast.`,
+      single_session: (last: string) => `Only one session so far (${last}); a forecast needs sessions spread over time.`,
       trend_not_validated: 'Repetition goals show no pace forecast: the tracker has not checked one against past data.',
       goal_not_measurable: 'The goal is not fully measurable yet, so only the no-change forecast is shown.',
       no_trend: 'Not enough recent sessions for a pace.',
@@ -1109,22 +1124,28 @@ export const messages = {
       gate_no_evidence: (horizon: number) =>
         `Not enough past forecasts yet to judge a pace forecast at ${horizon} days.`,
       gate_not_passed: (horizon: number) =>
-        `At ${horizon} days, past pace forecasts were not more accurate than assuming no change.`,
+        `At ${horizon} days, past pace forecasts were not clearly more accurate than the last session and the median of the last 3 sessions.`,
       unknown: (code: string) => `Rule ${code}.`,
     },
     stagnationText: {
-      stalled: (sessions: number, date: string, low: string, high: string) =>
-        `No new best in ${sessions} sessions since ${date}; level ${low}–${high}.`,
+      stalled: (sessions: number, date: string, range: string) =>
+        `No new best in ${sessions} sessions since ${date}; estimated 1RM ${range}.`,
+      lowConfidence: 'Estimates from sets of 11–15 reps, which are less reliable.',
       declining: (change: string, band: string) =>
         `The level fell ${change} over the last 4 weeks, more than the usual change of ${band} between sessions.`,
       not_stalled: 'New bests or a level change beyond the usual variation.',
-      no_estimate: 'Not assessed: no estimated 1RM in this group.',
-      rep_range_changed: 'Not assessed: the repetitions changed recently.',
-      few_sessions: 'Not assessed: fewer than 6 sessions in the last 8 weeks.',
-      no_recent_session: 'Not assessed: no recent session.',
-      after_break: (date: string) => `Not assessed: training resumed on ${date} after a break.`,
+      recent_best: (since: number) =>
+        since === 0 ? 'A new best in the last session.' : `A new best ${since} ${since === 1 ? 'session' : 'sessions'} ago, within the last 6.`,
+      level_rise: (change: string, band: string) =>
+        `No new best in the last 6 sessions, but the level rose ${change} over the last 4 weeks, more than the usual change of ${band}.`,
+      no_estimate: 'No estimated 1RM in this group.',
+      rep_range_changed: 'The repetitions changed recently.',
+      few_sessions: 'Fewer than 6 sessions in the last 8 weeks.',
+      no_level_before: 'No session 4 to 8 weeks ago to compare the level with.',
+      no_recent_session: 'No recent session.',
+      after_break: (date: string) => `Training resumed on ${date} after a break.`,
       inconsistent_history: (band: string, limit: string) =>
-        `Not assessed: sessions vary by ${band} from one to the next, above the ${limit} limit, so a stall cannot be told from noise.`,
+        `Sessions vary by ${band} from one to the next, above the ${limit} limit, so a stall cannot be told from noise.`,
       line: (text: string) => `Stagnation: ${text}`,
     },
   },

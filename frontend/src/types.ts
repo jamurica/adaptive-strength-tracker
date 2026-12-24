@@ -877,6 +877,8 @@ export interface Stagnation {
   reason: string | null
   sessions: number
   noise_band_pct: number | null
+  /** The smallest band used to judge a change (review P3-8). */
+  noise_floor_pct: number | null
   noise_limit_pct: number | null
   level_now_kg: number | null
   level_before_kg: number | null
@@ -889,6 +891,8 @@ export interface Stagnation {
   resumed_on: string | null
   last_session_on: string | null
   break_after_days: number | null
+  /** Why a group is not stalled: a recent best or a level rise beyond the band. */
+  not_stalled_by: 'recent_best' | 'level_rise' | null
 }
 
 /** A logged set: measured, never estimated. */
@@ -910,6 +914,15 @@ export interface Pace {
   per_week: number
   pct_per_week: number | null
   origin: string | null
+}
+
+/** The fastest fitted pace so far and the windows it is taken from (review P2-4). */
+export interface FastestPace extends Pace {
+  windows: number
+  first_origin: string
+  last_origin: string
+  /** Enough windows to compare the required pace with it. */
+  comparable: boolean
 }
 
 export interface GoalRepRange {
@@ -935,6 +948,8 @@ interface GoalComputed {
   unit: 'kg' | 'reps'
   best: BestMeasured
   level: number | null
+  /** How many of the last points the level is the median of (at most 3). */
+  level_points: number
   target_value: number | null
   required_change: number | null
   required_change_pct: number | null
@@ -1002,9 +1017,12 @@ export interface Gate {
   target_dates: number
   per_group: GateGroup[]
   skill: number | null
+  /** Skill against the median of the last points; the gate needs both skills. */
+  skill_median: number | null
   evidence: boolean
   passes: boolean
   naive_error: PastError | null
+  median_error: PastError | null
   trend_error: PastError | null
 }
 
@@ -1014,6 +1032,10 @@ export interface GateRules {
   group_forecasts: number
   target_dates: number
   skill: number
+  reference_models: string[]
+  target_window_days: number
+  fastest_windows: number
+  fastest_span_days: number
 }
 
 export interface ForecastAt {
@@ -1024,7 +1046,8 @@ export interface ForecastAt {
   gate_horizon: number | null
   no_change: number | null
   trend: number | null
-  naive_error: PastError | null
+  /** Past error of the no-change forecast: the median of the last points (review P2-3). */
+  no_change_error: PastError | null
   trend_error: PastError | null
   reasons: ProgressionReason[]
 }
@@ -1039,6 +1062,8 @@ export interface TrendLine {
 export interface GoalSchedule {
   days_left: number
   rhythm_days: number
+  /** True when too few sessions give the rhythm, so the default is used. */
+  rhythm_default: boolean
   sessions_left: number
   change_per_session: number | null
   planned_sessions_left: number | null
@@ -1071,11 +1096,13 @@ export interface GoalForecast extends GoalComputed {
   required_pace: Pace | null
   observed_pace: Pace | null
   pace_reasons: ProgressionReason[]
-  fastest_pace: Pace | null
+  fastest_pace: FastestPace | null
   trend_line: TrendLine | null
   longest_horizon_days: number | null
   forecasts: ForecastAt[]
   gates: Gate[]
+  /** The confidence class whose forecasts the gates pool (review P2-5). */
+  gate_class: 'normal' | 'low_confidence'
   gate_rules: GateRules
   stagnation: Stagnation
   schedule: GoalSchedule | null

@@ -11,15 +11,21 @@ import type {
 const copy = messages.goals
 const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
 const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
+const twoDecimals = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
 
 /** A percentage given in percent units, e.g. 1.25 → "1.3%". */
 export function percentText(value: number): string {
   return `${oneDecimal.format(value)}%`
 }
 
+/** A weekly pace in percent, with two decimals so that a slow pace is not shown as 0%. */
+export function pacePercentText(value: number): string {
+  return `${twoDecimals.format(value)}%`
+}
+
 /** A signed percentage, e.g. "+1.3%" or "−0.4%". */
-export function signedPercent(value: number): string {
-  const text = percentText(Math.abs(value))
+export function signedPercent(value: number, format: (value: number) => string = percentText): string {
+  const text = format(Math.abs(value))
   if (value > 0) return `+${text}`
   if (value < 0) return `−${text}`
   return text
@@ -87,6 +93,8 @@ export function reasonText(reason: ProgressionReason): string {
   const t = copy.reasons
   switch (reason.code) {
     case 'unknown_convention': return t.unknown_convention
+    case 'assistance_above_body_mass':
+      return t.assistance_above_body_mass(formatKg(n(reason, 'assistance_kg')), formatKg(n(reason, 'body_mass_kg')))
     case 'reps_above_estimation_range': return t.reps_above_estimation_range(n(reason, 'repetitions'), n(reason, 'max'))
     case 'no_body_mass': return t.no_body_mass(n(reason, 'max_age_days'))
     case 'deadline_passed': return t.deadline_passed(formatDate(text(reason, 'deadline')))
@@ -126,7 +134,10 @@ export function noteText(reason: ProgressionReason): string {
       return t.target_outside_rep_range(n(reason, 'repetitions'), n(reason, 'range_low'), n(reason, 'range_high'), spread)
     }
     case 'faster_than_history':
-      return t.faster_than_history(percentText(n(reason, 'required_pct')), percentText(n(reason, 'fastest_pct')))
+      return t.faster_than_history(
+        pacePercentText(n(reason, 'required_pct')), pacePercentText(n(reason, 'fastest_pct')), n(reason, 'windows'),
+        formatDate(text(reason, 'first_origin')),
+      )
     default: return t.unknown(reason.code)
   }
 }
@@ -140,7 +151,9 @@ export function forecastReasonText(reason: ProgressionReason): string {
   const t = copy.forecastReasons
   switch (reason.code) {
     case 'no_points': return t.no_points
-    case 'beyond_longest_horizon': return t.beyond_longest_horizon(n(reason, 'longest_days'))
+    case 'beyond_longest_horizon':
+      return t.beyond_longest_horizon(n(reason, 'longest_days'), formatDate(text(reason, 'last_on')), n(reason, 'days_from_last'))
+    case 'single_session': return t.single_session(formatDate(text(reason, 'last_on')))
     case 'trend_not_validated': return t.trend_not_validated
     case 'goal_not_measurable': return t.goal_not_measurable
     case 'no_trend': return t.no_trend
@@ -153,22 +166,38 @@ export function forecastReasonText(reason: ProgressionReason): string {
 
 /** "+1.25 kg a week (+1%)". */
 export function paceText(pace: Pace, unit: 'kg' | 'reps'): string {
-  const pct = pace.pct_per_week === null ? null : signedPercent(pace.pct_per_week)
+  const pct = pace.pct_per_week === null ? null : signedPercent(pace.pct_per_week, pacePercentText)
   return copy.paceValue(signedValue(pace.per_week, unit), pct)
+}
+
+/** "37.5 kg" when both ends are equal, else "36.9–37.5 kg". */
+function rangeText(low: number | null, high: number | null): string {
+  if (low === null || high === null) return '–'
+  if (formatKg(low) === formatKg(high)) return formatKg(low)
+  return `${numberFormat.format(low)}–${formatKg(high)}`
+}
+
+/** The band that decides a change: the usual variation, never below the configured floor. */
+function decisiveBand(item: Stagnation): number {
+  return Math.max(item.noise_band_pct ?? 0, item.noise_floor_pct ?? 0)
 }
 
 /** The facts behind a stagnation state, never advice. */
 export function stagnationText(item: Stagnation): string {
   const t = copy.stagnationText
-  const kg = (value: number | null) => (value === null ? '–' : formatKg(value))
+  const low = item.low_confidence ? ` ${t.lowConfidence}` : ''
   switch (item.state) {
     case 'stalled':
       return t.stalled(item.sessions_since_best ?? 0, item.last_best_on ? formatDate(item.last_best_on) : '–',
-        kg(item.value_low_kg), kg(item.value_high_kg))
+        rangeText(item.value_low_kg, item.value_high_kg)) + low
     case 'declining':
-      return t.declining(percentText(Math.abs(item.change_pct ?? 0)), percentText(item.noise_band_pct ?? 0))
+      return t.declining(percentText(Math.abs(item.change_pct ?? 0)), percentText(decisiveBand(item))) + low
     case 'not_stalled':
-      return t.not_stalled
+      if (item.not_stalled_by === 'recent_best') return t.recent_best(item.sessions_since_best ?? 0) + low
+      if (item.not_stalled_by === 'level_rise') {
+        return t.level_rise(percentText(item.change_pct ?? 0), percentText(decisiveBand(item))) + low
+      }
+      return t.not_stalled + low
     default:
       switch (item.reason) {
         case 'inconsistent_history':
@@ -177,6 +206,7 @@ export function stagnationText(item: Stagnation): string {
         case 'rep_range_changed': return t.rep_range_changed
         case 'no_recent_session': return t.no_recent_session
         case 'no_estimate': return t.no_estimate
+        case 'no_level_before': return t.no_level_before
         default: return t.few_sessions
       }
   }
@@ -247,7 +277,7 @@ export function goalChartData(data: GoalForecast): GoalChartPoint[] {
     for (const item of shown) {
       const entry = at(item.on)
       entry.noChange = item.no_change ?? undefined
-      const error = item.naive_error
+      const error = item.no_change_error
       if (error && item.no_change !== null) {
         const spread = (item.no_change * error.p80_pct) / 100
         entry.band = [item.no_change - spread, item.no_change + spread]
