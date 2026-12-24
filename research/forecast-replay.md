@@ -12,7 +12,7 @@ The demo history is synthetic and periodized (research/demo-data.md), and its lo
 | seed | 20261216 |
 | end date | 2026-12-16 |
 | strength model | ast-strength-v1 |
-| base commit (HEAD) | f833198 |
+| base commit (HEAD) | eda573d with uncommitted changes |
 
 ## Configuration
 
@@ -410,18 +410,45 @@ Forecasts per group (n ≤ 15, naive and trend both given):
 | Seated Leg Curl · Demo leg curl · total · bilateral | 7 | 5 | 4 | 0 | 0 | 0 |
 | Weighted Pull-Up · no device · added · bilateral | 9 | 8 | 5 | 3 | 0 | 0 |
 
+## Product gates
+
+The gates the goal page uses on 2026-12-15 (`ast_app.forecasting.evaluate_gates`, DECISIONS 066), one table per confidence class. Only origins whose own point is in their current repetition range, whose noise band is at most 10% and whose trend can be fitted give forecasts; a target is the first point of the origin's range dated h to h + 7 days later. The trend passes with skill ≥ 0.10 against both naive and the median of 3. The thresholds were not tuned to these figures.
+
+### Normal
+
+| h | Forecasts | Groups with ≥ 3 / groups | Target dates | Skill vs naive | Skill vs median of 3 | Evidence | Trend shown | Past error, median of 3: median / P80 % | Past error, trend: median / P80 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 14 | 78 | 10 / 10 | 34 | +0.10 | -0.16 | yes | no | 5.3 / 8.1 | – |
+| 28 | 68 | 10 / 10 | 26 | +0.06 | +0.05 | yes | no | 6.0 / 7.4 | – |
+| 56 | 42 | 9 / 10 | 19 | -0.98 | -0.09 | yes | no | 2.9 / 10.7 | – |
+| 84 | 25 | 7 / 9 | 11 | +0.12 | +0.11 | yes | yes | 6.8 / 8.1 | 5.2 / 8.3 |
+| 126 | 0 | 0 / 0 | 0 | – | – | no | no | – | – |
+| 182 | 0 | 0 / 0 | 0 | – | – | no | no | – | – |
+
+### Low-confidence fallback
+
+| h | Forecasts | Groups with ≥ 3 / groups | Target dates | Skill vs naive | Skill vs median of 3 | Evidence | Trend shown | Past error, median of 3: median / P80 % | Past error, trend: median / P80 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 14 | 31 | 4 / 4 | 27 | -0.05 | -0.05 | yes | no | 7.7 / 11.1 | – |
+| 28 | 25 | 3 / 4 | 19 | -0.02 | +0.07 | yes | no | 7.1 / 9.1 | – |
+| 56 | 19 | 4 / 4 | 17 | -0.57 | -0.04 | no | no | – | – |
+| 84 | 10 | 3 / 3 | 8 | +0.63 | +0.63 | no | no | – | – |
+| 126 | 0 | 0 / 0 | 0 | – | – | no | no | – | – |
+| 182 | 0 | 0 / 0 | 0 | – | – | no | no | – | – |
+
 ## Stagnation
 
 The stagnation state of `ast-forecast-v1` (`ast_app.forecasting.assess_stagnation`, METHODOLOGY "V0.4 goal forecasting") of every active group, assessed every 7 days back from 2026-12-15 as Next session would show it on that day. A noise band above 10% gives "not assessed" (`inconsistent_history`), never "stalled" or "declining".
 
 | State | Reason | Group-dates | Of which in deload weeks |
 | --- | --- | --- | --- |
-| stalled | – | 31 | 3 |
+| stalled | – | 31 | 2 |
 | declining | – | 6 | 0 |
-| not_stalled | – | 131 | 23 |
-| not_assessed | rep_range_changed | 8 | 1 |
-| not_assessed | few_sessions | 100 | 11 |
+| not_stalled | – | 131 | 24 |
+| not_assessed | rep_range_changed | 1 | 1 |
+| not_assessed | few_sessions | 106 | 11 |
 | not_assessed | inconsistent_history | 16 | 1 |
+| not_assessed | no_level_before | 1 | 0 |
 
 Per group (states on the 22 reference dates when it was active):
 
@@ -439,7 +466,7 @@ Per group (states on the 22 reference dates when it was active):
 | Hanging Knee Raise · no device · bodyweight · bilateral | 4 | 0 | 0 | 0 | 4 | not_assessed (few_sessions) | – |
 | Incline Dumbbell Press · Demo dumbbells · per_hand · bilateral | 21 | 8 | 0 | 6 | 7 | not_stalled | 10.2 |
 | Leg Press · Demo leg press · total · bilateral | 22 | 1 | 1 | 8 | 12 | not_stalled | 13.8 |
-| Machine Standing Calf Raise · Demo calf machine · total · bilateral | 22 | 3 | 0 | 6 | 13 | not_assessed (rep_range_changed) | 11.8 |
+| Machine Standing Calf Raise · Demo calf machine · total · bilateral | 22 | 3 | 0 | 6 | 13 | not_assessed (few_sessions) | 11.8 |
 | Pull-Up · no device · bodyweight · bilateral | 22 | 0 | 3 | 7 | 12 | not_assessed (few_sessions) | 5.0 |
 | Seated Cable Row · Demo cable station · total · bilateral | 22 | 0 | 1 | 17 | 4 | not_stalled | 8.1 |
 | Seated Leg Curl · Demo leg curl · total · bilateral | 21 | 7 | 0 | 6 | 8 | not_assessed (few_sessions) | 5.9 |

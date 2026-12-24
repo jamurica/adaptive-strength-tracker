@@ -325,7 +325,9 @@ Only a logged set of the goal's group reaches it: a completed working, AMRAP or 
 
 - **Measurable:** at least 6 sessions of the group in its current repetition range in the last 12 weeks, and a recent one.
 - **Partly measurable:** the tracker can tell when the goal is reached, but there is too little recent history for a pace, for example after a change of repetitions or a long absence.
-- **Not measurable:** for example a load for more than 10 repetitions, which the estimated 1RM cannot use ("Repetitions at a load" can), or a bodyweight convention without a recent body mass.
+- **Not measurable:** for example a load for more than 10 repetitions, which the estimated 1RM cannot use ("Repetitions at a load" can), a bodyweight convention without a recent body mass, or a target assistance at or above your body mass.
+
+A single test day, such as one heavy single among sets of 4–8, or one high-repetition set, is left out of the current repetition range but does not count as a change of repetitions. A change needs at least two sessions in a row in the new range's direction.
 
 ### The goal page
 
@@ -335,18 +337,19 @@ Open a goal from the list.
 
 - **Where it stands:**
   - the best measured result;
-  - the **Current level**, the median of your last 3 sessions in the current repetition range, as an estimated 1RM for load goals;
+  - the **Current level**, the median of your last 3 sessions in the current repetition range (or of the 1 or 2 there are, as the page says), as an estimated 1RM for load goals;
   - the remaining difference and the **Required pace** to the deadline;
-  - the **Pace of the last 12 weeks**, with the fastest 12-week pace in your history for comparison;
-  - a **Schedule** with the days and usual sessions left;
+  - the **Pace of the last 12 weeks**, with the fastest 12-week pace in your history and the number of 12-week windows it comes from. A required pace is compared with it only when there are at least 4 windows over at least 4 weeks;
+  - a **Schedule** with the days and usual sessions left. With too few sessions to tell your rhythm, it says that it assumes one session a week;
   - the stagnation state.
 - **The chart** shows your sessions, the target and the deadline. It also draws three lines: **No change**, **Recent pace continues** (only where it is shown, see below) and **Required pace**. Sessions outside your current repetition range and low-confidence estimates (11–15 repetitions) are marked. The shaded band is the past forecast error: 80% of earlier forecasts at that distance were closer. **Data table** lists every session and forecast.
 - **Forecasts** lists the deadline and the dates 4, 8 and 12 weeks ahead.
   - **No change** is always given while the goal is measurable.
-  - **Recent pace continues** is shown only where such forecasts, replayed over your own history, beat assuming no change by at least 10% at that distance. **Evidence from your history** shows the counts behind that test for each distance.
-  - Beyond the span of your history, neither forecast is given.
+  - **Recent pace continues** is shown only where such forecasts, replayed over your own history, were at least 10% more accurate at that distance than both the last session and the median of the last 3 sessions. **Evidence from your history** shows the counts behind that test for each distance, and which kind of series they come from: sets of up to 10 repetitions, or the less reliable 11–15 repetitions. A goal is judged only by series of its own kind.
+  - Distances count from your last session. A distance of 4 weeks covers dates 28 to 35 days after it.
+  - Beyond the span of your history, counted from your last session, neither forecast is given. With only one session there is no forecast yet.
   - Repetition goals show the no-change line and the paces, but no "recent pace continues".
-- A goal whose repetitions are far from your current sets, such as 115 kg × 1 when you train sets of 3–7, says so. The remaining difference then converts between repetition ranges, so it may be understated or overstated by a few percent. The page gives the range under three published repetition curves, and the best measured result is shown beside it.
+- A goal whose repetitions are far from your current sets, such as 115 kg × 1 when you train sets of 3–7, says so. The remaining difference then converts between repetition ranges, so it may be understated or overstated. The page gives the range under three published repetition curves, and the best measured result is shown beside it. Once the goal is reached, the note disappears.
 - **Saved targets and progress** sets your saved Next session targets beside the change of your level once 5 of them have been evaluated. It is an association in your own history, not proof that the plan caused the change.
 - **Save this forecast** stores what the page shows for the reference date, so you can later compare it with what happened. Saved forecasts never change.
 
@@ -354,10 +357,10 @@ Open a goal from the list.
 
 The stagnation state describes an exercise group over the last 8 weeks:
 
-- **Stalled:** no new best in the last 6 sessions, and a level within your usual session-to-session variation.
+- **Stalled:** no new best in the last 6 sessions, and a level within your usual session-to-session variation, counted as at least 2%.
 - **Declining:** a fall over 4 weeks larger than that variation.
-- **Not assessed**, with the reason: fewer than 6 sessions in 8 weeks, a recent change of repetitions, a recent break, no recent session, or sessions that vary by more than 10% from one to the next. With that much variation a stall cannot be told from noise.
-- Otherwise **Not stalled**.
+- **Not assessed**, with the reason: fewer than 6 sessions in 8 weeks, a recent change of repetitions, a recent break, no recent session, no session 4 to 8 weeks ago to compare with, or sessions that vary by more than 10% from one to the next. With that much variation a stall cannot be told from noise.
+- Otherwise **Not stalled**, with what holds: a new best within the last 6 sessions, or a level that rose by more than the usual variation.
 
 ## 15. Move data with CSV files
 

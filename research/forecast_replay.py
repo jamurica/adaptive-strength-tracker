@@ -62,6 +62,7 @@ from ast_app.forecasting import (
     StagnationState,
     assess_stagnation,
     build_histories,
+    evaluate_gates,
     is_active,
 )
 from ast_app.identity import current_user_id
@@ -777,6 +778,7 @@ def render(
     lines += horizons_section(context, phase)
     lines += repetitions_section(context)
     lines += thresholds_section(context)
+    lines += product_gates_section(context)
     lines += stagnation_section(context)
     return "\n".join(lines).rstrip("\n") + "\n"
 
@@ -1271,6 +1273,7 @@ REASON_ORDER = (
     "no_recent_session",
     "after_break",
     "inconsistent_history",
+    "no_level_before",
 )
 
 
@@ -1282,6 +1285,69 @@ def reference_dates(as_of: date, first: date, step_days: int = 7) -> list[date]:
         result.append(day)
         day -= timedelta(days=step_days)
     return result[::-1]
+
+
+def product_gates_section(context: Context) -> list[str]:
+    """The product's evidence gates (`ast_app.forecasting.evaluate_gates`) per confidence class."""
+    histories, as_of = context.histories, context.as_of
+    if histories is None or as_of is None:
+        return []
+    config = DEFAULT_FORECAST_CONFIG
+    gate_set = evaluate_gates({key: item.days for key, item in histories.items()}, as_of, config)
+    lines = [
+        "## Product gates",
+        "",
+        "The gates the goal page uses on "
+        f"{as_of} (`ast_app.forecasting.evaluate_gates`, DECISIONS 066), one table per confidence "
+        "class. Only origins whose own point is in their current repetition range, whose noise "
+        f"band is at most {config.stagnation_max_noise_pct:g}% and whose trend can be fitted give "
+        "forecasts; a target is the first point of the origin's range dated h to "
+        f"h + {config.target_window_days} days later. The trend passes with skill ≥ "
+        f"{config.gate_skill:.2f} against both naive and the median of "
+        f"{config.level_points}. The thresholds were not tuned to these figures.",
+        "",
+    ]
+    for name, gates in (
+        ("normal", gate_set.normal),
+        ("low-confidence fallback", gate_set.fallback),
+    ):
+        rows = [
+            (
+                item.horizon,
+                item.forecasts,
+                f"{item.groups_with_minimum} / {item.groups}",
+                item.target_dates,
+                signed(item.skill, 2),
+                signed(item.skill_median, 2),
+                yes(item.evidence),
+                yes(item.passes),
+                f"{pct(item.median.median_pct)} / {pct(item.median.p80_pct)}"
+                if item.evidence and item.median
+                else "–",
+                f"{pct(item.trend.median_pct)} / {pct(item.trend.p80_pct)}"
+                if item.passes and item.trend
+                else "–",
+            )
+            for item in gates.by_horizon
+        ]
+        lines += [f"### {name.capitalize()}", ""]
+        lines += table(
+            (
+                "h",
+                "Forecasts",
+                f"Groups with ≥ {config.gate_group_forecasts} / groups",
+                "Target dates",
+                "Skill vs naive",
+                "Skill vs median of 3",
+                "Evidence",
+                "Trend shown",
+                "Past error, median of 3: median / P80 %",
+                "Past error, trend: median / P80 %",
+            ),
+            rows,
+        )
+        lines.append("")
+    return lines
 
 
 def stagnation_section(context: Context) -> list[str]:

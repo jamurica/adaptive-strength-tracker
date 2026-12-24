@@ -26,6 +26,15 @@
   - migration 0005; owner scoping with two owners (46 scoped endpoints);
   - the demo goals; Vitest for the formatting and copy;
   - Playwright for creating, forecasting, saving and deleting a goal and for the stagnation line, on desktop and mobile.
+- Fixed after the independent review (DECISIONS 066, accepted by the user on 2026-12-23):
+  - a forecast is judged at the horizon whose 7-day target window reaches it;
+  - the gate also needs the trend to beat the median of the last 3 sessions, and the no-change error and band come from that model;
+  - gates per confidence class, without groups noisier than 10% and without targets outside the origin's repetition range;
+  - one test day or AMRAP is no longer a change of repetition range;
+  - the fastest pace gives its windows and is compared only with 4 windows over 28 days;
+  - stagnation decides with a band of at least 2%, says which condition keeps a group not stalled, and has `no_level_before`;
+  - the fallback series takes each date's best estimate up to 15 repetitions;
+  - `single_session`, `assistance_above_body_mass`, dates counted from the last session, no repetition-range note for a reached goal, the default rhythm and the level's basis named, two decimals for weekly percent paces, clearer stagnation copy.
 - Fixed while testing: the goal form and goal page no longer widen narrow screens. The muscle map E2E test moves the pointer off the figure before focusing a region.
 
 ### Research · V0.4 goal forecasting, checkpoint 1 · 2026-12-23
