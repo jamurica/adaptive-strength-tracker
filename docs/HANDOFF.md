@@ -21,7 +21,7 @@ The current state only. Finished stages, with their commands, findings and resul
 | Stage | Content | State |
 | --- | --- | --- |
 | A | Independent review of V0.6a, first without changes in the code. In particular: lost or doubled sets (reload, closed tab, two tabs, no connection, sending again, full or cleared browser storage), version conflicts, editing the same workout in the full form, a change of the day during a workout, agreement with the proposal and its outcome, conventions (bodyweight, assistance, dumbbells). Findings go here first; then fix P1, P2 and unambiguous P3 with tests. The user's decisions: (1) the RIR button "4+" becomes "4", higher values by halves up to 10; (2) on a narrow screen the main button of the dashboard is **Log set by set**, on a wide one nothing changes; (3) leaving out exercises without a set, note or rating when finishing is accepted; (4) the iPhone is the main phone: WebKit tests stay in the suite and in CI if the CI time stays reasonable, Android stays in the tests, one web application for both and no native versions. Full verification. If it passes with no open P1 or P2: merge into `main`, push, delete the branch, check CI | Done, merged into `main` and pushed. CI: see below |
-| B | The same for `feat/v0.6c-hosted-mode` after moving it onto the new `main`. In particular: can AST really not be exposed without a sign-in, headers, host name, client address behind a proxy, size limits, no API documentation and no error details, local mode unchanged. Merge on the same conditions | Not started |
+| B | The same for `feat/v0.6c-hosted-mode` after moving it onto the new `main`. In particular: can AST really not be exposed without a sign-in, headers, host name, client address behind a proxy, size limits, no API documentation and no error details, local mode unchanged. Merge on the same conditions | Moved onto `main`, reviewed; findings below. Fixes next |
 | C | V0.6b · Backup in a second place, `feat/v0.6b-offsite-backup` from `main`. Add the exact plan to V0.6.md and build without waiting, only what needs no account: a copy to any chosen folder (another disk or a folder synchronized with a cloud) as the simplest variant, and S3-compatible storage as the second, tested locally against a stand-in; one command that restores the newest copy to a new file and checks integrity, foreign keys, schema version, row counts and the age of the newest entry; deleting copies older than 30 days but never the only good one; a clear error when a copy fails; no keys and no private paths in the repository; step-by-step instructions for the user. The user's scheduled task is not changed: prepare commands to paste. Full verification, no merge and no push | Not started |
 
 ### Stage A: done
@@ -30,7 +30,22 @@ The findings (R1 to R14, all fixed), the results and the review checklist are in
 
 **Known limits of V0.6a:** a reload without a connection cannot load the page before V0.6c (the sets stay); the screen is reachable only on the PC; clearing the site data of a closed browser deletes a workout that was not sent; muscular failure and notes on single sets are entered in the full form. WebKit on Windows is not Safari on a phone; the trial on real phones is in V0.6c.
 
-### V0.6c, checkpoint 1 · Hosted mode: results
+### V0.6c, checkpoint 1: independent review, findings (2026-12-24, before any fix)
+
+Hosted mode itself cannot be started without a sign-in: no setting, variable or command leads around the refusal. The weak place is local mode, which has no sign-in by design. Findings marked "confirmed" were shown on the unchanged code with synthetic data.
+
+| # | Level | Finding |
+| --- | --- | --- |
+| H1 | P2 | **Local AST can still be exposed by hand.** `python -m ast_app.serve` refuses a network address, but `uvicorn --host 0.0.0.0`, Vite with `--host` or a tunnel do not use it. The only guard is the host name, which the client chooses: another computer that sends `Host: localhost` reads and changes everything (confirmed: 200) |
+| H2 | P2 | **No limit on the size of a request.** The body is read into memory before the sign-in is asked, so anybody could fill the memory of a small server (confirmed: 30 MB is read, then 401). The limit of the CSV import is checked only after reading |
+| H3 | P2 | **Training data in the log of the server.** A database error names the values of its statement, such as notes (confirmed). The access log holds identities of records and the text of searches |
+| H4 | P2 | **The database in the folder of the page.** With `AST_STATIC_DIR` pointing at a folder that also holds the database, hosted mode starts and serves the file to everybody (confirmed: it starts). The source folder `frontend/` also passes as a built page |
+| H5 | P3 | A websocket request passes the checks for host name, origin and headers. AST has no websocket, so nothing leaks, but the refusal is an error in the log |
+| H6 | P3 | No test says that headers of a proxy (`X-Forwarded-For`, `X-Forwarded-Host`, `Forwarded`) change nothing |
+
+**Checked and in order:** the settings and their refusals; the security headers, also on refusals and errors; the host name, with a port, a trailing dot and several names; changes from another or a missing origin; every endpoint but the health check asks for the sign-in, also the new `GET /log`; no API documentation, no cause of an error in an answer; an address with a last slash does not redirect to HTTP; caching. **The client address behind a proxy** is not used for anything yet, so nothing can be forged; reading it belongs to the limits on requests, with the sign-in.
+
+### V0.6c, checkpoint 1 · Hosted mode: results before the review
 
 Built from `main` (`b325f88`), without the workout screen. What it does and refuses: [plans/V0.6.md](plans/V0.6.md), section 15. Agent's choices: DECISIONS 075. **Hosted mode cannot be started yet**, because AST has no sign-in and every configuration without one is refused. No version change, no migration, no deployment.
 
