@@ -57,7 +57,7 @@ The [README](../README.md#run-on-windows) also shows how to run the two servers 
 
 ## 2. First run
 
-The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **History**, **Next session**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
+The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **History**, **Next session**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
 
 The catalog already holds 56 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
 
@@ -273,7 +273,7 @@ Targets are suggestions, not medical or coaching advice. Change them as you see 
 
 Select **Why this target** under a target for every reason, your last session and how often you usually train the exercise ("Usually every 7 days; last session 3 days ago.").
 
-When an exercise has stalled or is declining, its target also shows one line such as "Stagnation: No new best in 8 sessions since Nov 3, 2026; level 102–104 kg." It states what your logs show and does not change the target. [Section 14](#14-set-goals-and-follow-their-forecasts) explains when an exercise counts as stalled.
+When an exercise has stalled or is declining, its target also shows one line such as "Stagnation: No new best in 8 sessions since Nov 3, 2026; estimated 1RM 102–104 kg." It states what your logs show and does not change the target. [Section 14](#14-set-goals-and-follow-their-forecasts) explains when an exercise counts as stalled.
 
 ### Repetition ranges
 

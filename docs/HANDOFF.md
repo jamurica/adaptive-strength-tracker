@@ -2191,6 +2191,8 @@ On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to
 - **P3-8, a visible consequence of the 2% floor:** one low-confidence group whose band is below 2% changed from "not stalled" to "stalled" (its level rose by less than 2% in 4 weeks without a new best in 9 sessions). Stalled 2, declining 0, not stalled 0, not assessed 27 of 29 active groups. Not tuned; for the user's review.
 - Working database unchanged (SHA-256 equal) after the test.
 
+**Full verification after the history rewrite, VERIFIED on 2026-12-24** (at `80bb59a`): 823 pytest; Ruff check and format clean; `pip check` clean; Alembic on a scratch database `upgrade head`, `check` clean, `downgrade 0004_v031`, `downgrade base`, `upgrade head` = `0005_v04 (head)`; ESLint and `tsc` clean; 82 Vitest; build (main chunk 351.31 kB); whole Playwright 35 passed, 1 skipped (the known mobile hover test). Stage B may start.
+
 ### Decisions pending user review (made by the agent under "choose the safest variant")
 
 1. **Version name stays `ast-forecast-v1`**; only the configuration hash changed. V0.4 was never released, so no stored data uses the old hash. A local demo or test database that saved a forecast snapshot under the old hash refuses new snapshots with 409 until it is reseeded. Alternative: rename to `ast-forecast-v2`.
