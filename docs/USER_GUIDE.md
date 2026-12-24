@@ -1,6 +1,6 @@
 # User guide
 
-This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.5.0a1, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
+This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.5.0a2, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
 
 *Every screenshot shows synthetic demo data.* No value comes from a real person ([how the demo history is made](../research/demo-data.md)).
 
@@ -265,7 +265,7 @@ The loads and repetitions of a proposed workout come from All targets. Two thing
 
 ### Read the proposal
 
-A workout of 5 exercises has one for legs or glutes, one for the chest, one for the back, one direct exercise for the biceps, triceps or shoulders (the one you trained the longest ago), and one for the region with the largest need. With 6 or more there is a second one for arms or shoulders. With 4 or fewer, the last places are dropped. Legs and glutes get at most 2 exercises.
+A workout of 5 exercises has one for legs or glutes, one for the chest, one for the back, one direct exercise for the biceps, triceps or shoulders (the one you trained the longest ago), and one for the region with the largest need. With 6 or more there is a second one for arms or shoulders. With 4 or fewer, the last places are dropped. The place for legs or glutes needs an exercise for the thighs or glutes. Calf raises and abdominal exercises compete for the place with the largest need, so a workout of 4 or fewer usually has neither. Legs and glutes, calves included, get at most 2 exercises.
 
 Each exercise shows:
 
@@ -287,13 +287,21 @@ Looking at the page stores nothing. The proposal is saved when you decide:
 
 - **Accept** keeps the workout as it is. **Save for later** keeps it without a decision.
 - **Use instead** swaps one exercise for a substitute and accepts the workout with that change. The other exercises stay, and **Back to …** undoes the swap.
-- **Reject…** closes this proposal, with an optional reason. Tick the exercises you do not want: they lose priority for the next 28 days. One can still return when nothing else fits its place better, mostly when you have no other exercise for that place; then swap it for a substitute. Without a tick, the next proposal can be the same.
+- **Reject…** closes this proposal, with an optional reason. Tick the exercises you do not want: they lose priority for the next 28 days. If you train nothing else for the same muscles, basic exercises join the choice, and without those the rest of the library, only with what the chosen gym has. An exercise can still return when nothing else fits its place better; then swap it for a substitute. Without a tick, the next proposal can be the same.
 
 A saved proposal stays the same until you log a workout, choose another date, gym or size, or take a long break. The new one then says why it is new and which exercises changed. **Print** gives a sheet with the targets, the substitutes and an empty **Done** column.
 
 ### After the workout
 
 Log the workout as usual. The first workout after the proposal is compared with it under **Saved proposals**: which exercises you **trained**, which you **substituted** with a similar one, which were **not trained** and what you added. Nothing has to be marked by hand.
+
+Only a workout dated on or after the day you saved the proposal can be compared with it. The date you give the workout decides, not the day you type it in:
+
+- You save a proposal on Tuesday, train on Wednesday and enter that workout on Friday: it is compared.
+- You enter a forgotten workout of Monday instead: it is not compared, because it was done before the proposal was saved. The proposal still waits, and the page shows a new one made from the longer history.
+- You enter a forgotten workout between the saving of an older proposal and the workout it was compared with: the forgotten one takes its place, because it came first.
+
+So save a proposal before you train. For a workout done earlier than the day of saving there is no comparison.
 
 ## 14. See the targets of all exercises
 

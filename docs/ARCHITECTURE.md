@@ -21,11 +21,11 @@ The notebook notation (V0.3.1, DECISIONS 054–058) has one parser for both of i
 - `scripts/backfill_personal_aliases.py` stores personal aliases from the owner's workout history once (DECISIONS 058): a dry run by default, one transaction with `--apply`, owner-scoped reads and writes.
   - Issue texts are rendered by code from `messages.ts`.
 
-The next workout proposal (V0.5a, rules `ast-plan-v1`, [plans/V0.5.md](plans/V0.5.md), DECISIONS 068–071):
+The next workout proposal (V0.5a, rules `ast-plan-v2`, [plans/V0.5.md](plans/V0.5.md), DECISIONS 068–072):
 - `planning/` depends only on the standard library, `ast_app.domain` and `ast_app.analytics`, which a test enforces.
   - `config.py`: `PlanConfig` with the region weights, the limits per area, the basic exercises and the payload hash.
   - `regions.py`: the size of a workout, the credits of a set per region and the need of each region.
-  - `candidates.py`: which exercises may be proposed, with their V0.3 target, and which are held back.
+  - `candidates.py`: which exercises may be proposed, with their V0.3 target, which are held back, and which join for a repeated or rejected one.
   - `selection.py`: the objective, the limits, and the greedy choice with a swap pass.
   - `substitutes.py`: similar exercises that fit the limits.
   - `proposal.py`: the proposal with reasons and notes, the exchange of one exercise, its basis, and the comparison with the previous one.
@@ -102,7 +102,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | GET /planning/proposals | Optional `limit`, 1–100 (default 20) | `Proposal[]` with their outcomes, newest first |
 | GET /planning/proposals/{id} | | `Proposal` |
 | POST /planning/proposals/{id}/accept | | `Proposal`; a second time changes nothing |
-| POST /planning/proposals/{id}/swap | `{item_id, exercise_id}`: an offered substitute, or an exercise swapped out here before | `Proposal` with status `modified`; 409 when the history or gym changed since |
+| POST /planning/proposals/{id}/swap | `{item_id, exercise_id}`: an offered substitute, or an exercise swapped out here before | `Proposal` with status `modified`; 409 when the history, the gym or the rules changed since |
 | POST /planning/proposals/{id}/reject | `{reason, avoid[]}`, both optional; `avoid` holds exercises of the proposal | `Proposal` |
 | GET /planning/gyms | | `Gym[]` with `equipment_types`, `assumed` and the number of registered `devices` |
 | PUT /planning/gyms/{id}/equipment-types | `{equipment_types}`, at least one | Updated `Gym` |
@@ -204,7 +204,7 @@ The goal endpoints (`goals.py`, V0.4) compute every state, forecast and gate on 
 - **Rounding:** kg values, repetitions in a series and percentages are rounded to 0.01 when the response is serialized.
 
 The planning endpoints (`next_workout.py`, V0.5a) return one shape for live and saved proposals.
-- **`Proposal`:** `id` and `status` (null while not saved), `as_of` (the date of the workout), `version`, `gym`, `size` (`exercises`, `sets`, `sessions_per_week`, `workouts` behind the medians, and whether each number was chosen), `items[]`, `notes[]`, `regions[]` (`slug`, `weight`, `weekly_target`, `weekly_sets`, `days_since`, `planned_sets`), `decision_reason`, `created_at`, `decided_at` and `outcome` (the workout that followed with counts and added exercises, or null).
+- **`Proposal`:** `id` and `status` (null while not saved), `as_of` (the date of the workout), `version`, `gym`, `size` (`exercises`, `sets`, `sessions_per_week`, `workouts` behind the medians, and whether each number was chosen), `items[]`, `notes[]`, `regions[]` (`slug`, `weight`, `weekly_target`, `weekly_sets`, `days_since`, `planned_sets`), `decision_reason`, `created_at`, `decided_at` and `outcome` (with counts and added exercises: the first workout dated on or after the local day of `created_at` that the proposal did not know, or null).
 - **Item:** `place` (`legs_glutes`, `chest`, `back`, `arms_shoulders` or `free`), `group`, the target (`sets`, `rep_low`, `rep_high`, `target_reps`, `target_rir`, `load_kg`, `warm_ups`), `needs_own_load`, `reasons[]`, `substitutes[]`, `replaced[]`, `avoided`, `outcome` and `trained_instead`.
 - **`regenerated`:** `workouts_changed`, `gym_changed`, `size_changed`, `rules_changed`, `break_passed`, `date_changed` or `exercises_merged` (two exercises of the proposal became one). **`changes`:** `kept`, `added` or `removed` with `why`.
 - A proposal that was rejected, replaced or followed by a workout cannot be decided any more (409).

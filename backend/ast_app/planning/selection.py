@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from ast_app.domain import Mechanics
-from ast_app.planning.candidates import Candidate
+from ast_app.planning.candidates import Candidate, rejection_share
 from ast_app.planning.config import PlanConfig
 from ast_app.planning.regions import RegionState
 
@@ -52,8 +52,7 @@ def exercise_term(
         term -= config.start_isolation_penalty
     rejected = (rejections or {}).get(candidate.exercise_id)
     if rejected is not None:
-        age = max(0, (as_of - rejected).days)
-        term -= config.rejection_penalty * max(0.0, 1 - age / config.rejection_days)
+        term -= config.rejection_penalty * rejection_share(rejected, as_of, config)
     return term
 
 

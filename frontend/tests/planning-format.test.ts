@@ -17,7 +17,7 @@ const item: PlanItem = {
   reasons: [], substitutes: [], replaced: [], avoided: false, outcome: null, trained_instead: null,
 }
 const proposal: WorkoutProposal = {
-  id: null, status: null, as_of: '2026-12-24', version: 'ast-plan-v1', gym: null,
+  id: null, status: null, as_of: '2026-12-24', version: 'ast-plan-v2', gym: null,
   size: { exercises: 6, sets: 3, sessions_per_week: 2.5, workouts: 8, exercises_chosen: true, sets_chosen: false },
   items: [item], notes: [], regions: [], decision_reason: null, created_at: null, decided_at: null, outcome: null,
 }

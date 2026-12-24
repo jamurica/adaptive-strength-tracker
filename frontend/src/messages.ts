@@ -1015,7 +1015,7 @@ export const messages = {
     },
     rejectDialog: {
       title: 'Reject this workout',
-      intro: 'Tick the exercises you do not want. They lose priority for 28 days, but one can return when nothing else fits its place better. Without a tick, the next proposal can be the same.',
+      intro: 'Tick the exercises you do not want. They lose priority for 28 days. If you train nothing else for the same muscles, basic exercises join the choice, then the rest of the library. One can still return when nothing else fits its place better. Without a tick, the next proposal can be the same.',
       reason: 'Reason (optional)',
       avoid: 'Exercises to propose less often',
       confirm: 'Reject workout',
@@ -1073,7 +1073,7 @@ export const messages = {
     history: {
       title: 'Saved proposals',
       empty: 'No other saved proposals.',
-      pending: 'No workout logged after it yet.',
+      pending: 'No workout dated on or after the day it was saved yet.',
       line: (date: string, title: string | null) => `${date}${title ? ` · ${title}` : ''}`,
       counts: (trained: number, substituted: number, notTrained: number) =>
         `${trained} trained, ${substituted} substituted, ${notTrained} not trained`,

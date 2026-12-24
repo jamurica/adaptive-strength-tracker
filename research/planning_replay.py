@@ -1,4 +1,4 @@
-"""Replay and simulation of the next workout proposals (``ast-plan-v1``, plan V0.5).
+"""Replay and simulation of the next workout proposals (``ast-plan-v2``, plan V0.5).
 
 By default the script builds the synthetic demo database in a temporary folder and writes
 ``research/planning-replay.md``. For every training date of the demo, the rules see only the sets
@@ -240,6 +240,10 @@ def _workout_limits(items: Sequence[tuple[CatalogExercise, int]], config: PlanCo
 ARM_REGIONS = ("biceps", "triceps", "shoulders")
 
 
+# Calves and adductors count toward the limit of the legs, but do not fill their place.
+LEG_PLACE_MUSCLES = {"quadriceps", "hamstrings", "glutes", "abductors"}
+
+
 def _is_leg(entry: CatalogExercise) -> bool:
     return bool(LEG_MUSCLES & set(_primary(entry)))
 
@@ -249,7 +253,7 @@ def _main(entry: CatalogExercise) -> str:
 
 
 PLACE_TESTS: dict[str, Callable[[CatalogExercise], bool]] = {
-    "legs_glutes": _is_leg,
+    "legs_glutes": lambda entry: bool(LEG_PLACE_MUSCLES & set(_primary(entry))),
     "chest": lambda entry: not _is_leg(entry) and _main(entry) == "chest",
     "back": lambda entry: not _is_leg(entry) and _main(entry) in {"lats", "upper_back"},
     "arms_shoulders": lambda entry: not _is_leg(entry) and _main(entry) in ARM_REGIONS,
@@ -334,6 +338,7 @@ def violations(
     catalog: Iterable[CatalogExercise],
     config: PlanConfig = DEFAULT_PLAN_CONFIG,
     gym: Gym | None = None,
+    rejections: Mapping[str, date] | None = None,
 ) -> list[str]:
     """Every broken limit of a proposal, in words. Empty when all hold."""
     day = proposal.as_of
@@ -389,12 +394,12 @@ def violations(
             for item in counted
         )
 
-    def alternatives(name: str) -> set[str]:
-        """Exercises that could stand in for a repeated one: same area, same main region."""
+    def alternatives(name: str, without: Collection[str]) -> set[str]:
+        """Exercises that could stand in for another one: same area, same main region."""
         item = entries[name]
         found = set()
         for entry in entries.values():
-            if entry.exercise_id in twice or not _primary(entry) or rests(entry):
+            if entry.exercise_id in without or not _primary(entry) or rests(entry):
                 continue
             if entry.exercise_id not in available:
                 continue
@@ -412,7 +417,7 @@ def violations(
     replaceable = {
         name: found
         for name in twice & in_history
-        if not rests(entries[name]) and (found := alternatives(name))
+        if not rests(entries[name]) and (found := alternatives(name, twice))
     }
     # The gym has no own and no basic exercise for the main region of these.
     fallback = {name for name in available if _primary(entries[name])}
@@ -424,12 +429,31 @@ def violations(
     }
     broken += _skeleton_problems(proposal, entries, counted, usable)
     # Exercises that only a repeated one brought in, because the history has no other choice.
+    basic = set(config.basic_exercises)
     opened = fallback | {
         other
         for found in replaceable.values()
         if not found & in_history
-        for other in (found & set(config.basic_exercises) or found)
+        for other in (found & basic or found)
     }
+    covered = {
+        _main(entries[name])
+        for name in in_history & entries.keys()
+        if entries[name].mechanics == Mechanics.COMPOUND and _primary(entries[name])
+    }
+    # Then those that a rejected one brought in, because the choice had no alternative for it.
+    choice = in_history | opened
+    choice |= {n for n in basic & available if n in entries and _main(entries[n]) not in covered}
+    avoided = {
+        name
+        for name, when in (rejections or {}).items()
+        if (day - when).days < config.rejection_days
+    }
+    for name in avoided & choice & entries.keys() - replaceable.keys():
+        if _primary(entries[name]) and not rests(entries[name]):
+            found = alternatives(name, avoided | replaceable.keys())
+            if not found & choice:
+                opened |= found & basic or found
 
     def check(candidate: Candidate, label: str) -> None:
         entry = entries[candidate.exercise_id]
@@ -475,19 +499,10 @@ def violations(
     for item, pair in zip(proposal.items, chosen, strict=True):
         name = item.exercise_id
         check(item.candidate, name)
-        if name not in in_history:
-            main = REGION[_primary(entries[name])[0]]
-            covered = any(
-                entries[other].mechanics == Mechanics.COMPOUND
-                and _primary(entries[other])
-                and REGION[_primary(entries[other])[0]] == main
-                for other in in_history
-            )
-            if name in opened:
-                pass
-            elif name not in config.basic_exercises:
+        if name not in in_history | opened:
+            if name not in basic:
                 broken.append(f"{name} is neither in the history nor a basic exercise")
-            elif covered:
+            elif _main(entries[name]) in covered:
                 broken.append(f"{name} replaces a compound exercise of the history")
         if len(item.substitutes) > config.max_substitutes:
             broken.append(f"{name} has too many substitutes")

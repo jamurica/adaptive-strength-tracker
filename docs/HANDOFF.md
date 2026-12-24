@@ -16,7 +16,15 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-None. V0.5a is released on `main`; its record is in the archive ("V0.5a review, fixes and release").
+**V0.5a decisions, `fix/v0.5a-decisions` from `e11c0d9` (user request, 2026-12-24, unattended).** Commit and update this file after each stage.
+
+| Stage | Content | State |
+| --- | --- | --- |
+| A | Build the user's three decisions listed under "Open decisions": (1) the place "legs or glutes" needs quadriceps, hamstrings or glutes, and calves compete only for a free place; (2) a rejected exercise without an alternative in the history opens the basic exercises, then the rest of the catalog, with the gym's equipment respected; (3) only a workout dated on or after the day a proposal was saved can be its outcome, with tests of a late entry and of an older proposal. The configuration changes, so new rules `ast-plan-v2` and version 0.5.0a2. Demo replay, documentation, full verification with the whole Playwright. Then fast-forward `main`, push, delete the branch, check CI. No merge if a migration were needed | In progress |
+| B | Bring the private Polish user guide in `.ast-local/` up to the current USER_GUIDE.md. No commit | Not started |
+| C | V0.6 draft without implementation on `docs/v0.6-plan-draft` (`docs/plans/V0.6-draft.md`), V0.5b moved after V0.6 in the roadmap. Push the branch, no merge | Not started |
+
+The working database is not opened for writing in any stage.
 
 ## Environment
 

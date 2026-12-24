@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.5.0a2 · Rules `ast-plan-v2` for the next workout · 2026-12-24
+
+- The place for legs or glutes needs an exercise for the quadriceps, hamstrings or glutes. Calf raises compete only for a free place, so a workout of 4 or fewer exercises has one only when another place cannot be filled (DECISIONS 072).
+- Rejecting an exercise without an alternative in your history brings basic exercises into the choice, then the rest of the catalog, with the equipment of the gym respected.
+- Only a workout dated on or after the day a proposal was saved is compared with it. A forgotten workout of an earlier day no longer counts, whenever it is entered.
+- A saved proposal of `ast-plan-v1` stays readable and is made again under the new rules. No migration.
+
 ### 0.5.0a1 · Next workout (V0.5a) · 2026-12-24
 
 - Added **Next workout**: what to train next, as a short list of exercises with the V0.3 target, the reason and up to two substitutes for each. The gym, date, number of exercises and sets are optional. A proposal can be saved, accepted, changed by swapping an exercise, rejected with a reason, and printed. The workout that follows is compared with it.

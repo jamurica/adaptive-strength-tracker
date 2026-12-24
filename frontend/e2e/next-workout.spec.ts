@@ -159,12 +159,19 @@ test('a proposal is changed, accepted, printed and compared with the workout', a
     await expect(page.getByRole('button', { name: 'Print' })).toBeHidden()
     await page.emulateMedia({ media: 'screen' })
 
+    // A forgotten workout from before the day of saving only changes the history.
+    const history = page.getByRole('region', { name: 'Saved proposals' })
+    const done = history.getByRole('listitem', { name: `Proposal for ${shownDate(day(14))}` })
+    await log.add(`Synthetic late entry (${label})`, `${1900 + runSlot(testInfo)}-03-10`, { 'Dumbbell Shrug': [20, 10] })
+    await page.reload()
+    await expect(page.getByRole('region', { name: 'Why this is a new proposal' })).toContainText('Your logged workouts changed.')
+    await expect(done).toContainText('No workout dated on or after the day it was saved yet.')
+    await expect(done).not.toContainText('Also trained')
+
     // The next logged workout is the outcome: the chest exercise as accepted, plus one of its own.
     const title = `Synthetic plan outcome (${label})`
     await log.add(title, day(14), { [substitute]: [30, 8], 'Dumbbell Shrug': [20, 10] })
     await page.reload()
-    const history = page.getByRole('region', { name: 'Saved proposals' })
-    const done = history.getByRole('listitem', { name: `Proposal for ${shownDate(day(14))}` })
     await expect(done).toContainText(`${shownDate(day(14))} · ${title}: 1 trained`)
     await expect(done).toContainText('Also trained: Dumbbell Shrug.')
     await expect(done).toContainText(`${substitute} – Trained`)
@@ -255,6 +262,7 @@ test('a gym limits the exercises and a rejection is kept with its reason', async
     const refused = (await back.getByRole('heading', { level: 3 }).getByRole('link').textContent())!
     await page.getByRole('button', { name: 'Reject…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Reject this workout' })
+    await expect(dialog).toContainText('basic exercises join the choice, then the rest of the library')
     await expect(dialog).toContainText('Without a tick, the next proposal can be the same.')
     await dialog.getByRole('checkbox', { name: refused, exact: true }).check()
     await dialog.getByLabel('Reason (optional)').fill(`Synthetic reason (${label})`)

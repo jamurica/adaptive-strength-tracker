@@ -7,7 +7,7 @@ the date of the proposed workout.
 
 import hashlib
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import astuple, dataclass, replace
+from dataclasses import astuple, dataclass, field, replace
 from datetime import date
 from enum import StrEnum
 
@@ -66,6 +66,8 @@ class PlanInputs:
     states: Mapping[str, RegionState]
     candidates: tuple[Candidate, ...]
     gym: Gym | None = None
+    # Exercises that the owner rejected, with the date of the workout they were rejected for.
+    rejections: Mapping[str, date] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -105,6 +107,7 @@ def prepare(
     as_of: date,
     size: WorkoutSize | None = None,
     gym: Gym | None = None,
+    rejections: Mapping[str, date] | None = None,
     devices: Mapping[str, DeviceProfile] | None = None,
     user_ranges: Mapping[str, tuple[int, int]] | None = None,
     previous_ranges: Mapping[ComparisonKey, tuple[int, int]] | None = None,
@@ -129,6 +132,7 @@ def prepare(
         size=size,
         regions=regions,
         gym=gym,
+        rejections=rejections,
         devices=devices,
         user_ranges=user_ranges,
         previous_ranges=previous_ranges,
@@ -145,6 +149,7 @@ def prepare(
         states=states,
         candidates=candidates,
         gym=gym,
+        rejections=dict(rejections or {}),
     )
 
 
@@ -168,7 +173,6 @@ def selection_problem(
     config: PlanConfig,
     *,
     previous: Collection[str] = (),
-    rejections: Mapping[str, date] | None = None,
     outside: bool = False,
 ) -> Problem:
     """The candidates that may be chosen; with ``outside`` also those only fit to substitute."""
@@ -188,7 +192,7 @@ def selection_problem(
                 as_of=inputs.as_of,
                 by_compound=by_compound,
                 previous=previous,
-                rejections=rejections,
+                rejections=inputs.rejections,
             )
             for item in allowed
         ),
@@ -280,15 +284,14 @@ def build_proposal(
     inputs: PlanInputs,
     *,
     previous: Collection[str] = (),
-    rejections: Mapping[str, date] | None = None,
     config: PlanConfig = DEFAULT_PLAN_CONFIG,
 ) -> WorkoutProposal:
     """Choose, order and explain. ``previous`` holds the exercises of the last proposal."""
     previous = frozenset(previous)
-    problem = selection_problem(inputs, config, previous=previous, rejections=rejections)
+    problem = selection_problem(inputs, config, previous=previous)
     chosen = select(problem)
     wide = replace(
-        selection_problem(inputs, config, previous=previous, rejections=rejections, outside=True),
+        selection_problem(inputs, config, previous=previous, outside=True),
         required=problem.required,
     )
     position = {item.exercise_id: index for index, item in enumerate(wide.candidates)}
@@ -317,7 +320,6 @@ def swap_exercise(
     new: str,
     *,
     previous: Collection[str] = (),
-    rejections: Mapping[str, date] | None = None,
     config: PlanConfig = DEFAULT_PLAN_CONFIG,
 ) -> WorkoutProposal | None:
     """The workout with one exercise exchanged, in the same order, with new substitutes for all.
@@ -326,8 +328,8 @@ def swap_exercise(
     workout filled.
     """
     previous = frozenset(previous)
-    problem = selection_problem(inputs, config, previous=previous, rejections=rejections)
-    wide = selection_problem(inputs, config, previous=previous, rejections=rejections, outside=True)
+    problem = selection_problem(inputs, config, previous=previous)
+    wide = selection_problem(inputs, config, previous=previous, outside=True)
     index_of = {item.exercise_id: index for index, item in enumerate(wide.candidates)}
     if new not in index_of or any(item not in index_of for item in exercise_ids):
         return None
@@ -458,6 +460,7 @@ def propose_workout(
         as_of=as_of,
         size=size,
         gym=gym,
+        rejections=rejections,
         devices=devices,
         user_ranges=user_ranges,
         previous_ranges=previous_ranges,
@@ -466,7 +469,7 @@ def propose_workout(
         progression=progression,
         strength=strength,
     )
-    return build_proposal(inputs, previous=previous, rejections=rejections, config=config)
+    return build_proposal(inputs, previous=previous, config=config)
 
 
 # Stability (S2).

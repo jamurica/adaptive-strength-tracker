@@ -1,4 +1,4 @@
-"""The next workout: live and saved proposals, their decisions and outcomes (V0.5a, ``ast-plan-v1``).
+"""The next workout: live and saved proposals, their decisions and outcomes (V0.5a, ``ast-plan-v2``).
 
 GET responses compute from the owner's current history and write nothing (DECISIONS 013). A
 proposal is stored only on request, with the basis that decides whether it is shown again
@@ -358,6 +358,7 @@ class Planner:
             as_of=as_of,
             size=size,
             gym=self.plan_gym(request.gym_id),
+            rejections=self.rejections(),
             devices=device_profiles(
                 session, {item.key.equipment_id for item in self.observations}, user_id=user_id
             ),
@@ -410,10 +411,16 @@ class Planner:
                 for item in current_items(row)
             ],
             self.counted,
+            saved_on=saved_on(row),
             known_workouts=frozenset(basis.workout_ids),
             last_known=basis.last_workout_on,
             main_regions=self.main_regions,
         )
+
+
+def saved_on(row: PlanProposal) -> date:
+    """The day a proposal was saved, in the calendar of ``date.today()`` and the training dates."""
+    return row.created_at.astimezone().date()
 
 
 def current_items(row: PlanProposal) -> list[PlanProposalItem]:
@@ -754,9 +761,7 @@ def compute(planner: Planner, as_of: date, request: Request, rows: Sequence[Plan
     inputs = planner.inputs(as_of, request)
     last = rows[0] if rows else None
     previous = tuple(item.exercise_id for item in current_items(last)) if last else ()
-    proposal = build_proposal(
-        inputs, previous=previous, rejections=planner.rejections(), config=CONFIG
-    )
+    proposal = build_proposal(inputs, previous=previous, config=CONFIG)
     waiting = last is not None and planner.outcome(last) is None
     return Live(inputs, proposal, previous, last, waiting)
 
@@ -997,7 +1002,8 @@ def swap_item(
     if reasons_to_replace(row, inputs, today=row.generated_on, date_given=False):
         raise HTTPException(
             409,
-            "Your history, gym or exercises changed after this proposal was made. Make a new one.",
+            "Your history, gym, exercises or the rules changed after this proposal was made. "
+            "Make a new one.",
         )
     result = swap_exercise(
         inputs,
@@ -1005,7 +1011,6 @@ def swap_item(
         position,
         new,
         previous=row.inputs["previous"],
-        rejections=planner.rejections(),
         config=CONFIG,
     )
     if result is None:

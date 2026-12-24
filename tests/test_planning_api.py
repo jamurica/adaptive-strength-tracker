@@ -4,7 +4,8 @@ Synthetic history only. The two workouts alternate every third day, so nothing i
 """
 
 from collections.abc import Callable
-from datetime import date, timedelta
+from dataclasses import replace
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from ast_app import next_workout
@@ -13,7 +14,7 @@ from ast_app.database import make_engine
 from ast_app.models import ModelVersion, PlanProposal, PlanProposalItem
 from ast_app.planning import DEFAULT_PLAN_CONFIG
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 API = "/api/v1"
@@ -126,13 +127,33 @@ def count(settings: Settings, model: type) -> int:
         engine.dispose()
 
 
+def set_saved(settings: Settings, proposal: dict, day: date, at: time = time(12)) -> None:
+    """Pretend that a proposal was saved at this local time. The history lies in the past."""
+    engine = make_engine(settings)
+    try:
+        with Session(engine) as session:
+            session.execute(
+                update(PlanProposal)
+                .where(PlanProposal.id == proposal["id"])
+                .values(created_at=datetime.combine(day, at).astimezone(UTC))
+            )
+            session.commit()
+    finally:
+        engine.dispose()
+
+
+def outcome_day(client: TestClient, proposal: dict) -> str | None:
+    outcome = get(client, f"{SAVED}/{proposal['id']}")["outcome"]
+    return outcome and outcome["performed_on"]
+
+
 def test_a_live_proposal_fills_the_skeleton_and_writes_nothing(
     client: TestClient, settings: Settings, history: list[dict]
 ) -> None:
     result = upcoming(client, exercises=5)
     proposal = result["proposal"]
     assert (proposal["id"], proposal["status"], proposal["outcome"]) == (None, None, None)
-    assert (proposal["as_of"], proposal["version"]) == ("2026-11-30", "ast-plan-v1")
+    assert (proposal["as_of"], proposal["version"]) == ("2026-11-30", "ast-plan-v2")
     assert (result["regenerated"], result["changes"]) == ([], [])
     assert proposal["size"] == {
         "exercises": 5,
@@ -367,10 +388,42 @@ def test_a_rejection_with_exercises_to_avoid_changes_the_next_proposal(
     post(client, path, {}, 409)
 
 
+def test_rejecting_the_only_own_exercise_brings_a_basic_one_and_then_the_catalog(
+    client: TestClient, catalog: dict[str, dict]
+) -> None:
+    own = {name: entry for name, entry in UPPER_A.items() if name != "Barbell Bench Press"}
+    for n in range(8, 0, -1):
+        entries = UPPER_B if n % 2 else own
+        log(client, catalog, DAY - timedelta(days=3 * n), entries)
+    primary = {
+        name
+        for name, entry in catalog.items()
+        if any(m["muscle"] == "pectorals" and m["role"] == "primary" for m in entry["muscles"])
+    }
+    seen = []
+    for _ in range(6):
+        saved = save(client, exercises=5)
+        chest = next(item for item in saved["items"] if item["place"] == "chest")
+        seen.append(chest["group"]["exercise_name"])
+        body = {"avoid": [chest["group"]["exercise_id"]]}
+        post(client, f"{SAVED}/{saved['id']}/reject", body)
+    # Six different exercises: the own one, the three basic ones, then two of the catalog.
+    basic = {
+        "Barbell Bench Press",
+        "Flat Dumbbell Bench Press",
+        "Push-Up",
+    }
+    assert seen[0] == "Incline Dumbbell Press"
+    assert set(seen[1:4]) == basic
+    assert not set(seen[4:]) & {*basic, seen[0]} and len(set(seen)) == 6
+    assert set(seen) <= primary
+
+
 def test_the_first_workout_after_a_proposal_gives_its_outcome(
-    client: TestClient, catalog: dict[str, dict], history: list[dict]
+    client: TestClient, settings: Settings, catalog: dict[str, dict], history: list[dict]
 ) -> None:
     saved = save(client, exercises=5, accept=True)
+    set_saved(settings, saved, DAY - timedelta(days=2))
     items = {item["place"]: item for item in saved["items"]}
     # Entered later for an earlier date: the proposal keeps waiting.
     log(client, catalog, DAY - timedelta(days=40), {"Barbell Bench Press": (70, 6)})
@@ -409,6 +462,104 @@ def test_the_first_workout_after_a_proposal_gives_its_outcome(
     # Without the workout, the proposal waits again.
     assert client.delete(f"{API}/workouts/{workout['id']}").status_code == 204
     assert get(client, f"{SAVED}/{saved['id']}")["outcome"] is None
+
+
+def test_a_workout_entered_late_counts_by_its_date_not_by_its_entry(
+    client: TestClient, settings: Settings, catalog: dict[str, dict], history: list[dict]
+) -> None:
+    # The last known workout was on DAY - 3 and the proposal for DAY is saved on DAY - 1.
+    saved = save(client, exercises=5, accept=True)
+    set_saved(settings, saved, DAY - timedelta(days=1))
+    # A forgotten workout from before the day of saving is history, not an outcome.
+    log(client, catalog, DAY - timedelta(days=2), {"Dumbbell Shrug": (20, 10)})
+    assert outcome_day(client, saved) is None
+    result = upcoming(client)
+    assert result["regenerated"] == ["workouts_changed"]
+    # The proposal still waits, so its size stays and a new one may replace it.
+    assert result["proposal"]["size"]["exercises_chosen"] is True
+    # A workout that followed the proposal counts, although it is entered after a later one.
+    log(client, catalog, DAY + timedelta(days=3), UPPER_A)
+    assert outcome_day(client, saved) == (DAY + timedelta(days=3)).isoformat()
+    log(client, catalog, DAY, UPPER_B)
+    assert outcome_day(client, saved) == DAY.isoformat()
+
+
+def test_a_workout_of_the_day_of_saving_counts_in_local_time(
+    client: TestClient, settings: Settings, catalog: dict[str, dict], history: list[dict]
+) -> None:
+    saved = save(client)
+    log(client, catalog, DAY, UPPER_A)
+    # Just after midnight and just before it: the local day decides, not the stored UTC instant.
+    for day, at, counts in (
+        (DAY, time(0, 5), True),
+        (DAY, time(23, 55), True),
+        (DAY + timedelta(days=1), time(0, 5), False),
+    ):
+        set_saved(settings, saved, day, at)
+        assert (outcome_day(client, saved) == DAY.isoformat()) is counts, (day, at)
+
+
+def test_a_late_entry_can_change_the_outcome_of_an_older_proposal_only_after_it_was_saved(
+    client: TestClient, settings: Settings, catalog: dict[str, dict], history: list[dict]
+) -> None:
+    def day(number: int) -> date:
+        return DAY + timedelta(days=number)
+
+    older = save(client, day(0), accept=True)
+    set_saved(settings, older, day(0))
+    log(client, catalog, day(2), UPPER_A)
+    newer = save(client, day(6), accept=True)
+    set_saved(settings, newer, day(4))
+    log(client, catalog, day(6), UPPER_B)
+
+    def outcomes() -> list[str | None]:
+        return [outcome_day(client, older), outcome_day(client, newer)]
+
+    assert outcomes() == [day(2).isoformat(), day(6).isoformat()]
+    # Between the outcome of the older one and the saving of the newer one: neither changes.
+    log(client, catalog, day(3), {"Dumbbell Shrug": (20, 10)})
+    assert outcomes() == [day(2).isoformat(), day(6).isoformat()]
+    # Each proposal is followed by the first workout from its day of saving on.
+    log(client, catalog, day(5), {"Dumbbell Shrug": (20, 10)})
+    assert outcomes() == [day(2).isoformat(), day(5).isoformat()]
+    log(client, catalog, day(1), {"Dumbbell Shrug": (20, 10)})
+    assert outcomes() == [day(1).isoformat(), day(5).isoformat()]
+    assert [item["status"] for item in get(client, SAVED)] == ["accepted", "accepted"]
+
+
+def test_a_proposal_of_the_first_rules_stays_readable_and_gets_an_outcome(
+    client: TestClient,
+    settings: Settings,
+    catalog: dict[str, dict],
+    history: list[dict],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # ast-plan-v1 had calves and adductors in the place for legs.
+    legs, *rest = DEFAULT_PLAN_CONFIG.skeleton
+    legs = replace(legs, regions=(*legs.regions, "adductors", "calves"))
+    first = replace(DEFAULT_PLAN_CONFIG, version="ast-plan-v1", skeleton=(legs, *rest))
+    with monkeypatch.context() as patch:
+        patch.setattr(next_workout, "CONFIG", first)
+        saved = save(client, exercises=5)
+    set_saved(settings, saved, DAY - timedelta(days=1))
+    assert saved["version"] == "ast-plan-v1"
+    assert get(client, f"{SAVED}/{saved['id']}")["version"] == "ast-plan-v1"
+    result = upcoming(client)
+    assert result["regenerated"] == ["rules_changed"]
+    assert result["proposal"]["version"] == "ast-plan-v2"
+    # Its exercises cannot be exchanged under other rules, but it can still be decided.
+    item = saved["items"][0]
+    swap = {
+        "item_id": item["id"],
+        "exercise_id": item["substitutes"][0]["group"]["exercise_id"],
+    }
+    assert "the rules changed" in post(client, f"{SAVED}/{saved['id']}/swap", swap, 409)["detail"]
+    assert post(client, f"{SAVED}/{saved['id']}/accept")["status"] == "accepted"
+    # A saved proposal of the current rules stands next to the first rules version.
+    log(client, catalog, DAY, UPPER_A)
+    assert outcome_day(client, saved) == DAY.isoformat()
+    assert save(client, DAY + timedelta(days=2))["version"] == "ast-plan-v2"
+    assert count(settings, ModelVersion) == 2
 
 
 def test_a_gym_limits_the_exercises_to_its_equipment(
@@ -561,8 +712,6 @@ def test_a_changed_rules_configuration_under_the_same_version_is_refused(
     client: TestClient, history: list[dict], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     save(client)
-    from dataclasses import replace
-
     monkeypatch.setattr(next_workout, "CONFIG", replace(DEFAULT_PLAN_CONFIG, falloff=1.5))
     assert "rules_changed" in upcoming(client)["regenerated"]
     body = {"as_of": DAY.isoformat()}

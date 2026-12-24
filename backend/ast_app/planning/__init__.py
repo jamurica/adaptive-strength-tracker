@@ -1,4 +1,4 @@
-"""Pure next-workout proposals (rules ``ast-plan-v1``, plan V0.5).
+"""Pure next-workout proposals (rules ``ast-plan-v2``, plan V0.5).
 
 Like ``ast_app.analytics``, this package imports only the standard library, ``ast_app.domain`` and
 ``ast_app.analytics``. It never imports FastAPI, Pydantic, SQLAlchemy or other application modules,

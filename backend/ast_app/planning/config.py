@@ -1,4 +1,4 @@
-"""Versioned parameters of the next workout proposal, ``ast-plan-v1`` (plan V0.5, section 3).
+"""Versioned parameters of the next workout proposal, ``ast-plan-v2`` (plan V0.5, section 3).
 
 The region weights and limits are heuristics for spreading training over the body, not physiology.
 Change ``version`` whenever a value changes, so a stored proposal can be traced to its rules.
@@ -102,9 +102,11 @@ class Place:
 
 
 FREE = "free"
-_LEGS = Place("legs_glutes", AREAS[0].regions)
+# Calves and adductors belong to the area, so they share its limit, but they do not fill the place
+# (DECISIONS 072): a calf raise alone is no leg training. They compete for a free place.
+_LEGS = Place("legs_glutes", ("glutes", "quadriceps", "hamstrings"))
 _ARMS = Place("arms_shoulders", ("biceps", "triceps", "shoulders"), rotates=True)
-# The user's skeleton (DECISIONS 069), in order of priority: a workout of n exercises uses the first
+# The user's skeleton (DECISIONS 069, 072), in order of priority: a workout of n exercises uses the first
 # n places, and further exercises are free. A shrug alone is no back exercise.
 SKELETON = (
     _LEGS,
@@ -118,7 +120,7 @@ SKELETON = (
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlanConfig:
-    version: str = "ast-plan-v1"
+    version: str = "ast-plan-v2"
     regions: tuple[BodyRegion, ...] = BODY_REGIONS
     region_weights: tuple[tuple[str, float], ...] = HYBRID_WEIGHTS
     # Muscles that give no credit to their map region: hip flexors belong to the quadriceps region

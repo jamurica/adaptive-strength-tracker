@@ -476,7 +476,7 @@ The output is facts, never advice: "no new best in 7 sessions since 3 Nov; estim
 
 These are simple descriptive forecasts on one person's sparse and noisy log. The demo history that fixed the parameters is synthetic, periodized and built with Epley, so it favours AST's own estimates. Its figures illustrate the procedure; they show neither that a model suits real training nor how likely a goal is. The gate exists so that a trend appears only where it beat "no change" in the same history. State-space, Monte Carlo, Bayesian and hierarchical models stay deferred (V1.0).
 
-## V0.5a next workout (rules `ast-plan-v1`)
+## V0.5a next workout (rules `ast-plan-v2`)
 
 AST proposes which exercises to train in the next workout, in which order and with how many sets. The load and repetitions of each exercise come from the V0.3 target. The rules spread the owner's own amount of training over the body. They are heuristics: no recovery time, medical statement or probability is involved. They live in the pure package `ast_app.planning`, their values in `PlanConfig`.
 
@@ -486,20 +486,22 @@ AST proposes which exercises to train in the next workout, in which order and wi
 
 **Skeleton** (user decision). A workout contains, in this order of priority:
 
-1. an exercise for legs or glutes;
+1. an exercise for legs or glutes, with the quadriceps, hamstrings or glutes as a primary muscle;
 2. one for the chest;
 3. one for the back (lats or upper back);
 4. direct work for the biceps, the triceps or the shoulders;
 5. a free place, given to the largest need;
 6. a second place for the arms or shoulders. Further places are free.
 
-A workout of n exercises uses the first n places, so one of 4 exercises has no free place and with it no direct abdominal work (confirmed by the user). "Direct" means that the region holds the first primary muscle. In places 4 and 6 the region trained directly the longest ago comes first; the larger need decides a tie. When no exercise can fill a place (discomfort, trained directly today or yesterday, nothing available at the gym, or the limits below), the place becomes free and the proposal says why.
+A workout of n exercises uses the first n places, so one of 4 exercises has no free place and with it no direct abdominal work (confirmed by the user) and no calf raise: calves and adductors do not fill the first place, they compete for a free one (user decision, DECISIONS 072). "Direct" means that the region holds the first primary muscle. In places 4 and 6 the region trained directly the longest ago comes first; the larger need decides a tie. When no exercise can fill a place (discomfort, trained directly today or yesterday, nothing available at the gym, or the limits below), the place becomes free and the proposal says why.
 
 **Candidates.** The owner's exercises of the last 365 days, and a basic exercise (barbell, dumbbell, body weight) for a main region without a compound exercise of the history. With a gym the same preference applies to what the gym has (user decision); only where it has no own and no basic exercise for a main region does the rest of the catalog join. Every other available exercise can only be a substitute. An exercise whose equipment the gym does not have is not offered at all.
 
 **Limits.** At most 2 exercises for legs and glutes together and 1 in each other area, no movement pattern or main region twice, at most 8 weighted sets per region.
 
 **Variety** (user decision). The same exercise is in at most 2 of 3 consecutive workouts. An exercise of both last workouts rests when another one of the same area has its main region as a primary muscle. The owner's own exercises come first; without one, basic exercises may be proposed, and without those the rest of the catalog. An exercise without any alternative does not rest. The limit counts logged workouts, not proposals that were never trained.
+
+**Rejections** (user decision, DECISIONS 072). A rejected exercise loses value for 28 days, most on the first. When nothing else in the choice trains its main region directly, alternatives join in the same order as for variety: basic exercises, then the rest of the catalog, only with equipment that the gym has. Other rejected exercises are no alternative. The rejected one stays in the choice, so it can return at once when it is worth clearly more or nothing else is there: in 60 random synthetic histories 2% of the rejected exercises did (15% before the rule), and 5% at a gym with only barbells, dumbbells and body weight (22% before).
 
 **Selection.** Greedy, then swaps of single exercises, always with every place filled that can be filled. The value of a workout is the value of its sets plus small bonuses for the owner's regular exercises and the previous proposal, a penalty for starting an untrained region with an isolation exercise, and a rejection penalty that fades over 28 days. All values are in [the plan](plans/V0.5.md), section 3.
 
@@ -509,7 +511,15 @@ A workout of n exercises uses the first n places, so one of 4 exercises has no f
 
 **Stability.** A saved proposal is shown again until the logged sets, the gym or its equipment, the size, the rules or a chosen date change, or more than 28 days (or twice the usual gap, when longer) have passed since the last workout. A new one gives the reasons and the exercises that changed.
 
-**Decisions and outcome.** An exchange replaces one exercise by an offered substitute and keeps the others; it must still satisfy the limits. A rejection lowers the value only of the exercises the owner marks. The outcome compares the first new workout with the proposal: an exercise is trained, substituted (by a listed substitute, else by another exercise with the same main region) or not trained. It describes what happened and changes no rule.
+**Decisions and outcome.** An exchange replaces one exercise by an offered substitute and keeps the others; it must still satisfy the limits. A rejection lowers the value only of the exercises the owner marks.
+
+**The workout behind an outcome** (user decision, DECISIONS 072) is the first one dated on or after the day the proposal was saved, that the proposal did not know and that is not older than the last one it knew.
+
+- *Late entry:* the date of the workout decides, not the time of entry. A workout done after the saving counts, however late it is entered. One done on an earlier day never does; it only changes the history, so the waiting proposal is made again.
+- *Older proposal:* the outcome is computed on each request. A forgotten workout between the saving of an older proposal and its outcome becomes the outcome, because it came first. One from before the saving changes nothing.
+- *Same day:* a workout has a date and no time, so one done in the morning also counts for a proposal saved in the evening, when it is entered after it.
+
+The outcome compares that workout with the proposal: an exercise is trained, substituted (by a listed substitute, else by another exercise with the same main region) or not trained. It describes what happened and changes no rule.
 
 **Checks.** On the demo: 59 proposals, no broken limit according to an independent checker, no gap to the exact optimum ([report](../research/planning-replay.md)). This says that the rules do what they state, not that they train better than another plan.
 

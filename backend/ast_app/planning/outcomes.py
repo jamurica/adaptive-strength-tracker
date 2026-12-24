@@ -41,21 +41,24 @@ def workout_outcome(
     planned: Sequence[PlannedExercise],
     counted: Iterable[SetObservation],
     *,
+    saved_on: date,
     known_workouts: Collection[str],
     last_known: date | None,
     main_regions: Mapping[str, str],
 ) -> WorkoutOutcome | None:
-    """The first workout that the proposal did not know, or None while there is none.
+    """The first workout that can have followed the proposal, or None while there is none.
 
-    It must not be older than the last workout the proposal was made from, so a workout entered
-    later for an earlier date does not count. A planned exercise that is missing is substituted by
-    one of its listed substitutes, else by another exercise with the same main region.
+    It is dated on or after the day the proposal was saved (DECISIONS 072), whenever it is entered:
+    a forgotten workout of an earlier day does not count, one of a later day does. It is also none
+    that the proposal knew, and not older than the last of those. A planned exercise that is missing
+    is substituted by one of its listed substitutes, else by another exercise with the same main
+    region.
     """
+    first_day = max(saved_on, last_known or saved_on)
     after = [
         item
         for item in counted
-        if item.workout_id not in known_workouts
-        and (last_known is None or item.performed_on >= last_known)
+        if item.workout_id not in known_workouts and item.performed_on >= first_day
     ]
     if not after:
         return None

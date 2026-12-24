@@ -122,9 +122,13 @@ class Candidate:
         return self.recommendation is not None and self.recommendation.target is not None
 
     def trains(self, regions: Collection[str]) -> bool:
-        """Whether this is direct work for these regions, as a place of the skeleton asks for."""
+        """Whether this is direct work for these regions, as a place of the skeleton asks for.
+
+        An exercise for legs and glutes counts with every primary region there, and only there: a
+        deadlift fills no place for the back.
+        """
         if self.area.any_primary:
-            return any(slug in self.area.regions for slug in regions)
+            return any(slug in self.area.regions and slug in regions for slug in self.primary)
         return self.main_region in regions
 
 
@@ -171,6 +175,7 @@ def build_candidates(
     size: WorkoutSize,
     regions: RegionMap,
     gym: Gym | None = None,
+    rejections: Mapping[str, date] | None = None,
     devices: Mapping[str, DeviceProfile] | None = None,
     user_ranges: Mapping[str, tuple[int, int]] | None = None,
     previous_ranges: Mapping[ComparisonKey, tuple[int, int]] | None = None,
@@ -279,7 +284,16 @@ def build_candidates(
                 usual_rir=progression.target_rir,
             )
         )
-    return _vary(found, _repeated(counted, config))
+    rejected = {
+        name for name, day in (rejections or {}).items() if rejection_share(day, as_of, config) > 0
+    }
+    return _avoid(_vary(found, _repeated(counted, config)), rejected)
+
+
+def rejection_share(rejected: date, as_of: date, config: PlanConfig) -> float:
+    """What is left of a rejection: 1 on its day, falling to 0 after ``rejection_days``."""
+    age = max(0, (as_of - rejected).days)
+    return max(0.0, 1 - age / config.rejection_days)
 
 
 def _repeated(counted: Sequence[SetObservation], config: PlanConfig) -> frozenset[str]:
@@ -298,31 +312,14 @@ def _repeated(counted: Sequence[SetObservation], config: PlanConfig) -> frozense
 
 
 def _vary(found: Sequence[Candidate], repeated: Collection[str]) -> tuple[Candidate, ...]:
-    """Rest a repeated exercise when another one of its area trains its main region directly.
-
-    The owner's own exercises come first. Only without one do basic exercises become eligible, and
-    only without those the rest of the catalog.
-    """
+    """Rest a repeated exercise when another one can stand in for it."""
     rested, opened = set(), set()
     for item in found:
-        if item.exercise_id not in repeated or not item.eligible or item.blocked is not None:
-            continue
-        others = [
-            other
-            for other in found
-            if other.blocked is None
-            and other.exercise_id not in repeated
-            and other.source != Source.UNAVAILABLE
-            and other.area.slug == item.area.slug
-            and item.main_region in other.primary
-        ]
-        if not others:
-            continue
-        rested.add(item.exercise_id)
-        if any(other.eligible for other in others):
-            continue
-        basic = [other for other in others if other.source == Source.BASIC]
-        opened |= {other.exercise_id for other in basic or others}
+        if item.exercise_id in repeated and item.eligible and item.blocked is None:
+            others = _alternatives(item, found, without=repeated)
+            if others:
+                rested.add(item.exercise_id)
+                opened |= _opened(others)
     return tuple(
         replace(
             item,
@@ -331,6 +328,43 @@ def _vary(found: Sequence[Candidate], repeated: Collection[str]) -> tuple[Candid
         )
         for item in found
     )
+
+
+def _avoid(found: Sequence[Candidate], rejected: Collection[str]) -> tuple[Candidate, ...]:
+    """Bring in alternatives for a rejected exercise when the choice has none (DECISIONS 072).
+
+    The rejected exercise stays a candidate with its penalty, so a rejection is never a ban.
+    """
+    opened = set()
+    for item in found:
+        if item.exercise_id in rejected and item.eligible and item.blocked is None:
+            opened |= _opened(_alternatives(item, found, without=rejected))
+    return tuple(
+        replace(item, eligible=item.eligible or item.exercise_id in opened) for item in found
+    )
+
+
+def _alternatives(
+    item: Candidate, found: Sequence[Candidate], *, without: Collection[str]
+) -> list[Candidate]:
+    """Available exercises of the same area that train this one's main region directly."""
+    return [
+        other
+        for other in found
+        if other.blocked is None
+        and other.exercise_id not in without
+        and other.source != Source.UNAVAILABLE
+        and other.area.slug == item.area.slug
+        and item.main_region in other.primary
+    ]
+
+
+def _opened(others: Sequence[Candidate]) -> set[str]:
+    """What joins the choice: nothing if one can be chosen already, else basic ones, else all."""
+    if any(other.eligible for other in others):
+        return set()
+    basic = [other for other in others if other.source == Source.BASIC]
+    return {other.exercise_id for other in basic or others}
 
 
 def _source(

@@ -1,4 +1,4 @@
-"""The next workout rules (ast-plan-v1): limits, determinism, stability, untrained regions."""
+"""The next workout rules (ast-plan-v2): limits, determinism, stability, untrained regions."""
 
 import ast
 import importlib.util
@@ -44,6 +44,7 @@ from ast_app.planning import (
     Regeneration,
     RegionMap,
     Source,
+    WorkoutOutcome,
     WorkoutProposal,
     WorkoutSize,
     build_proposal,
@@ -67,6 +68,7 @@ DAY = date(2026, 6, 1)
 CONFIG = DEFAULT_PLAN_CONFIG
 # For tests of other rules on a history that repeats the same workout every time.
 NO_VARIETY = replace(CONFIG, variety_max=3)
+FIVE = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
 PLANNING = ROOT_DIR / "backend" / "ast_app" / "planning"
 
 
@@ -323,7 +325,7 @@ def test_a_calf_raise_has_no_penalty_because_no_compound_trains_the_calves() -> 
     history += workout(
         DAY - timedelta(days=40), {"machine-standing-calf-raise": ("50", [12] * 3)}, label="-calf"
     )
-    proposal = propose_workout(history, CATALOG, as_of=DAY)
+    proposal = propose_workout(history, CATALOG, as_of=DAY, size=FIVE)
     item = item_of(proposal, "machine-standing-calf-raise").candidate
     assert item.starts == ("calves",) and item.sets == 2
 
@@ -438,6 +440,90 @@ def test_the_skeleton_fills_its_places_from_the_front(exercises: int) -> None:
     assert places(proposal) == Counter(order[:exercises])
     direct = [i.candidate.main_region for i in proposal.items if i.place == "arms_shoulders"]
     assert len(set(direct)) == len(direct) and set(direct) <= {"biceps", "triceps", "shoulders"}
+
+
+LEG_PLACE = {"quadriceps", "hamstrings", "glutes"}
+
+
+def neglected_calves() -> list[SetObservation]:
+    """Legs trained every workout and the calves only once, so the calves need sets most."""
+    history = full_history()
+    return history + workout(
+        DAY - timedelta(days=40), {"machine-standing-calf-raise": ("50", [12] * 3)}, label="-calf"
+    )
+
+
+def test_calves_compete_only_for_a_free_place() -> None:
+    # The user's decision of 2026-12-24 (DECISIONS 072).
+    states = propose_workout(neglected_calves(), CATALOG, as_of=DAY, size=FIVE).states
+    assert max(states.values(), key=lambda state: state.need).slug in {"calves", "abdominals"}
+    for exercises in range(1, 8):
+        size = replace(FIVE, exercises=exercises)
+        proposal = propose_workout(neglected_calves(), CATALOG, as_of=DAY, size=size)
+        [legs] = [item.candidate for item in proposal.items if item.place == "legs_glutes"]
+        assert LEG_PLACE & set(legs.primary), exercises
+        calves = [item for item in proposal.items if item.candidate.main_region == "calves"]
+        assert all(item.place == "free" for item in calves)
+        # The first free place is the fifth, so a smaller workout has no calf raise.
+        assert exercises >= 5 or not calves
+    assert calves
+
+
+def test_calves_can_take_the_place_that_no_leg_exercise_fills() -> None:
+    # Everything for the thighs and glutes was trained yesterday, so the place becomes free.
+    history = neglected_calves() + workout(
+        DAY - timedelta(days=1), {"trap-bar-deadlift": ("100", [5] * 3)}, label="-legs"
+    )
+    size = replace(FIVE, exercises=4)
+    proposal = propose_workout(history, CATALOG, as_of=DAY, size=size)
+    notes = [note.values for note in proposal.notes if note.code == "place_unfilled"]
+    assert {"place": "legs_glutes", "why": "trained_recently"} in notes
+    assert not any(item.place == "legs_glutes" for item in proposal.items)
+    [calves] = [item for item in proposal.items if item.candidate.main_region == "calves"]
+    assert calves.place == "free"
+
+
+def test_only_thighs_and_glutes_fill_the_place_for_legs() -> None:
+    regions = RegionMap(CONFIG)
+    machine = BY_ID[starter_id("leg-extension")]
+
+    def fills(*muscles: str) -> bool:
+        shares = tuple(MuscleShare(muscle, MuscleRole.PRIMARY, D(1)) for muscle in muscles)
+        entry = replace(machine, exercise_id="new", muscles=shares)
+        inputs = prepare([], [entry], as_of=DAY)
+        [item] = inputs.candidates
+        assert item.area == regions.area(regions.primary(shares))
+        return item.trains(CONFIG.skeleton[0].regions)
+
+    assert fills("quadriceps") and fills("hamstrings") and fills("glutes")
+    # The abductors (gluteus medius and minimus) belong to the glutes on the muscle map.
+    assert fills("abductors")
+    assert not fills("calves") and not fills("adductors")
+    # A primary muscle anywhere in the list counts, not only the first one.
+    assert fills("calves", "quadriceps") and fills("spinal_erectors", "hamstrings")
+
+
+def test_a_leg_exercise_fills_no_place_for_the_back() -> None:
+    shares = (
+        MuscleShare("glutes", MuscleRole.PRIMARY, D(1)),
+        MuscleShare("upper_back", MuscleRole.PRIMARY, D(1)),
+    )
+    entry = replace(BY_ID[starter_id("barbell-deadlift")], muscles=shares)
+    [item] = prepare([], [entry], as_of=DAY).candidates
+    places_by_slug = {place.slug: place.regions for place in CONFIG.skeleton}
+    assert item.trains(places_by_slug["legs_glutes"]) and not item.trains(places_by_slug["back"])
+
+
+def test_a_calf_raise_is_no_substitute_in_the_place_for_legs() -> None:
+    proposal = propose_workout(neglected_calves(), CATALOG, as_of=DAY, size=FIVE)
+    [legs] = [item for item in proposal.items if item.place == "legs_glutes"]
+    inputs = prepare(neglected_calves(), CATALOG, as_of=DAY, size=FIVE)
+    position = proposal.exercise_ids.index(legs.exercise_id)
+    others = [item for item in proposal.exercise_ids if item != legs.exercise_id]
+    assert all(LEG_PLACE & set(found.candidate.primary) for found in legs.substitutes)
+    for new in ("machine-standing-calf-raise", "dumbbell-standing-calf-raise"):
+        if starter_id(new) not in others:
+            assert swap_exercise(inputs, proposal.exercise_ids, position, starter_id(new)) is None
 
 
 def test_arms_and_shoulders_take_turns_by_the_last_direct_work() -> None:
@@ -829,14 +915,13 @@ def test_regular_exercises_win_between_equal_ones() -> None:
 
 def test_a_rejection_fades_and_is_never_a_ban() -> None:
     history = upper_history()
-    inputs = prepare(history, CATALOG, as_of=DAY)
-    first = build_proposal(inputs)
+    first = propose_workout(history, CATALOG, as_of=DAY)
     legs = next(item.exercise_id for item in first.items if item.candidate.starts)
 
     def term(rejected: date | None) -> float:
-        problem = selection_problem(
-            inputs, CONFIG, rejections={legs: rejected} if rejected else None
-        )
+        rejections = {legs: rejected} if rejected else None
+        inputs = prepare(history, CATALOG, as_of=DAY, rejections=rejections)
+        problem = selection_problem(inputs, CONFIG)
         index = [item.exercise_id for item in problem.candidates].index(legs)
         return problem.terms[index]
 
@@ -845,22 +930,151 @@ def test_a_rejection_fades_and_is_never_a_ban() -> None:
     assert term(DAY - timedelta(days=28)) == term(None)
 
 
-def test_a_rejected_exercise_without_an_alternative_returns_with_substitutes() -> None:
-    # The penalty lowers a value; it opens no exercise outside the history. The dialog says so.
-    chest = {starter_id("barbell-bench-press"), starter_id("incline-dumbbell-press")}
-    size = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
-    for own in (chest, {starter_id("incline-dumbbell-press")}):
-        history = [
-            item
-            for item in full_history()
-            if item.key.exercise_id not in chest or item.key.exercise_id in own
-        ]
-        inputs = prepare(history, CATALOG, as_of=DAY, size=size)
-        first = next(item for item in build_proposal(inputs).items if item.place == "chest")
-        after = build_proposal(inputs, rejections={first.exercise_id: DAY})
-        second = next(item for item in after.items if item.place == "chest")
-        assert (second.exercise_id == first.exercise_id) == (len(own) == 1)
-        assert second.substitutes
+def without_exercises(history: list[SetObservation], *names: str) -> list[SetObservation]:
+    gone = {starter_id(name) for name in names}
+    return [item for item in history if item.key.exercise_id not in gone]
+
+
+def after_rejecting(
+    history: list[SetObservation],
+    *names: str,
+    day: date = DAY,
+    catalog: Iterable[CatalogExercise] = CATALOG,
+    gym: Gym | None = None,
+) -> tuple[dict[str, Candidate], WorkoutProposal]:
+    """The candidates by slug and the proposal for DAY after a rejection on ``day``."""
+    rejections = {starter_id(name): day for name in names}
+    inputs = prepare(history, catalog, as_of=DAY, size=FIVE, gym=gym, rejections=rejections)
+    return {SLUGS[item.exercise_id]: item for item in inputs.candidates}, build_proposal(inputs)
+
+
+def in_place(proposal: WorkoutProposal, place: str) -> str:
+    return next(SLUGS[item.exercise_id] for item in proposal.items if item.place == place)
+
+
+def test_a_rejection_with_an_own_alternative_opens_nothing() -> None:
+    before, first = after_rejecting(full_history())
+    rejected = in_place(first, "chest")
+    found, second = after_rejecting(full_history(), rejected)
+    other = {"barbell-bench-press": "incline-dumbbell-press"}.get(rejected, "barbell-bench-press")
+    assert in_place(second, "chest") == other
+    assert {name for name, item in found.items() if item.eligible} == {
+        name for name, item in before.items() if item.eligible
+    }
+
+
+def test_a_rejection_without_an_own_alternative_opens_basic_exercises() -> None:
+    # The user's decision of 2026-12-24 (DECISIONS 072): first the basic exercises.
+    history = without_exercises(full_history(), "barbell-bench-press")
+    before, first = after_rejecting(history)
+    assert in_place(first, "chest") == "incline-dumbbell-press"
+    assert not before["push-up"].eligible
+    found, second = after_rejecting(history, "incline-dumbbell-press")
+    chosen = found[in_place(second, "chest")]
+    assert chosen.source == Source.BASIC and chosen.load_kg is None
+    assert found["push-up"].eligible and found["barbell-bench-press"].eligible
+    # The rest of the catalog waits, and the rejected exercise is no ban: it stays in the choice.
+    assert not found["machine-chest-fly"].eligible
+    assert found["incline-dumbbell-press"].eligible
+    # Other regions are as before.
+    opened = {name for name in found if found[name].eligible and not before[name].eligible}
+    assert all("chest" in found[name].primary for name in opened)
+    # After 28 days the rejection is over, and with it the wider choice.
+    later, _ = after_rejecting(history, "incline-dumbbell-press", day=DAY - timedelta(days=27))
+    assert later["push-up"].eligible
+    later, _ = after_rejecting(history, "incline-dumbbell-press", day=DAY - timedelta(days=28))
+    assert not later["push-up"].eligible
+
+
+def test_rejecting_the_basic_exercises_too_opens_the_catalog() -> None:
+    history = without_exercises(full_history(), "barbell-bench-press")
+    basic = [
+        SLUGS[item]
+        for item in CONFIG.basic_exercises
+        if RegionMap(CONFIG).primary(BY_ID[item].muscles)[0] == "chest"
+    ]
+    found, proposal = after_rejecting(history, *basic)
+    assert found[in_place(proposal, "chest")].source == Source.OUTSIDE
+    assert found["machine-chest-fly"].eligible
+    # The calves have one basic exercise. Without it, the catalog opens at once.
+    raises = neglected_calves()
+    found, _ = after_rejecting(raises, "machine-standing-calf-raise")
+    assert found["dumbbell-standing-calf-raise"].source == Source.BASIC
+    assert found["dumbbell-standing-calf-raise"].eligible
+    own = [
+        replace(item, key=replace(item.key, exercise_id=starter_id("dumbbell-standing-calf-raise")))
+        if item.key.exercise_id == starter_id("machine-standing-calf-raise")
+        else item
+        for item in raises
+    ]
+    found, _ = after_rejecting(own, "dumbbell-standing-calf-raise")
+    assert found["machine-standing-calf-raise"].source == Source.OUTSIDE
+    assert found["machine-standing-calf-raise"].eligible
+
+
+def test_a_rejection_never_opens_equipment_that_the_gym_lacks() -> None:
+    history = without_exercises(full_history(), "barbell-bench-press")
+    dumbbells = Gym(gym_id="gym", equipment_types=frozenset({EquipmentType.DUMBBELL}))
+    found, proposal = after_rejecting(history, "incline-dumbbell-press", gym=dumbbells)
+    assert in_place(proposal, "chest") == "flat-dumbbell-bench-press"
+    assert found["push-up"].source == Source.UNAVAILABLE and not found["push-up"].eligible
+    # Only a machine is left there, so the rest of the catalog opens, but no barbell.
+    machines = Gym(
+        gym_id="gym",
+        equipment_ids=frozenset(),
+        equipment_types=frozenset({EquipmentType.MACHINE, EquipmentType.CABLE}),
+    )
+    own = full_history() + workout(
+        DAY - timedelta(days=5), {"machine-chest-fly": ("40", [10] * 3)}, label="-fly"
+    )
+    found, proposal = after_rejecting(own, "machine-chest-fly", gym=machines)
+    assert found[in_place(proposal, "chest")].exercise.equipment_type == EquipmentType.MACHINE
+    assert in_place(proposal, "chest") != "machine-chest-fly"
+    assert not any(
+        item.eligible
+        for item in found.values()
+        if item.exercise.equipment_type not in machines.equipment_types
+    )
+    # Nothing else is there: the exercise returns, still with its penalty.
+    [only] = [item for item in CATALOG if item.exercise_id == starter_id("machine-chest-fly")]
+    rest = [item for item in CATALOG if "pectorals" not in {m.muscle for m in item.muscles}]
+    _, proposal = after_rejecting(own, "machine-chest-fly", gym=machines, catalog=[only, *rest])
+    assert in_place(proposal, "chest") == "machine-chest-fly"
+
+
+def test_a_rejection_counts_when_the_other_own_exercise_rests() -> None:
+    # The incline press was in both last workouts and rests, so the rejected bench press has no
+    # own alternative left.
+    history = twice({"incline-dumbbell-press": ("26", [10] * 3)})
+    before, _ = after_rejecting(history)
+    assert before["incline-dumbbell-press"].blocked == Blocked.REPEATED
+    assert not before["push-up"].eligible
+    found, proposal = after_rejecting(history, "barbell-bench-press")
+    assert found["push-up"].eligible
+    assert found[in_place(proposal, "chest")].source == Source.BASIC
+
+
+@pytest.mark.parametrize("block", range(4))
+def test_no_limit_is_broken_after_a_rejection(tools: ModuleType, block: int) -> None:
+    """At a random gym or without one. A rejected exercise rarely returns at once."""
+    total = returned = 0
+    for seed in range(block * 15, (block + 1) * 15):
+        history, day = random_history(seed)
+        source = random.Random(seed)
+        types = frozenset(source.sample(sorted(EquipmentType), source.randint(2, 6)))
+        gym = Gym(gym_id="gym", equipment_types=types) if seed % 2 else None
+        first = propose_workout(history, CATALOG, as_of=day, gym=gym, size=FIVE)
+        for item in first.items:
+            rejections = {item.exercise_id: day}
+            again = propose_workout(
+                history, CATALOG, as_of=day, gym=gym, size=FIVE, rejections=rejections
+            )
+            found = tools.violations(again, history, CATALOG, gym=gym, rejections=rejections)
+            assert found == [], f"seed {seed}"
+            total += gym is None
+            returned += gym is None and item.exercise_id in again.exercise_ids
+    # Before the decision it was 15%: nothing else was in the choice.
+    assert returned <= 0.1 * total
 
 
 # Substitutes (S3).
@@ -912,7 +1126,7 @@ def test_a_missing_substitute_is_said_not_invented() -> None:
     catalog = [
         item for item in CATALOG if item.exercise_id != starter_id("dumbbell-standing-calf-raise")
     ]
-    proposal = propose_workout(history, catalog, as_of=DAY)
+    proposal = propose_workout(history, catalog, as_of=DAY, size=FIVE)
     assert item_of(proposal, "machine-standing-calf-raise").substitutes == ()
     assert "no_substitute" in {note.code for note in proposal.notes}
 
@@ -1084,11 +1298,14 @@ def planned_bench() -> list[PlannedExercise]:
     ]
 
 
-def outcome_of(after: list[SetObservation], last: date | None = DAY) -> object:
+def outcome_of(
+    after: list[SetObservation], *, last: date | None = DAY, saved: date = DAY
+) -> WorkoutOutcome | None:
     known = workout(DAY, UPPER)
     return workout_outcome(
         planned_bench(),
         [*known, *after],
+        saved_on=saved,
         known_workouts={known[0].workout_id},
         last_known=last,
         main_regions={
@@ -1134,11 +1351,30 @@ def test_one_exercise_stands_in_for_one_planned_exercise_only() -> None:
     assert [SLUGS[item] for item in result.added] == ["dumbbell-shrug"]
 
 
-def test_a_workout_entered_later_for_an_earlier_date_is_no_outcome() -> None:
-    assert outcome_of([]) is None
-    old = workout(DAY - timedelta(days=1), {"leg-press": ("100", [10])})
-    assert outcome_of(old) is None
-    assert outcome_of(old, last=None) is not None
+def test_an_outcome_is_dated_on_or_after_the_day_of_saving() -> None:
+    # The user's decision of 2026-12-24 (DECISIONS 072). The last known workout was on DAY and the
+    # proposal was saved four days later.
+    saved = DAY + timedelta(days=4)
+    legs = {"leg-press": ("100", [10])}
+    assert outcome_of([], saved=saved) is None
+    for days, counts in ((-1, False), (0, False), (3, False), (4, True), (9, True)):
+        done = workout(DAY + timedelta(days=days), legs, label="-new")
+        assert (outcome_of(done, saved=saved) is not None) is counts, days
+    # Both forgotten workouts are entered together: only the later one can have followed it.
+    both = [
+        *workout(DAY + timedelta(days=2), legs, label="-before"),
+        *workout(DAY + timedelta(days=5), legs, label="-after"),
+    ]
+    found = outcome_of(both, saved=saved)
+    assert found is not None and found.performed_on == DAY + timedelta(days=5)
+
+
+def test_an_outcome_is_not_older_than_the_last_known_workout() -> None:
+    # A workout already logged for tomorrow was known, so one of today is no outcome.
+    today = DAY - timedelta(days=1)
+    done = workout(today, {"leg-press": ("100", [10])}, label="-new")
+    assert outcome_of(done, saved=today) is None
+    assert outcome_of(done, saved=today, last=None) is not None
 
 
 # Determinism, limits and the gap on random histories.
