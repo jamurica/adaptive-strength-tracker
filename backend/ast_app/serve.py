@@ -7,28 +7,18 @@ Every refusal is one readable message and exit code 1. Local mode is normally st
 import argparse
 import sys
 from collections.abc import Sequence
-from ipaddress import ip_address
 
 import uvicorn
 from pydantic import ValidationError
 
 from ast_app.config import Settings
-from ast_app.hosting import UnsafeConfiguration
-
-
-def is_loopback(host: str) -> bool:
-    if host == "localhost":
-        return True
-    try:
-        return ip_address(host).is_loopback
-    except ValueError:
-        return False
+from ast_app.hosting import UnsafeConfiguration, is_loopback
 
 
 def server_config(host: str, port: int) -> uvicorn.Config:
     """Checks the settings and the address, then loads the application."""
     settings = Settings()
-    if settings.mode == "local" and not is_loopback(host):
+    if settings.mode == "local" and host != "localhost" and not is_loopback(host):
         raise UnsafeConfiguration(
             [
                 f"Local mode has no sign-in, so it listens on this computer only, not on {host}.",
@@ -38,9 +28,16 @@ def server_config(host: str, port: int) -> uvicorn.Config:
     # Loading the module checks the rest of a hosted configuration.
     from ast_app.main import app
 
-    # The address of a client is not used, so no header of a proxy is trusted for it.
     return uvicorn.Config(
-        app, host=host, port=port, proxy_headers=False, server_header=False, log_level="info"
+        app,
+        host=host,
+        port=port,
+        log_level="info",
+        # The address of a client is not used, so no header of a proxy is trusted for it.
+        proxy_headers=False,
+        server_header=False,
+        # Addresses hold identities of records and the text of a search.
+        access_log=settings.mode == "local",
     )
 
 

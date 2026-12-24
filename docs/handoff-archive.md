@@ -2546,3 +2546,55 @@ Known limits: a reload without a connection cannot load the page before V0.6c (t
 | 15 deliberate faults in a copy | each fails a unit test |
 
 **The failure was in the test.** After a second lost answer AST tries again 4 seconds later. The trace shows the accepted request just inside the 5 seconds of the test, with the right data. The test now waits up to 15 seconds.
+
+## V0.6c, checkpoint 1 · Hosted mode: built, reviewed and fixed · done · 2026-12-24
+
+### V0.6c, checkpoint 1: independent review, findings (2026-12-24, before any fix)
+
+Hosted mode itself cannot be started without a sign-in: no setting, variable or command leads around the refusal. The weak place is local mode, which has no sign-in by design. Findings marked "confirmed" were shown on the unchanged code with synthetic data.
+
+| # | Level | Finding |
+| --- | --- | --- |
+| H1 | P2 | **Local AST can still be exposed by hand.** `python -m ast_app.serve` refuses a network address, but `uvicorn --host 0.0.0.0`, Vite with `--host` or a tunnel do not use it. The only guard is the host name, which the client chooses: another computer that sends `Host: localhost` reads and changes everything (confirmed: 200) |
+| H2 | P2 | **No limit on the size of a request.** The body is read into memory before the sign-in is asked, so anybody could fill the memory of a small server (confirmed: 30 MB is read, then 401). The limit of the CSV import is checked only after reading |
+| H3 | P2 | **Training data in the log of the server.** A database error names the values of its statement, such as notes (confirmed). The access log holds identities of records and the text of searches |
+| H4 | P2 | **The database in the folder of the page.** With `AST_STATIC_DIR` pointing at a folder that also holds the database, hosted mode starts and serves the file to everybody (confirmed: it starts). The source folder `frontend/` also passes as a built page |
+| H5 | P3 | A websocket request passes the checks for host name, origin and headers. AST has no websocket, so nothing leaks, but the refusal is an error in the log |
+| H6 | P3 | No test says that headers of a proxy (`X-Forwarded-For`, `X-Forwarded-Host`, `Forwarded`) change nothing |
+
+**Fixed, each with a test:** H1 `LocalClients` answers this computer only, by the address of the client and the headers of a proxy, and Vite passes the address on; H2 `LimitedBodies`, 2 MB and 20 MB for a CSV file; H3 no access log and no statement values in hosted mode; H4 both refused at the start; H5 refused cleanly; H6 tested. Two limits stay, both in section 15: a tunnel that adds no headers cannot be recognized, and the trace of an unexpected error can still hold a value.
+
+**Checked and in order:** the settings and their refusals; the security headers, also on refusals and errors; the host name, with a port, a trailing dot and several names; changes from another or a missing origin; every endpoint but the health check asks for the sign-in, also the new `GET /log`; no API documentation, no cause of an error in an answer; an address with a last slash does not redirect to HTTP; caching. **The client address behind a proxy** is not used for anything yet, so nothing can be forged; reading it belongs to the limits on requests, with the sign-in.
+
+### V0.6c, checkpoint 1 · Hosted mode: results before the review
+
+Built from `main` (`b325f88`), without the workout screen. What it does and refuses: [plans/V0.6.md](plans/V0.6.md), section 15. Agent's choices: DECISIONS 075. **Hosted mode cannot be started yet**, because AST has no sign-in and every configuration without one is refused. No version change, no migration, no deployment.
+
+VERIFIED on 2026-12-24, on the final code:
+
+| Check | Result |
+| --- | --- |
+| pytest, in 4 parallel groups | 1041 passed, 68 of them new (`tests/test_hosted_mode.py`) |
+| Ruff check and format, `pip check` | clean |
+| Alembic on a scratch database: upgrade, check, seed (57, then 0), downgrade to base, upgrade | clean |
+| ESLint, `tsc`, build, Vitest | clean, 102 passed |
+| Playwright without `hosted`: desktop, mobile | 22 passed; 21 passed and 1 skipped |
+| `hosted.spec.ts` with `--repeat-each=3`: 15 pages of the built page under the real content policy, foreign and inline scripts blocked | 6 passed (desktop only; the mobile project skips it) |
+| Local mode with `start.ps1 -Check` on a scratch database | passed, both servers answered and stopped |
+| 13 deliberate faults (starts without a sign-in, a change without an origin, an open catalog, any host, errors without headers and others) | each fails at least one test |
+
+**To review:** the table of settings and the list of refusals in section 15; the first two paragraphs of DECISIONS 075. Try `$env:AST_MODE = 'hosted'` and `.\.venv\Scripts\python.exe -m ast_app.serve` in a separate terminal: it lists what is missing and stops.
+
+### V0.6c, checkpoint 1 after the review: results (2026-12-24), VERIFIED
+
+| Check | Result |
+| --- | --- |
+| pytest, 5 parallel groups | 1067 passed, 85 of them in `tests/test_hosted_mode.py` |
+| Ruff check and format, `pip check`, ESLint, `tsc`, build | clean |
+| Vitest | 175 passed |
+| Alembic on a scratch database: upgrade, check, seed (57, then 0), downgrade to base, upgrade | clean |
+| Playwright, whole suite | desktop 42 passed; mobile 39 passed and 3 skipped; iPhone in WebKit 40 passed and 2 skipped (`hosted.spec.ts` is for the desktop only) |
+| `hosted.spec.ts` with `--repeat-each=3`, now also **Train** | 6 passed |
+| `start.ps1 -Check` on a scratch database | passed |
+| Local mode with real servers on a scratch database | 200 directly and through Vite; 403 for an address of the home network through Vite, for the headers of a tunnel and of Cloudflare |
+| 12 deliberate faults in copies | each fails a test; the one about websockets only after its test was made stricter |

@@ -98,12 +98,16 @@ def test_draft_progress_edit_copy_and_delete(
 
 
 def test_saved_history_survives_app_restart(settings: Settings, workout_payload: dict) -> None:
-    with TestClient(create_app(settings), base_url="http://127.0.0.1") as first_run:
+    with TestClient(
+        create_app(settings), base_url="http://127.0.0.1", client=("127.0.0.1", 50000)
+    ) as first_run:
         response = first_run.post(f"{API}/workouts", json=workout_payload)
         assert response.status_code == 201, response.text
         saved = response.json()
 
-    with TestClient(create_app(settings), base_url="http://127.0.0.1") as later_run:
+    with TestClient(
+        create_app(settings), base_url="http://127.0.0.1", client=("127.0.0.1", 50000)
+    ) as later_run:
         restored = later_run.get(f"{API}/workouts/{saved['id']}")
         assert restored.status_code == 200
         assert restored.json() == saved

@@ -34,6 +34,8 @@ def make_engine(settings: Settings, *, enforce_foreign_keys: bool = True) -> Eng
     engine = create_engine(
         url,
         connect_args={"autocommit": False, "check_same_thread": False},
+        # An error names the values of the statement, such as notes. The log of a server is no place for them.
+        hide_parameters=settings.mode == "hosted",
     )
     pragma = f"PRAGMA foreign_keys = {'ON' if enforce_foreign_keys else 'OFF'}"
 

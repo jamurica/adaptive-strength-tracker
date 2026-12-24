@@ -20,7 +20,9 @@
 
 - Added hosted mode as a setting (`AST_MODE`, `AST_PUBLIC_URL`, `AST_STATIC_DIR`): one server for the page and the API, security headers on every answer, changes only from the own origin, and a refusal to start with an unsafe configuration ([plan](docs/plans/V0.6.md), section 15, DECISIONS 075).
 - It cannot be started yet: AST has no sign-in, and without one every configuration is refused.
-- Added `python -m ast_app.serve`, which in local mode listens on this computer only. Local mode and `start.ps1` are unchanged. No migration.
+- Added `python -m ast_app.serve`, which in local mode listens on this computer only. No migration.
+- Local mode answers only programs on this computer, also when `uvicorn` or Vite was started by hand on a network address or behind a tunnel. `start.ps1` and the commands of the README work as before.
+- Hosted mode limits the size of a request, keeps training data out of its log, and refuses to start when the database lies in the folder of the page.
 
 ### 0.5.0a2 · Rules `ast-plan-v2` for the next workout · 2026-12-24
 

@@ -16,6 +16,9 @@ from sqlalchemy.orm import Session
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "/api/v1"
+# Local mode answers only this computer, by the host name and by the address of the client.
+LOCAL_URL = "http://127.0.0.1"
+LOCAL_CLIENT = ("127.0.0.1", 50000)
 OTHER_USER_ID = "00000000-0000-4000-8000-000000000002"
 
 
@@ -42,7 +45,7 @@ def client_factory() -> Iterator[Callable[[Settings], TestClient]]:
 
         def open_client(settings: Settings) -> TestClient:
             return stack.enter_context(
-                TestClient(create_app(settings), base_url="http://127.0.0.1")
+                TestClient(create_app(settings), base_url=LOCAL_URL, client=LOCAL_CLIENT)
             )
 
         yield open_client
@@ -50,7 +53,7 @@ def client_factory() -> Iterator[Callable[[Settings], TestClient]]:
 
 @pytest.fixture
 def client(settings: Settings) -> Iterator[TestClient]:
-    with TestClient(create_app(settings), base_url="http://127.0.0.1") as session:
+    with TestClient(create_app(settings), base_url=LOCAL_URL, client=LOCAL_CLIENT) as session:
         yield session
 
 
@@ -68,7 +71,7 @@ def other_client(settings: Settings) -> Iterator[TestClient]:
         engine.dispose()
     application = create_app(settings)
     application.dependency_overrides[current_user_id] = lambda: OTHER_USER_ID
-    with TestClient(application, base_url="http://127.0.0.1") as session:
+    with TestClient(application, base_url=LOCAL_URL, client=LOCAL_CLIENT) as session:
         yield session
 
 

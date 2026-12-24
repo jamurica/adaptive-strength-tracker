@@ -112,6 +112,7 @@ test('the built page works under the content policy of hosted mode', async ({ pa
     ['#/analytics/volume', '.recharts-bar'], ['#/analytics/map', '[aria-label="Body regions, front view"]'],
     ['#/analytics/compare', '.records-group'], ['#/goals', 'h1'], ['#/exercises', '[type=search]'], ['#/equipment', 'h1'],
     ['#/body', 'h1'], ['#/administration', '[type=search]'], ['#/history/notebook', 'textarea'], ['#/workouts/new', '[type=search]'],
+    ['#/train', '.train-starts'],
   ]
   for (const [address, content] of pages) {
     await page.evaluate((to) => { window.location.hash = to }, address)

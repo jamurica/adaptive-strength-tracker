@@ -28,7 +28,13 @@ from ast_app import (
 )
 from ast_app.config import Settings
 from ast_app.database import make_engine
-from ast_app.hosting import BuiltPage, Identify, add_hosted_protection, check_hosted
+from ast_app.hosting import (
+    BuiltPage,
+    Identify,
+    LocalClients,
+    add_hosted_protection,
+    check_hosted,
+)
 from ast_app.identity import current_user_id
 
 API_PREFIX = "/api/v1"
@@ -45,6 +51,9 @@ def add_local_protection(application: FastAPI, settings: Settings) -> None:
             if origin is not None and origin not in (*settings.frontend_origins, api_origin):
                 return JSONResponse({"detail": "This request origin is unavailable."}, 403)
         return await call_next(request)
+
+    # Added last, so it is asked first: the host name above is only what the client claims.
+    application.add_middleware(LocalClients)
 
 
 def create_app(settings: Settings | None = None, *, identify: Identify | None = None) -> FastAPI:

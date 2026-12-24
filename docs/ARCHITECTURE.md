@@ -55,7 +55,7 @@ Goal forecasting (V0.4, rules `ast-forecast-v1`, METHODOLOGY "V0.4 goal forecast
   - `goals-format.ts` holds their pure formatting, including the text of every reason and note code. The copy never states a probability; a Vitest scan of `messages.goals` enforces it.
 
 Hosted mode (V0.6c, plans/V0.6.md section 15, DECISIONS 075) is prepared but cannot be started yet, because AST has no sign-in:
-- `hosting.py` checks the configuration before the database is opened (`check_hosted`), and holds the middleware of hosted mode: security headers and caching on every answer, the own host, the own origin for changes, and the built page (`BuiltPage`) for every address outside the API. Local mode uses none of it.
+- `hosting.py` checks the configuration before the database is opened (`check_hosted`), and holds the middleware of hosted mode: security headers and caching on every answer, the own host, the own origin for changes, and the built page (`BuiltPage`) for every address outside the API, and the limit on the size of a request (`LimitedBodies`). Local mode uses one part, `LocalClients`: only programs on this computer are answered.
 - `create_app(settings, identify=…)` takes the sign-in as a dependency that returns the user of a request. It replaces `current_user_id` and guards every router.
 - `serve.py` (`python -m ast_app.serve`) starts the server with readable refusals. `scripts/start.ps1` does not use it.
 - `tests/serve_hosted.py` with `frontend/e2e/hosted.spec.ts` opens the built page in a browser that enforces the content policy. A new inline script or style, or a foreign address, fails that test.

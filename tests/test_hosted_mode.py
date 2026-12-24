@@ -10,13 +10,25 @@ from typing import Annotated
 import pytest
 from ast_app import serve
 from ast_app.config import Settings
-from ast_app.hosting import SECURITY_HEADERS, UnsafeConfiguration, check_hosted, public_host
+from ast_app.database import make_engine
+from ast_app.hosting import (
+    MAX_BODY_BYTES,
+    SECURITY_HEADERS,
+    UnsafeConfiguration,
+    check_hosted,
+    is_loopback,
+    public_host,
+)
 from ast_app.main import create_app
 from ast_app.models import LOCAL_USER_ID
+from ast_app.transfer import MAX_CSV_BYTES
 from fastapi import Header, HTTPException
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.websockets import WebSocketDisconnect
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "/api/v1"
@@ -139,6 +151,7 @@ def test_no_setting_starts_hosted_mode_without_a_sign_in(
         ({"database_url": "sqlite://"}, "must be an SQLite file"),
         ({"database_url": "postgresql://name:word@db.example.com/ast"}, "must be an SQLite file"),
         ({"static_dir": ROOT / "docs"}, "The built page is missing"),
+        ({"static_dir": ROOT / "frontend" / "e2e"}, "The built page is missing"),
     ],
 )
 def test_each_unsafe_setting_is_refused(
@@ -160,6 +173,22 @@ def test_a_missing_database_is_refused_and_not_created(
     with pytest.raises(UnsafeConfiguration, match="does not exist"):
         create_app(settings, identify=identify)
     assert not missing.exists()
+
+
+def test_a_folder_of_the_page_never_publishes_more_than_the_page(
+    hosted_settings: Callable[..., Settings], page: Path, settings: Settings
+) -> None:
+    source = page.parent / "source"
+    source.mkdir()
+    (source / "index.html").write_text("<script src='/src/main.tsx'></script>", "utf-8")
+    with pytest.raises(UnsafeConfiguration, match="The built page is missing"):
+        create_app(hosted_settings(static_dir=source), identify=identify)
+    inside = page / "ast.sqlite3"
+    inside.write_bytes(b"")
+    with pytest.raises(UnsafeConfiguration, match="The database is inside AST_STATIC_DIR"):
+        create_app(
+            hosted_settings(database_url=f"sqlite:///{inside.as_posix()}"), identify=identify
+        )
 
 
 def test_all_problems_are_reported_together(hosted_settings: Callable[..., Settings]) -> None:
@@ -373,6 +402,130 @@ def test_the_signed_in_person_is_the_owner(hosted: TestClient) -> None:
     hosted.post(f"{API}/body-measurements", json=MEASUREMENT, headers=WRITING)
     assert len(hosted.get(f"{API}/body-measurements", headers=SIGNED_IN).json()) == 1
     assert hosted.get(f"{API}/body-measurements", headers=other).json() == []
+
+
+def test_a_body_that_is_too_large_is_refused_before_the_sign_in(hosted: TestClient) -> None:
+    path = f"{API}/body-measurements"
+    large = b" " * (MAX_BODY_BYTES + 1)
+
+    def pieces() -> Iterator[bytes]:
+        for start in range(0, len(large), 65_536):
+            yield large[start : start + 65_536]
+
+    # With an announced size, and without one.
+    for content in (large, pieces()):
+        answer = hosted.post(path, content=content, headers={"Origin": ORIGIN})
+        assert answer.status_code == 413
+        assert answer.json() == {"detail": "The request is larger than 2 MB."}
+        assert_protected(answer.headers)
+    # A file of an export may be larger, up to the limit of the import.
+    csv = {**WRITING, "Content-Type": "text/csv"}
+    file = f"{API}/transfer/workouts.csv"
+    assert hosted.post(file, content=large, headers=csv).status_code == 422
+    announced = {**csv, "Content-Length": str(MAX_CSV_BYTES + 1)}
+    assert hosted.post(file, content=b"", headers=announced).status_code == 413
+
+
+def test_headers_of_a_proxy_change_nothing(hosted: TestClient) -> None:
+    """Everybody can send them. The next checkpoint reads the address of the host's own proxy."""
+    claims = {
+        "X-Forwarded-For": "127.0.0.1",
+        "X-Forwarded-Host": "evil.example.com",
+        "X-Forwarded-Proto": "http",
+        "Forwarded": "for=127.0.0.1;host=evil.example.com",
+    }
+    assert hosted.get(f"{API}/workouts", headers=claims).status_code == 401
+    assert hosted.get(f"{API}/workouts", headers={**claims, **SIGNED_IN}).status_code == 200
+    asked = {**claims, "Host": "evil.example.com", "X-Forwarded-Host": HOST}
+    assert hosted.get(f"{API}/health", headers=asked).status_code == 400
+
+
+def test_no_redirect_leaves_https(hosted: TestClient) -> None:
+    for path in (
+        f"{API}/workouts/",
+        f"{API}/health/",
+        "/assets",
+        "/assets/",
+        f"{ORIGIN}//evil.example.com",
+    ):
+        answer = hosted.get(path, headers=SIGNED_IN, follow_redirects=False)
+        assert (path, answer.status_code) == (path, 404)
+        assert "Location" not in answer.headers
+
+
+def test_a_websocket_is_refused(hosted: TestClient) -> None:
+    # With the own host name, so that not the check of the host refuses it.
+    for path in ("/", f"{API}/workouts"):
+        with (
+            pytest.raises(WebSocketDisconnect) as refusal,
+            hosted.websocket_connect(path, headers={"Host": HOST}),
+        ):
+            pass
+        assert refusal.value.code == 1008
+
+
+def test_the_log_of_a_server_holds_no_training_data(
+    hosted_settings: Callable[..., Settings], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engine = make_engine(hosted_settings())
+    try:
+        with engine.connect() as connection, pytest.raises(SQLAlchemyError) as error:
+            connection.execute(text("SELECT :note FROM missing"), {"note": "Synthetic note"})
+    finally:
+        engine.dispose()
+    assert "Synthetic note" not in str(error.value)
+
+    settings = hosted_settings()
+    monkeypatch.setattr(serve, "Settings", lambda: settings)
+    monkeypatch.setenv("AST_DATABASE_URL", settings.database_url)
+    assert serve.server_config("0.0.0.0", 8080).access_log is False
+
+
+# Local mode without a sign-in
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        ("127.0.0.1", True),
+        ("127.8.9.1", True),
+        ("::1", True),
+        ("::ffff:127.0.0.1", True),
+        ("192.168.1.5", False),
+        ("::ffff:192.168.1.5", False),
+        ("203.0.113.7", False),
+        ("", False),
+        ("localhost.evil.com", False),
+    ],
+)
+def test_the_own_computer(address: str, expected: bool) -> None:
+    assert is_loopback(address) == expected
+
+
+def test_local_mode_answers_only_the_own_computer(settings: Settings) -> None:
+    """Also when uvicorn or Vite was started by hand on an address of the network."""
+    application = create_app(settings)
+
+    def status(address: str = "127.0.0.1", **headers: str) -> int:
+        client = TestClient(application, base_url="http://localhost", client=(address, 50000))
+        names = {name.replace("_", "-"): value for name, value in headers.items()}
+        return client.get(f"{API}/workouts", headers=names).status_code
+
+    # The host name is what a client claims, so it does not help another computer.
+    assert status("192.168.1.5") == 403
+    assert status("203.0.113.7", Host="127.0.0.1") == 403
+    # A tunnel or a proxy on this computer, and Vite for another computer.
+    assert status(X_Forwarded_For="192.168.1.5") == 403
+    assert status(X_Forwarded_For="127.0.0.1, 203.0.113.7") == 403
+    assert status(X_Forwarded_Host="ast.example.com") == 403
+    assert status(X_Forwarded_Host="192.168.1.5:5173") == 403
+    assert status(Forwarded="for=127.0.0.1") == 403
+    assert status(CF_Connecting_IP="203.0.113.7") == 403
+    # The normal use, directly and through Vite.
+    assert status() == 200
+    assert status("::1") == 200
+    for host in ("127.0.0.1:5173", "localhost:5173"):
+        assert status(X_Forwarded_For="127.0.0.1", X_Forwarded_Host=host) == 200
 
 
 # Local mode stays as it was

@@ -1,16 +1,20 @@
 """Hosted mode: one server for the page and the API, behind HTTPS (docs/plans/V0.6.md, V0.6c).
 
-Local mode, the default, does not use this module. Hosted mode starts only with a configuration
-that is safe to publish. In particular it needs a sign-in, which is code and not a setting: until
-AST has one, no setting can start a hosted AST.
+Hosted mode starts only with a configuration that is safe to publish. In particular it needs a
+sign-in, which is code and not a setting: until AST has one, no setting can start a hosted AST.
+
+Local mode, the default, has no sign-in, so it takes one thing from here: ``LocalClients`` answers
+only programs on this computer, however the server was started.
 """
 
 import re
 from collections.abc import Callable
+from ipaddress import IPv6Address, ip_address
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI
+from fastapi import HTTPException as Refusal
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException
@@ -21,11 +25,19 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ast_app.config import Settings
 from ast_app.database import database_url
+from ast_app.transfer import MAX_CSV_BYTES
 
 Identify = Callable[..., str]
 
 PAGE = "index.html"
 READING = frozenset({"GET", "HEAD", "OPTIONS"})
+
+# The server reads a body before it asks who sent it, so the size is limited for everybody. A long
+# workout is under 100 KB and a pasted notebook under 1 MB.
+MAX_BODY_BYTES = 2 * 1024 * 1024
+
+# What a proxy adds about the program that really asks.
+FORWARDED_NAMES = ("forwarded", "x-real-ip", "cf-connecting-ip", "true-client-ip", "fly-client-ip")
 
 # Everything comes from the own origin. Pictures may also be drawn by the page itself (data:).
 CONTENT_POLICY = "; ".join(
@@ -108,10 +120,7 @@ def check_hosted(settings: Settings, identify: Identify | None) -> str:
             "AST_FRONTEND_ORIGINS belongs to local mode. Remove it: only the own address may write."
         )
     problems += database_problems(settings)
-    if not (settings.static_dir / PAGE).is_file():
-        problems.append(
-            "The built page is missing. Run the frontend build, or set AST_STATIC_DIR to its folder."
-        )
+    problems += page_problems(settings)
     if identify is None:
         problems.append(
             "This version has no sign-in yet, so everybody could read and change the training data."
@@ -120,6 +129,20 @@ def check_hosted(settings: Settings, identify: Identify | None) -> str:
         raise UnsafeConfiguration(problems)
     assert host is not None
     return host
+
+
+def page_problems(settings: Settings) -> list[str]:
+    folder = settings.static_dir.resolve()
+    # The source folder has a page too. Only the build puts its files into assets.
+    if not (folder / PAGE).is_file() or not (folder / "assets").is_dir():
+        return [
+            "The built page is missing. Run the frontend build, or set AST_STATIC_DIR to its folder."
+        ]
+    url = database_url(settings)
+    if url.get_backend_name() == "sqlite" and url.database not in {None, "", ":memory:"}:
+        if Path(url.database).resolve().is_relative_to(folder):
+            return ["The database is inside AST_STATIC_DIR, where everybody could download it."]
+    return []
 
 
 def database_problems(settings: Settings) -> list[str]:
@@ -150,6 +173,10 @@ class HostedResponses:
         return "no-cache"
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "websocket":
+            # AST has none, and the checks below are about requests.
+            await send({"type": "websocket.close", "code": 1008})
+            return
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -191,6 +218,84 @@ class OwnOriginWrites:
         await self.app(scope, receive, send)
 
 
+class LimitedBodies:
+    """Refuses a body that is too large, by its announced size or as soon as it has passed it."""
+
+    def __init__(self, app: ASGIApp, api_prefix: str) -> None:
+        self.app = app
+        self.files = f"{api_prefix}/transfer/"
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        # The endpoints of the CSV files check the same limit and explain it.
+        limit = MAX_CSV_BYTES if scope["path"].startswith(self.files) else MAX_BODY_BYTES
+        detail = f"The request is larger than {limit // 1024 // 1024} MB."
+        announced = Headers(scope=scope).get("content-length", "0")
+        if not announced.isdecimal() or int(announced) > limit:
+            await JSONResponse({"detail": detail}, 413)(scope, receive, send)
+            return
+        received = 0
+
+        async def receive_limited() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise Refusal(413, detail)
+            return message
+
+        await self.app(scope, receive_limited, send)
+
+
+def is_loopback(address: str) -> bool:
+    try:
+        found = ip_address(address.strip())
+    except ValueError:
+        return False
+    if isinstance(found, IPv6Address) and found.ipv4_mapped:
+        found = found.ipv4_mapped
+    return found.is_loopback
+
+
+class LocalClients:
+    """Local mode answers this computer only, whatever address the server listens on.
+
+    A tunnel or a proxy on this computer looks like a local program. It is recognized by the headers
+    it adds, also by those of the development server, which passes requests of the page on.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    def is_local(self, scope: Scope) -> bool:
+        client = scope.get("client")
+        headers = Headers(scope=scope)
+        forwarded = [
+            item for value in headers.getlist("x-forwarded-for") for item in value.split(",")
+        ]
+        hosts = [
+            item.strip().rsplit(":", 1)[0]
+            for value in headers.getlist("x-forwarded-host")
+            for item in value.split(",")
+        ]
+        return (
+            client is not None
+            and is_loopback(client[0])
+            and all(is_loopback(item) for item in forwarded)
+            and all(host == "localhost" or is_loopback(host.strip("[]")) for host in hosts)
+            and not any(name in headers for name in FORWARDED_NAMES)
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and not self.is_local(scope):
+            detail = "This AST has no sign-in, so it answers only the computer it runs on."
+            await JSONResponse({"detail": detail}, 403)(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
 class BuiltPage(StaticFiles):
     """The built page. An unknown address of the API is answered as such, not as a missing file."""
 
@@ -206,6 +311,7 @@ class BuiltPage(StaticFiles):
 
 def add_hosted_protection(application: FastAPI, host: str, api_prefix: str) -> None:
     # The last one added is the first to see a request and the last to see its answer.
+    application.add_middleware(LimitedBodies, api_prefix=api_prefix)
     application.add_middleware(OwnOriginWrites, origin=f"https://{host}")
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=[host], www_redirect=False)
     application.add_middleware(HostedResponses, api_prefix=api_prefix)
