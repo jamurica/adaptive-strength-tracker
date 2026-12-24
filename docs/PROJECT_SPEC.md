@@ -45,16 +45,26 @@ Goal forecasts assess measurability, starting point, required change and observe
 
 ### Multiple users (V0.6)
 
-- **Requirement:** AST supports separate user profiles. Each user sees and changes only their own data. That covers workouts with their exercises, sets and readiness, body measurements, equipment, gyms, records and every analytics result, dashboard figure, CSV export and import derived from them. Requests for another user's record behave as if it did not exist. Login and sessions arrive in V0.6. Until then, every table with user data carries `user_id`, and every query on personal data is limited to the owner (DECISIONS 039).
-- **Open decisions for V0.6:**
-  - **Shared or private catalog:** one shared exercise catalog, private user exercises, or a shared catalog with private additions. This decides how alias uniqueness, muscle-assignment weights (which change muscle-volume analytics), exercises created by a CSV import and merges that rewrite other users' workout references behave.
-  - **Administrative queue:** who sees and resolves provisional exercise requests, whether a request records its requester, and how its outcome reaches that user.
-  - **Roles:** which roles exist (for example user and administrator), which catalog and administration actions each may perform, and how the first administrator is created.
+- **Requirement:** AST supports separate user profiles. Each user sees and changes only their own data. That covers workouts with their exercises, sets and readiness, body measurements, equipment, gyms, records and every analytics result, dashboard figure, CSV export and import derived from them. Requests for another user's record behave as if it did not exist. Sign-in and sessions arrive in V0.6c. Until then, every table with user data carries `user_id`, and every query on personal data is limited to the owner (DECISIONS 039).
+- **Decided for V0.6** (user decisions, 2026-12-24, DECISIONS 073; details in [plans/V0.6.md](plans/V0.6.md)):
+  - **Catalog:** one shared catalog that only the administrator edits, plus private exercises that work at once for their owner and can be suggested for sharing. Another person's private exercise behaves as if it did not exist.
+  - **Administrative queue:** a suggestion shows the administrator the exercise, never training data. The administrator adds it, links it to an existing exercise or declines it with a reason, and the requester sees the answer.
+  - **Roles:** user and administrator. People join only by invitation. The first administrator is created by a command on the server. An administrator cannot open anybody's training data.
+  - **Sign-in:** passkeys, with a one-time link from the administrator after a lost device.
+  - **Leaving:** a person can export everything and delete the account. Backups lose the deleted data within 30 days.
+- **Where the data lives:** after the move the hosted database is the real one. AST on the PC keeps working without signing in, on a downloaded copy, the demo or its own database.
+
+### Workout screen (V0.6a)
+
+- A screen for a phone at the gym that logs one set at a time, beside the full form. A workout starts from an accepted proposal, the last workout or an empty one.
+- A set exists only after it is saved by the person. A skipped RIR stays empty.
+- Entries of a started workout survive a reload, a closed tab and a lost connection, and are sent when the connection returns. Sending again creates nothing twice. When the workout was changed elsewhere, AST shows both versions and asks.
+- The screen always says where the workout is saved.
 
 ## Nonfunctional requirements
 
 - Modular monolith, typed REST/OpenAPI, Alembic migrations and referential integrity. Retain raw observations, provenance, nulls and stable identities. Keep business logic reusable by analytics and a later PWA. Use SQLite locally and maintain a PostgreSQL migration path.
-- Local one-person operation until V0.6, with personal data already owner-scoped (see "Multiple users (V0.6)"). Keep secrets, databases and exports private. Require authenticated and authorized access before public availability. Use no paid dependency or mandatory service.
+- Local one-person operation until V0.6c, with personal data already owner-scoped (see "Multiple users (V0.6)"). Keep secrets, databases and exports private. Require authenticated and authorized access before public availability. Use no paid dependency or mandatory service.
 - English code, documentation and initial UI with centralized copy for localization. Responsive keyboard-accessible entry with meaningful labels, visible focus, contrast and readable activity feedback. Dashboard figures must derive from saved records.
 - Keep versioned experiments reproducible and synthetic data clearly labeled. See [METHODOLOGY.md](METHODOLOGY.md) and [research](../research/README.md).
 - Use pytest, frontend checks, Playwright and local CI-compatible commands. Maintain status, handoff and architectural decisions after each logical stage.
@@ -65,4 +75,4 @@ V0.1 covers migration, restart persistence, draft and completed sessions, failed
 
 ## Scope boundaries
 
-Offline operation, wearables, a rest timer and video technique analysis are outside the project. PWA installation is scheduled for V0.6. A later optional LLM interface may explain results from the analytics engine. Core operation is deterministic and independent of an AI service.
+Wearables, a rest timer and video technique analysis are outside the project. So is offline operation, with one deliberate exception: a workout that has been started on the workout screen continues without a connection (DECISIONS 073). PWA installation is scheduled for V0.6. A later optional LLM interface may explain results from the analytics engine. Core operation is deterministic and independent of an AI service.

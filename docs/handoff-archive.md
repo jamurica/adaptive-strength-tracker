@@ -2456,7 +2456,7 @@ The working database is not opened for writing in any stage.
 
 ### Stage C: results (2026-12-24)
 
-- **Written:** [plans/V0.6-draft.md](plans/V0.6-draft.md) with five stages, ten decisions with recommendations, three hosting variants, the threats and the checklist before a public start. No code, account or server.
+- **Written:** [plans/V0.6-draft.md](plans/V0.6.md) with five stages, ten decisions with recommendations, three hosting variants, the threats and the checklist before a public start. No code, account or server.
 - **VERIFIED:** prices and limits read on the providers' own pages on 2026-12-24; the price of a `.com` domain and the lack of background synchronization on iOS come from independent pages. Every cited link answered 200.
 - **Measured** with 74 synthetic workouts on Windows: about 100 MB of memory for the API, 5–62 ms for eight pages and endpoints after the first request.
 - **Not checked:** the size and speed on a Linux server, the migrations on PostgreSQL, whether Hetzner CPX02 can be ordered.
