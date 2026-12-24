@@ -42,7 +42,7 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
 ### Results
 
 - **Stage 1:** demo replay 59 proposals, 0 broken limits, 0% gap to the optimum; ±20% on a value changes 9% of the proposals. Four workouts on a copy of the user's database: every place filled, 0 broken limits, direct work biceps 2, triceps 1, shoulders 1. The working database is unchanged (same SHA-256).
-- **Checkpoint 2:** `ast_app/next_workout.py` with 9 owner-scoped endpoints, `planning/outcomes.py`, `swap_exercise` (DECISIONS 070). 939 pytest in five parallel groups, Ruff check and format. In the parallel run the known timing test below failed at 1.23 s; it passed alone.
+- **Checkpoint 2:** `ast_app/next_workout.py` with 9 owner-scoped endpoints, `planning/outcomes.py`, `swap_exercise` (DECISIONS 070). 939 pytest in five parallel groups, all but the timing test under "Open issues" passed in the last run; Ruff check and format. (The message of `7de4fb4` and its version of this file said that test passed alone. It did not.)
 
 ## Environment
 
@@ -57,7 +57,7 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
 
 ## Open issues
 
-- **Timing test:** `test_the_forecast_answers_within_a_second_on_10000_sets` took 0.65–0.75 s against its limit of 1 s and failed twice on a busy machine (1.23 s on 2026-12-24, during five parallel pytest runs; it passed alone). If it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
+- **Timing test:** `test_the_forecast_answers_within_a_second_on_10000_sets` took 0.65–0.75 s against its limit of 1 s and fails while another program loads the processor. On 2026-12-24, with a game running, it took 1.04–1.28 s alone and failed four times. The same test on the code of `main`, run alternately under that load, took 0.92 and 1.01 s, against 0.95 and 1.15 s on the branch, and the branch changes nothing in the code it measures, so there is no sign of a regression. Repeat it on an idle machine. If it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
