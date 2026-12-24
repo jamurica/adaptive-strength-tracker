@@ -16,6 +16,12 @@
 - API: `POST /workouts` accepts an optional `id`, and `PUT /workouts/{id}` an optional `new_ids: true`, so that a client may choose the identities and repeat a request. Without them nothing changes. No migration.
 - A page that cannot be loaded without a connection says so, instead of an empty window.
 
+### Hosted mode, preparation (V0.6c, checkpoint 1) · 2026-12-24
+
+- Added hosted mode as a setting (`AST_MODE`, `AST_PUBLIC_URL`, `AST_STATIC_DIR`): one server for the page and the API, security headers on every answer, changes only from the own origin, and a refusal to start with an unsafe configuration ([plan](docs/plans/V0.6.md), section 15, DECISIONS 075).
+- It cannot be started yet: AST has no sign-in, and without one every configuration is refused.
+- Added `python -m ast_app.serve`, which in local mode listens on this computer only. Local mode and `start.ps1` are unchanged. No migration.
+
 ### 0.5.0a2 · Rules `ast-plan-v2` for the next workout · 2026-12-24
 
 - The place for legs or glutes needs an exercise for the quadriceps, hamstrings or glutes. Calf raises compete only for a free place, so a workout of 4 or fewer exercises has one only when another place cannot be filled (DECISIONS 072).

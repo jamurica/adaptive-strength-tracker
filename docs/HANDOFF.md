@@ -30,6 +30,27 @@ The findings (R1 to R14, all fixed), the results and the review checklist are in
 
 **Known limits of V0.6a:** a reload without a connection cannot load the page before V0.6c (the sets stay); the screen is reachable only on the PC; clearing the site data of a closed browser deletes a workout that was not sent; muscular failure and notes on single sets are entered in the full form. WebKit on Windows is not Safari on a phone; the trial on real phones is in V0.6c.
 
+### V0.6c, checkpoint 1 · Hosted mode: results
+
+Built from `main` (`b325f88`), without the workout screen. What it does and refuses: [plans/V0.6.md](plans/V0.6.md), section 15. Agent's choices: DECISIONS 075. **Hosted mode cannot be started yet**, because AST has no sign-in and every configuration without one is refused. No version change, no migration, no deployment.
+
+VERIFIED on 2026-12-24, on the final code:
+
+| Check | Result |
+| --- | --- |
+| pytest, in 4 parallel groups | 1041 passed, 68 of them new (`tests/test_hosted_mode.py`) |
+| Ruff check and format, `pip check` | clean |
+| Alembic on a scratch database: upgrade, check, seed (57, then 0), downgrade to base, upgrade | clean |
+| ESLint, `tsc`, build, Vitest | clean, 102 passed |
+| Playwright without `hosted`: desktop, mobile | 22 passed; 21 passed and 1 skipped |
+| `hosted.spec.ts` with `--repeat-each=3`: 15 pages of the built page under the real content policy, foreign and inline scripts blocked | 6 passed (desktop only; the mobile project skips it) |
+| Local mode with `start.ps1 -Check` on a scratch database | passed, both servers answered and stopped |
+| 13 deliberate faults (starts without a sign-in, a change without an origin, an open catalog, any host, errors without headers and others) | each fails at least one test |
+
+**To review:** the table of settings and the list of refusals in section 15; the first two paragraphs of DECISIONS 075. Try `$env:AST_MODE = 'hosted'` and `.\.venv\Scripts\python.exe -m ast_app.serve` in a separate terminal: it lists what is missing and stops.
+
+**Next checkpoints of V0.6c**, not started: sign-in, sessions and the first administrator; limits on requests, sizes and time; the container; Fly.io after its prices and free plan are read again (fallback Mikrus with the same container); the PWA; the trial on real phones with synthetic data; then the move of the user's data.
+
 **Consequences of `ast-plan-v2` for the user to know:** a workout of 4 or fewer exercises has no calf raise unless another place is empty, as with abdominals. A workout dated before the day a proposal was saved is never compared with it.
 
 ## Environment

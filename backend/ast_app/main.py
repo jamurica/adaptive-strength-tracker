@@ -2,7 +2,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from sqlite3 import SQLITE_BUSY, SQLITE_LOCKED
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy.exc import IntegrityError, OperationalError
@@ -28,24 +28,13 @@ from ast_app import (
 )
 from ast_app.config import Settings
 from ast_app.database import make_engine
+from ast_app.hosting import BuiltPage, Identify, add_hosted_protection, check_hosted
+from ast_app.identity import current_user_id
 
 API_PREFIX = "/api/v1"
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    settings = settings or Settings()
-    engine = make_engine(settings)
-
-    @asynccontextmanager
-    async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
-        try:
-            yield
-        finally:
-            engine.dispose()
-
-    application = FastAPI(title="Adaptive Strength Tracker", version=__version__, lifespan=lifespan)
-    application.state.settings = settings
-    application.state.session_factory = sessionmaker(engine, expire_on_commit=False)
+def add_local_protection(application: FastAPI, settings: Settings) -> None:
     application.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
     @application.middleware("http")
@@ -56,6 +45,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if origin is not None and origin not in (*settings.frontend_origins, api_origin):
                 return JSONResponse({"detail": "This request origin is unavailable."}, 403)
         return await call_next(request)
+
+
+def create_app(settings: Settings | None = None, *, identify: Identify | None = None) -> FastAPI:
+    """The application. ``identify`` is the sign-in of hosted mode: a dependency that returns the
+    user of a request or refuses it. Hosted mode does not start without it.
+    """
+    settings = settings or Settings()
+    hosted = settings.mode == "hosted"
+    host = check_hosted(settings, identify) if hosted else None
+    engine = make_engine(settings)
+
+    @asynccontextmanager
+    async def lifespan(_application: FastAPI) -> AsyncIterator[None]:
+        try:
+            yield
+        finally:
+            engine.dispose()
+
+    # The description of the API helps a developer and an attacker, so only the first one gets it.
+    pages = {"openapi_url": None, "docs_url": None, "redoc_url": None} if hosted else {}
+    application = FastAPI(
+        title="Adaptive Strength Tracker", version=__version__, lifespan=lifespan, **pages
+    )
+    application.state.settings = settings
+    application.state.session_factory = sessionmaker(engine, expire_on_commit=False)
+    if host is not None:
+        add_hosted_protection(application, host, API_PREFIX)
+    else:
+        add_local_protection(application, settings)
 
     @application.exception_handler(IntegrityError)
     async def integrity_conflict(_request: Request, _error: IntegrityError) -> JSONResponse:
@@ -85,6 +103,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    # Every endpoint but the health check needs the sign-in, also those of the shared catalog.
+    guards = [Depends(identify)] if hosted else []
+    if hosted:
+        application.dependency_overrides[current_user_id] = identify
+
     for router in (
         catalog.router,
         muscles.router,
@@ -100,7 +123,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         notation_api.router,
         notebook.router,
     ):
-        application.include_router(router, prefix=API_PREFIX)
+        application.include_router(router, prefix=API_PREFIX, dependencies=guards)
+
+    if hosted:
+        # After the routers, because it answers every address they leave.
+        application.mount("/", BuiltPage(settings.static_dir, API_PREFIX))
 
     return application
 

@@ -1,6 +1,6 @@
 from decimal import Decimal
 from pathlib import Path
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,6 +16,10 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # Hosted mode (hosting.py) is a deliberate choice of a server. Everything else is local.
+    mode: Literal["local", "hosted"] = "local"
+    public_url: str | None = None
+    static_dir: Path = ROOT_DIR / "frontend" / "dist"
     database_url: str = "sqlite:///./.ast-local/ast.sqlite3"
     frontend_origins: tuple[str, ...] = ("http://127.0.0.1:5173", "http://localhost:5173")
     # Body-mass matching: the latest measurement on or before the training date, at most this
@@ -26,6 +30,13 @@ class Settings(BaseSettings):
     # Values are compared as shown, to 0.01, so the limits have at most two decimal places.
     muscle_map_moderate_from: Decimal = Field(default=Decimal(10), gt=0, le=1000, decimal_places=2)
     muscle_map_high_above: Decimal = Field(default=Decimal(20), gt=0, le=1000, decimal_places=2)
+
+    @model_validator(mode="after")
+    def check_mode(self) -> Self:
+        # Somebody meant to publish AST. Starting it as a local one would hide the mistake.
+        if self.mode == "local" and self.public_url:
+            raise ValueError("AST_PUBLIC_URL needs AST_MODE=hosted. Remove it for local use.")
+        return self
 
     @model_validator(mode="after")
     def check_muscle_map_thresholds(self) -> Self:
