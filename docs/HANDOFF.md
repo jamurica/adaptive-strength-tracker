@@ -16,13 +16,38 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-**V0.6, unattended session (user request, 2026-12-24).** Rules of the session: English in the repository, no private data, the working database is not changed, no accounts and no paid services. Commit and update this file after each checkpoint. When the limit is near, write the full content of the remaining stages here and stop.
+**V0.6, second unattended session (user request, 2026-12-24).** Rules: English in the repository, no private data, the working database is not changed, no accounts and no paid services. Commit and update this file after each stage. When the limit is near, write the full content of the remaining stages here and stop. Final report to the user: review findings, hashes, tests, CI, decisions.
 
 | Stage | Content | State |
 | --- | --- | --- |
-| A | The ten decisions accepted as recommended, with two additions: (1) the prices and rules of Fly.io's free plan are checked again before V0.6c, the fallback is Mikrus with the same container; (2) V0.6a is tested in the emulation of an iPhone and an Android phone, and the trial on real phones moves to V0.6c, on synthetic data, before the user's data moves. The draft becomes `docs/plans/V0.6.md`; PROJECT_SPEC, ROADMAP and DECISIONS follow. Merge the documentation alone into `main`, push, delete the draft branch, check CI | Done, `b325f88`, CI run 25 success |
-| B | V0.6a · Workout screen on `feat/v0.6a-workout-screen` from `main`. First add the exact plan to V0.6.md, then build without waiting, by section 9. In particular: start from the accepted proposal, the last workout or an empty one; a set exists only after **Save set** and a skipped RIR stays empty; entries survive a reload, a closed tab and no connection; sending again duplicates nothing; with two conflicting versions the application asks and does not overwrite; the screen always says where the workout is saved; the present form, quick entry and notebook import work as before. Tests, also an interrupted connection, a closed tab, two tabs and a double send; Playwright in the sizes of an iPhone and an Android phone with `--repeat-each=3`; viewed screenshots; USER_GUIDE; version 0.6.0a1. Full verification. No merge and no push; a review checklist in this file | Done, waiting for the user's review: 0.6.0a1, not merged, not pushed. Results and checklist below |
-| C | If the limit allows: checkpoint 1 of V0.6c on `feat/v0.6c-hosted-mode` from `main`: hosted mode as a setting, one server for the page and the API, security headers, and a refusal to start with an unsafe configuration. No sign-in, no deployment and no changes in local mode. No merge and no push | Done on its own branch `feat/v0.6c-hosted-mode` (`60478d3`), not merged, not pushed. Its results are in HANDOFF.md of that branch |
+| A | Independent review of V0.6a, first without changes in the code. In particular: lost or doubled sets (reload, closed tab, two tabs, no connection, sending again, full or cleared browser storage), version conflicts, editing the same workout in the full form, a change of the day during a workout, agreement with the proposal and its outcome, conventions (bodyweight, assistance, dumbbells). Findings go here first; then fix P1, P2 and unambiguous P3 with tests. The user's decisions: (1) the RIR button "4+" becomes "4", higher values by halves up to 10; (2) on a narrow screen the main button of the dashboard is **Log set by set**, on a wide one nothing changes; (3) leaving out exercises without a set, note or rating when finishing is accepted; (4) the iPhone is the main phone: WebKit tests stay in the suite and in CI if the CI time stays reasonable, Android stays in the tests, one web application for both and no native versions. Full verification. If it passes with no open P1 or P2: merge into `main`, push, delete the branch, check CI | In progress: review done, fixes next |
+| B | The same for `feat/v0.6c-hosted-mode` after moving it onto the new `main`. In particular: can AST really not be exposed without a sign-in, headers, host name, client address behind a proxy, size limits, no API documentation and no error details, local mode unchanged. Merge on the same conditions | Not started |
+| C | V0.6b · Backup in a second place, `feat/v0.6b-offsite-backup` from `main`. Add the exact plan to V0.6.md and build without waiting, only what needs no account: a copy to any chosen folder (another disk or a folder synchronized with a cloud) as the simplest variant, and S3-compatible storage as the second, tested locally against a stand-in; one command that restores the newest copy to a new file and checks integrity, foreign keys, schema version, row counts and the age of the newest entry; deleting copies older than 30 days but never the only good one; a clear error when a copy fails; no keys and no private paths in the repository; step-by-step instructions for the user. The user's scheduled task is not changed: prepare commands to paste. Full verification, no merge and no push | Not started |
+
+### V0.6a: independent review, findings (2026-12-24, before any fix)
+
+Read: all changed code, its tests and the rules it depends on. P1 loses or falsifies data in ordinary use, P2 in a plausible situation, P3 is small.
+
+| # | Level | Finding |
+| --- | --- | --- |
+| R1 | P1 | **A workout can go to the wrong database.** Browser storage belongs to the address, and the demo database of the README runs at the same address as the user's own. Catalog identities are the same in both. An unsent demo workout is stored in the user's database at the next start (confirmed with two temporary databases: 201), and an unsent real one goes to the demo and then leaves the device |
+| R2 | P2 | **Storage cleared while a tab is open.** The page still holds the workout, but it drops it and shows "Workout not found"; unsent sets are gone |
+| R3 | P2 | **The day of an opened workout.** The date is set at the start. A workout opened on Monday without a set and trained on Wednesday is recorded on Monday, also for the outcome of the proposal |
+| R4 | P2 | **Convention after a change of equipment.** Choosing a device with "per side" and then none, or one with an unknown convention, keeps "per side". The full form goes back to the convention of the exercise. The load would be read as twice as much or half |
+| R5 | P2 | **The workout fills the storage itself.** Every attempt without an answer keeps a full copy of the workout. An hour without a connection, with notes typed, can use up the few megabytes a browser gives |
+| R6 | P2 | **A frozen tab stops the others.** Sending waits for a lock without a limit. A tab that the phone froze during a request keeps it, and another tab says "Sending…" for as long as that lasts |
+| R7 | P3 | The answer to the first request is lost and the only set is removed: the device says "Nothing recorded yet" and the draft with the set stays on the server |
+| R8 | P3 | **Discard** while the first request is under way can leave the draft on the server |
+| R9 | P3 | An entry made during a request that is then refused is not tried until the next change |
+| R10 | P3 | "Keep the version of the server" shows the version from the moment of the question, not a newer one |
+| R11 | P3 | **Train** offers **Continue** for a workout that was finished or deleted a moment ago in the full form or the history |
+| R12 | P3 | The bottom line gives a time without a date, also for a workout of an earlier day |
+| R13 | P3 | Two versions that differ in the convention, the execution or a muscular failure are marked "Different" with the same text on both sides; a different order of exercises is not mentioned |
+| R14 | P3 | When the browser stores nothing, closing the page loses unsent sets without a question |
+
+**Checked and in order:** a reload, a closed tab, two tabs with the same button, a double tap, a lost answer, a late first request after a second one (the revision and the identities refuse it), a conflict in both directions, a deleted workout, a set of the full form without an identity, midnight during a workout (it keeps the day of its start), assistance (**+** is more assistance), bodyweight without a load, dumbbells per hand with the ladder of the rules, a swapped or substituted exercise in the outcome.
+
+**Not fixed, harmless:** an exercise merged in the catalog between a lost answer and its repetition gives one needless question about two versions.
 
 ### V0.6a · Workout screen (0.6.0a1): results
 
