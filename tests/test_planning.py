@@ -6,6 +6,7 @@ import itertools
 import json
 import random
 import sys
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import replace
 from datetime import date, timedelta
@@ -31,10 +32,13 @@ from ast_app.domain import (
 from ast_app.planning import (
     DEFAULT_PLAN_CONFIG,
     Blocked,
+    Candidate,
     CatalogExercise,
     Change,
     Gym,
+    Place,
     PlanConfig,
+    Problem,
     Regeneration,
     RegionMap,
     Source,
@@ -47,6 +51,7 @@ from ast_app.planning import (
     proposal_basis,
     propose_workout,
     regeneration_reasons,
+    resolve_places,
     select,
     selection_problem,
     starter_id,
@@ -56,6 +61,8 @@ from ast_app.planning.regions import counted_sets
 
 DAY = date(2026, 6, 1)
 CONFIG = DEFAULT_PLAN_CONFIG
+# For tests of other rules on a history that repeats the same workout every time.
+NO_VARIETY = replace(CONFIG, variety_max=3)
 PLANNING = ROOT_DIR / "backend" / "ast_app" / "planning"
 
 
@@ -378,11 +385,199 @@ def test_discomfort_holds_an_exercise_for_14_days(days: int, held: bool) -> None
     assert bench.recommendation.action == Action.HOLD_DISCOMFORT
 
 
+# The skeleton (DECISIONS 069).
+
+# Two alternating full-body workouts, so no exercise is in two workouts in a row.
+FULL_A = {
+    "leg-press": ("100", [10] * 3),
+    "barbell-bench-press": ("80", [6] * 3),
+    "seated-cable-row": ("50", [10] * 3),
+    "dumbbell-biceps-curl": ("12", [10] * 3),
+}
+FULL_B = {
+    "barbell-romanian-deadlift": ("80", [10] * 3),
+    "incline-dumbbell-press": ("26", [10] * 3),
+    "lat-pulldown": ("60", [10] * 3),
+    "cable-triceps-pushdown": ("25", [10] * 3),
+}
+
+
+def full_history(workouts: int = 12, end: date = DAY - timedelta(days=3)) -> list[SetObservation]:
+    """Alternating workouts every third day; the last one is FULL_A."""
+    return [
+        item
+        for number in range(workouts)
+        for item in workout(end - timedelta(days=3 * number), (FULL_A, FULL_B)[number % 2])
+    ]
+
+
+def places(proposal: WorkoutProposal) -> Counter[str]:
+    return Counter(item.place for item in proposal.items)
+
+
+@pytest.mark.parametrize("exercises", range(1, 8))
+def test_the_skeleton_fills_its_places_from_the_front(exercises: int) -> None:
+    size = WorkoutSize(exercises=exercises, sets=3, sessions_per_week=2.5)
+    proposal = propose_workout(full_history(), CATALOG, as_of=DAY, size=size)
+    order = ["legs_glutes", "chest", "back", "arms_shoulders", "free", "arms_shoulders", "free"]
+    assert places(proposal) == Counter(order[:exercises])
+    direct = [i.candidate.main_region for i in proposal.items if i.place == "arms_shoulders"]
+    assert len(set(direct)) == len(direct) and set(direct) <= {"biceps", "triceps", "shoulders"}
+
+
+def test_arms_and_shoulders_take_turns_by_the_last_direct_work() -> None:
+    size = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
+    history = full_history()
+    # Biceps 3 days ago, triceps 6 days ago, shoulders never as the main region.
+    turns = []
+    day = DAY
+    for number in range(6):
+        proposal = propose_workout(history, CATALOG, as_of=day, size=size)
+        item = next(i for i in proposal.items if i.place == "arms_shoulders")
+        turns.append(item.candidate.main_region)
+        assert item.reasons[0].code == "direct_rotation"
+        assert item.reasons[0].values["region"] == turns[-1]
+        entries = {SLUGS[item.exercise_id]: ("20", [10] * 3)}
+        history += workout(day, entries, label=f"-{number}")
+        day += timedelta(days=3)
+    assert turns == ["shoulders", "triceps", "biceps"] * 2
+
+
+def test_a_press_that_also_trains_the_triceps_is_a_turn_of_the_shoulders_only() -> None:
+    history = full_history() + workout(
+        DAY - timedelta(days=2), {"barbell-overhead-press": ("40", [8] * 3)}, label="-ohp"
+    )
+    states = propose_workout(history, CATALOG, as_of=DAY).states
+    assert states["triceps"].last_direct == DAY - timedelta(days=2)
+    assert states["triceps"].last_main == DAY - timedelta(days=6)
+
+
+def test_a_place_without_a_painless_exercise_is_free_and_says_why() -> None:
+    history = [
+        item
+        for item in full_history()
+        if item.key.exercise_id != starter_id("incline-dumbbell-press")
+    ]
+    history = [
+        replace(item, discomfort=3)
+        if item.key.exercise_id == starter_id("barbell-bench-press")
+        else item
+        for item in history
+    ]
+    size = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
+    proposal = propose_workout(history, CATALOG, as_of=DAY, size=size)
+    assert places(proposal) == Counter(
+        {"legs_glutes": 1, "back": 1, "arms_shoulders": 1, "free": 2}
+    )
+    note = next(item for item in proposal.notes if item.code == "place_unfilled")
+    assert note.values == {"place": "chest", "why": "discomfort"}
+
+
+def test_a_place_without_equipment_at_the_gym_is_free_and_says_why() -> None:
+    gym = Gym(gym_id="gym", equipment_types=frozenset({EquipmentType.KETTLEBELL}))
+    size = WorkoutSize(exercises=4, sets=3, sessions_per_week=2.5)
+    proposal = propose_workout(full_history(), CATALOG, as_of=DAY, gym=gym, size=size)
+    assert slugs(proposal) == ["kettlebell-goblet-squat"]
+    empty = [item.values for item in proposal.notes if item.code == "place_unfilled"]
+    assert empty == [
+        {"place": place, "why": "not_available"} for place in ("chest", "back", "arms_shoulders")
+    ]
+
+
+def test_a_substitute_keeps_its_place_filled() -> None:
+    size = WorkoutSize(exercises=6, sets=3, sessions_per_week=2.5)
+    proposal = propose_workout(full_history(), CATALOG, as_of=DAY, size=size)
+    regions = {place.slug: place.regions for place in CONFIG.skeleton}
+    for item in proposal.items:
+        if item.place in {"chest", "back"}:
+            assert item.substitutes
+            assert all(s.candidate.trains(regions[item.place]) for s in item.substitutes)
+
+
+# Variety (DECISIONS 069).
+
+
+def twice(entries: dict[str, tuple[str | None, list[int]]]) -> list[SetObservation]:
+    """An older full history, then the same exercises in each of the last two workouts."""
+    return [
+        *full_history(end=DAY - timedelta(days=12)),
+        *workout(DAY - timedelta(days=6), entries),
+        *workout(DAY - timedelta(days=3), entries),
+    ]
+
+
+def test_an_exercise_of_the_last_two_workouts_rests_for_one_of_the_history() -> None:
+    history = twice({"barbell-bench-press": ("80", [6] * 3)})
+    inputs = prepare(history, CATALOG, as_of=DAY)
+    found = {SLUGS[item.exercise_id]: item for item in inputs.candidates}
+    assert found["barbell-bench-press"].blocked == Blocked.REPEATED
+    # The history has another chest exercise, so no new one is brought in.
+    assert not found["push-up"].eligible and not found["machine-chest-fly"].eligible
+    proposal = build_proposal(inputs)
+    assert "incline-dumbbell-press" in slugs(proposal)
+    offered = {s.candidate.exercise_id for item in proposal.items for s in item.substitutes}
+    assert starter_id("barbell-bench-press") not in offered
+    assert {"left_out_repeated"} <= {note.code for note in proposal.notes}
+
+
+def test_once_in_the_last_two_workouts_is_no_reason_to_rest() -> None:
+    history = full_history()
+    assert not any(
+        item.blocked == Blocked.REPEATED for item in prepare(history, CATALOG, as_of=DAY).candidates
+    )
+
+
+def test_without_an_own_alternative_basic_exercises_and_then_the_catalog_open() -> None:
+    def candidates(slug: str, load: str | None) -> dict[str, Candidate]:
+        history = twice({slug: (load, [12] * 3)})
+        return {
+            SLUGS[item.exercise_id]: item
+            for item in prepare(history, CATALOG, as_of=DAY).candidates
+        }
+
+    raises = candidates("captains-chair-leg-raise", None)
+    assert raises["captains-chair-leg-raise"].blocked == Blocked.REPEATED
+    assert raises["hanging-knee-raise"].eligible
+    calves = candidates("machine-standing-calf-raise", "50")
+    assert calves["machine-standing-calf-raise"].blocked == Blocked.REPEATED
+    assert calves["dumbbell-standing-calf-raise"].source == Source.OUTSIDE
+    assert calves["dumbbell-standing-calf-raise"].eligible
+
+
+def test_an_exercise_without_an_alternative_does_not_rest() -> None:
+    history = twice({"machine-standing-calf-raise": ("50", [12] * 3)})
+    catalog = [
+        item for item in CATALOG if item.exercise_id != starter_id("dumbbell-standing-calf-raise")
+    ]
+    inputs = prepare(history, catalog, as_of=DAY)
+    raises = next(
+        i for i in inputs.candidates if i.exercise_id == starter_id("machine-standing-calf-raise")
+    )
+    assert raises.blocked is None and raises.eligible
+
+
+def test_simulated_workouts_never_repeat_an_exercise_three_times(tools: ModuleType) -> None:
+    source = tools.History(tuple(upper_history()), CATALOG)
+    workouts, _ = tools.simulate(source, start=DAY, workouts=15)
+    assert [text for item in workouts for text in item.broken] == []
+    done = [set(item.proposal.exercise_ids) for item in workouts]
+    for first, second, third in zip(done, done[1:], done[2:], strict=False):
+        assert not first & second & third
+    # Each of the three takes its turn, so all are trained directly.
+    direct = Counter(
+        item.candidate.main_region
+        for entry in workouts
+        for item in entry.proposal.items
+        if item.place == "arms_shoulders"
+    )
+    assert direct == {"biceps": 5, "triceps": 5, "shoulders": 5}
+
+
 # Candidates and targets.
 
 
 def test_a_new_basic_exercise_does_not_replace_a_compound_of_the_history() -> None:
-    inputs = prepare(upper_history(), CATALOG, as_of=DAY)
+    inputs = prepare(upper_history(), CATALOG, as_of=DAY, config=NO_VARIETY)
     found = {SLUGS[item.exercise_id]: item for item in inputs.candidates}
     assert found["barbell-bench-press"].eligible
     assert found["push-up"].source == Source.BASIC and not found["push-up"].eligible
@@ -402,7 +597,7 @@ def test_without_any_history_only_basic_exercises_are_proposed() -> None:
 
 def test_the_target_is_the_v03_target_of_the_group() -> None:
     history = upper_history()
-    proposal = propose_workout(history, CATALOG, as_of=DAY)
+    proposal = propose_workout(history, CATALOG, as_of=DAY, config=NO_VARIETY)
     targets = {
         item.key: item.target
         for item in next_session(
@@ -497,8 +692,8 @@ def test_regular_exercises_win_between_equal_ones() -> None:
     history += workout(
         DAY - timedelta(days=20), {"incline-dumbbell-press": ("24", [10] * 3)}, label="-x"
     )
-    found = slugs(propose_workout(history, CATALOG, as_of=DAY))
-    assert "incline-dumbbell-press" not in found
+    found = slugs(propose_workout(history, CATALOG, as_of=DAY, config=NO_VARIETY))
+    assert "barbell-bench-press" in found and "incline-dumbbell-press" not in found
 
 
 def test_a_rejection_fades_and_is_never_a_ban() -> None:
@@ -535,9 +730,10 @@ def test_a_machine_gets_a_substitute_with_other_equipment() -> None:
     history = upper_history()
     for days in (3, 6):
         history += workout(
-            DAY - timedelta(days=days), {"leg-press": ("100", [10] * 3)}, label="-legs"
+            DAY - timedelta(days=days + 30), {"leg-press": ("100", [10] * 3)}, label="-legs"
         )
-    item = item_of(propose_workout(history, CATALOG, as_of=DAY), "leg-press")
+    size = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
+    item = item_of(propose_workout(history, CATALOG, as_of=DAY, size=size), "leg-press")
     assert any(
         found.candidate.exercise.equipment_type != EquipmentType.MACHINE
         for found in item.substitutes
@@ -564,7 +760,10 @@ def test_a_missing_substitute_is_said_not_invented() -> None:
     history += workout(
         DAY - timedelta(days=40), {"machine-standing-calf-raise": ("50", [12] * 3)}, label="-calf"
     )
-    proposal = propose_workout(history, CATALOG, as_of=DAY)
+    catalog = [
+        item for item in CATALOG if item.exercise_id != starter_id("dumbbell-standing-calf-raise")
+    ]
+    proposal = propose_workout(history, catalog, as_of=DAY)
     assert item_of(proposal, "machine-standing-calf-raise").substitutes == ()
     assert "no_substitute" in {note.code for note in proposal.notes}
 
@@ -711,17 +910,18 @@ def test_later_sets_are_never_read() -> None:
     )
 
 
-def small_problem(seed: int, candidates: int, exercises: int):
+def small_problem(seed: int, candidates: int, exercises: int) -> Problem:
     history, day = random_history(seed)
     problem = selection_problem(prepare(history, CATALOG, as_of=day), CONFIG, outside=True)
     source = random.Random(seed)
     kept = sorted(source.sample(range(len(problem.candidates)), candidates))
-    return replace(
+    small = replace(
         problem,
         candidates=tuple(problem.candidates[index] for index in kept),
         terms=tuple(problem.terms[index] for index in kept),
         exercises=exercises,
     )
+    return resolve_places(small, CONFIG)
 
 
 def feasible(problem, chosen: Iterable[int]) -> bool:
@@ -740,7 +940,7 @@ def test_the_exact_optimum_equals_trying_every_combination(tools: ModuleType) ->
             chosen
             for size in range(4, 0, -1)
             for chosen in itertools.combinations(range(12), size)
-            if feasible(problem, chosen)
+            if feasible(problem, chosen) and not problem.open_places(chosen)
         ]
         largest = max(len(item) for item in found)
         best = max(problem.value(item) for item in found if len(item) == largest)
@@ -755,6 +955,7 @@ def test_the_heuristic_stays_close_to_the_optimum(tools: ModuleType) -> None:
         history, day = random_history(seed)
         problem = selection_problem(prepare(history, CATALOG, as_of=day), CONFIG)
         chosen = select(problem)
+        assert problem.open_places(chosen) == []
         optimum, best = tools.exact_optimum(problem)
         assert problem.value(chosen) <= optimum + 1e-9 or len(chosen) < len(best)
         gaps.append(1 - problem.value(chosen) / optimum)
@@ -785,6 +986,8 @@ def test_the_configuration_hash_follows_every_value() -> None:
         {"falloff": 0.0},
         {"min_similarity": 0.0},
         {"start_sets": 0},
+        {"variety_max": 4},
+        {"skeleton": (Place("chest", ("pecs",)),)},
     ],
 )
 def test_an_invalid_configuration_is_refused(values: dict[str, object]) -> None:

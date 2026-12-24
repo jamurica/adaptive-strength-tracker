@@ -1,4 +1,4 @@
-"""Available loads, the minimum step and rounding for progression targets (``ast-progression-v1``).
+"""Available loads, the minimum step and rounding for progression targets (``ast-progression-v2``).
 
 Loads are values in the recorded convention: total, per hand, per side, added kg or assistance kg.
 Candidates come from the device's explicit list, else its increment (a grid of multiples), else

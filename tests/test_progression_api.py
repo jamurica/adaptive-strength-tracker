@@ -10,7 +10,7 @@ import pytest
 from ast_app.analytics import DEFAULT_PROGRESSION_CONFIG
 from ast_app.config import Settings
 from ast_app.database import make_engine
-from ast_app.models import ModelVersion, RecommendationOutcome
+from ast_app.models import ModelVersion, Recommendation, RecommendationOutcome
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -134,7 +134,7 @@ def test_next_session_gives_a_rounded_target_and_writes_nothing(
     result = get(client, NEXT, as_of="2026-11-12")
     assert (result["as_of"], result["version"], result["strength_version"]) == (
         "2026-11-12",
-        "ast-progression-v1",
+        "ast-progression-v2",
         "ast-strength-v1",
     )
     [group] = result["groups"]
@@ -243,7 +243,7 @@ def test_saving_stores_targets_and_evaluates_them_at_the_next_save(
     assert (target["status"], target["action"], target["version"]) == (
         "open",
         "increase_load",
-        "ast-progression-v1",
+        "ast-progression-v2",
     )
     assert target["target"]["load_kg"] == 82.5
     assert target["outcome"]["status"] == "pending"
@@ -252,7 +252,7 @@ def test_saving_stores_targets_and_evaluates_them_at_the_next_save(
     assert version.config == DEFAULT_PROGRESSION_CONFIG.payload()
 
     detail = get(client, f"{SAVED}/{target['id']}")
-    assert detail["inputs"]["version"] == "ast-progression-v1"
+    assert detail["inputs"]["version"] == "ast-progression-v2"
     assert detail["inputs"]["input_workout_ids"] == [history["last"]["id"], history["first"]["id"]]
     assert detail["inputs"]["rhythm"]["days"] == "7"
     assert [item["working_load_kg"] for item in detail["inputs"]["sessions"]] == ["80", "80"]
@@ -304,6 +304,41 @@ def test_saving_stores_targets_and_evaluates_them_at_the_next_save(
     assert stored_outcome(settings, target["id"]).workout_id is None  # type: ignore[union-attr]
     reread = get(client, f"{SAVED}/{target['id']}")
     assert (reread["status"], reread["outcome"]["status"]) == ("open", "pending")
+
+
+def test_a_target_saved_under_the_previous_rules_stays_readable(
+    client: TestClient, settings: Settings, history: dict
+) -> None:
+    [old] = save_targets(client, "2026-11-12")["saved"]
+    # The row as V0.3 stored it: another version with its own configuration.
+    engine = make_engine(settings)
+    with Session(engine) as session, session.begin():
+        version = session.scalars(select(ModelVersion)).one()
+        version.version, version.config_hash = "ast-progression-v1", "0" * 64
+        version.config = {**version.config, "version": "ast-progression-v1"}
+        row = session.get(Recommendation, old["id"])
+        row.inputs = {**row.inputs, "version": "ast-progression-v1"}
+    engine.dispose()
+    [listed] = get(client, SAVED)
+    assert (listed["version"], listed["target"]) == ("ast-progression-v1", old["target"])
+    [group] = get(client, NEXT, as_of="2026-11-12")["groups"]
+    assert group["saved"]["id"] == old["id"]
+    assert get(client, f"{SAVED}/{old['id']}")["inputs"]["version"] == "ast-progression-v1"
+    # A new save adds the current rules next to them, and the old target gets its outcome.
+    save_workout(
+        client,
+        history["bench"]["id"],
+        "2026-11-16",
+        [working(82.5, 5)] * 3,
+        equipment_id=history["bar"]["id"],
+    )
+    save_targets(client, "2026-11-19")
+    assert [item["version"] for item in get(client, SAVED)] == [
+        "ast-progression-v2",
+        "ast-progression-v1",
+    ]
+    assert get(client, f"{SAVED}/{old['id']}")["outcome"]["decision"] == "followed"
+    assert len(model_versions(settings)) == 2
 
 
 def test_saving_is_refused_when_a_later_session_would_judge_the_target(

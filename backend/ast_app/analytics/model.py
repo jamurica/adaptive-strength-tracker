@@ -181,6 +181,8 @@ def _exercise_id(slug: str) -> str:
 BARBELL_BENCH_PRESS_ID = _exercise_id("barbell-bench-press")
 BARBELL_BACK_SQUAT_ID = _exercise_id("barbell-back-squat")
 BARBELL_DEADLIFT_ID = _exercise_id("barbell-deadlift")
+CAPTAINS_CHAIR_LEG_RAISE_ID = _exercise_id("captains-chair-leg-raise")
+HANGING_KNEE_RAISE_ID = _exercise_id("hanging-knee-raise")
 # Default dumbbell ladder per hand (user decision): 1 kg steps to 10 kg, then 2 kg steps to 50 kg.
 DUMBBELL_LADDER_KG = tuple(Decimal(value) for value in (*range(1, 11), *range(12, 51, 2)))
 KETTLEBELL_LADDER_KG = tuple(Decimal(value) for value in (*range(4, 17, 2), *range(20, 49, 4)))
@@ -194,7 +196,7 @@ class ProgressionConfig:
     version with its hash, so a changed payload under an old version is refused.
     """
 
-    version: str = "ast-progression-v1"
+    version: str = "ast-progression-v2"
     # Repetition ranges: the user's setting, else a default per exercise, else the general default.
     default_rep_range: tuple[int, int] = (8, 10)
     # Heavy barbell lifts default to 5–8 (user decisions, 2026-12-21).
@@ -202,6 +204,9 @@ class ProgressionConfig:
         (BARBELL_BENCH_PRESS_ID, 5, 8),
         (BARBELL_BACK_SQUAT_ID, 5, 8),
         (BARBELL_DEADLIFT_ID, 5, 8),
+        # v2 (DECISIONS 069): abdominals with body weight progress only by repetitions.
+        (CAPTAINS_CHAIR_LEG_RAISE_ID, 12, 20),
+        (HANGING_KNEE_RAISE_ID, 12, 20),
     )
     max_repetitions: int = 20
     min_sessions: int = 2

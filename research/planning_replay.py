@@ -110,8 +110,9 @@ class History:
 def exact_optimum(problem: Problem) -> tuple[float, tuple[int, ...]]:
     """The best value among selections of the largest possible size, by branch and bound.
 
-    A set of a region is worth less the more sets it already has, so what a candidate adds to the
-    current choice bounds what it can add later. The bound adds the largest of these gains.
+    Every required place of the skeleton is filled first, then the free ones. A set of a region is
+    worth less the more sets it already has, so what a candidate adds to the current choice bounds
+    what it can add later.
     """
     for size in range(problem.exercises, 0, -1):
         found = _best_of_size(problem, size)
@@ -122,13 +123,16 @@ def exact_optimum(problem: Problem) -> tuple[float, tuple[int, ...]]:
 
 def _best_of_size(problem: Problem, size: int) -> tuple[float, tuple[int, ...]] | None:
     best: list[tuple[float, tuple[int, ...]] | None] = [None]
+    places = [
+        [index for index, item in enumerate(problem.candidates) if item.trains(place.regions)]
+        for place in problem.required
+    ]
+    free = size - len(places)
+    if free < 0:
+        return None
 
-    def visit(chosen: list[int], value: float, options: list[int]) -> None:
-        if len(chosen) == size:
-            if best[0] is None or value > best[0][0]:
-                best[0] = value, tuple(chosen)
-            return
-        gains = sorted(
+    def gains(chosen: list[int], value: float, options: Iterable[int]) -> list[tuple[float, int]]:
+        return sorted(
             (
                 (problem.value([*chosen, index]) - value, index)
                 for index in options
@@ -136,17 +140,43 @@ def _best_of_size(problem: Problem, size: int) -> tuple[float, tuple[int, ...]] 
             ),
             reverse=True,
         )
-        missing = size - len(chosen)
-        for position, (gain, index) in enumerate(gains):
-            rest = gains[position : position + missing]
-            if len(rest) < missing:
-                return
-            if best[0] is not None and value + sum(item[0] for item in rest) <= best[0][0] + 1e-12:
-                return
-            later = [item[1] for item in gains[position + 1 :]]
-            visit([*chosen, index], value + gain, later)
 
-    visit([], 0.0, list(range(len(problem.candidates))))
+    def beaten(bound: float) -> bool:
+        return best[0] is not None and bound <= best[0][0] + 1e-12
+
+    def fill(chosen: list[int], value: float, place: int) -> None:
+        """One exercise for each required place."""
+        if place == len(places):
+            extend(chosen, value, list(range(len(problem.candidates))))
+            return
+        rest = 0.0
+        for members in places[place + 1 :]:
+            found = gains(chosen, value, members)
+            if not found:
+                return
+            rest += found[0][0]
+        extra = [gain for gain, _ in gains(chosen, value, range(len(problem.candidates)))[:free]]
+        rest += sum(extra)
+        for gain, index in gains(chosen, value, places[place]):
+            if beaten(value + gain + rest):
+                return
+            fill([*chosen, index], value + gain, place + 1)
+
+    def extend(chosen: list[int], value: float, options: list[int]) -> None:
+        """Free places, in falling order of gain so that no combination is tried twice."""
+        missing = size - len(chosen)
+        if missing == 0:
+            if best[0] is None or value > best[0][0]:
+                best[0] = value, tuple(chosen)
+            return
+        found = gains(chosen, value, options)
+        for position, (gain, index) in enumerate(found):
+            rest = found[position : position + missing]
+            if len(rest) < missing or beaten(value + sum(item[0] for item in rest)):
+                return
+            extend([*chosen, index], value + gain, [item[1] for item in found[position + 1 :]])
+
+    fill([], 0.0, 0)
     return best[0]
 
 
@@ -205,6 +235,98 @@ def _workout_limits(items: Sequence[tuple[CatalogExercise, int]], config: PlanCo
     return broken
 
 
+# The skeleton as the user worded it, apart from the planner's configuration.
+ARM_REGIONS = ("biceps", "triceps", "shoulders")
+
+
+def _is_leg(entry: CatalogExercise) -> bool:
+    return bool(LEG_MUSCLES & set(_primary(entry)))
+
+
+def _main(entry: CatalogExercise) -> str:
+    return REGION[_primary(entry)[0]]
+
+
+PLACE_TESTS: dict[str, Callable[[CatalogExercise], bool]] = {
+    "legs_glutes": _is_leg,
+    "chest": lambda entry: not _is_leg(entry) and _main(entry) == "chest",
+    "back": lambda entry: not _is_leg(entry) and _main(entry) in {"lats", "upper_back"},
+    "arms_shoulders": lambda entry: not _is_leg(entry) and _main(entry) in ARM_REGIONS,
+}
+
+
+def _places(size: int) -> list[str]:
+    """1 legs or glutes, 1 chest, 1 back, 1 arms or shoulders, 1 free, 1 more arms or shoulders."""
+    order = ["legs_glutes", "chest", "back", "arms_shoulders", "free", "arms_shoulders"]
+    return [place for place in order[:size] if place != "free"]
+
+
+def _last_workouts(counted: Sequence[SetObservation]) -> list[set[str]]:
+    """The exercises of the last two workouts, newest first."""
+    done: dict[tuple[date, str], set[str]] = defaultdict(set)
+    for item in counted:
+        done[item.performed_on, item.workout_id].add(item.key.exercise_id)
+    return [done[key] for key in sorted(done, reverse=True)[:2]]
+
+
+def _skeleton_problems(
+    proposal: WorkoutProposal,
+    entries: Mapping[str, CatalogExercise],
+    counted: Sequence[SetObservation],
+    usable: Collection[str],
+) -> list[str]:
+    """Places that are empty although an exercise for them is free, and a wrong turn of the arms."""
+    chosen = [entries[item.exercise_id] for item in proposal.items]
+    noted = {
+        str(note.values["place"]): note.values["why"]
+        for note in proposal.notes
+        if note.code == "place_unfilled"
+    }
+    broken = []
+    for name, wanted in Counter(_places(proposal.size.exercises)).items():
+        filled = sum(PLACE_TESTS[name](entry) for entry in chosen)
+        if filled >= wanted:
+            continue
+        if name not in noted:
+            broken.append(f"the place {name} is empty without a reason")
+        elif noted[name] != "limits":
+            free = {
+                _main(entries[item])
+                for item in usable
+                if PLACE_TESTS[name](entries[item]) and entries[item] not in chosen
+            } - {_main(entry) for entry in chosen}
+            if name != "arms_shoulders" and filled == 0 and free:
+                broken.append(f"the place {name} is empty although an exercise is available")
+            if name == "arms_shoulders" and len(free) >= wanted - filled:
+                broken.append(f"the place {name} is empty although an exercise is available")
+    arms = {_main(entry) for entry in chosen if PLACE_TESTS["arms_shoulders"](entry)}
+    passed = {note.values["region"] for note in proposal.notes if note.code == "rotation_passed"}
+    last = {
+        region: max(
+            (
+                item.performed_on
+                for item in counted
+                if not _is_leg(entries[item.key.exercise_id])
+                and _primary(entries[item.key.exercise_id])
+                and _main(entries[item.key.exercise_id]) == region
+            ),
+            default=date.min,
+        )
+        for region in ARM_REGIONS
+    }
+    for region in arms:
+        for other in set(ARM_REGIONS) - arms - passed:
+            waiting = any(
+                PLACE_TESTS["arms_shoulders"](entries[item]) and _main(entries[item]) == other
+                for item in usable
+            )
+            turns = [item for item in proposal.items if item.place == "arms_shoulders"]
+            placed = any(_main(entries[item.exercise_id]) == region for item in turns)
+            if placed and waiting and last[other] < last[region]:
+                broken.append(f"{region} takes the turn of {other}")
+    return broken
+
+
 def violations(
     proposal: WorkoutProposal,
     observations: Iterable[SetObservation],
@@ -226,6 +348,65 @@ def violations(
         broken.append("more exercises than asked for")
     chosen = [(entries[item.exercise_id], item.candidate.sets) for item in proposal.items]
     broken += _workout_limits(chosen, config)
+    workouts = _last_workouts(counted)
+    counted = [item for item in counted if item.key.exercise_id in entries]
+    twice = set.intersection(*workouts) & entries.keys() if len(workouts) == 2 else set()
+
+    def rests(entry: CatalogExercise) -> bool:
+        """Held for discomfort, or its main region was trained directly today or yesterday."""
+        sessions = [item for item in own if item.key.exercise_id == entry.exercise_id]
+        if sessions:
+            last = max((item.performed_on, item.workout_id) for item in sessions)
+            level = max(
+                item.discomfort or 0
+                for item in sessions
+                if (item.performed_on, item.workout_id) == last
+            )
+            if level >= 2 and (day - last[0]).days <= config.discomfort_days:
+                return True
+        return any(
+            (day - item.performed_on).days < config.min_days_between
+            and _main(entry)
+            in {REGION[muscle] for muscle in _primary(entries[item.key.exercise_id])}
+            for item in counted
+        )
+
+    def alternatives(name: str) -> set[str]:
+        """Exercises that could stand in for a repeated one: same area, same main region."""
+        item = entries[name]
+        found = set()
+        for entry in entries.values():
+            if entry.exercise_id in twice or not _primary(entry) or rests(entry):
+                continue
+            same_area = _is_leg(entry) == _is_leg(item) and (
+                _is_leg(item)
+                or any(
+                    {_primary(entry)[0], _primary(item)[0]} <= muscles
+                    for muscles in UPPER_AREAS.values()
+                )
+            )
+            if same_area and _main(item) in {REGION[muscle] for muscle in _primary(entry)}:
+                found.add(entry.exercise_id)
+        return found
+
+    replaceable = {
+        name: found
+        for name in twice & in_history
+        if not rests(entries[name]) and (found := alternatives(name))
+    }
+    usable = {
+        name
+        for name in in_history & entries.keys()
+        if _primary(entries[name]) and name not in replaceable and not rests(entries[name])
+    }
+    broken += _skeleton_problems(proposal, entries, counted, usable)
+    # Exercises that only a repeated one brought in, because the history has no other choice.
+    opened = {
+        other
+        for found in replaceable.values()
+        if not found & in_history
+        for other in (found & set(config.basic_exercises) or found)
+    }
 
     def check(candidate: Candidate, label: str) -> None:
         entry = entries[candidate.exercise_id]
@@ -261,6 +442,8 @@ def violations(
             untrained = untrained or not days or min(days) > config.untrained_days
         if untrained and (candidate.sets > 2 or candidate.target_rir != 3):
             broken.append(f"{label} starts an untrained region with too much work")
+        if candidate.exercise_id in replaceable:
+            broken.append(f"{label} would be in three workouts in a row")
         if not sessions and candidate.load_kg is not None:
             broken.append(f"{label} has a load without history")
 
@@ -269,15 +452,17 @@ def violations(
         check(item.candidate, name)
         if name not in in_history:
             main = REGION[_primary(entries[name])[0]]
-            known = any(
+            covered = any(
                 entries[other].mechanics == Mechanics.COMPOUND
                 and _primary(entries[other])
                 and REGION[_primary(entries[other])[0]] == main
                 for other in in_history
             )
-            if name not in config.basic_exercises:
+            if name in opened:
+                pass
+            elif name not in config.basic_exercises:
                 broken.append(f"{name} is neither in the history nor a basic exercise")
-            elif known:
+            elif covered:
                 broken.append(f"{name} replaces a compound exercise of the history")
         if len(item.substitutes) > config.max_substitutes:
             broken.append(f"{name} has too many substitutes")
@@ -492,7 +677,12 @@ def number(value: float | Decimal, digits: int = 1) -> str:
 
 
 def region_name(slug: str) -> str:
-    return {"traps_neck": "traps and neck"}.get(slug, slug.replace("_", " "))
+    names = {
+        "traps_neck": "traps and neck",
+        "legs_glutes": "legs or glutes",
+        "arms_shoulders": "arms or shoulders",
+    }
+    return names.get(slug, slug.replace("_", " "))
 
 
 def ago(days: object) -> str:
@@ -509,6 +699,10 @@ def reason_text(item: Reason) -> str | None:
             f"{region_name(str(values['region']))}: {number(values['weekly_sets'])} sets a week, "
             f"{place} its target of {number(values['weekly_target'])}"
         )
+    if item.code == "direct_rotation":
+        days = values["days_since"]
+        when = "never trained directly" if days is None else f"last direct work {days} days ago"
+        return f"turn of the {region_name(str(values['region']))}, {when}"
     if item.code == "in_previous_proposal":
         return "also in the previous workout"
     return None
@@ -583,6 +777,7 @@ def workout_section(
         rows.append(
             (
                 place,
+                region_name(item.place),
                 names[candidate.exercise_id],
                 candidate.sets,
                 load_text(candidate, unknown),
@@ -592,13 +787,28 @@ def workout_section(
             )
         )
     lines += table(
-        ("#", "Exercise", "Sets", "Load and repetitions", "V0.3 target", "Why", "Substitutes"),
+        (
+            "#",
+            "Place",
+            "Exercise",
+            "Sets",
+            "Load and repetitions",
+            "V0.3 target",
+            "Why",
+            "Substitutes",
+        ),
         rows,
     )
     total = sum(item.candidate.sets for item in proposal.items)
     broken = len(workout.broken)
     summary = f"{len(proposal.items)} exercises, {total} sets. Broken limits: {broken}."
-    return [*lines, "", summary, ""]
+    empty = [
+        f"Place for {region_name(str(note.values['place']))} not filled: "
+        f"{str(note.values['why']).replace('_', ' ')}."
+        for note in proposal.notes
+        if note.code == "place_unfilled"
+    ]
+    return [*lines, "", " ".join([summary, *empty]), ""]
 
 
 def balance_rows(
@@ -652,6 +862,34 @@ BALANCE_HEADER = (
     "In the simulated workouts",
     "28 days up to the last one",
 )
+
+
+def place_rows(origins: Sequence[Origin]) -> list[tuple[object, ...]]:
+    """Each place of the skeleton: how often it was due, filled, and why it stayed empty."""
+    due: Counter[str] = Counter()
+    empty: dict[str, Counter[str]] = defaultdict(Counter)
+    for origin in origins:
+        due.update(_places(origin.proposal.size.exercises))
+        for note in origin.proposal.notes:
+            if note.code == "place_unfilled":
+                empty[str(note.values["place"])][str(note.values["why"])] += 1
+    return [
+        (
+            region_name(place),
+            base.share(count - sum(empty[place].values()), count),
+            ", ".join(
+                f"{why.replace('_', ' ')} {times}" for why, times in sorted(empty[place].items())
+            )
+            or "–",
+        )
+        for place, count in due.items()
+    ]
+
+
+def direct_text(proposals: Iterable[WorkoutProposal]) -> str:
+    """How often each arm region and the shoulders were trained as the first primary muscle."""
+    found = Counter(item.candidate.main_region for entry in proposals for item in entry.items)
+    return ", ".join(f"{region} {found[region]}" for region in ARM_REGIONS)
 
 
 def percentile(values: Sequence[float], share: float) -> float:
@@ -719,6 +957,14 @@ def render_demo(
             ),
         ),
         "",
+        "The skeleton and the variety limit belong to the limits above. How the places were filled:",
+        "",
+        *table(("Place", "Filled", "Empty, with the reason"), place_rows(origins)),
+        "",
+        "Direct exercises (first primary muscle) over all proposals: "
+        + direct_text(origin.proposal for origin in origins)
+        + ".",
+        "",
         "The plan reconsiders the heuristic only when the gap is above 5% on more than 10% of the "
         "dates.",
         "",
@@ -752,7 +998,8 @@ def render_demo(
         lines += [
             f"{len(workouts)} consecutive proposals from {workouts[0].day.isoformat()} to "
             f"{workouts[-1].day.isoformat()}, each done exactly as proposed. Broken limits: "
-            f"{sum(len(item.broken) for item in workouts)}.",
+            f"{sum(len(item.broken) for item in workouts)}. Direct exercises: "
+            f"{direct_text(item.proposal for item in workouts)}.",
             "",
             *table(
                 ("Date", "Exercises (sets)"),
@@ -791,7 +1038,8 @@ def render_own(
         *table(("Manifest", "Value"), manifest.items()),
         "",
         f"Size: {size.exercises} exercises of {size.sets} sets, {size.sessions_per_week:.1f} "
-        f"workouts a week, from the last {size.workouts} workouts.",
+        f"workouts a week, from the last {size.workouts} workouts. Direct exercises in the "
+        f"{len(workouts)} workouts: {direct_text(item.proposal for item in workouts)}.",
         "",
         "## Workouts",
         "",

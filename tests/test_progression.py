@@ -1,4 +1,4 @@
-"""Pure progression rules ast-progression-v1: deterministic scenarios on synthetic sets."""
+"""Pure progression rules ast-progression-v2: deterministic scenarios on synthetic sets."""
 
 import json
 import random
@@ -33,7 +33,9 @@ from ast_app.analytics.model import (
     BARBELL_BACK_SQUAT_ID,
     BARBELL_BENCH_PRESS_ID,
     BARBELL_DEADLIFT_ID,
+    CAPTAINS_CHAIR_LEG_RAISE_ID,
     DEFAULT_PROGRESSION_CONFIG,
+    HANGING_KNEE_RAISE_ID,
 )
 from ast_app.analytics.progression import group_rhythm
 from ast_app.domain import (
@@ -730,6 +732,10 @@ def test_rep_ranges_from_the_user_the_exercise_or_the_default() -> None:
     # Back squat and deadlift also default to 5–8 (user decision).
     for exercise_id in (BARBELL_BACK_SQUAT_ID, BARBELL_DEADLIFT_ID):
         assert resolve_rep_range(exercise_id, {}) == RepRange(5, 8, RangeSource.EXERCISE_DEFAULT)
+    # Bodyweight abdominals default to 12–20 since v2 (user decision, DECISIONS 069).
+    for exercise_id in (CAPTAINS_CHAIR_LEG_RAISE_ID, HANGING_KNEE_RAISE_ID):
+        assert resolve_rep_range(exercise_id, {}) == RepRange(12, 20, RangeSource.EXERCISE_DEFAULT)
+        assert resolve_rep_range(exercise_id, {exercise_id: (8, 12)}).source == RangeSource.USER
     assert resolve_rep_range("other", {}) == RepRange(8, 10, RangeSource.DEFAULT)
     with pytest.raises(ValueError):
         ProgressionConfig(default_rep_range=(10, 8))
@@ -755,7 +761,7 @@ def test_same_inputs_in_any_order_give_the_same_snapshot() -> None:
         "target_rir": "2",
         "warm_ups": [{"load_kg": "40", "repetitions": 5}, {"load_kg": "57.5", "repetitions": 3}],
     }
-    assert expected["version"] == "ast-progression-v1"
+    assert expected["version"] == "ast-progression-v2"
     assert len(expected["sessions"]) == 2
     assert expected["loads"]["source"] == "default_grid"
 

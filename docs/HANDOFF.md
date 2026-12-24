@@ -5,27 +5,25 @@ The current state only. Finished stages, with their commands, findings and resul
 ## Current state · 2026-12-24
 
 - **Release:** V0.4 (0.4.0a1, goal forecasting) is on `main` and `origin/main`, reviewed and fixed (DECISIONS 059–067). The user accepted its 11 pending decisions on 2026-12-24.
-- **Next release:** V0.5a, the next workout proposal, on `feat/v0.5a-next-workout` (local only, not pushed). The plan with the user's decisions is [plans/V0.5.md](plans/V0.5.md) (DECISIONS 068). Checkpoint 1 is done and waits for the user; see "Active stage".
+- **Next release:** V0.5a, the next workout proposal, on `feat/v0.5a-next-workout` (local only, not pushed). The plan with the user's decisions is [plans/V0.5.md](plans/V0.5.md) (DECISIONS 068). Checkpoint 1 is done; the user accepted its weights and asked for changes to the workouts; see "Active stage".
 - **CI:** "Verify" run 21 for `5907e0c` on `main` succeeded (2026-12-24).
 - **Working database** `.ast-local/ast.sqlite3`: at `0005_v04`, no goals (observed 2026-12-24). Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the draft; not merged).
 - **Housekeeping, 2026-12-24 (user request):**
-  - `docs/v0.4-plan-draft` deleted on origin. Its tip `1385f67` is an ancestor of `main`. The local branch of the same name still exists.
+  - `docs/v0.4-plan-draft` deleted on origin. Its tip `1385f67` is an ancestor of `main`. The local branch was deleted later the same day.
   - The local branch `backup/v0.4-before-scrub` and `refs/original/` deleted. The branch differed from its rewritten twin `5b14660` only in the 7 lines removed on purpose.
   - The finished stages moved to handoff-archive.md. A script checked that the archive body equals the old file line for line; the only later addition is the note that the 11 decisions are accepted.
 
-## Active stage · V0.5a checkpoint 1, pure rules and replay (2026-12-24)
+## Active stage · V0.5a, revised rules, then migration, API and interface (2026-12-24)
 
-User request: rules with tests, a replay on the demo, and four proposed workouts on a copy of the user's database, with the result only in `.ast-local/`. No API or interface, no merge and no push of the branch. Then stop for the user's acceptance.
+User request: accept the region weights, change the rules (workout skeleton, variety, abdominals range, calf exercise), then build migration `0006_v05a`, the API and the interface, with version 0.5.0a1. No merge and no push. Stop only if the skeleton or the repeat limit cannot be met.
 
-- **Built:** `backend/ast_app/planning/` (pure), `research/planning_replay.py`, `tests/test_planning.py`, `tests/test_planning_replay.py`. No migration, no new dependency, no change in existing product code.
-- **Checks run:**
-  - 885 pytest passed in parallel groups (823 before, 62 new); Ruff check and format; `pip check`; Alembic upgrade, check, downgrade and upgrade on a scratch database.
-  - Demo replay, twice with byte-identical reports: 59 proposals, 0 broken limits, 0% gap to the optimum. On 300 random synthetic histories the largest gap was 1.4%.
-  - ±20% on each of 22 values: 13% of the proposals and 3% of the items change. The weight of the calves is the most sensitive.
-  - Four consecutive workouts on the copy: 0 broken limits. The report is `.ast-local/next-workouts.md`. The copy was made with `scripts/backup_db.py` and deleted afterwards; the working database was not changed.
-- **Found and fixed on the way:** the weekly frequency came from the median gap and was twice too high for training on consecutive days. It now uses the mean gap, capped at 7 days.
-- **Not run:** the frontend suites, because no frontend file changed.
+- **Stage 1, rules:** done, VERIFIED. Skeleton, turns, variety, `ast-progression-v2`, one calf exercise (DECISIONS 069, plan section 3.5).
+  - 907 pytest in five parallel groups, Ruff check and format.
+  - Demo replay: 59 proposals, 0 broken limits, 0% gap to the optimum. Sensitivity: 9% of the proposals change.
+  - Four workouts on a copy of the user's database: every place filled, 0 broken limits, direct work biceps 2, triceps 1, shoulders 1. Report `.ast-local/next-workouts.md`; the working database is unchanged (same SHA-256).
+  - The local branch `docs/v0.4-plan-draft` (`1385f67`, an ancestor of `main`) is deleted at the user's request.
+- **Stage 2, migration, API and interface:** not started.
 
 ## Environment
 
@@ -49,14 +47,9 @@ User request: rules with tests, a replay on the demo, and four proposed workouts
 
 ## Open decisions
 
-- **V0.5a checkpoint 1, for the user's acceptance** (values in [plans/V0.5.md](plans/V0.5.md), section 3):
-  - the region weights: 1.0 for eleven regions, 0.25 for forearms, traps and neck, lower back and adductors;
-  - `falloff` 2, the bonuses 0.10, 0.10 and 0.05, and 2 region credits per set in the weekly target;
-  - a basic exercise without history is proposed only when the history has no compound exercise with the same main region; otherwise it is only a substitute;
-  - the conventional deadlift is not on the basic list, only proposed from the history or as a substitute;
-  - hip flexors give no credit to the quadriceps in the planner, unlike on the muscle map;
-  - the only calf exercise of the starter catalog has no substitute. Either accept the note "no substitute" or add a calf exercise to the catalog.
-
+- **V0.5a rules, consequences to confirm** (DECISIONS 069):
+  - a workout of 4 or fewer exercises never contains direct abdominal work, because the free place is dropped first;
+  - Dumbbell Standing Calf Raise is not on the list of basic exercises, so an owner without calf history is offered it only as a substitute.
 - **Two notes from the V0.4 final control, for the user:**
   - the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording;
   - the path of the backup folder appears in backup commands since V0.3.1.
@@ -65,4 +58,4 @@ User request: rules with tests, a replay on the demo, and four proposed workouts
 
 ## Next executable step
 
-Wait for the user's answer on the four proposed workouts and the region weights. After acceptance: record it in DECISIONS, move the rules to METHODOLOGY, then checkpoint 2 of the plan (migration `0006_v05a`, API, owner scoping).
+Stage 2 of V0.5a (plan sections 4–6): migration `0006_v05a` with models, then the owner-scoped API with tests, then the Next workout page.

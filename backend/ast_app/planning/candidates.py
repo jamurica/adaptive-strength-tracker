@@ -4,9 +4,9 @@ A target always belongs to one comparison group of the exercise. Nothing is tran
 groups or exercises: without a target there is no load (decision 10).
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -75,6 +75,8 @@ class Source(StrEnum):
 class Blocked(StrEnum):
     DISCOMFORT = "discomfort"
     TRAINED_RECENTLY = "trained_recently"
+    # In the last workouts so often that it would exceed the variety limit, and replaceable.
+    REPEATED = "repeated"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -113,6 +115,12 @@ class Candidate:
     @property
     def has_target(self) -> bool:
         return self.recommendation is not None and self.recommendation.target is not None
+
+    def trains(self, regions: Collection[str]) -> bool:
+        """Whether this is direct work for these regions, as a place of the skeleton asks for."""
+        if self.area.any_primary:
+            return any(slug in self.area.regions for slug in regions)
+        return self.main_region in regions
 
 
 def _default_key(exercise: CatalogExercise) -> ComparisonKey:
@@ -245,7 +253,60 @@ def build_candidates(
                 usual_rir=progression.target_rir,
             )
         )
-    return tuple(found)
+    return _vary(found, _repeated(counted, config), gym)
+
+
+def _repeated(counted: Sequence[SetObservation], config: PlanConfig) -> frozenset[str]:
+    """Exercises that one more workout would put above the variety limit."""
+    if config.variety_max == config.variety_window:
+        return frozenset()
+    workouts = sorted({(item.performed_on, item.workout_id) for item in counted})
+    last = set(workouts[-(config.variety_window - 1) :])
+    seen = {
+        (item.key.exercise_id, item.workout_id)
+        for item in counted
+        if (item.performed_on, item.workout_id) in last
+    }
+    times = Counter(exercise for exercise, _ in seen)
+    return frozenset(name for name, count in times.items() if count >= config.variety_max)
+
+
+def _vary(
+    found: Sequence[Candidate], repeated: Collection[str], gym: Gym | None
+) -> tuple[Candidate, ...]:
+    """Rest a repeated exercise when another one of its area trains its main region directly.
+
+    The owner's own exercises come first. Only without one do basic exercises become eligible, and
+    only without those the rest of the catalog.
+    """
+    rested, opened = set(), set()
+    for item in found:
+        if item.exercise_id not in repeated or not item.eligible or item.blocked is not None:
+            continue
+        others = [
+            other
+            for other in found
+            if other.blocked is None
+            and other.exercise_id not in repeated
+            and (gym is None or other.source == Source.GYM)
+            and other.area.slug == item.area.slug
+            and item.main_region in other.primary
+        ]
+        if not others:
+            continue
+        rested.add(item.exercise_id)
+        if any(other.eligible for other in others):
+            continue
+        basic = [other for other in others if other.source == Source.BASIC]
+        opened |= {other.exercise_id for other in basic or others}
+    return tuple(
+        replace(
+            item,
+            eligible=item.eligible or item.exercise_id in opened,
+            blocked=Blocked.REPEATED if item.exercise_id in rested else item.blocked,
+        )
+        for item in found
+    )
 
 
 def _source(

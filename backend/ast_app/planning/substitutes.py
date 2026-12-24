@@ -42,6 +42,9 @@ def find_substitutes(
     for other, candidate in enumerate(problem.candidates):
         if other in chosen or not problem.fits(rest, other):
             continue
+        # The place of the skeleton stays filled.
+        if problem.open_places([*rest, other]):
+            continue
         similarity = muscle_similarity(item, candidate)
         if similarity < config.min_similarity - EPSILON:
             continue

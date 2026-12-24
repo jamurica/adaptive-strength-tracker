@@ -5,6 +5,9 @@
 ### Next workout proposal (V0.5a, in progress)
 
 - Added the pure package `ast_app.planning` with the rules `ast-plan-v1` ([plan](docs/plans/V0.5.md), DECISIONS 068). It is not connected to the API or the interface yet.
+- Workout skeleton, turns of biceps, triceps and shoulders, and a variety limit of 2 in 3 workouts (DECISIONS 069).
+- Progression rules `ast-progression-v2`: Captain's Chair Leg Raise and Hanging Knee Raise default to 12–20 repetitions. Targets saved under `ast-progression-v1` stay readable.
+- Starter catalog: Dumbbell Standing Calf Raise (57 exercises). Run `python -m ast_app.seed` to add it to an existing database.
 - Added `research/planning_replay.py` and its report on the demo history: limits, gap to the exact optimum, sensitivity and simulated consecutive workouts.
 - HANDOFF.md now holds only the current state; finished stages are in docs/handoff-archive.md (DECISIONS 067).
 

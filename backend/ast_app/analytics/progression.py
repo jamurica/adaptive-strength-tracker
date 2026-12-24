@@ -1,4 +1,4 @@
-"""Next-session targets by double progression with conservative rules (``ast-progression-v1``).
+"""Next-session targets by double progression with conservative rules (``ast-progression-v2``).
 
 For one comparison group, the rules read the group's sessions up to a reference date and return a
 target (load, sets, repetition range and aim, target RIR, warm-ups) with reason codes. The rules

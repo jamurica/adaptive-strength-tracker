@@ -153,6 +153,8 @@ class RegionState:
     # Last day with any credit, and with a set of an exercise where the region is primary.
     last_trained: date | None
     last_direct: date | None
+    # Last day with a set of an exercise whose first primary muscle is here.
+    last_main: date | None
     days_since: int | None
     # No credit for more than ``untrained_days``, or ever.
     untrained: bool
@@ -191,6 +193,7 @@ def region_states(
     short_sets: dict[str, float] = defaultdict(float)
     trained: dict[str, date] = {}
     direct: dict[str, date] = {}
+    main: dict[str, date] = {}
     cache: dict[str, tuple[tuple[tuple[str, float], ...], tuple[str, ...]]] = {}
     for item in counted:
         exercise = item.key.exercise_id
@@ -199,6 +202,8 @@ def region_states(
             cache[exercise] = regions.credits(shares), regions.primary(shares)
         credited, primary = cache[exercise]
         day = item.performed_on
+        for slug in primary[:1]:
+            main[slug] = max(main.get(slug, day), day)
         for slug in primary:
             direct[slug] = max(direct.get(slug, day), day)
         for slug, weight in credited:
@@ -230,6 +235,7 @@ def region_states(
             weeks=long_weeks,
             last_trained=last,
             last_direct=direct.get(slug),
+            last_main=main.get(slug),
             days_since=days,
             untrained=days is None or days > config.untrained_days,
             exposure=exposure,

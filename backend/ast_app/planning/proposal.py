@@ -33,7 +33,7 @@ from ast_app.planning.candidates import (
     Source,
     build_candidates,
 )
-from ast_app.planning.config import DEFAULT_PLAN_CONFIG, PlanConfig
+from ast_app.planning.config import DEFAULT_PLAN_CONFIG, FREE, PlanConfig
 from ast_app.planning.regions import (
     RegionMap,
     RegionState,
@@ -42,7 +42,13 @@ from ast_app.planning.regions import (
     region_states,
     typical_size,
 )
-from ast_app.planning.selection import Problem, compound_starts, exercise_term, select
+from ast_app.planning.selection import (
+    Problem,
+    compound_starts,
+    exercise_term,
+    resolve_places,
+    select,
+)
 from ast_app.planning.substitutes import Substitute, find_substitutes
 
 
@@ -62,6 +68,8 @@ class PlanInputs:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ProposalItem:
     candidate: Candidate
+    # The place of the skeleton it fills, or ``free``.
+    place: str
     reasons: tuple[Reason, ...]
     substitutes: tuple[Substitute, ...]
 
@@ -164,7 +172,7 @@ def selection_problem(
         item for item in inputs.candidates if item.blocked is None and (outside or item.eligible)
     )
     by_compound = compound_starts(item for item in allowed if item.eligible)
-    return Problem(
+    problem = Problem(
         candidates=allowed,
         terms=tuple(
             exercise_term(
@@ -182,6 +190,8 @@ def selection_problem(
         usual_sets=inputs.size.sets,
         max_region_sets=config.max_region_sets,
     )
+    # Substitutes serve the places of the chosen workout, so the wide problem gets those instead.
+    return problem if outside else resolve_places(problem, config)
 
 
 def _main_need(candidate: Candidate, states: Mapping[str, RegionState]) -> str:
@@ -193,9 +203,23 @@ def _main_need(candidate: Candidate, states: Mapping[str, RegionState]) -> str:
 
 
 def _reasons(
-    candidate: Candidate, states: Mapping[str, RegionState], previous: Collection[str]
+    candidate: Candidate,
+    states: Mapping[str, RegionState],
+    previous: Collection[str],
+    *,
+    as_of: date,
+    rotation: bool,
 ) -> tuple[Reason, ...]:
     found = []
+    if rotation:
+        last = states[candidate.main_region].last_main
+        found.append(
+            reason(
+                "direct_rotation",
+                region=candidate.main_region,
+                days_since=(as_of - last).days if last is not None else None,
+            )
+        )
     if candidate.starts:
         for slug in candidate.starts:
             found.append(
@@ -256,7 +280,10 @@ def build_proposal(
     previous = frozenset(previous)
     problem = selection_problem(inputs, config, previous=previous, rejections=rejections)
     chosen = select(problem)
-    wide = selection_problem(inputs, config, previous=previous, rejections=rejections, outside=True)
+    wide = replace(
+        selection_problem(inputs, config, previous=previous, rejections=rejections, outside=True),
+        required=problem.required,
+    )
     position = {item.exercise_id: index for index, item in enumerate(wide.candidates)}
     in_wide = [position[problem.candidates[index].exercise_id] for index in chosen]
 
@@ -265,13 +292,30 @@ def build_proposal(
         compound = item.exercise.mechanics == Mechanics.COMPOUND
         return not compound, -round(wide.value([index]), 9), item.exercise_id
 
+    ordered = sorted(in_wide, key=order)
+    places: dict[int, str] = {}
+    for need in wide.required:
+        filler = next(
+            index
+            for index in ordered
+            if index not in places and wide.candidates[index].trains(need.regions)
+        )
+        places[filler] = need.place
+    rotating = {place.slug for place in config.skeleton if place.rotates}
     items = tuple(
         ProposalItem(
             candidate=wide.candidates[index],
-            reasons=_reasons(wide.candidates[index], inputs.states, previous),
+            place=places.get(index, FREE),
+            reasons=_reasons(
+                wide.candidates[index],
+                inputs.states,
+                previous,
+                as_of=inputs.as_of,
+                rotation=places.get(index) in rotating,
+            ),
             substitutes=find_substitutes(wide, in_wide, index, config),
         )
-        for index in sorted(in_wide, key=order)
+        for index in ordered
     )
     return WorkoutProposal(
         as_of=inputs.as_of,
@@ -279,14 +323,40 @@ def build_proposal(
         size=inputs.size,
         items=items,
         states=inputs.states,
-        notes=_notes(inputs, items),
+        notes=_notes(inputs, items, problem, config),
         value=problem.value(chosen),
         gym_id=inputs.gym.gym_id if inputs.gym else None,
     )
 
 
-def _notes(inputs: PlanInputs, items: Sequence[ProposalItem]) -> tuple[Reason, ...]:
+def _why_empty(candidates: Iterable[Candidate], regions: Collection[str]) -> str:
+    """Why no exercise could give direct work for these regions."""
+    usable = [item for item in candidates if item.eligible and item.trains(regions)]
+    if not usable:
+        return "not_available"
+    if any(item.blocked is None for item in usable):
+        return "limits"
+    for why in (Blocked.DISCOMFORT, Blocked.TRAINED_RECENTLY):
+        if any(item.blocked == why for item in usable):
+            return why.value
+    return "not_available"
+
+
+def _notes(
+    inputs: PlanInputs, items: Sequence[ProposalItem], problem: Problem, config: PlanConfig
+) -> tuple[Reason, ...]:
     found = []
+    regions = {place.slug: place.regions for place in config.skeleton}
+    for slug in problem.unfilled:
+        # A place that rotates can be filled once and stay empty the second time.
+        taken = {name for need in problem.required if need.place == slug for name in need.regions}
+        left = [name for name in regions[slug] if name not in taken]
+        why = _why_empty(inputs.candidates, left)
+        found.append(reason("place_unfilled", place=slug, why=why))
+    if len(problem.unfilled) == 0:
+        for slug in problem.passed_over:
+            why = _why_empty(inputs.candidates, (slug,))
+            found.append(reason("rotation_passed", region=slug, why=why))
     if len(items) < inputs.size.exercises:
         found.append(reason("fewer_exercises", exercises=len(items), wanted=inputs.size.exercises))
     if inputs.size.workouts == 0:

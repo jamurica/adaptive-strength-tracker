@@ -19,11 +19,11 @@ def test_seed_adds_the_whole_starter_catalog_with_ids_from_slugs(
     client: TestClient, run_seed: Callable[[], int]
 ) -> None:
     catalog = load_catalog()
-    assert len(catalog) == 56
-    assert run_seed() == 56
+    assert len(catalog) == 57
+    assert run_seed() == 57
     assert run_seed() == 0
     seeded = {item["id"]: item for item in client.get(f"{API}/exercises").json()}
-    assert len(seeded) == 56
+    assert len(seeded) == 57
     for record in catalog:
         # Imports refer to these identifiers, so a slug must never change.
         exercise = seeded[str(uuid5(NAMESPACE_URL, f"urn:ast:exercise:{record.slug}"))]

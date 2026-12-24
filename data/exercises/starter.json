@@ -1125,5 +1125,22 @@
       "Vertical Knee Raise",
       "Roman Chair Leg Raise"
     ]
+  },
+  {
+    "slug": "dumbbell-standing-calf-raise",
+    "canonical_name": "Dumbbell Standing Calf Raise",
+    "category": "Strength",
+    "movement_pattern": "Ankle plantarflexion",
+    "primary_muscles": [
+      "calves"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "DB Standing Calf Raise"
+    ]
   }
 ]

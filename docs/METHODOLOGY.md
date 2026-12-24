@@ -231,7 +231,9 @@ The level is decided on the value as it is shown: weighted sets per week rounded
 
 Next to the value, the map splits a region's counted sets by recorded RIR: 4 or less, over 4 and not recorded. The three parts are whole sets and add up to the region's counted sets. A missing RIR is its own part and never counts as 0, also for a failed set. The split does not change the value or the color: a set far from failure counts as much as a hard one. A mode that counts only hard sets is planned (ROADMAP).
 
-## V0.3 adaptive progression (rules `ast-progression-v1`)
+## V0.3 adaptive progression (rules `ast-progression-v2`)
+
+`ast-progression-v2` (V0.5a, DECISIONS 069) differs from `ast-progression-v1` only in two default ranges: 12–20 repetitions for Captain's Chair Leg Raise and Hanging Knee Raise, which were 8–10. Targets saved under v1 keep their version, range and inputs and are still evaluated.
 
 For every comparison group trained recently, AST proposes the next session's target: load, sets, repetition range and aim, target RIR and, for heavy barbell lifts, warm-ups. Each target comes with reason codes, so the rule that produced it can always be read back. No language model is involved. This is Mode A: there is no training plan, and AST never chooses or swaps exercises. The rules are in the pure package (`loads.py`, `progression.py`, `outcomes.py`), and their parameters in `ProgressionConfig` (`model.py`). Strength estimates follow `ast-strength-v1` unchanged.
 
@@ -240,7 +242,7 @@ For every comparison group trained recently, AST proposes the next session's tar
 - **Group and session:** the comparison key of V0.2a (exercise, equipment or none, loading convention, execution). A session is one completed workout of the group with at least one working set.
 - **Working sets:** type `working` or `amrap`, status `completed` or `failed`. A failed set counts with its completed repetitions, also 0. Warm-ups, back-off, drop and planned sets and `failed_attempt` sets are not judged. A failed maximum attempt therefore never sets the working load and never counts as a decline.
 - **Working load W:** the recorded weight that most working sets share, the larger one on a tie. Only the working sets at W are judged. The `bodyweight` convention has no W.
-- **Repetition range [L, U]:** the user's range for the exercise, else a default per exercise (5–8 for Barbell Bench Press, Barbell Back Squat and Barbell Deadlift, user decision), else 8–10. Ranges satisfy 1 ≤ L < U ≤ 20.
+- **Repetition range [L, U]:** the user's range for the exercise, else a default per exercise (5–8 for Barbell Bench Press, Barbell Back Squat and Barbell Deadlift, 12–20 for Captain's Chair Leg Raise and Hanging Knee Raise, user decisions), else 8–10. Ranges satisfy 1 ≤ L < U ≤ 20.
 - **States of the last session S1** (S2 is the one before):
   - *top:* every judged set has at least U repetitions;
   - *below:* at least half have fewer than L;
@@ -473,6 +475,37 @@ The output is facts, never advice: "no new best in 7 sessions since 3 Nov; estim
 ### Limits
 
 These are simple descriptive forecasts on one person's sparse and noisy log. The demo history that fixed the parameters is synthetic, periodized and built with Epley, so it favours AST's own estimates. Its figures illustrate the procedure; they show neither that a model suits real training nor how likely a goal is. The gate exists so that a trend appears only where it beat "no change" in the same history. State-space, Monte Carlo, Bayesian and hierarchical models stay deferred (V1.0).
+
+## V0.5a next workout (rules `ast-plan-v1`)
+
+AST proposes which exercises to train in the next workout, in which order and with how many sets. The load and repetitions of each exercise come from the V0.3 target. The rules spread the owner's own amount of training over the body. They are heuristics: no recovery time, medical statement or probability is involved. They live in the pure package `ast_app.planning`, their values in `PlanConfig`.
+
+**Size.** The medians of exercises and of sets per exercise in the last 8 workouts, or 5 × 3 with fewer than 3 workouts. Both can be overridden.
+
+**Need of a region.** Each of the 15 map regions has a weekly target: its share of the priority weights (1.0; 0.25 for forearms, traps and neck, lower back and adductors) of the owner's usual weekly sets × 2 credits. Exposure `u` is half the last 28 days and half the last 7 days, each against the target. The next set is worth weight × e^(−2u). Hip flexors give no credit to the quadriceps here.
+
+**Skeleton** (user decision). A workout contains, in this order of priority:
+
+1. an exercise for legs or glutes;
+2. one for the chest;
+3. one for the back (lats or upper back);
+4. direct work for the biceps, the triceps or the shoulders;
+5. a free place, given to the largest need;
+6. a second place for the arms or shoulders. Further places are free.
+
+A workout of n exercises uses the first n places, so one of 4 exercises has no free place. "Direct" means that the region holds the first primary muscle. In places 4 and 6 the region trained directly the longest ago comes first; the larger need decides a tie. When no exercise can fill a place (discomfort, trained directly today or yesterday, nothing available at the gym, or the limits below), the place becomes free and the proposal says why.
+
+**Limits.** At most 2 exercises for legs and glutes together and 1 in each other area, no movement pattern or main region twice, at most 8 weighted sets per region.
+
+**Variety** (user decision). The same exercise is in at most 2 of 3 consecutive workouts. An exercise of both last workouts rests when another one of the same area has its main region as a primary muscle. The owner's own exercises come first; without one, basic exercises may be proposed, and without those the rest of the catalog. An exercise without any alternative does not rest. The limit counts logged workouts, not proposals that were never trained.
+
+**Selection.** Greedy, then swaps of single exercises, always with every place filled that can be filled. The value of a workout is the value of its sets plus small bonuses for the owner's regular exercises and the previous proposal, a penalty for starting an untrained region with an isolation exercise, and a rejection penalty that fades over 28 days. All values are in [the plan](plans/V0.5.md), section 3.
+
+**Untrained regions.** A region without a set for more than 28 days starts with 2 sets at RIR 3 and never more load than last time.
+
+**Substitutes.** Up to 2 per exercise, by similar muscles. A substitute keeps the place filled and the limits and has its own V0.3 target or no load.
+
+**Checks.** On the demo: 59 proposals, no broken limit according to an independent checker, no gap to the exact optimum ([report](../research/planning-replay.md)). This says that the rules do what they state, not that they train better than another plan.
 
 ## Planned muscle, fatigue and decisions
 

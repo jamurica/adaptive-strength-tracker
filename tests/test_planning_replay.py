@@ -9,6 +9,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from ast_app.analytics.progression import Reason
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.domain import Mechanics
 from ast_app.identity import current_user_id
@@ -119,7 +120,11 @@ def test_the_checker_finds_a_third_leg_exercise_and_a_heavy_start(demo) -> None:
     history, day = demo
     neglected = tool.without_leg_work(history, since=day - timedelta(days=56))
     found = propose_workout(
-        neglected.observations, neglected.catalog, as_of=day, **neglected.options
+        neglected.observations,
+        neglected.catalog,
+        as_of=day,
+        size=WorkoutSize(exercises=5, sets=3, sessions_per_week=3.5),
+        **neglected.options,
     )
     legs = [i for i, item in enumerate(found.items) if item.candidate.area.slug == "legs_glutes"]
     assert len(legs) == 2 and broken(found, neglected) == ""
@@ -136,6 +141,55 @@ def test_the_checker_finds_a_third_leg_exercise_and_a_heavy_start(demo) -> None:
     key = replace(found.items[upper].candidate.key, exercise_id=other.exercise_id)
     third = swapped(found, upper, exercise=other, key=key, load_kg=None)
     assert "3 exercises for legs and glutes" in broken(third, neglected)
+
+
+def without(proposal: WorkoutProposal, place: str) -> WorkoutProposal:
+    """The proposal without any exercise for a place, also one that took a free place."""
+    regions = next(item.regions for item in DEFAULT_PLAN_CONFIG.skeleton if item.slug == place)
+    return replace(
+        proposal, items=tuple(i for i in proposal.items if not i.candidate.trains(regions))
+    )
+
+
+def logged_set(history, exercise_id: str):
+    """One counted set of an exercise in the demo."""
+    return next(
+        item
+        for item in history.observations
+        if item.key.exercise_id == exercise_id and tool.volume_exclusion(item) is None
+    )
+
+
+def test_the_checker_finds_an_empty_place_and_a_wrong_turn(demo, proposal) -> None:
+    history, day = demo
+    for place in ("legs_glutes", "chest", "back", "arms_shoulders"):
+        found = broken(without(proposal, place), history)
+        assert f"the place {place} is empty without a reason" in found
+        note = Reason("place_unfilled", (("place", place), ("why", "discomfort")))
+        said = replace(without(proposal, place), notes=(note,))
+        assert f"{place} is empty although an exercise is available" in broken(said, history)
+    # The arms exercise of the turn trained again yesterday, by a workout the planner did not see.
+    position = next(i for i, item in enumerate(proposal.items) if item.place == "arms_shoulders")
+    own = proposal.items[position]
+    any_set = logged_set(history, proposal.items[0].exercise_id)
+    logged = replace(any_set, key=own.candidate.key)
+    late = replace(logged, performed_on=day - timedelta(days=2), workout_id="late", set_id="late")
+    text = "; ".join(tool.violations(proposal, [*history.observations, late], history.catalog))
+    assert f"{own.candidate.main_region} takes the turn of" in text
+
+
+def test_the_checker_finds_an_exercise_in_a_third_workout_in_a_row(demo, proposal) -> None:
+    history, day = demo
+    chest = next(item for item in proposal.items if item.place == "chest")
+    logged = logged_set(history, chest.exercise_id)
+    again = [
+        replace(
+            logged, performed_on=day - timedelta(days=2), workout_id=f"late-{n}", set_id=f"late-{n}"
+        )
+        for n in range(2)
+    ]
+    text = "; ".join(tool.violations(proposal, [*history.observations, *again], history.catalog))
+    assert "would be in three workouts in a row" in text
 
 
 def test_the_demo_replay_breaks_no_limit_and_reads_no_later_sets(demo) -> None:

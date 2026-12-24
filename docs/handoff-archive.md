@@ -2289,3 +2289,16 @@ Resume stage A: start the API on loopback against the migrated scratch copy (if 
 - Vitest fails with "Cannot read properties of undefined (reading 'config')" when the working directory has a lower-case drive letter (`g:\`), as Git Bash can give. A normal PowerShell uses `G:\` and passes (observed 2026-12-20).
 - npm 11 warns that the existing `esbuild` install script is not covered by `allowScripts`. Builds and tests still pass.
 - The Starlette TestClient emits one HTTPX deprecation warning. pytest may also warn that it cannot write `.pytest_cache` on this checkout because of directory permissions left by the earlier sandbox. Neither warning affects results.
+
+## V0.5a checkpoint 1, pure rules and replay (2026-12-24)
+
+User request: rules with tests, a replay on the demo, and four proposed workouts on a copy of the user's database, with the result only in `.ast-local/`. No API or interface, no merge and no push of the branch. Then stop for the user's acceptance.
+
+- **Built:** `backend/ast_app/planning/` (pure), `research/planning_replay.py`, `tests/test_planning.py`, `tests/test_planning_replay.py`. No migration, no new dependency, no change in existing product code.
+- **Checks run:**
+  - 885 pytest passed in parallel groups (823 before, 62 new); Ruff check and format; `pip check`; Alembic upgrade, check, downgrade and upgrade on a scratch database.
+  - Demo replay, twice with byte-identical reports: 59 proposals, 0 broken limits, 0% gap to the optimum. On 300 random synthetic histories the largest gap was 1.4%.
+  - ±20% on each of 22 values: 13% of the proposals and 3% of the items change. The weight of the calves is the most sensitive.
+  - Four consecutive workouts on the copy: 0 broken limits. The report is `.ast-local/next-workouts.md`. The copy was made with `scripts/backup_db.py` and deleted afterwards; the working database was not changed.
+- **Found and fixed on the way:** the weekly frequency came from the median gap and was twice too high for training on consecutive days. It now uses the mean gap, capped at 7 days.
+- **Not run:** the frontend suites, because no frontend file changed.

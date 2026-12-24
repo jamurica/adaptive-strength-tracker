@@ -59,7 +59,7 @@ The [README](../README.md#run-on-windows) also shows how to run the two servers 
 
 The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **History**, **Next session**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
 
-The catalog already holds 56 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
+The catalog already holds 57 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
 
 A good order for a first session:
 
@@ -277,7 +277,7 @@ When an exercise has stalled or is declining, its target also shows one line suc
 
 ### Repetition ranges
 
-The default range is 8–10 repetitions, and 5–8 for the barbell bench press, back squat and deadlift. To change it for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the default. A range applies to the exercise with every piece of equipment.
+The default range is 8–10 repetitions, 5–8 for the barbell bench press, back squat and deadlift, and 12–20 for Captain's Chair Leg Raise and Hanging Knee Raise, which use body weight only. To change it for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the default. A range applies to the exercise with every piece of equipment.
 
 ### Print
 

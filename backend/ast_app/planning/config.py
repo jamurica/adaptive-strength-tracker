@@ -89,6 +89,31 @@ AREAS = (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class Place:
+    """One place of the workout skeleton. Without regions, any exercise can take it."""
+
+    slug: str
+    regions: tuple[str, ...] = ()
+    # Only the region trained directly the longest ago counts, so the regions take turns.
+    rotates: bool = False
+
+
+FREE = "free"
+_LEGS = Place("legs_glutes", AREAS[0].regions)
+_ARMS = Place("arms_shoulders", ("biceps", "triceps", "shoulders"), rotates=True)
+# The user's skeleton (DECISIONS 069), in order of priority: a workout of n exercises uses the first
+# n places, and further exercises are free. A shrug alone is no back exercise.
+SKELETON = (
+    _LEGS,
+    Place("chest", ("chest",)),
+    Place("back", ("lats", "upper_back")),
+    _ARMS,
+    Place(FREE),
+    _ARMS,
+)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlanConfig:
     version: str = "ast-plan-v1"
@@ -127,6 +152,12 @@ class PlanConfig:
     # Limits per workout.
     areas: tuple[Area, ...] = AREAS
     max_region_sets: float = 8.0
+    # What a workout must contain, as far as the candidates allow.
+    skeleton: tuple[Place, ...] = SKELETON
+    # The same exercise in at most this many of so many consecutive workouts, when another one
+    # trains its main region.
+    variety_max: int = 2
+    variety_window: int = 3
 
     # A region without a counted set for more than this many days starts again (decision 11).
     untrained_days: int = 28
@@ -169,6 +200,10 @@ class PlanConfig:
             raise ValueError("Every region belongs to exactly one area.")
         if any(area.max_exercises < 0 for area in self.areas):
             raise ValueError("An area limit cannot be negative.")
+        if any(slug not in slugs for place in self.skeleton for slug in place.regions):
+            raise ValueError("The skeleton can only use known regions.")
+        if not 1 <= self.variety_max <= self.variety_window:
+            raise ValueError("Variety must satisfy 1 <= maximum <= window.")
         counts = (
             self.typical_workouts,
             self.min_typical_workouts,
