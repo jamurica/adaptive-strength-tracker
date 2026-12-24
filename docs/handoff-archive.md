@@ -2427,3 +2427,37 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
   - 35 workouts, 187 workout exercises and 496 sets, the same content as in the backup. Integrity ok, 0 foreign key errors, `alembic check` finds nothing. No saved proposal.
 - **`start.ps1 -Check`:** passed; both servers stopped.
 - The copies of the user's database in the scratchpad are deleted.
+
+## V0.5a decisions, `ast-plan-v2`, and the V0.6 draft · done · 2026-12-24
+
+**V0.5a decisions, `fix/v0.5a-decisions` from `e11c0d9` (user request, 2026-12-24, unattended).** Commit and update this file after each stage.
+
+| Stage | Content | State |
+| --- | --- | --- |
+| A | Build the user's three decisions listed under "Open decisions": (1) the place "legs or glutes" needs quadriceps, hamstrings or glutes, and calves compete only for a free place; (2) a rejected exercise without an alternative in the history opens the basic exercises, then the rest of the catalog, with the gym's equipment respected; (3) only a workout dated on or after the day a proposal was saved can be its outcome, with tests of a late entry and of an older proposal. The configuration changes, so new rules `ast-plan-v2` and version 0.5.0a2. Demo replay, documentation, full verification with the whole Playwright. Then fast-forward `main`, push, delete the branch, check CI. No merge if a migration were needed | Done, `835a03a` and the commit with this file. Results below |
+| B | Bring the private Polish user guide in `.ast-local/` up to the current USER_GUIDE.md. No commit | Done. The same sections, images and links as the English guide, checked by a script |
+| C | V0.6 draft without implementation on `docs/v0.6-plan-draft` (`docs/plans/V0.6-draft.md`), V0.5b moved after V0.6 in the roadmap. Push the branch, no merge | Done. Results below |
+
+The working database is not opened for writing in any stage.
+
+### Stage A: results (2026-12-24), VERIFIED
+
+- **Built:** `ast-plan-v2` with a new configuration hash, version 0.5.0a2, DECISIONS 072 with the exact semantics. The day of saving comes from the existing `created_at`, so no migration is needed. Rejections are now part of the inputs of the rules (`prepare(rejections=…)`).
+- **Checks:** 973 pytest in eight parallel groups; Ruff check and format; `pip check`; Alembic upgrade, check, downgrade to `0005_v04` and upgrade on a scratch database; seed 57, then 0; ESLint, `tsc`, 102 Vitest, build; whole Playwright in four parallel groups 43 passed, 1 skipped (hovering on a phone, as before); `next-workout`, `progression` and `goals` with `--repeat-each=3` 48 passed.
+- **The tests find the old behaviour:** five copies of the code, each with one old or wrong rule (place for legs, no alternatives after a rejection, no day of saving, no last known workout, alternatives without equipment), fail 17, 8, 4, 1 and 9 tests.
+- **Measured** on 60 random synthetic histories: a rejected exercise returns at once in 2% of the cases (15% before), and in 5% at a gym with free weights (22% before).
+- **Demo replay** generated again: 59 proposals, 0 broken limits, 0% gap. Three screenshots of Next workout taken again and viewed.
+- **A private copy of the user's database:** the next four workouts are the same under v1 and v2, 0 broken limits. The copy is deleted; the working database has the same SHA-256 as before.
+- **Consequence for the user to know:** a workout of 4 or fewer exercises has no calf raise unless another place is empty, as with abdominals.
+
+### Stage A: CI
+
+"Verify" run 24 for `a039bc7` on `main` succeeded (2026-12-24).
+
+### Stage C: results (2026-12-24)
+
+- **Written:** [plans/V0.6-draft.md](plans/V0.6-draft.md) with five stages, ten decisions with recommendations, three hosting variants, the threats and the checklist before a public start. No code, account or server.
+- **VERIFIED:** prices and limits read on the providers' own pages on 2026-12-24; the price of a `.com` domain and the lack of background synchronization on iOS come from independent pages. Every cited link answered 200.
+- **Measured** with 74 synthetic workouts on Windows: about 100 MB of memory for the API, 5–62 ms for eight pages and endpoints after the first request.
+- **Not checked:** the size and speed on a Linux server, the migrations on PostgreSQL, whether Hetzner CPX02 can be ordered.
+- No test suite was run for stage C, because only documents changed.
