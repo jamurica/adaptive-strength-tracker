@@ -1,7 +1,7 @@
 import { Activity, CalendarDays, ChartColumn, ClipboardList, Dumbbell, Plus, Timer } from 'lucide-react'
 import { differenceText, formatNumber as formatAmount, optionalKg } from './analytics-format'
 import { dateKey, formatDate } from './dates'
-import { useResource } from './hooks'
+import { useMediaQuery, useResource } from './hooks'
 import { labels, locale, messages } from './messages'
 import { links } from './navigation'
 import { groupTitle } from './records-format'
@@ -134,6 +134,18 @@ function TrainingOverview({ data }: { data: TrainingOverviewData }) {
 }
 
 export function Dashboard() {
+  // The layout with the navigation on top (styles.css): a phone, also held sideways, where sets are logged one by one.
+  const narrow = useMediaQuery('(max-width: 55.99rem)')
+  const fullForm = (
+    <a key="form" className={`button ${narrow ? 'secondary' : 'primary'}`} href={links.workoutNew}>
+      <Plus size={20} aria-hidden="true" />{messages.startWorkout}
+    </a>
+  )
+  const setBySet = (
+    <a key="sets" className={`button ${narrow ? 'primary' : 'secondary'}`} href={links.train}>
+      <Timer size={20} aria-hidden="true" />{messages.train.openHere}
+    </a>
+  )
   const today = dateKey(new Date())
   const resource = useResource<DashboardData>(`/dashboard?as_of=${today}`)
   const overview = useResource<TrainingOverviewData>(`/analytics/overview?as_of=${today}`)
@@ -147,10 +159,7 @@ export function Dashboard() {
           <p>{copy.heroText}</p>
         </div>
         <div className="actions">
-          <a className="button primary" href={links.workoutNew}>
-            <Plus size={20} aria-hidden="true" />{messages.startWorkout}
-          </a>
-          <a className="button secondary" href={links.train}><Timer size={20} aria-hidden="true" />{messages.train.openHere}</a>
+          {narrow ? <>{setBySet}{fullForm}</> : <>{fullForm}{setBySet}</>}
         </div>
       </section>
       <ResourceFeedback {...resource} />

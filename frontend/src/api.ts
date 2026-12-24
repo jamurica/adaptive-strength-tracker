@@ -42,17 +42,17 @@ async function send<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export function read<T>(path: string, signal?: AbortSignal): Promise<T> {
-  return send<T>(path, { signal })
+export function read<T>(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<T> {
+  return send<T>(path, { signal, headers })
 }
 
 export function write<T>(
-  path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown, signal?: AbortSignal,
+  path: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown, signal?: AbortSignal, headers?: Record<string, string>,
 ): Promise<T> {
   return send<T>(path, {
     method,
     signal,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: body === undefined ? headers : { 'Content-Type': 'application/json', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 }

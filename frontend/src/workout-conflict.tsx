@@ -1,18 +1,19 @@
 import { messages } from './messages'
-import { differentFields, exerciseLines, timeText } from './train-format'
-import { formatDate, dateKey } from './dates'
+import { differentFields, exerciseLines, loadingLine, momentText } from './train-format'
 import type { Workout } from './types'
-import { compareVersions, contentOf, takeDevice, takeServer } from './workout-log'
+import { compareVersions, contentOf, differentOrder, takeDevice, takeServer } from './workout-log'
 import type { DeviceWorkout, LoggedExercise } from './workout-log'
 import { workoutStore } from './workout-store'
 import { workoutSender } from './workout-sync'
 
 const copy = messages.train.conflict
 
-function Version({ title, entry }: { title: string; entry: LoggedExercise | null }) {
+function Version({ title, entry, other }: { title: string; entry: LoggedExercise | null; other: LoggedExercise | null }) {
+  const loading = entry && loadingLine(entry, other)
   return (
     <div>
       <h4>{title}</h4>
+      {loading && <p>{loading}</p>}
       {entry ? <ul>{exerciseLines(entry).map((line, index) => <li key={index}>{line}</li>)}</ul> : <p className="muted">{copy.absent}</p>}
     </div>
   )
@@ -22,13 +23,14 @@ function Comparison({ doc, server }: { doc: DeviceWorkout; server: Workout }) {
   const fields = differentFields(doc.content, server)
   const rows = compareVersions(doc.content, contentOf(server))
   const same = rows.filter((row) => !row.different)
-  const changed = new Date(server.updated_at)
+  const now = new Date()
   return (
     <>
       <p className="muted">
-        {copy.device}: {copy.changedAt(timeText(doc.saved_at))} · {copy.server}:{' '}
-        {copy.changedAt(`${formatDate(dateKey(changed))}, ${timeText(server.updated_at)}`)}
+        {copy.device}: {copy.changedAt(momentText(doc.saved_at, now))} · {copy.server}:{' '}
+        {copy.changedAt(momentText(server.updated_at, now))}
       </p>
+      {differentOrder(doc.content, contentOf(server)) && <p>{copy.order}</p>}
       {fields.length > 0 && (
         <table className="data-table version-fields">
           <thead><tr><td /><th scope="col">{copy.device}</th><th scope="col">{copy.server}</th></tr></thead>
@@ -41,8 +43,8 @@ function Comparison({ doc, server }: { doc: DeviceWorkout; server: Workout }) {
         <section key={index} className="version-row" aria-label={row.name}>
           <h3>{row.name} <span className="action-badge" data-tone="recalibrate">{copy.different}</span></h3>
           <div className="version-columns">
-            <Version title={copy.device} entry={row.device} />
-            <Version title={copy.server} entry={row.server} />
+            <Version title={copy.device} entry={row.device} other={row.server} />
+            <Version title={copy.server} entry={row.server} other={row.device} />
           </div>
         </section>
       ))}
@@ -59,7 +61,11 @@ export function ConflictPanel({ doc }: { doc: DeviceWorkout }) {
     workoutStore.update(doc.id, takeDevice)
     workoutSender.sendAll(true)
   }
-  const keepServer = () => workoutStore.update(doc.id, (current) => takeServer(current, server, new Date().toISOString()))
+  const keepServer = () => {
+    workoutStore.update(doc.id, (current) => takeServer(current, server, new Date().toISOString()))
+    // The question may have waited, and the server may have moved on in the meantime.
+    workoutSender.refresh(doc.id)
+  }
   return (
     <section className="panel version-panel" aria-label={copy.title}>
       <h2>{copy.title}</h2>

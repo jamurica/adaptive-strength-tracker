@@ -15,19 +15,23 @@ export interface StartContext {
   groups: GroupTarget[]
   equipment: Equipment[]
   catalog: CatalogEntry[]
+  /** The training log that a new workout belongs to. */
+  log: string | null
 }
 
 type GroupKey = Pick<LoggedExercise, 'exercise_id' | 'equipment_id' | 'loading_convention' | 'execution'>
 
 export async function loadContext(store: WorkoutStore, signal?: AbortSignal): Promise<StartContext> {
   // The date of the device: a hosted server can already have, or still have, another day.
-  const [targets, equipment, catalog] = await Promise.all([
+  const [targets, equipment, catalog, log] = await Promise.all([
     read<NextSessionData>(`/progression/next-session?as_of=${dateKey(new Date())}`, signal),
     read<Equipment[]>('/equipment', signal),
     read<Exercise[]>('/exercises?limit=200', signal),
+    read<{ id: string }>('/log', signal),
   ])
   store.keepCatalog(catalog)
-  return { groups: targets.groups, equipment, catalog }
+  store.keepLog(log.id)
+  return { groups: targets.groups, equipment, catalog, log: log.id }
 }
 
 /** During a workout nobody waits for a slow connection: without an answer only the catalog is known. */
@@ -35,7 +39,7 @@ export async function contextDuringWorkout(store: WorkoutStore): Promise<StartCo
   try {
     return await loadContext(store, AbortSignal.timeout(4000))
   } catch {
-    return { groups: [], equipment: [], catalog: store.catalog() }
+    return { groups: [], equipment: [], catalog: store.catalog(), log: store.log() }
   }
 }
 
@@ -108,6 +112,8 @@ export function fromServer(workout: Workout, context: StartContext, options = de
   const open = content.exercises.find((entry) => entry.sets.length === 0 || entry.sets.some((set) => set.status === 'planned'))
   return {
     ...newDeviceWorkout(workout.id, content, plans, now),
+    log: context.log,
+    auto_day: false,
     current: (open ?? content.exercises.at(-1))?.id ?? null,
     revision: workout.revision, synced: contentKey(workout), synced_at: now,
   }

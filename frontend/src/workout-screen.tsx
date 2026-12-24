@@ -1,7 +1,6 @@
 import { Check, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { write } from './api'
 import { useAction, useResource } from './hooks'
 import { nextLoad } from './load-steps'
 import { labels, locale, messages } from './messages'
@@ -24,7 +23,7 @@ import type { DeviceWorkout, EntryProblem, LoggedExercise, SetEntry } from './wo
 import { contextDuringWorkout, fromServer, helpFor, loadContext } from './workout-start'
 import { useDeviceWorkout, workoutStore } from './workout-store'
 import type { CatalogEntry } from './workout-store'
-import { workoutSender } from './workout-sync'
+import { useSendState, workoutSender } from './workout-sync'
 
 const copy = messages.train
 const { update } = workoutStore
@@ -70,8 +69,8 @@ function RirChoice({ value, onChange }: { value: number | null; onChange: (value
       <div className="rir-buttons">
         {rirChoices.map((choice) => (
           <button key={choice} type="button" className="button secondary" aria-label={copy.rirLabel(choice)}
-            aria-pressed={value !== null && (choice === 4 ? value >= 4 : Math.floor(value) === choice)}
-            onClick={() => onChange(choice)}>{copy.rirChoice[choice]}</button>
+            aria-pressed={value !== null && Math.floor(value) === choice}
+            onClick={() => onChange(choice)}>{choice}</button>
         ))}
         <button type="button" className="button secondary" aria-label={copy.rirNone} aria-pressed={value === null}
           onClick={() => onChange(null)}>–</button>
@@ -374,38 +373,26 @@ function WorkoutOptions({ doc }: { doc: DeviceWorkout }) {
   const [discarding, setDiscarding] = useState(false)
   const action = useAction()
 
-  async function discard() {
-    // A first request without an answer may have created it, so the server is asked in that case too.
-    if (doc.revision !== null || doc.sent.length > 0) {
-      const path = `/workouts/${encodeURIComponent(doc.id)}`
-      try {
-        await write<void>(path, 'DELETE')
-      } catch (error) {
-        if (!(error instanceof Error && 'status' in error && error.status === 404)) throw error
-      }
-    }
-    navigate(links.train)
-    workoutStore.remove(doc.id)
-  }
+  const elsewhere = useSendState(doc.id) === 'elsewhere'
 
   return (
     <details className="editor-details">
       <summary>{copy.options}</summary>
       <div className="workout-options">
         <KeepAwake />
-        {doc.revision !== null && !isUnsent(doc)
+        {elsewhere ? null : doc.revision !== null && !isUnsent(doc)
           ? <a className="text-link" href={links.workout(doc.id)}>{copy.openForm}</a>
           : <p className="hint">{copy.openFormLater}</p>}
         <button type="button" className="button subtle" onClick={() => setDiscarding(true)}>{copy.discard}</button>
       </div>
       {discarding && (
         <Dialog title={copy.discard} busy={action.pending} onClose={() => setDiscarding(false)}>
-          <p>{copy.discardWarning}</p>
+          <p>{elsewhere ? copy.discardElsewhere : copy.discardWarning}</p>
           <Feedback text={action.error} error />
           <div className="actions end">
             <button type="button" className="button secondary" disabled={action.pending} onClick={() => setDiscarding(false)}>{messages.cancel}</button>
             <button type="button" className="button danger" disabled={action.pending}
-              onClick={() => void action.run(discard, () => undefined)}>{copy.discard}</button>
+              onClick={() => void action.run(() => workoutSender.discard(doc.id, () => navigate(links.train)), () => undefined)}>{copy.discard}</button>
           </div>
         </Dialog>
       )}
@@ -478,7 +465,9 @@ function FinishView({ doc, onBack }: { doc: DeviceWorkout; onBack: () => void })
   const { content } = doc
   const empty = leftOut(doc)
   const change = (values: Partial<Pick<DeviceWorkout['content'], 'title' | 'performed_on'>>) => (
-    update(doc.id, (current) => ({ ...current, content: { ...current.content, ...values } }))
+    update(doc.id, (current) => ({
+      ...current, content: { ...current.content, ...values }, auto_day: current.auto_day && values.performed_on === undefined,
+    }))
   )
   const ready = canFinish(doc)
   const [title, setTitle] = useState(content.title)

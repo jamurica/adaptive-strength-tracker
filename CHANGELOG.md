@@ -9,6 +9,10 @@
 - Entries are kept on the device first. They survive a reload, a closed tab and a lost connection, and are sent when the connection returns. Sending again records nothing twice. When the workout was changed elsewhere, AST shows both versions and asks.
 - A line on the screen always says where the workout is saved. Other pages mention a workout that is not on the server yet.
 - **Next workout** has **Start this workout** after a proposal is accepted, and drafts in the history have **Log set by set**. The full form, quick entry and the notebook import are unchanged.
+- A workout belongs to the database it was started with. When another one runs at the same address, such as the demo, the workout waits on the device and is not sent there (`GET /log` and the header `X-AST-Log`, DECISIONS 076).
+- A workout opened on one day and trained on another gets the day of its first set. Without a device, or with one of unknown loading, an exercise goes back to its usual loading convention.
+- On a narrow screen the main button of the dashboard is **Log set by set**.
+- The browser tests also run in WebKit, the engine of Safari, in the size of an iPhone, in CI too.
 - API: `POST /workouts` accepts an optional `id`, and `PUT /workouts/{id}` an optional `new_ids: true`, so that a client may choose the identities and repeat a request. Without them nothing changes. No migration.
 - A page that cannot be loaded without a connection says so, instead of an empty window.
 

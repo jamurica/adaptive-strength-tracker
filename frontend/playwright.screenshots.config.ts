@@ -6,7 +6,7 @@ import base from './playwright.config'
  * the E2E servers and ports, but the API serves a fresh demo database (scripts/serve_demo.py).
  */
 const [api, client] = base.webServer as { command: string }[]
-const shared = { locale: 'en-US', timezoneId: 'UTC' }
+const shared = { locale: 'en-US', timezoneId: 'UTC', channel: process.env.AST_E2E_BROWSER_CHANNEL || undefined }
 
 // Spread rather than defineConfig(base, …), which would also start the servers of the base configuration.
 export default defineConfig({

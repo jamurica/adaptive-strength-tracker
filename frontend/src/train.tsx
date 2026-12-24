@@ -1,5 +1,5 @@
 import { Play } from 'lucide-react'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { formatDate } from './dates'
 import { useResource } from './hooks'
 import { messages } from './messages'
@@ -12,7 +12,7 @@ import { attemptedSets } from './workout-log'
 import type { DeviceWorkout } from './workout-log'
 import { contextDuringWorkout, emptyWorkout, fromProposal, fromWorkout, isAccepted, lastWorkout } from './workout-start'
 import { useDeviceWorkouts, workoutStore } from './workout-store'
-import { useSendState } from './workout-sync'
+import { useSendState, workoutSender } from './workout-sync'
 
 const copy = messages.train
 
@@ -57,6 +57,8 @@ function StartedWorkout({ doc }: { doc: DeviceWorkout }) {
 
 export function TrainPage() {
   const started = useDeviceWorkouts()
+  // One of them may have been finished or deleted a moment ago in the full form or the history.
+  useEffect(() => workoutSender.wake(), [])
   const next = useResource<NextWorkoutData>('/planning/next-workout')
   const history = useResource<WorkoutSummary[]>('/workouts')
   const action = useStartWorkout()

@@ -12,7 +12,8 @@ export function useStartWorkout() {
   /** An empty workout needs nothing from the server, so its `load` may do without an answer. */
   function start(build: (context: StartContext) => DeviceWorkout | Promise<DeviceWorkout>, load = loadContext) {
     void action.run(async () => {
-      const doc = await build(await load(workoutStore))
+      const context = await load(workoutStore)
+      const doc = { ...await build(context), log: context.log }
       const started = doc.proposal_id && workoutStore.all().find((item) => item.proposal_id === doc.proposal_id)
       if (started) return started.id
       workoutStore.put(doc)

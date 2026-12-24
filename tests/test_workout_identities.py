@@ -1,9 +1,11 @@
 """Identities chosen by the client (V0.6a): a repeated request never records anything twice."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from uuid import uuid4
 
 import pytest
+from ast_app.config import Settings
 from fastapi.testclient import TestClient
 
 API = "/api/v1"
@@ -79,6 +81,43 @@ def test_an_update_adds_sets_with_new_identities_once(
     # The answer was lost and the device repeats the request.
     assert client.put(url, json=change).status_code == 409
     assert client.get(url).json() == saved.json()
+
+
+def test_a_workout_of_another_log_is_refused(
+    client: TestClient,
+    other_client: TestClient,
+    client_factory: Callable[[Settings], TestClient],
+    database_factory: Callable[[str], Settings],
+    device_workout: dict,
+) -> None:
+    """The demo and the own database run at one address, so the browser keeps their workouts together."""
+    own = client.get(f"{API}/log").json()["id"]
+    demo = client_factory(database_factory("synthetic-demo.sqlite3"))
+    assert client.get(f"{API}/log").json() == {"id": own}
+    assert (
+        len({own, demo.get(f"{API}/log").json()["id"], other_client.get(f"{API}/log").json()["id"]})
+        == 3
+    )
+
+    url = f"{API}/workouts/{device_workout['id']}"
+    headers = {"X-AST-Log": own}
+    refused = demo.post(f"{API}/workouts", json=device_workout, headers=headers)
+    assert (refused.status_code, refused.json()) == (
+        412,
+        {"detail": "This workout belongs to another training log."},
+    )
+    created = client.post(f"{API}/workouts", json=device_workout, headers=headers)
+    assert created.status_code == 201
+    change = update_of(device_workout, 1)
+    # Not 404: that would make the workout look deleted.
+    assert demo.get(url, headers=headers).status_code == 412
+    assert demo.put(url, json=change, headers=headers).status_code == 412
+    assert demo.delete(url, headers=headers).status_code == 412
+    assert other_client.get(url, headers=headers).status_code == 412
+    assert client.get(url, headers=headers).json() == created.json()
+    assert client.get(url, headers={"X-AST-Log": "own"}).status_code == 422
+    assert client.put(url, json=change, headers=headers).status_code == 200
+    assert client.delete(url, headers=headers).status_code == 204
 
 
 def test_unknown_identities_need_the_explicit_field(

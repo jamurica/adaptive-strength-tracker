@@ -303,6 +303,10 @@ class WorkoutInput(APIModel):
         return self
 
 
+class TrainingLogRead(APIModel):
+    id: UUID
+
+
 class WorkoutCreate(WorkoutInput):
     """A new workout. With ``id``, the client chose the identities, also of exercises and sets."""
 

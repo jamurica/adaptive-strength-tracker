@@ -95,7 +95,7 @@ The weight you log is always kept exactly as you entered it, with its convention
 
 There are two ways: the full form below, which takes a whole workout at once, and the [workout screen](#log-set-by-set-the-workout-screen), which takes one set after another while you train.
 
-1. Select **Start workout** on the dashboard or in **History**.
+1. Select **Start workout** on the dashboard or in **History**. On a phone-sized screen the first button of the dashboard is **Log set by set**, the workout screen.
 2. Enter a **Workout name** and the **Training date**. **Readiness and notes** holds optional sleep, energy, mood, soreness and discomfort values and notes for the whole workout.
 3. Under **Exercises**, type into **Search exercises**, for example `bench`. Small typing errors still find the exercise. Select it in the results.
    - If the exercise is not in the catalog, select **Add unrecognized exercise "…"**. It is logged under the name you typed and waits for review in **Administration** ([section 7](#7-the-exercise-library-aliases-and-administration)).
@@ -136,7 +136,7 @@ A draft in **History** also has **Log set by set**.
 <img src="images/workout-screen-mobile.png" alt="Workout screen at phone size, synthetic demo data" width="280">
 
 1. The screen shows the exercise with its **Target** and what you did **Last** time. Load and repetitions are filled in; change them with **−** and **+** or type them. The load moves by the steps of your equipment ([section 3](#3-register-your-equipment)).
-2. Choose the RIR if you estimated it. It is never filled in, and without a choice it stays empty. **4+** records 4; **−½** and **+½** correct any value.
+2. Choose the RIR if you estimated it. It is never filled in, and without a choice it stays empty. **−½** and **+½** correct it by halves, up to 10 above the button **4**.
 3. Select **Save set 1**. Only now does the set exist: a target or a typed number is not a record. The kind of set, for example a warm-up, is chosen above the load.
 4. Saved sets are listed below. Select one to correct or remove it.
 5. **Next** and **Previous** move between exercises, and **All exercises** jumps to any of them. **Change exercise** offers the substitutes of the proposal, adds another exercise or removes this one. If you already saved sets, a substitute comes after the exercise and the sets stay.
@@ -153,13 +153,15 @@ A draft in **History** also has **Log set by set**.
 | Saved on this device, 18:22. No connection… or The server does not answer… | Carry on. AST sends it when the connection or the server is back |
 | Saved on this device only… The server refused it: … | The reason follows, for example equipment that was deleted meanwhile. Correct it here |
 | Saved on this device only… The server has another version: choose one. | See below |
-| Not saved yet… | The browser refuses to keep data, for example in some private windows. Leave the page open until the line says "server" |
+| Saved on this device… It belongs to another training log… | You started it with another database, for example the [demo](../README.md#try-the-demo-data). It waits here and is sent when AST runs with that database again. **Discard workout** removes it from this device |
+| Not saved yet… | The browser refuses to keep data, for example in some private windows. Leave the page open until the line says "server"; the browser asks before it closes |
 
 - **A reload or a closed tab loses nothing,** not even typed values. Open **Train** and select **Continue**. A workout that is not sent yet is also mentioned at the top of the other pages.
+- **The day.** A workout belongs to the day of its first set, also when you opened it earlier or finish after midnight. Change the date under **Finish**.
 - **A set is never recorded twice,** also after a double tap, with two tabs or when an answer of the server got lost.
 - **Two versions.** If you change the workout in the full form or on another device while this one has unsent sets, AST shows both versions and asks which one to keep. Nothing is overwritten before you choose.
 
-Limits of this version: the screen works in the browser of the computer that runs AST, not yet on a phone in the gym. Without a connection, a page that is already open keeps working, but a reload cannot load it until the connection is back; the sets stay on the device. Clearing the browser's site data deletes a workout that has not been sent.
+Limits of this version: the screen works in the browser of the computer that runs AST, not yet on a phone in the gym. Without a connection, a page that is already open keeps working, but a reload cannot load it until the connection is back; the sets stay on the device. Clearing the browser's site data deletes a workout that has not been sent, unless its page is still open.
 
 ## 5. Import pages of a paper notebook
 

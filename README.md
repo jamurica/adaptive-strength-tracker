@@ -101,7 +101,7 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 .\.venv\Scripts\python.exe -m uvicorn ast_app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](research/demo-data.md).
+Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. A workout started on **Train** in the demo stays with the demo and is never sent to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](research/demo-data.md).
 
 ### Upgrade a V0.4 database
 
@@ -205,7 +205,7 @@ npm.cmd --prefix frontend run test
 npm.cmd --prefix frontend run build
 ```
 
-For browser tests, use the installed Chrome channel on Windows or install Playwright Chromium with `npx playwright install chromium` from `frontend/`. Playwright starts its own services on ports 5517 and 8510 with a temporary database. Its temporary folder (`ast-e2e-*` or `ast-demo-*` in the system temporary folder) is removed when the run ends; after an aborted run, the servers stop on their own and the next run removes what is left.
+For browser tests, use the installed Chrome channel on Windows or install Playwright Chromium with `npx playwright install chromium` from `frontend/`. The iPhone project needs WebKit in any case: `npx playwright install webkit`. Playwright starts its own services on ports 5517 and 8510 with a temporary database. Its temporary folder (`ast-e2e-*` or `ast-demo-*` in the system temporary folder) is removed when the run ends; after an aborted run, the servers stop on their own and the next run removes what is left.
 
 ```powershell
 $env:AST_E2E_BROWSER_CHANNEL = 'chrome'

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { errorMessage, read, write } from './api'
 
 interface Resource<T> {
@@ -79,6 +79,16 @@ export function usePreview<T>(path: string, body: unknown, delay = 0) {
     error: current?.error ?? null,
     pending: key !== null && current === null,
   }
+}
+
+/** Follows a media query, for the few differences between screens that are not only a matter of style. */
+export function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback((change: () => void) => {
+    const list = window.matchMedia(query)
+    list.addEventListener('change', change)
+    return () => list.removeEventListener('change', change)
+  }, [query])
+  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches)
 }
 
 export function useAction() {

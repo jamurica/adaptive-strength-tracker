@@ -8,6 +8,8 @@ const apiPort = Number(process.env.AST_E2E_API_PORT || 8510)
 const viteCache = process.env.AST_E2E_CLIENT_PORT ? `node_modules/.vite-e2e-${clientPort}` : ''
 const clientOrigin = `http://127.0.0.1:${clientPort}`
 const apiOrigin = `http://127.0.0.1:${apiPort}`
+// An installed Chrome or Edge replaces the Chromium of Playwright. WebKit has no such choice.
+const channel = process.env.AST_E2E_BROWSER_CHANNEL || undefined
 // Marks this run's server folders, so that the run removes them after its servers stop (e2e/global-setup.ts).
 // Workers load this file again and inherit the value.
 const runId = (process.env[RUN_ID_VARIABLE] ||= randomUUID())
@@ -20,16 +22,16 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: clientOrigin,
-    channel: process.env.AST_E2E_BROWSER_CHANNEL || undefined,
     actionTimeout: 8000,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
-    // The size, touch and user agent of an iPhone in Chromium. Safari's engine is tried on a real phone (V0.6c).
-    { name: 'iphone', testMatch: /train\.spec\.ts$/, use: { ...devices['iPhone 14'], defaultBrowserType: 'chromium' } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], channel } },
+    { name: 'mobile', use: { ...devices['Pixel 7'], channel } },
+    // The iPhone is the main phone (DECISIONS 076): WebKit, the engine of Safari, in the size of an iPhone.
+    // Safari on a real phone is tried in V0.6c.
+    { name: 'iphone', use: { ...devices['iPhone 14'] } },
   ],
   webServer: [
     {

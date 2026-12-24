@@ -11,7 +11,7 @@ from ast_app.catalog import resolve_exercise
 from ast_app.database import get_session
 from ast_app.domain import SetStatus, WorkoutStatus
 from ast_app.equipment import find_equipment
-from ast_app.identity import CurrentUserId
+from ast_app.identity import CurrentUserId, expected_training_log, training_log_id
 from ast_app.models import (
     Equipment,
     Exercise,
@@ -25,6 +25,7 @@ from ast_app.schemas import (
     CalendarDate,
     Dashboard,
     ExerciseDiscomfort,
+    TrainingLogRead,
     WeeklyActivity,
     WorkoutCopyInput,
     WorkoutCreate,
@@ -38,6 +39,7 @@ from ast_app.schemas import (
 
 router = APIRouter(tags=["Workouts"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
+SAME_LOG = [Depends(expected_training_log)]
 WORKOUT_ORDER = (Workout.performed_on.desc(), Workout.created_at.desc(), Workout.id)
 WORKOUT_RELATIONS = (
     selectinload(Workout.exercises).options(
@@ -279,12 +281,18 @@ def reserve_positions(session: Session, workout: Workout, payload: WorkoutInput)
     session.flush()
 
 
+@router.get("/log")
+def read_training_log(session: DatabaseSession, user_id: CurrentUserId) -> TrainingLogRead:
+    """The identity of this log. A device repeats it in ``X-AST-Log`` with the workouts it keeps."""
+    return TrainingLogRead(id=training_log_id(session, user_id))
+
+
 @router.get("/workouts")
 def list_workouts(session: DatabaseSession, user_id: CurrentUserId) -> list[WorkoutSummary]:
     return workout_summaries(session, user_id=user_id)
 
 
-@router.post("/workouts", status_code=201)
+@router.post("/workouts", status_code=201, dependencies=SAME_LOG)
 def post_workout(
     payload: WorkoutCreate, session: DatabaseSession, user_id: CurrentUserId
 ) -> WorkoutRead:
@@ -304,12 +312,12 @@ def post_workout(
     return result
 
 
-@router.get("/workouts/{workout_id}")
+@router.get("/workouts/{workout_id}", dependencies=SAME_LOG)
 def read_workout(workout_id: UUID, session: DatabaseSession, user_id: CurrentUserId) -> WorkoutRead:
     return workout_response(get_workout(session, workout_id, user_id=user_id))
 
 
-@router.put("/workouts/{workout_id}")
+@router.put("/workouts/{workout_id}", dependencies=SAME_LOG)
 def put_workout(
     workout_id: UUID, payload: WorkoutUpdate, session: DatabaseSession, user_id: CurrentUserId
 ) -> WorkoutRead:
@@ -325,7 +333,7 @@ def put_workout(
     return result
 
 
-@router.delete("/workouts/{workout_id}", status_code=204)
+@router.delete("/workouts/{workout_id}", status_code=204, dependencies=SAME_LOG)
 def delete_workout(workout_id: UUID, session: DatabaseSession, user_id: CurrentUserId) -> Response:
     workout = get_workout(session, workout_id, user_id=user_id)
     session.delete(workout)

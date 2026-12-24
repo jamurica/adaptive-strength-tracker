@@ -20,7 +20,8 @@ function dayOf(testInfo: TestInfo, block: number, day: number) {
 }
 
 const line = (page: Page) => page.getByRole('status').filter({ hasText: /^(Saved on|Nothing recorded|Not saved)/ })
-const onServer = (page: Page) => expect(line(page)).toHaveText(/^Saved on the server, \d\d:\d\d$/)
+// After a second lost answer the next attempt comes 4 seconds later, so the usual 5 seconds are too short.
+const onServer = (page: Page) => expect(line(page)).toHaveText(/^Saved on the server, \d\d:\d\d$/, { timeout: 15_000 })
 const saveButton = (page: Page, number: number) => page.getByRole('button', { name: `Save set ${number}`, exact: true })
 const idOf = (page: Page) => /#\/train\/([0-9a-f-]+)$/.exec(page.url())![1]
 
@@ -108,9 +109,10 @@ test('an accepted proposal becomes a workout set by set', async ({ page }, testI
   const label = runLabel(testInfo)
   const created: string[] = []
   const today = day(14)
-  // The server keeps its own calendar, so the page asks for the day of the browser.
+  // The server keeps its own calendar, so the page asks for the day of the browser. The size is given,
+  // because the usual one also depends on the workouts of the other tests.
   await page.clock.setFixedTime(new Date(`${today}T10:00:00`))
-  await page.route('**/planning/next-workout', (route) => route.continue({ url: `${route.request().url()}?as_of=${today}` }))
+  await page.route('**/planning/next-workout', (route) => route.continue({ url: `${route.request().url()}?as_of=${today}&exercises=4` }))
   try {
     const pushDay = { 'Leg Press': [[100, 10], [100, 10]], [bench]: [[80, 6], [80, 6]], 'Seated Cable Row': [[50, 10], [50, 10]] } as Record<string, [number, number][]>
     const pullDay = { 'Barbell Romanian Deadlift': [[80, 10], [80, 10]], 'Lat Pulldown': [[60, 10], [60, 10]], 'Dumbbell Biceps Curl': [[12, 10], [12, 10]] } as Record<string, [number, number][]>
@@ -150,12 +152,22 @@ test('an accepted proposal becomes a workout set by set', async ({ page }, testI
     expect(workout.exercises.map((entry) => entry.exercise_name)).toEqual(proposal.items.map((item) => item.group.exercise_name))
     expect(setsOf(workout)).toEqual([[first.load_kg, first.target_reps, null]])
 
-    // Buttons change the values; "4+" records 4 until it is corrected by halves.
+    // Buttons change the values; more than 4 is reached by halves, up to 10.
     await page.getByRole('button', { name: 'More: Load (kg)' }).click()
     await page.getByRole('button', { name: 'Less: Repetitions' }).click()
-    await page.getByRole('button', { name: 'RIR 4 or more' }).click()
+    const four = page.getByRole('button', { name: 'RIR 4', exact: true })
+    await expect(four).toHaveText('4')
+    await four.click()
     await expect(page.getByText('RIR 4 is recorded')).toBeVisible()
-    await page.getByRole('button', { name: 'Half a repetition more' }).click()
+    const half = page.getByRole('button', { name: 'Half a repetition more' })
+    for (let value = 4.5; value <= 10; value += 0.5) {
+      await half.click()
+      await expect(page.getByText(`RIR ${value} is recorded`, { exact: true })).toBeVisible()
+    }
+    await expect(half).toBeDisabled()
+    await expect(four).toHaveAttribute('aria-pressed', 'false')
+    await four.click()
+    await half.click()
     await saveButton(page, 2).click()
     await expect(page.getByText('RIR not recorded', { exact: true })).toBeVisible()
     await expect.poll(async () => setsOf(await stored(page.request, id))[1]?.slice(1)).toEqual([first.target_reps - 1, 4.5])
@@ -526,6 +538,99 @@ test('a page that cannot load without a connection leaves the workout alone', as
     await context.setOffline(false)
     await remove(page.request, [id])
   }
+})
+
+test('a workout of the demo is neither sent to another database nor lost', async ({ page }) => {
+  const id = await startEmpty(page)
+  // The answers of another database at the same address: it refuses the log of this workout.
+  const other = /\/api\/v1\/workouts(\/[0-9a-f-]+)?$/
+  await page.route(other, (route) => route.request().headers()['x-ast-log']
+    ? route.continue({ headers: { ...route.request().headers(), 'x-ast-log': '00000000-0000-4000-8000-00000000000f' } })
+    : route.continue())
+  try {
+    await enter(page, '60', '10')
+    await saveButton(page, 1).click()
+    await expect(line(page)).toContainText('It belongs to another training log')
+    expect((await page.request.get(`${API}/workouts/${id}`)).status()).toBe(404)
+    await page.goto('/#/train')
+    await expect(page.getByRole('region', { name: 'On this device' }).getByText('another training log')).toBeVisible()
+    // The database of the workout runs again.
+    await page.unroute(other)
+    await page.reload()
+    await expect.poll(async () => (await page.request.get(`${API}/workouts/${id}`)).status()).toBe(200)
+    expect(setsOf(await stored(page.request, id))).toEqual([[60, 10, null]])
+  } finally {
+    await remove(page.request, [id])
+  }
+})
+
+test('cleared browser storage does not take an open workout away', async ({ page, context }) => {
+  const id = await startEmpty(page)
+  try {
+    await context.setOffline(true)
+    await enter(page, '60', '10')
+    await saveButton(page, 1).click()
+    await expect(line(page)).toContainText('No connection')
+    await page.evaluate(() => localStorage.clear())
+    await saveButton(page, 2).click()
+    await expect(page.getByRole('button', { name: /^Correct set/ })).toHaveCount(2)
+    await context.setOffline(false)
+    await onServer(page)
+    expect(setsOf(await stored(page.request, id))).toHaveLength(2)
+  } finally {
+    await context.setOffline(false)
+    await remove(page.request, [id])
+  }
+})
+
+test('a workout opened on one day and trained on another belongs to the second', async ({ page }, testInfo) => {
+  const [monday, wednesday] = [dayOf(testInfo, 30, 5), dayOf(testInfo, 30, 7)]
+  await page.clock.setFixedTime(new Date(`${monday}T18:00:00`))
+  const id = await startEmpty(page)
+  try {
+    await page.clock.setFixedTime(new Date(`${wednesday}T23:58:00`))
+    await enter(page, '60', '10')
+    await saveButton(page, 1).click()
+    await onServer(page)
+    expect((await stored(page.request, id)).performed_on).toBe(wednesday)
+    // After midnight the training goes on, and it keeps its day.
+    await page.clock.setFixedTime(new Date(`${dayOf(testInfo, 30, 8)}T00:10:00`))
+    await page.clock.runFor(1000)
+    await saveButton(page, 2).click()
+    await expect.poll(async () => setsOf(await stored(page.request, id)).length).toBe(2)
+    expect((await stored(page.request, id)).performed_on).toBe(wednesday)
+  } finally {
+    await remove(page.request, [id])
+  }
+})
+
+test('Train forgets a workout that the full form finished', async ({ page }) => {
+  const id = await startEmpty(page)
+  try {
+    await enter(page, '60', '10')
+    await saveButton(page, 1).click()
+    await onServer(page)
+    await page.evaluate((to) => { window.location.hash = `#/workouts/${to}` }, id)
+    await page.getByRole('button', { name: 'Finish workout', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Training history' })).toBeVisible()
+    await page.evaluate(() => { window.location.hash = '#/train' })
+    await expect(page.getByRole('button', { name: 'Start empty', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'On this device' })).toHaveCount(0)
+  } finally {
+    await remove(page.request, [id])
+  }
+})
+
+test('the dashboard leads a phone to the workout screen and a desktop to the full form', async ({ page }) => {
+  await page.goto('/#/')
+  const links = page.locator('.workout-hero .button')
+  const [narrow, wide] = [['Log set by set', 'Start workout'], ['Start workout', 'Log set by set']]
+  const phone = page.viewportSize()!.width < 896
+  await expect(links).toHaveText(phone ? narrow : wide)
+  await expect(page.locator('.workout-hero .button.primary')).toHaveText(phone ? narrow[0] : wide[0])
+  await page.setViewportSize(phone ? { width: 1280, height: 800 } : { width: 390, height: 844 })
+  await expect(links).toHaveText(phone ? wide : narrow)
+  await expect(page.locator('.workout-hero .button.primary')).toHaveText(phone ? wide[0] : narrow[0])
 })
 
 test('wrong values are explained, and a started workout can be discarded', async ({ page }) => {

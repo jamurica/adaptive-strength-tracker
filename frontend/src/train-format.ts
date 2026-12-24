@@ -1,8 +1,8 @@
-import { formatDate } from './dates'
+import { dateKey, formatDate } from './dates'
 import { labels, locale, messages } from './messages'
 import { loadText } from './progression-format'
 import type { LoadingConvention, SetInput, Workout } from './types'
-import { hasEntries, isUnsent } from './workout-log'
+import { isUnsent } from './workout-log'
 import type { DeviceWorkout, ExercisePlan, LoggedExercise } from './workout-log'
 import type { SendState } from './workout-sync'
 
@@ -11,6 +11,12 @@ const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 3, u
 const timeFormat = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 export const timeText = (instant: string) => timeFormat.format(new Date(instant))
+
+/** "18:31" today, and "Dec 23, 2026, 18:31" on any other day. */
+export function momentText(instant: string, now: Date): string {
+  const day = dateKey(new Date(instant))
+  return day === dateKey(now) ? timeText(instant) : `${formatDate(day)}, ${timeText(instant)}`
+}
 
 /** "82.5 kg × 7 · RIR 2", with the kind and a failed status when they are not the usual ones. */
 export function setLine(set: SetInput, convention: LoadingConvention): string {
@@ -36,15 +42,16 @@ export function previousLine(previous: ExercisePlan['previous'], convention: Loa
 }
 
 /** Where the workout is saved. It never says "server" for something the server has not confirmed. */
-export function statusLine(doc: DeviceWorkout, state: SendState, stored: boolean, online: boolean): string {
+export function statusLine(doc: DeviceWorkout, state: SendState, stored: boolean, online: boolean, now = new Date()): string {
   const text = copy.status
-  const time = timeText(doc.saved_at)
+  const time = momentText(doc.saved_at, now)
   const unsent = isUnsent(doc)
   if (!stored && (unsent || doc.revision === null)) return text.notKept
   if (doc.conflict) return text.conflict(time)
-  if (doc.revision === null && !hasEntries(doc.content)) return text.nothing
+  if (doc.revision === null && !unsent) return text.nothing
+  if (state === 'elsewhere') return text.elsewhere(time)
   if (!unsent) {
-    const synced = timeText(doc.synced_at ?? doc.saved_at)
+    const synced = momentText(doc.synced_at ?? doc.saved_at, now)
     return stored ? text.server(synced) : text.serverOnly(synced)
   }
   if (typeof state === 'object') return text.refused(time, state.refused)
@@ -66,11 +73,18 @@ export function differentFields(device: DeviceWorkout['content'], server: Workou
   ].filter((row) => row.device !== row.server)
 }
 
+/** How the exercise is loaded, when two versions do not agree on it. */
+export function loadingLine(entry: LoggedExercise, other: LoggedExercise | null): string | null {
+  if (!other || (entry.loading_convention === other.loading_convention && entry.execution === other.execution)) return null
+  return `${labels.convention[entry.loading_convention]} · ${labels.execution[entry.execution]}`
+}
+
 /** Everything recorded for an exercise, one line per set. */
 export function exerciseLines(entry: LoggedExercise): string[] {
   const sets = entry.sets.map((set) => {
     const line = setLine(set, entry.loading_convention)
-    return [set.status === 'planned' ? copy.plannedSet(line) : line, ...(set.notes ? [set.notes] : [])].join(' · ')
+    const failure = set.muscular_failure === null ? [] : [set.muscular_failure ? copy.muscularFailure : copy.noMuscularFailure]
+    return [set.status === 'planned' ? copy.plannedSet(line) : line, ...failure, ...(set.notes ? [set.notes] : [])].join(' · ')
   })
   return [
     ...(sets.length ? sets : [copy.noSets]),

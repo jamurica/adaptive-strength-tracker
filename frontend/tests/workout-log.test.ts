@@ -3,7 +3,8 @@ import { loadSteps, nextLoad } from '../src/load-steps'
 import type { LoadSteps } from '../src/load-steps'
 import type { Equipment, PlanSubstitute, PlannedExercise, SetType, Workout } from '../src/types'
 import {
-  addExercise, addSet, attemptedSets, canFinish, chooseEquipment, compareVersions, contentKey, contentOf, correctSet, emptyPlan,
+  addExercise, addSet, attemptedSets, canFinish, chooseEquipment, compareVersions, contentKey, contentOf, correctSet, differentOrder, digest,
+  emptyPlan,
   exerciseFromGroup, finishWorkout, isUnsent, leftOut, loggedExercise, newDeviceWorkout, parseLoad, plannedCount, readEntry, removeExercise,
   removeSet, showExercise, shownEntry, suggestSet, takeDevice, takeServer, takeSubstitute,
 } from '../src/workout-log'
@@ -193,6 +194,18 @@ describe('changes of the workout', () => {
     expect(bench(logged).loading_convention).toBe('total')
   })
 
+  it('goes back to the usual loading of the exercise without a device or with an unknown one', () => {
+    const extra = { previous: null, steps }
+    const device = (loading_convention: string, execution: string) => ({ id: 'm', name: 'Machine', loading_convention, execution }) as Equipment
+    const loading = (doc: DeviceWorkout) => [bench(doc).loading_convention, bench(doc).execution]
+    let doc = chooseEquipment(start(), 'entry-bench', device('per_side', 'unilateral'), extra)
+    expect(loading(doc)).toEqual(['per_side', 'unilateral'])
+    doc = chooseEquipment(doc, 'entry-bench', device('unknown', 'unknown'), extra)
+    expect(loading(doc)).toEqual(['total', 'bilateral'])
+    doc = chooseEquipment(chooseEquipment(doc, 'entry-bench', device('per_side', 'unknown'), extra), 'entry-bench', null, extra)
+    expect([...loading(doc), bench(doc).equipment_id]).toEqual(['total', 'bilateral', null])
+  })
+
   it('finishes with the trained exercises only', () => {
     expect(canFinish(start())).toBe(false)
     expect(finishWorkout(start()).content.status).toBe('draft')
@@ -223,6 +236,19 @@ describe('two versions', () => {
     expect(isUnsent(sent)).toBe(false)
     expect(isUnsent(showExercise(sent, 'entry-row'))).toBe(false)
     expect(isUnsent(removeSet(sent, 'entry-bench', bench(sent).sets[0].id))).toBe(true)
+  })
+
+  it('have the same digest only for the same content', () => {
+    const keys = Array.from({ length: 2000 }, (_, index) => contentKey(addSet(start(), 'entry-bench', 1, values(index / 2, 8), 'a').content))
+    expect(new Set(keys.map(digest)).size).toBe(2000)
+    expect(digest(keys[7])).toBe(digest(keys[7]))
+  })
+
+  it('are compared in the order of the exercises they share', () => {
+    const { content } = start()
+    const [first, second] = content.exercises
+    expect(differentOrder(content, { ...content, exercises: [second, first] })).toBe(true)
+    expect(differentOrder(content, { ...content, exercises: [second] })).toBe(false)
   })
 
   it('are shown side by side, and the chosen one continues', () => {

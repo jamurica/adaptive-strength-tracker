@@ -1,10 +1,15 @@
 import { useSyncExternalStore } from 'react'
-import { contentKey } from './workout-log'
+import { dateKey } from './dates'
+import { contentKey, hasEntries } from './workout-log'
 import type { DeviceWorkout } from './workout-log'
 import type { Exercise } from './types'
 
 const prefix = 'ast.workout.v1.'
 const catalogKey = 'ast.catalog.v1'
+const logKey = 'ast.log.v1'
+/** Workouts removed on purpose. An entry that is missing without being named here was cleared. */
+const removedKey = 'ast.removed.v1'
+const removedLimit = 50
 
 export type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
@@ -61,8 +66,41 @@ export class WorkoutStore {
     }
   }
 
+  private wasRemoved(id: string): boolean {
+    return this.removedIds().includes(id)
+  }
+
+  private removedIds(): string[] {
+    try {
+      const value: unknown = JSON.parse(this.storage().getItem(removedKey) ?? '[]')
+      return Array.isArray(value) ? value as string[] : []
+    } catch {
+      return []
+    }
+  }
+
+  private keepRemoved(ids: string[]) {
+    try {
+      this.storage().setItem(removedKey, JSON.stringify(ids))
+    } catch {
+      // Another open tab may then show a removed workout again. The server knows better.
+    }
+  }
+
+  /** The browser or the person cleared the storage while this page still shows the workout. */
+  private restore(id: string): string | null {
+    const known = this.parsed.get(id)
+    if (!known?.doc || this.wasRemoved(id)) return null
+    try {
+      this.storage().setItem(prefix + id, known.raw)
+    } catch {
+      this.unstored.set(id, known.raw)
+    }
+    return known.raw
+  }
+
   get = (id: string): DeviceWorkout | null => {
-    const raw = this.raw(id)
+    const raw = this.raw(id) ?? this.restore(id)
     if (raw === null) {
       this.parsed.delete(id)
       return null
@@ -82,7 +120,7 @@ export class WorkoutStore {
 
   /** Every workout on the device, the last changed first. The same array while nothing changed. */
   all = (): DeviceWorkout[] => {
-    const ids = new Set(this.unstored.keys())
+    const ids = new Set([...this.unstored.keys(), ...this.parsed.keys()])
     try {
       const storage = this.storage()
       for (let index = 0; index < storage.length; index += 1) {
@@ -100,6 +138,7 @@ export class WorkoutStore {
 
   put(doc: DeviceWorkout) {
     const raw = JSON.stringify(doc)
+    if (this.wasRemoved(doc.id)) this.keepRemoved(this.removedIds().filter((id) => id !== doc.id))
     this.parsed.set(doc.id, { raw, doc })
     try {
       this.storage().setItem(prefix + doc.id, raw)
@@ -124,7 +163,14 @@ export class WorkoutStore {
       return
     }
     if (next === null) this.remove(id)
-    else this.put(contentKey(next.content) === contentKey(doc.content) ? next : { ...next, saved_at: this.now() })
+    else if (contentKey(next.content) === contentKey(doc.content)) this.put(next)
+    else {
+      const now = this.now()
+      // A workout can be opened days before it is trained. It belongs to the day of its first entry.
+      const first = next.auto_day && next.revision === null && !hasEntries(doc.content) && hasEntries(next.content)
+      const content = first ? { ...next.content, performed_on: dateKey(new Date(now)) } : next.content
+      this.put({ ...next, content, saved_at: now })
+    }
   }
 
   remove = (id: string) => {
@@ -135,6 +181,7 @@ export class WorkoutStore {
     } catch {
       // Nothing was stored.
     }
+    this.keepRemoved([...this.removedIds(), id].slice(-removedLimit))
     this.notify()
   }
 
@@ -156,6 +203,23 @@ export class WorkoutStore {
       return Array.isArray(value) ? value as CatalogEntry[] : []
     } catch {
       return []
+    }
+  }
+
+  /** The log of the last answer, for a workout started without a connection. */
+  keepLog(id: string) {
+    try {
+      this.storage().setItem(logKey, id)
+    } catch {
+      // The first answer to the workout then decides.
+    }
+  }
+
+  log(): string | null {
+    try {
+      return this.storage().getItem(logKey)
+    } catch {
+      return null
     }
   }
 

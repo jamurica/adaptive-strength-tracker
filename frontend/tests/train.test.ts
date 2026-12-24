@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { GroupTarget, PlannedExercise, Workout, WorkoutProposal } from '../src/types'
-import { differentFields, exerciseLines, previousLine, setLine, statusLine } from '../src/train-format'
+import { differentFields, exerciseLines, loadingLine, previousLine, setLine, statusLine as statusLineAt } from '../src/train-format'
 import { addSet, contentKey, isUnsent, loggedExercise, newDeviceWorkout, planOf, suggestSet } from '../src/workout-log'
 import type { DeviceWorkout, LoggedSet } from '../src/workout-log'
+import type { SendState } from '../src/workout-sync'
 import { emptyWorkout, fromProposal, fromServer, fromWorkout, isAccepted } from '../src/workout-start'
 import type { StartContext } from '../src/workout-start'
 import { matchingEntries } from '../src/workout-store'
 import type { CatalogEntry } from '../src/workout-store'
 
 const instant = (time: string) => new Date(`2026-12-24T${time}:00`).toISOString()
+const statusLine = (doc: DeviceWorkout, state: SendState, stored: boolean, online: boolean) => (
+  statusLineAt(doc, state, stored, online, new Date(instant('20:00')))
+)
 const set = (changes: Partial<LoggedSet> = {}): LoggedSet => ({
   id: 's', set_type: 'working', status: 'completed', weight_kg: 82.5, repetitions: 7, rir: null, muscular_failure: null,
   notes: null, ...changes,
@@ -55,6 +59,15 @@ describe('one line for a set', () => {
     const entry = { ...device().content.exercises[0], sets: [set({ notes: 'Paused' })], discomfort: 2, notes: 'Slow' }
     expect(exerciseLines(entry)).toEqual(['82.5 kg × 7 · Paused', 'Discomfort 2/5', 'Slow'])
     expect(exerciseLines(device().content.exercises[0])).toEqual(['No sets'])
+    expect(exerciseLines({ ...entry, sets: [set({ muscular_failure: true }), set({ muscular_failure: false })] }).slice(0, 2))
+      .toEqual(['82.5 kg × 7 · Muscular failure', '82.5 kg × 7 · No muscular failure'])
+  })
+
+  it('says how an exercise is loaded only when two versions differ in it', () => {
+    const [entry] = device().content.exercises
+    expect(loadingLine(entry, entry)).toBeNull()
+    expect(loadingLine(entry, null)).toBeNull()
+    expect(loadingLine({ ...entry, execution: 'unilateral' }, entry)).toMatch(/ · Unilateral$/)
   })
 })
 
@@ -74,6 +87,17 @@ describe('where the workout is saved', () => {
     }
   })
 
+  it('adds the date when the entry is not of today', () => {
+    const later = new Date(new Date(instant('20:00')).getTime() + 24 * 60 * 60 * 1000)
+    expect(statusLineAt(synced(recorded()), 'idle', true, true, later)).toBe('Saved on the server, Dec 24, 2026, 18:31')
+  })
+
+  it('names another training log instead of the server', () => {
+    for (const doc of [recorded(), synced(recorded())]) {
+      expect(statusLine(doc, 'elsewhere', true, true)).toMatch(/^Saved on this device, 18:30\. It belongs to another training log/)
+    }
+  })
+
   it('warns when the browser keeps nothing, and asks about two versions', () => {
     expect(statusLine(recorded(), 'waiting', false, false)).toMatch(/^Not saved yet/)
     expect(statusLine(synced(recorded()), 'idle', false, true)).toContain('does not keep a copy')
@@ -87,7 +111,7 @@ describe('starting a workout', () => {
     last_session: { performed_on: '2026-12-20', sets: [set({ weight_kg: 80 }), set({ weight_kg: 80, status: 'planned' })] },
   } as unknown as GroupTarget
   const context: StartContext = {
-    groups: [target], equipment: [],
+    groups: [target], equipment: [], log: 'log',
     catalog: [{ id: 'bench', canonical_name: 'Bench Press', aliases: [], equipment_type: 'barbell' } as unknown as CatalogEntry],
   }
   const options = () => {
@@ -147,7 +171,7 @@ describe('starting a workout', () => {
       ],
     } as unknown as Workout
     const doc = fromServer(draft, context, options())
-    expect([doc.id, doc.revision, doc.current, isUnsent(doc)]).toEqual(['w', 3, 'e2', false])
+    expect([doc.id, doc.revision, doc.current, isUnsent(doc), doc.log, doc.auto_day]).toEqual(['w', 3, 'e2', false, 'log', false])
   })
 
   it('starts empty', () => {

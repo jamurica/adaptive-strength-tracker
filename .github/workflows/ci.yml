@@ -41,5 +41,31 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --project=desktop --project=mobile
+        working-directory: frontend
+
+  # The iPhone is the main phone: the browser tests in WebKit, beside the others, so that CI stays short.
+  iphone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python -m pip install -e ".[dev]"
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps webkit
+        working-directory: frontend
+      - run: npm run test:e2e -- --project=iphone
         working-directory: frontend

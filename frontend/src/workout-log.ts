@@ -28,6 +28,8 @@ export interface ExercisePlan {
   previous: { performed_on: string; sets: PreviousSet[] } | null
   substitutes: PlanSubstitute[]
   steps: LoadSteps
+  /** How the exercise is loaded without a device, kept from before the first choice of equipment. */
+  usual?: Pick<LoggedExercise, 'loading_convention' | 'execution'>
 }
 
 /** Values typed but not saved. `set_id` names the saved set being corrected. */
@@ -43,9 +45,16 @@ export interface SetEntry {
 export interface DeviceWorkout {
   version: 1
   id: string
+  /**
+   * The training log it belongs to. Storage belongs to the address, and another database, such as the
+   * demo, can run there. Null until the server is known; the first answer decides.
+   */
+  log: string | null
   /** The accepted proposal it was started from, so that it cannot be started twice. */
   proposal_id: string | null
   content: LoggedWorkout
+  /** The date is still that of opening the workout. The first entry sets it to its own day. */
+  auto_day: boolean
   plans: Record<string, ExercisePlan>
   /** The exercise on the screen. */
   current: string | null
@@ -56,7 +65,7 @@ export interface DeviceWorkout {
   revision: number | null
   synced: string | null
   synced_at: string | null
-  /** Contents sent since then without an answer. The server may have stored any of them. */
+  /** Digests of the contents sent since then without an answer. The server may have stored any of them. */
   sent: string[]
   /** Another version on the server; `server` is null when the workout was deleted there. */
   conflict: { server: Workout | null } | null
@@ -71,7 +80,8 @@ export function newDeviceWorkout(
   id: string, content: LoggedWorkout, plans: Record<string, ExercisePlan>, now: string, proposalId: string | null = null,
 ): DeviceWorkout {
   return {
-    version: 1, id, proposal_id: proposalId, content, plans, current: content.exercises[0]?.id ?? null, entry: null,
+    version: 1, id, log: null, proposal_id: proposalId, content, auto_day: true, plans,
+    current: content.exercises[0]?.id ?? null, entry: null,
     saved_at: now, revision: null, synced: null, synced_at: null, sent: [], conflict: null,
   }
 }
@@ -117,6 +127,26 @@ export function workoutBody(workout: LoggedWorkout | Workout): WorkoutInput {
 
 export const contentKey = (workout: LoggedWorkout | Workout): string => JSON.stringify(workoutBody(workout))
 
+/**
+ * A short stand-in for a `contentKey` that was sent. Hours without a connection leave many of them, and
+ * full copies would use up the storage of the browser. Two 53-bit hashes and the length, not a secret.
+ */
+export function digest(key: string): string {
+  const hash = (seed: number) => {
+    let a = 0xdeadbeef ^ seed
+    let b = 0x41c6ce57 ^ seed
+    for (let index = 0; index < key.length; index += 1) {
+      const code = key.charCodeAt(index)
+      a = Math.imul(a ^ code, 2654435761)
+      b = Math.imul(b ^ code, 1597334677)
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36)
+  }
+  return `${key.length}-${hash(0)}-${hash(1)}`
+}
+
 export function contentOf(workout: Workout): LoggedWorkout {
   const body = workoutBody(workout)
   return {
@@ -138,7 +168,8 @@ export const hasEntries = (workout: LoggedWorkout): boolean => workout.exercises
 
 /** The device has something that the server has not confirmed. */
 export function isUnsent(doc: DeviceWorkout): boolean {
-  if (doc.revision === null) return hasEntries(doc.content)
+  // A first request without an answer may have left a draft there, also when its only set is gone again.
+  if (doc.revision === null) return hasEntries(doc.content) || doc.sent.length > 0
   return doc.synced !== contentKey(doc.content)
 }
 
@@ -359,18 +390,23 @@ export function exerciseFromGroup({ group }: PlannedExercise): NewExercise {
 export function chooseEquipment(
   doc: DeviceWorkout, entryId: string, equipment: Equipment | null, extra: Pick<ExercisePlan, 'previous' | 'steps'>,
 ): DeviceWorkout {
+  const found = doc.content.exercises.find((entry) => entry.id === entryId)
+  if (!found) return doc
+  const { loading_convention, execution } = found
+  // Without a device, or with one that does not say it, the exercise is loaded as before any choice.
+  const usual = planOf(doc, entryId).usual ?? { loading_convention, execution }
   const changed = changeExercise(doc, entryId, (entry) => {
     const next = { ...entry, equipment_id: equipment?.id ?? null, equipment_name: equipment?.name ?? null }
-    if (entry.sets.length || !equipment) return next
+    if (entry.sets.length) return next
     return {
       ...next,
-      loading_convention: equipment.loading_convention === 'unknown' ? entry.loading_convention : equipment.loading_convention,
-      execution: equipment.execution === 'unknown' ? entry.execution : equipment.execution,
+      loading_convention: equipment && equipment.loading_convention !== 'unknown' ? equipment.loading_convention : usual.loading_convention,
+      execution: equipment && equipment.execution !== 'unknown' ? equipment.execution : usual.execution,
     }
   })
   // A target belongs to its own equipment, so it does not follow a change.
-  const plan = { ...planOf(doc, entryId), ...extra, target: null }
-  return changed === doc ? doc : { ...changed, plans: { ...doc.plans, [entryId]: plan }, entry: null }
+  const plan = { ...planOf(doc, entryId), ...extra, target: null, usual }
+  return { ...changed, plans: { ...doc.plans, [entryId]: plan }, entry: null }
 }
 
 export const canFinish = (doc: DeviceWorkout): boolean => doc.content.exercises.some((entry) => attemptedSets(entry).length > 0)
@@ -405,6 +441,14 @@ export function takeDevice(doc: DeviceWorkout): DeviceWorkout {
   if (!doc.conflict) return doc
   const { server } = doc.conflict
   return { ...doc, conflict: null, sent: [], revision: server?.revision ?? null, synced: server ? contentKey(server) : null }
+}
+
+/** The exercises that both versions have, in another order. */
+export function differentOrder(device: LoggedWorkout, server: LoggedWorkout): boolean {
+  const order = (one: LoggedWorkout, other: LoggedWorkout) => (
+    one.exercises.map((entry) => entry.id).filter((id) => other.exercises.some((entry) => entry.id === id)).join()
+  )
+  return order(device, server) !== order(server, device)
 }
 
 export interface VersionRow {
