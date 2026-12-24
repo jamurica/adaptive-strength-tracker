@@ -52,4 +52,4 @@
 
 ## Next step
 
-V0.4 (0.4.0a1) is merged into `main` and pushed (2026-12-24), with the fixes of its independent review (DECISIONS 066), and the working database is migrated to `0005_v04`. The V0.5 plan draft is on `docs/v0.5-plan-draft` ([plans/V0.5-draft.md](https://github.com/jamurica/adaptive-strength-tracker/blob/docs/v0.5-plan-draft/docs/plans/V0.5-draft.md), not merged) and awaits the user's decisions. V0.5 is implemented only after the user accepts the plan.
+V0.4 (0.4.0a1) is merged into `main` and pushed (2026-12-24), with the fixes of its independent review (DECISIONS 066), and the working database is migrated to `0005_v04`. The user took the decisions of the V0.5 draft ([plans/V0.5-draft.md](https://github.com/jamurica/adaptive-strength-tracker/blob/docs/v0.5-plan-draft/docs/plans/V0.5-draft.md)) on 2026-12-24 with changes: V0.5a is the next workout proposal with substitutes, V0.5b the training profiles, and recent load, readiness and deloads wait for data. The accepted plan is written on `feat/v0.5a-next-workout`.

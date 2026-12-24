@@ -1,0 +1,2291 @@
+# Handoff archive
+
+Finished stages, moved from [HANDOFF.md](HANDOFF.md) on 2026-12-24 word for word. Each section describes the state on its own date, so "current", "next step" and "pending" below are historical. The current state, open issues and the next step are only in [HANDOFF.md](HANDOFF.md). When a stage is finished, move its section to the end of this file unchanged.
+
+## Current state · 2026-12-13
+
+- Release 0.1.0 is committed as `dd65503` on `main`, tracking `origin/main`. The previous handoff still pointed at `fe5a436` with uncommitted V0.1 changes and described workarounds specific to the earlier agent's sandbox. That text is obsolete and has been replaced.
+- Earlier stages were implemented by another agent (Codex). Its sessions are unavailable. Its sandbox-specific workarounds (portable Node directory, pytest `--basetemp`, scoped Playwright execution) do not apply to a normal Windows PowerShell checkout and are no longer documented as requirements.
+- This session implements two sequential stages, approved by the user: **Stage 1 · V0.1.1** data-model corrections (migration `0002`) and **Stage 2 · V0.2a** Personal Record Engine and strength estimation without charts. One agent works sequentially. Independent read-only reviews follow each stage.
+- **Close of session, 2026-12-13:** both stages are implemented and pass every automated check. They are committed separately on the branch `feat/v0.1.1-v0.2a`: Stage 1 as `f0cbea0`, and Stage 2 in the commit after it. `main` still points at `dd65503`. The Stage 1 review was done and its findings were fixed. **The Stage 2 independent review was not performed.** The review agent hit the usage limit before reporting anything, and the user decided not to restart it in this session. See "Stage 2 · Independent review" below. Nothing was pushed or published.
+- **Stage 2 review, 2026-12-13 (later session):** a separate read-only session reviewed `dd65503..25063b3`. It found no blockers, 2 should-fix methodology findings and 9 nits. The user accepted all 11 and chose option (a) for finding 1. None is fixed yet. See "Stage 2 · Independent review" below.
+- **Review fixes, 2026-12-13:** the user closed finding 2 by keeping `ast-strength-v1` (DECISIONS 029). The user asked for finding 1 option (a), every nit, a separate body-measurement CSV export and import, the missing tests, full verification including the frontend, and one commit on `feat/v0.1.1-v0.2a` without merging to `main`. All of it is done and verified. See "Stage 2 · Review fixes" below. At that time `main` still pointed at `dd65503` and nothing was pushed.
+- **Merged, observed 2026-12-14:** `main` is at `cb5de29` (the V0.2a review fixes) and tracks `origin/main`, so the user merged and pushed V0.1.1 and V0.2a. Statements below that say "not merged" describe the state on 2026-12-13.
+- **V0.2b, 2026-12-14:** in progress on branch `feat/v0.2b`, created from `cb5de29`. See "Stage 3 · V0.2b" below.
+- **V0.2b, 2026-12-15:** implemented and verified on `feat/v0.2b` (backend, frontend, docs, versions 0.2.0a2 / 0.2.0-alpha.2). Not merged, not pushed. The independent review is pending; its checklist is under "Stage 3 · V0.2b".
+- **Multi-user readiness audit, 2026-12-15:** read-only audit of owner scoping, with no code changed. The rule went into AGENTS.md and DECISIONS 039, and the requirement and open decisions into PROJECT_SPEC and ROADMAP V0.6. These doc edits are committed on `feat/v0.2b`. See "Multi-user readiness audit" below.
+- **Merge, 2026-12-15 (user decision):** the user asked to merge `feat/v0.2b` into `main` without waiting for the independent V0.2b review. The merge is a local fast-forward from `cb5de29`. Nothing was pushed. The review checklist under "Stage 3 · V0.2b" still applies. Its scope is now `cb5de29..main`, and findings are fixed on a new branch.
+- **V0.2b review and fixes, 2026-12-15:** a read-only review of `cb5de29..main` found no P1, 2 P2 and 6 P3 findings. The user accepted all of them and chose option (a) for P2-2. All 8 are fixed and verified on `fix/v0.2b-review` (rules `ast-training-v2`, DECISIONS 040). At the user's request they are committed there, merged into `main` by fast-forward and pushed, and the branch is deleted. One known P3 issue remains: E2E tests are not isolated under `--repeat-each`. See "Stage 3 · V0.2b · Independent review and fixes".
+
+- **Owner scoping and demo material, 2026-12-20:** done and verified on `chore/owner-scoping-and-demo`, created from `5d2af48`. Two commits. Later observed on `main` and `origin/main` (`08d42f8`), so the user merged and pushed them. See "Maintenance · owner scoping and demo material" below.
+- **V0.2c, 2026-12-20:** implemented and verified on `feat/v0.2c-muscle-map`, created from `08d42f8`. Not merged, not pushed, no independent review yet. See "Stage 4 · V0.2c" below.
+- **V0.2c review and fixes, 2026-12-21:** verified on `feat/v0.2c-muscle-map`, then fast-forwarded into `main` and pushed at the user's request (see "Integration" under "Stage 4 · V0.2c · review and fixes"), after a system crash on 2026-12-20 that damaged nothing. The first backup is made and checked, and the weekly backup task is registered and ran once with result 0. The user accepted all review findings (P2-1, P3-1 to P3-3, equal-threshold legend) and asked for a richer demo, a backup script and a working database. See "Stage 4 · V0.2c · review and fixes" below.
+- **Starter catalog additions, 2026-12-21:** 26 exercises authored for AST appended to the starter catalog (30 → 56) and verified on `feat/starter-catalog-additions`, created from `8ff8274`. The working database was backed up and seeded with them, and the user's corrections were applied to both. Fast-forwarded into `main` and pushed at the user's request; the branch is deleted. See "Maintenance · starter catalog additions" below.
+- **V0.3, 2026-12-21:** implemented and verified on `feat/v0.3-progression` from `57bea76` (0.3.0a1, checkpoints 0–5 committed). Reviewed read-only (no P1, 1 P2, 5 P3, all accepted); fixes verified on 2026-12-22, then merged into `main` by fast-forward and pushed at the user's request. See "Stage 5 · V0.3" and "Stage 5 · V0.3 · review and fixes" below.
+- **V0.3.1, 2026-12-22:** in progress on `feat/v0.3.1-quick-entry` from `020c389`. Personal repetition ranges are set in the working database. See "Stage 6 · V0.3.1" below.
+- **E2E temporary folders (known P3), 2026-12-22:** fixed and verified on `fix/e2e-temp-cleanup` from `07c2b30`, in an unattended session. Merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Maintenance · E2E and screenshot server folders (known P3)" below.
+- **User guide, 2026-12-22:** written and checked on `docs/user-guide` from `07c2b30`, in an unattended session. README section shortened, rebased, merged into `main` by fast-forward and pushed on 2026-12-23 at the user's request. See "Documentation · user guide" and "Integration of the unattended session's branches" below.
+- **V0.4 plan draft, 2026-12-22 (unattended session):** `plans/V0.4-draft.md` (now [plans/V0.4.md](plans/V0.4.md)) on `docs/v0.4-plan-draft` from `07c2b30`. Documentation only, awaiting the user's decisions D1–D17. Rebased onto `main` and pushed to `origin` for review on 2026-12-23 at the user's request; not merged. See "V0.4 · plan draft" below.
+- **V0.4 decisions and checkpoint 1, 2026-12-23:** the user decided D1–D17 (D4, D5 and D7 changed). Branch `feat/v0.4-goal-forecasting` from `1385f67`: the plan as [plans/V0.4.md](plans/V0.4.md) and the research replay of checkpoint 1, verified (676 pytest, Ruff). Research only; its proposal awaits the user's acceptance before any product code. Not merged, not pushed. See "V0.4 · decisions and checkpoint 1" below.
+- **V0.4 implementation, 2026-12-23:** the user accepted P1–P7, D18, P5 per horizon and two additions, and asked for checkpoints 2–5 on `feat/v0.4-goal-forecasting`, one commit each, without merge or push. The working database is not touched, and migration 0005 is applied to it only after the merge and at the user's request. Checkpoints 2–5 are done and verified, with a review checklist at the end of "V0.4 · implementation (checkpoints 2–5)" below. Not merged, not pushed, migration 0005 not applied to the working database.
+
+## Inherited uncommitted V0.2 draft
+
+On 2026-12-13 the worktree contained an interrupted, uncommitted V0.2 draft from 2026-12-04:
+
+| Item | Observed state |
+| --- | --- |
+| `backend/ast_app/analytics/` | Observation projection, records, Epley/Brzycki estimates, trend baselines and Pydantic response models. It imported `ast_app.schemas`, so it was not independent of the API layer. |
+| `tests/test_analytics.py` | 21 cases passed |
+| `tests/test_analytics_api.py` | 10 cases failed with 404, because the `/analytics/*` router they target was never implemented. The file also failed `ruff format --check`. |
+| `frontend/src/analytics/` | Types, copy and formatters for a broader Analytics view (periods, muscle map, trends). Nothing imported them. |
+| Doc edits | ARCHITECTURE, METHODOLOGY, STATUS and ROADMAP described the unimplemented `/analytics/*` API as in progress. |
+
+All 18 draft files were archived before any change to the local, Git-ignored file `.ast-local/preserve-20261213-v02-draft.zip`. This archive exists only on the original checkout. Stage 2 reuses the draft's calculation logic. Period comparison, trend baselines and the muscle map prototype are V0.2b candidates, and that archive is their reference.
+
+## Baseline before changes · 2026-12-13
+
+| Check | Observed result |
+| --- | --- |
+| Ruff lint | Passed |
+| Ruff format check | Failed only for the untracked `tests/test_analytics_api.py` |
+| pytest | 44 passed, 10 failed (all in `tests/test_analytics_api.py`, 404 from the missing router) |
+| ESLint, `tsc --noEmit`, Vitest | Passed, 4 Vitest cases |
+| Alembic | Upgrade to `0001_v01` and `alembic check` reported no drift |
+
+A synthetic V0.1 database and a genuine AST CSV v1 export were generated with the unmodified V0.1 code for migration and import rehearsal (`.ast-local/v01-reference-20261213.*`, ignored by Git).
+
+## Stage 1 · V0.1.1 · verified, reviewed, committed as `f0cbea0`
+
+Scope delivered: per-exercise discomfort, a 21-entry muscle vocabulary with an exercise–muscle matrix and migrated V0.1 labels, body measurements with a matching policy, RIR in 0.5 steps and AST CSV v2 with v1 import. All schema changes are in migration `0002_v011`, which has a working downgrade. Stage 1 set the versions to 0.1.1 in `pyproject.toml`, `ast_app.__version__` and `frontend/package.json`. Stage 2 later raised them to 0.2.0a1 and 0.2.0-alpha.1.
+
+| Area | Files |
+| --- | --- |
+| Migration and engine | `backend/migrations/versions/0002_v011_data_model_corrections.py`, `backend/migrations/env.py`, `backend/ast_app/database.py` |
+| Backend | `models.py`, `schemas.py`, `domain.py`, new `muscles.py` and `body.py`, `catalog.py`, `workouts.py`, `transfer.py`, `seed.py`, `config.py`, `main.py`, `data/exercises/starter.json` (labels → slugs) |
+| Backend tests | new `test_migration_0002.py`, `test_muscles.py`, `test_body_measurements.py`; extended `test_transfer.py` (with the genuine V0.1 export as a string fixture), `test_workouts.py`, `test_catalog.py` |
+| Frontend | `types.ts`, `messages.ts`, `workout.tsx`, `workout-draft.ts`, `history.tsx`, `catalog.tsx`, new `muscle-draft.ts` and `body.tsx`, `app.tsx`, `navigation.ts`, `styles.css`; Vitest and E2E specs incl. new `e2e/body.spec.ts` |
+| Docs | DATA_DICTIONARY, ARCHITECTURE, METHODOLOGY (draft text reverted, V0.1.1 notes), SOURCES (free-exercise-db review), DECISIONS 014–021, ROADMAP (V0.1.1, V0.2a, V0.2b), README, CHANGELOG 0.1.1 |
+
+### Findings while implementing
+
+- **Foreign-key cascade during SQLite batch migrations.** A rehearsal rebuilt `workout_exercises` with `PRAGMA foreign_keys=ON`, and all 10 child sets were deleted. Migrations now run with enforcement off and end with `PRAGMA foreign_key_check` (DECISIONS 017). Migration 0002 refuses to run if enforcement is on. `test_migration_refuses_to_rebuild_tables_with_foreign_keys_enforced` covers this.
+- **Downgrade changed label case.** The first downgrade restored `quadriceps` as `Quadriceps`. `exercise_muscles.source_label` now keeps the V0.1 spelling, and the downgrade test compares every V0.1 table and its named constraints and indexes exactly.
+- The cached Playwright Chromium (build 1228) does not match the installed Playwright, which expects 1255. E2E ran with the installed Chrome (`$env:AST_E2E_BROWSER_CHANNEL='chrome'`), as README describes. `npx playwright install chromium` is the alternative.
+
+### Verification · 2026-12-13 (commands from the repository root)
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pip check` | No broken requirements |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | Passed / 25 files formatted |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 90 passed, 1 HTTPX deprecation warning |
+| `alembic upgrade head`, `alembic check`, `alembic downgrade 0001_v01`, `alembic upgrade head` on a scratch database | No drift, ends at `0002_v011 (head)` |
+| `alembic upgrade head` and `python -m ast_app.muscles` on a copy of the V0.1 reference database | 102 labels mapped across 31 exercises. 2 labels reported (`Serratus anterior` unrecognized, `Shoulders` ambiguous) and listed by the review command. |
+| `npm.cmd --prefix frontend run lint` / `run test` / `run build` | Passed / 6 passed / built |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 6 passed (body, catalog, workout × desktop, mobile) |
+
+### Independent review · 2026-12-13
+
+A read-only review agent (no edits) checked migration integrity, validation, transactionality and doc consistency against copies of the V0.1 reference database. It found no blockers.
+- **Confirmed:**
+  - After upgrade and downgrade, all 11 tables have identical values and identical `typeof` storage types.
+  - The upgraded schema matches `create_all`, and `alembic check` is clean.
+  - Injected failures in the upgrade, the downgrade and `foreign_key_check` left schema, data and revision unchanged.
+  - The RIR CHECK rejects 1e-300 and 4.999999999999999.
+  - Muscle, discomfort and body-measurement validation returns 422 with nothing written.
+  - A failed multi-workout CSV import rolls back fully.
+- **Not covered:** the agent could not run the frontend type check, because Node is not on PATH. The build in this session runs `tsc --noEmit`.
+
+| # | Finding | Severity | Resolution |
+| --- | --- | --- | --- |
+| 1 | Pydantic `multiple_of=0.5` tolerates rounding error, so RIR 2.0000000001 or 1e-10 passed the API and failed the database CHECK with 409. In a CSV import it gave 409 with no line number. | Should fix | Fixed. `schemas.Rir` uses an exact validator: twice the value must be a whole number. New API cases (2.0000000001, 1e-10, 7.4999999999) and CSV cases return 422. |
+| 2 | The downgrade put `primary_muscles` and `secondary_muscles` last in `exercises`. | Nit | Fixed with `partial_reordering` over the full V0.1 column order. The round-trip test now compares the column order of every V0.1 table; it failed before the fix and passes after. |
+| 3 | After a muscle edit, the downgrade can reorder labels and does not restore dismissed labels. | Nit | Documented in ARCHITECTURE, Migrations. An edited list has no defined V0.1 order. |
+| 4 | A foreign-key violation that existed before migrating was reported as caused by the migration. | Nit | Fixed. `env.py` checks before migrating and refuses with its own message. New test with an orphaned alias: the revision and data are unchanged. |
+| 5 | A label stored twice could not be dismissed one copy at a time, and the UI keys collided. | Nit | Fixed. References to keep are counted, and list keys include the position. New test. |
+| 6 | CSV v1 RIR accepted Unicode digits. | Nit | Fixed more broadly. Every numeric CSV cell must use ASCII notation, because `int()`/`float()` also accept padding, `1_0` and `nan`. Six new import cases. |
+| 7 | The discomfort note in history used the canonical name, which changes after a merge. | Nit | Fixed. It now uses the recorded `original_name`. |
+| 8 | A model comment omitted the `reason` key. | Nit | Fixed. |
+| 9 | `body_mass_max_age_days` has no consumer until Stage 2. | Nit | Accepted. The policy is a Stage 1 requirement, and Stage 2 consumes it. |
+
+After the fixes: `ruff check` passed, and `pytest` gave 139 passed (Stage 1 and Stage 2 tests together). Before the Stage 1 commit, the Stage 1 tree alone passed 101 pytest, Ruff, ESLint, `tsc`, 6 Vitest, the build and 6 Playwright cases.
+
+### Known limitations after Stage 1
+
+- The frontend states the default 30-day body-mass window. It does not read a changed `AST_BODY_MASS_MAX_AGE_DAYS` from the API.
+- Downgrading to V0.1 drops exercise discomfort, body measurements and custom muscle weights, and is refused while half-step RIR values exist. This is by design (DECISIONS 018).
+- Muscle assignments are not versioned yet. A model version for weights can be added when V0.2b analytics consume them.
+
+### Commit message for Stage 1
+
+```
+feat: V0.1.1 data-model corrections (migration 0002)
+
+- Add muscle vocabulary and exercise-muscle matrix; migrate V0.1 labels,
+  keep and report unmappable ones (python -m ast_app.muscles)
+- Add per-exercise discomfort (0-5, nullable) and RIR in 0.5 steps
+- Add body measurements with CRUD API, UI and matching policy
+- Export AST CSV v2; import v1 and v2
+- Run SQLite migrations with FK enforcement off plus foreign_key_check
+  before and after; keep the V0.1 column order on downgrade
+- Validate RIR half steps exactly and CSV numbers as ASCII
+- Remove the archived, unfinished V0.2 analytics draft
+```
+
+## Stage 2 · V0.2a · committed as `25063b3`, reviewed, review findings fixed in the commit after it
+
+Scope delivered:
+- the pure calculation package `ast_app.analytics`
+- read-only `GET /exercises/{id}/records` and `GET /exercises/{id}/strength`
+- a Records page per exercise, opened from the library
+
+No charts and no database migration. Versions are 0.2.0a1 in `pyproject.toml` and `ast_app.__version__`, and 0.2.0-alpha.1 in `frontend/package.json` and the lock file root. Design decisions are DECISIONS 022–028. The rules and the regression are in the METHODOLOGY V0.2a section.
+
+| Area | Files |
+| --- | --- |
+| Pure package | new `backend/ast_app/analytics/`: `model.py` (versioned `ModelConfig`, `ast-strength-v1`), `observations.py` (comparison key, exclusions, body-mass matching, effective load), `estimation.py` (Epley, Brzycki, ensemble, divergence, confidence), `records.py` (metrics, windows, ties, previous results), `__init__.py` |
+| API | new `backend/ast_app/strength.py`; router registered in `main.py` |
+| Backend tests | new `tests/test_analytics.py` (29), `tests/test_strength_api.py` (9) |
+| Frontend | new `records.tsx` and `e2e/records.spec.ts`; Stage 2 additions to `types.ts`, `messages.ts` (`records`), `navigation.ts` (`links.records`), `app.tsx` (route `#/exercises/{id}/records`), `catalog.tsx` (Records link on library cards), `styles.css` (table, badge and exclusion styles) |
+| Docs | METHODOLOGY (V0.2a section replaces the proposal), DECISIONS 022–028, ARCHITECTURE (endpoints, contract, runtime boundary), README (Records step, version), CHANGELOG 0.2.0a1, ROADMAP next step |
+
+### Findings while implementing Stage 2
+
+- On mobile, the wide per-set table inside `<details>` widened the section's grid column: the page was 502 px wide on a 412 px viewport. The E2E overflow check caught it. Fixed with `grid-template-columns: minmax(0, 1fr)`. Table cells no longer wrap; the table scrolls inside its own region, which is keyboard-focusable and labelled.
+- Two copy errors were found by screenshot review and fixed:
+  - "1 reps" now reads "1 rep".
+  - For sets with a recorded load, a missing body mass blocks only relative strength, so those groups now say "no relative strength" instead of mentioning a bodyweight load.
+- Exclusion reasons and per-set notes are enums in OpenAPI rather than free strings.
+
+### Verification · 2026-12-13, final state (commands from the repository root)
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 139 passed, 1 HTTPX deprecation warning (analytics 29, strength API 9, workouts 30, transfer 22, body measurements 21, muscles 18, migration 6, catalog 4) |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 33 files already formatted |
+| `npm.cmd --prefix frontend run lint` | Passed |
+| `npx tsc --noEmit` in `frontend/` | Passed |
+| `npm.cmd --prefix frontend run test` | 2 files, 6 tests passed |
+| `npm.cmd --prefix frontend run build` | Built (run after the last code change) |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 8 passed: body, catalog, records and workout, each on desktop and mobile. This run followed the last code change. Only documentation changed afterwards, so it was not repeated at close. |
+| `pip check`; `alembic upgrade head`, `alembic check`, `downgrade 0001_v01`, `upgrade head` on a scratch database | No broken requirements; no drift, ends at `0002_v011 (head)` |
+| Screenshots of the Records page (desktop and mobile, temporary spec deleted afterwards) | Measured and Estimated badges are distinct. Values no longer wrap on mobile. |
+
+`alembic check` against a missing default database creates an empty `.ast-local/ast.sqlite3` and reports "not up to date". That happened once in this session, and the empty file was deleted. README now says to run the check after `alembic upgrade head`.
+
+### Stage 2 · Independent review · 2026-12-13
+
+A separate read-only session (Claude, no edits to the repository) reviewed `dd65503..25063b3`.
+- **Reviewed against:** METHODOLOGY, DECISIONS 014–028, the ARCHITECTURE contract and the checklist written at the close of the implementation session (formulas, arithmetic, effective load, records, API serialization, tests and docs).
+- **Also re-checked:** migration 0002 and AST CSV v1 and v2 import.
+- **Outcome:** no blockers. The user accepted all 11 findings on 2026-12-13 and chose option (a) for finding 1. All 11 are now resolved: finding 2 by a user decision, the others by fixes. See "Stage 2 · Review fixes" below.
+
+| Check | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 139 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 33 files already formatted |
+| Ad-hoc probe of `ast_app.analytics` with synthetic sets (temporary script, not kept) | Values quoted in the findings below |
+| Ad-hoc API probe on a temporary database (not kept) | After a merge, the source exercise returns 404 and the target's records include the source's sets. `window=365` with `as_of` 2027-11-20 gives `window_start` 2026-11-21. |
+| `git status` afterwards | Clean |
+
+**Not covered:**
+- The frontend checks were not run (ESLint, `tsc`, Vitest, Playwright).
+- Migration 0002 was not rehearsed again by hand on the V0.1 reference database. The review relied on `tests/test_migration_0002.py` and the Stage 1 review.
+
+**Confirmed:**
+- **Migration 0002:**
+  - Every V0.1 muscle label survives. It becomes either an `exercise_muscles` row with `source_label` or an entry in `unmapped_muscle_labels` with its role and position.
+  - Nothing is guessed: `shoulders` is reported as ambiguous.
+  - The downgrade restores values, named constraints and column order. It refuses half-step RIR.
+  - Row counts and foreign keys are checked.
+- **CSV import:**
+  - The version (v1 or v2) is detected from the exact header and checked on every row.
+  - v1 accepts only whole RIR, and every numeric cell must use ASCII notation.
+  - Existing workout IDs are skipped.
+- **Required regression:**
+  - 80×9 → 103.43 (Epley 104.00, Brzycki 102.86).
+  - 95×8 → 119.13 (Epley 120.33, Brzycki 117.93, divergence 2.40).
+  - 100×1 → 100.
+  - Weight and single records are 100 kg, set volume 760 and workout volume 1580. The warm-up and the failed 105 kg attempt change nothing.
+- **RIR:** missing RIR gives no adjusted estimate and never counts as 0. RIR 0.5 on 95×8 gives n = 8.5 and 120.96.
+- **Confidence boundaries:** n = 0.5, 1, 10, 10.5, 15 and 15.5 behave as METHODOLOGY states.
+- **Comparison key:** exercise, equipment, loading convention and execution of the logged entry. An unknown convention is excluded. A merge moves history to the target.
+- **Recomputation and windows:**
+  - Records follow edits, deletions and body-measurement changes.
+  - A window of N days covers the reference date and the N−1 days before it.
+  - Drafts and later workouts are ignored.
+- **Scope:** no charts, SVG map or recommendations were added.
+- **Import purity:** the test rejects relative imports and every import outside the standard library and `ast_app.domain`.
+
+| # | Finding | Severity | Resolution |
+| --- | --- | --- | --- |
+| 1 | **Body mass alone creates records for the body-mass conventions.** The same +20 kg × 5 at a body mass of 80 kg and later 83 kg gives a new weight record of 103 kg (+3), e1RM +3.44 kg and set volume +15 kg. Relative strength meanwhile falls from 1.25 to 1.24. With `bodyweight`, e1RM and set and workout volume follow body mass too. METHODOLOGY omits load-only bodyweight records because they would track body mass, but does not apply that reasoning to the other records or to `added` and `assistance`. DECISIONS 026 does not address it. Code: `analytics/records.py`, `_analyze_group`. | Should fix (methodology) | Accepted. **User decision: option (a).** Keep the effective-load records and document the behaviour in METHODOLOGY and DECISIONS 026. In the Records UI, mark an improvement that comes only from a body-mass difference, that is, the record and the previous result have the same recorded weight and repetitions. `PreviousResult` keeps only value and date, so it also needs the previous evidence (recorded weight, repetitions, body mass). Option (b), records limited to rep PRs and relative strength for these conventions, was not chosen. **Fixed** (DECISIONS 030, METHODOLOGY "Records that change with body mass"). The pure package sets `improvement_from_body_mass_only`; the API exposes it with `previous.body_mass_kg`; the Records page shows "Body mass only: 80 kg → 83 kg". Tests: 5 in `test_analytics.py`, 1 API test, 1 Vitest case, 1 E2E test. |
+| 2 | **Epley jumps at n = 1.** The override to `w` applies only at exactly n = 1, and Epley just above n = 1 is 103.33 % of the load. 100 kg × 1 at RIR 0 → 100.00. At RIR 0.5 → 103.20 (Epley 105.00, Brzycki 101.41, divergence 3.59). For comparison, 100 kg × 2 at RIR 0 → 104.76. The first half repetition adds 3.20 kg and the next only 1.56 kg. This affects heavy singles logged at RIR 0.5. The code matches METHODOLOGY, but neither the docs nor the tests cover the effect. Code: `analytics/estimation.py`, `epley`. | Should fix (methodology) | Accepted. Minimum: describe the discontinuity in METHODOLOGY (Estimation) and add a test for 100 × 1 at RIR 0.5 with the values above. Whether to change the formula is still the user's open decision. Any change needs model version `ast-strength-v2`. **Closed by user decision:** keep `ast-strength-v1` (DECISIONS 029). The effect is limited to n in (1, 2), that is, singles at RIR 0.5. A model change needs a comparison on the user's data (V1.0). The discontinuity is described in METHODOLOGY and covered by `test_single_with_half_step_rir_keeps_the_epley_convention`. |
+| 3 | **Exclusion counts mix whole-set and partial exclusions.** With a recorded load, `no_body_mass` is counted for the group (`records.py`, the `LoadBasis.RECORDED` check), but it is missing from that set's `notes`. Group counts therefore cannot be reconciled with the per-set notes. Without body measurements, every set of a barbell exercise is listed under `no_body_mass`. | Nit | **Fixed.** `no_body_mass` is now a per-set note, and group counts are derived from the notes. `WHOLE_SET_EXCLUSIONS` separates whole-set reasons from partial ones. METHODOLOGY and ARCHITECTURE describe both; the UI adds a hint under the excluded list. Test: `test_group_counts_equal_the_per_set_notes`. |
+| 4 | **0 kg with a recorded load.** The API accepts `weight_kg` 0 with `total`, `per_hand` or `per_side`. Such a set is counted as `non_positive_load`, which the UI labels "no load records or estimates". It still yields 0 kg weight, load-for-reps, set-volume and workout-volume records. | Nit | **Fixed.** A recorded load of 0 kg or less now has no load (`non_positive_load`), like a non-positive effective load. It gives no load records, no estimates and no workout volume; the repetition record stays. DECISIONS 026 and 027, METHODOLOGY. Test: `test_zero_recorded_load_gives_no_load_records`. |
+| 5 | **No note when only the RIR-adjusted estimate is out of range.** 60 × 12 at RIR 4 (n = 16) gives a low-confidence raw estimate, no adjusted estimate and empty `notes`. The UI shows "No estimate" without a reason. Code: `estimation.py`, `set_strength`. | Nit | **Fixed.** New note `adjusted_above_estimation_range` (OpenAPI enum, `types.ts`, UI copy). The per-set table now says why an estimate is missing: no body mass, no positive load, RIR not recorded, or too many repetitions. Tests: `test_group_counts_equal_the_per_set_notes` (60 × 12 at RIR 4), Vitest `records-format.test.ts`. |
+| 6 | **Rounding of the improvement.** `value`, `previous.value` and `improvement` are rounded separately (`strength.py`, `record_read`). 100.005 and 90.004 are shown as 100.01, 90.00 and +10.00. | Nit | **Fixed.** The API computes the improvement as the difference of the rounded values (DECISIONS 028, METHODOLOGY, ARCHITECTURE). Test: `test_improvement_is_the_difference_of_the_rounded_values` (90.004 → 100.005 gives 100.01, 90.0 and +10.01). |
+| 7 | **Contradictory hint in `assistance` groups.** The group hint says "Loads in this group are effective loads computed from body mass", but "Most repetitions at 30 kg" shows the recorded assistance, not an effective load. The same applies to `added`. Code: `messages.ts`, `effectiveLoad` and `repsAt`. | Nit | **Fixed.** The labels read "Most repetitions with 20 kg added" and "Most repetitions with 30 kg assistance". The group hint says that loads, estimates and volumes are effective loads and that repetition records use the weight as recorded. Tests: Vitest `records-format.test.ts`, E2E. |
+| 8 | **DECISIONS 025 range.** It says "from 11 to 15 effective reps". With half-step RIR, n = 10.5 already has low confidence. METHODOLOGY correctly says `10 < n ≤ 15`. | Nit | **Fixed.** DECISIONS 025 now says "above 10 and up to 15", with 10.5 as the half-step example. |
+| 9 | **Windows defined twice.** `RECORD_WINDOWS_DAYS` in `analytics/model.py` is unused, and `strength.py` repeats the windows in `Window`. | Nit | **Fixed.** `RECORD_WINDOWS_DAYS` was removed. The API's `Window` enum is the only source; the pure package takes any positive window. |
+| 10 | **Body measurements are not in AST CSV v2.** README ("The CSV covers workout history …") does not say so. Since V0.2a, records for `bodyweight`, `added` and `assistance` depend on body mass, so a CSV round trip does not reproduce them. | Nit | **Fixed by a new feature, at the user's request.** A separate AST body CSV v1: `GET` and `POST /transfer/body-measurements.csv`, with Import and Export buttons on the Body measurements page (DECISIONS 031, ARCHITECTURE "AST body CSV v1", README). Tests: new `tests/test_body_transfer.py` (12), extended `e2e/body.spec.ts` (export, delete, import). |
+| 11 | **Test gaps.** Missing tests:<br>• a merged exercise returns 404 and the target's records include the source's history (both work in the probe);<br>• the 365-day window (90 days is tested only in the pure package);<br>• 100 × 1 at RIR 0.5 (finding 2);<br>• `typeof` after downgrade: the snapshot compares values with `==`, so INTEGER 0 and REAL 0.0 are not distinguished;<br>• edits of date, status and convention: the edit tests change only the weight. | Nit (tests) | **Fixed.** New tests:<br>• `test_merged_exercise_returns_404_and_its_history_moves_to_the_target`;<br>• `test_windows_of_90_and_365_days`;<br>• `test_single_with_half_step_rir_keeps_the_epley_convention`;<br>• `storage_types` comparison in `test_upgrade_downgrade_upgrade_preserves_v01_history`;<br>• `test_editing_date_status_and_convention_changes_records`. |
+
+### Known limitations after Stage 2
+
+- Records are computed on every request over the exercise's full history, with no pagination of per-set estimates. Performance on large histories is unmeasured. Add a cache only after measurement (DECISIONS 013).
+- Equipment mechanical ratio is not applied. Per-hand and per-side loads, including relative strength, stay in the logged convention.
+- The Records page opens only from the library, not from a workout or history entry. Its labels and missing-estimate reasons are covered by Vitest (`records-format.test.ts`); the rest of its formatting is covered by E2E.
+- The Records page shows the body-mass window from the API's model. The Body measurements page still states the default 30 days.
+- The browser sends its local date as `as_of`. Without `as_of`, the API uses the server's local date.
+- The Epley jump between n = 1 and n = 1.5 stays in `ast-strength-v1` by user decision (DECISIONS 029). It is to be compared on the user's data in V1.0.
+- The body-mass-only marking compares the recorded inputs of the record and its previous result. An improvement from more load at a lower body mass, or from body mass and load together, is not marked (DECISIONS 030).
+- Body measurements and workouts are two separate CSV files. A full restore needs both imports. The workout CSV does not contain body measurements.
+
+### Commit message for Stage 2
+
+```
+feat: V0.2a personal records and strength estimation
+
+- Add pure analytics package ast_app.analytics (stdlib + domain only):
+  comparison key, effective load from body measurements, Epley/Brzycki
+  raw and RIR-adjusted e1RM with mean and model divergence, confidence
+  limits and versioned ModelConfig (ast-strength-v1)
+- Add records with all-time and 30/90/365-day windows, ties, previous
+  result and improvement; measured vs estimated in types and API
+- Add read-only GET /exercises/{id}/records and /strength
+- Add Records page per exercise with Measured/Estimated badges
+- Bump versions to 0.2.0a1 / 0.2.0-alpha.1
+```
+
+### Stage 2 · Review fixes · 2026-12-13
+
+One agent (Claude) worked sequentially in this session, with no subagents. The user's instructions:
+- finding 2: keep `ast-strength-v1` and record it as a closed decision;
+- finding 1: option (a);
+- fix every nit;
+- add a separate body-measurement CSV;
+- add the missing tests;
+- run the full verification, including the frontend;
+- make one commit on `feat/v0.1.1-v0.2a`, without merging to `main`.
+
+The resolution of each finding is in the review table above.
+
+Versions stay 0.2.0a1 and 0.2.0-alpha.1. The fixes are listed under 0.2.0a1 in CHANGELOG.
+
+| Area | Files |
+| --- | --- |
+| Pure package | `observations.py` (per-set `no_body_mass`, non-positive recorded load, `ADJUSTED_ABOVE_ESTIMATION_RANGE`, `WHOLE_SET_EXCLUSIONS`), `estimation.py` (notes, n = 1 docstring), `records.py` (previous evidence, body-mass-only flag, counts from notes), `model.py` (windows constant removed), `__init__.py` |
+| API | `strength.py` (`previous.body_mass_kg`, `improvement_from_body_mass_only`, improvement from rounded values), `transfer.py` (AST body CSV v1, shared CSV helpers) |
+| Backend tests | `test_analytics.py` (29 → 37), `test_strength_api.py` (9 → 14), `test_migration_0002.py` (`typeof` comparison), new `test_body_transfer.py` (12) |
+| Frontend | new `records-format.ts`, `csv-import.tsx` and `tests/records-format.test.ts`; `records.tsx`, `body.tsx`, `history.tsx` (shared import dialog), `api.ts`, `types.ts`, `messages.ts`; E2E `records.spec.ts` (body-mass-only test) and `body.spec.ts` (CSV round trip) |
+| Docs | DECISIONS 025–028 amended, new 029–031; METHODOLOGY V0.2a; ARCHITECTURE (contract, "AST body CSV v1"); README; CHANGELOG; ROADMAP; this file and PROJECT_STATUS |
+
+#### Verification · 2026-12-13, final state (commands from the repository root)
+
+All of these ran after the last code change. Only HANDOFF and PROJECT_STATUS changed afterwards.
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pip check` | No broken requirements |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 34 files already formatted |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 164 passed, 1 HTTPX deprecation warning. Per file: analytics 37, workouts 30, transfer 22, body measurements 21, muscles 18, strength API 14, body transfer 12, migration 6, catalog 4. |
+| `alembic upgrade head`, `alembic check`, `alembic downgrade 0001_v01`, `alembic upgrade head`, `alembic current` on a scratch database (`AST_DATABASE_URL`, deleted afterwards) | No drift. Ends at `0002_v011 (head)`. |
+| `npm.cmd --prefix frontend run lint` | Passed |
+| `npx tsc --noEmit` in `frontend/` | Passed |
+| `npm.cmd --prefix frontend run test` | 3 files, 9 tests passed |
+| `npm.cmd --prefix frontend run build` | Built |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 10 passed: body, catalog, workout and 2 records tests, each on desktop and mobile. It passed twice; the second run followed the last documentation change before this file. |
+
+The frontend checks used the local Node 24.23.0 from the ignored `.tools/` directory, put on PATH for the session.
+
+### Commits · 2026-12-13
+
+The user asked for one commit per stage, and later for one commit with the review fixes. All three commits are on the branch `feat/v0.1.1-v0.2a`, created from `dd65503`. `main` is unchanged, and nothing was pushed or published.
+
+| Commit | Content | Verified tree |
+| --- | --- | --- |
+| `f0cbea0` · V0.1.1 | Stage 1 only, versions 0.1.1 | The exact committed tree, tested on its own in a separate copy: 101 pytest, Ruff, ESLint, `tsc`, 6 Vitest, build and 6 Playwright passed |
+| `25063b3` · V0.2a | Stage 2 on top of `f0cbea0`, versions 0.2.0a1 / 0.2.0-alpha.1 | The full working tree from the Stage 2 verification table |
+| Commit after `25063b3` · review fixes | The Stage 2 review record, its fixes, the body CSV and the docs | The working tree from the review-fix verification table above |
+
+How the split was made: several files held changes from both stages, because the Stage 1 review fixes landed after Stage 2 work began. So the Stage 1 tree was built as a copy outside the repository:
+- the Stage 2-only files were left out;
+- the Stage 2 additions in the shared files were removed with exact, checked edits;
+- the versions were set to 0.1.1, and the Stage 1 versions of the docs were written.
+
+That copy was tested, staged with `git --work-tree=<copy> add -A` and committed. `git diff HEAD` against the copy was then empty. The working tree in the repository was never modified during the split.
+
+## Stage 3 · V0.2b · in progress · 2026-12-14
+
+One agent (Claude) works sequentially, with no subagents. Base commit `cb5de29`, branch `feat/v0.2b`, clean worktree at the start.
+
+### Scope approved by the user
+
+- (a) Strength over time per comparison group: per-session best measured load and best raw and RIR-adjusted e1RM, with measured and estimated values visually distinct and a selectable window. Recharts is introduced as a supplement to DECISIONS 008.
+- (b) Weekly volume per muscle from `exercise_muscles`: direct sets (primary), weighted sets (stored weights, 1.0 and 0.5 by default) and volume load where loads are comparable, that is, per comparison group only.
+- (c) Comparison of two periods per comparison group and per muscle, with counts, no significance tests, no causal wording and "insufficient data" with fewer than 2 sessions per period.
+- (d) A few dashboard indicators drawn from (a)–(c).
+- Out of scope (to ROADMAP): the SVG muscle map (V0.2c), current strength estimate and EWMA trends, estimated stimulus, balance, fatigue and recommendations.
+
+The user approved the plan with three changes:
+1. After the backend (pure package, `observation_store`, router `training.py`, pytest and Ruff), make a checkpoint commit on `feat/v0.2b` and update PROJECT_STATUS and HANDOFF before starting the frontend.
+2. Sets with status `failed` and at least one completed repetition count toward direct and weighted sets and toward volume load (load × completed repetitions). They stay excluded from session bests, records and e1RM. `failed_attempt` sets and sets with 0 repetitions stay excluded. Record this in METHODOLOGY and DECISIONS, with tests.
+3. README instructions must work with a normally installed Node.js. The ignored `.tools/` directory may be used only for local verification and must not be required.
+
+### Baseline before changes · 2026-12-14
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 164 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 34 files already formatted |
+
+The full approved plan, with these changes, is in [plans/V0.2b.md](plans/V0.2b.md).
+
+### Session stop · 2026-12-14
+
+The user ended the session after the backend and asked for a WIP commit, `wip: v0.2b in progress`, on `feat/v0.2b`. There is no merge and no push. This commit also serves as the backend checkpoint of change 1.
+
+#### Done and verified
+
+- **Pure package** in `backend/ast_app/analytics/`:
+  - `sessions.py`: `session_bests`, `group_sessions`
+  - `volume.py`: `volume_exclusion`, `MuscleShare`, `VolumeTally`, `weekly_muscle_volume`, `training_weeks`
+  - `periods.py`: `Period`, `check_periods`, `difference`, `compare_periods`
+  - `overview.py`: `training_overview`, `overview_periods`
+  - `model.py`: `TrainingAnalyticsConfig`, `DEFAULT_TRAINING_CONFIG` (`ast-training-v1`)
+  - `observations.py`: new helpers `key_order`, `observation_order`, `window_start`, `group_by_key`
+  - `records.py`: now uses those helpers; `_evidence` is renamed to the public `set_evidence`. Behavior is unchanged, and the existing tests pass.
+  - `__init__.py`: exports.
+- **Database layer:** new `backend/ast_app/observation_store.py` with `load_observations` (optional `exercise_id` and `since`), `load_body_mass`, `load_muscles`, `load_muscle_assignments`, `exercise_names` and `equipment_names`. `strength.py` now uses it, gains `strength_model`, `window_days` and `key_read`, and `header` accepts a `SessionHistory`.
+- **Router** `backend/ast_app/training.py`, registered in `main.py`:
+  - `GET /exercises/{id}/session-bests`
+  - `GET /analytics/muscle-volume`
+  - `GET /analytics/period-comparison`
+  - `GET /analytics/overview`
+- **Tests:** new `tests/test_training_analytics.py` (30) and `tests/test_training_api.py` (9).
+- **Docs:**
+  - METHODOLOGY: new section "V0.2b training analytics (rules `ast-training-v1`)", including the failed-set table of change 2; "Deferred" updated.
+  - DECISIONS 032–037.
+  - New `docs/plans/V0.2b.md`.
+  - PROJECT_STATUS and this file.
+
+#### Verification · 2026-12-14 (commands from the repository root)
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 HTTPX deprecation warning (164 before plus 30 pure and 9 API) |
+| The same, limited to `test_training_analytics.py`, `test_training_api.py`, `test_analytics.py` and `test_strength_api.py` | 90 passed |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 42 files already formatted |
+| `.\.venv\Scripts\python.exe -m pip check` | No broken requirements (run before the last small backend edit) |
+| `alembic upgrade head`, `alembic check`, `alembic current` on a scratch database in the session scratchpad (deleted afterwards) | No new upgrade operations; `0002_v011 (head)`. No migration in V0.2b. This ran before the last small backend edit, which changed no model. |
+
+The frontend was not changed, so ESLint, `tsc`, Vitest, the build and Playwright were not run in this session.
+
+#### Not done yet
+
+- ~~**ARCHITECTURE:** the contract of the four new endpoints and `observation_store`.~~ Done on 2026-12-15, see below.
+- **Frontend** (the whole of it):
+  - Recharts
+  - `charts.tsx`, `analytics-format.ts`, `progress.tsx`, `muscle-volume.tsx`, `period-comparison.tsx`
+  - the dashboard section
+  - links, navigation, messages and types
+  - Vitest and `e2e/analytics.spec.ts`
+- **Docs:**
+  - DECISIONS 038 (Recharts, a supplement to 008)
+  - SOURCES (license review)
+  - ROADMAP (V0.2c muscle map, deferred items)
+  - README (new pages; normal Node.js only, change 3)
+  - CHANGELOG 0.2.0a2
+- **Versions:** 0.2.0a2 and 0.2.0-alpha.2.
+- **Final checks:** screenshots, the timing measurement, the review checklist and the final verification.
+
+#### Session · 2026-12-15 · ARCHITECTURE
+
+The session resumed from `cec23af` with a clean worktree. The user asked to stop before the frontend if Node.js was not normally installed, rather than use `.tools/`.
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 42 files already formatted |
+| `Get-Command node`, `Get-Command npm`; machine and user PATH; `C:\Program Files\nodejs`, `%LOCALAPPDATA%\Programs\nodejs`, nvm, fnm, Volta | Not found. No normally installed Node.js. |
+
+The frontend was therefore not started. At the user's request, this session did only the ARCHITECTURE step and committed it:
+- **Runtime boundaries:** `training.py` next to `strength.py`, and `observation_store.py` with its loaders.
+- **Endpoint table:** the four V0.2b endpoints with their parameters, 404 and 422.
+- **Contracts:** `TrainingModelRead`, `SessionPointRead`, `SessionBestRead`, `DifferenceRead`, `SessionBestsResponse`, `MuscleVolumeResponse`, `PeriodComparisonResponse` and `TrainingOverviewResponse`, taken from `backend/ast_app/training.py` and checked against the pure package (orders, null volume load, exclusion reasons, overview periods and look-back) and rounding.
+
+Only documentation changed, so no check was repeated after the edit.
+
+**Environment for the next session:** the user will install Node.js 24 normally, on PATH, before the next session. Check with `node --version` and `npm.cmd --version` before starting. Do not use `.tools/`.
+
+#### Session · 2026-12-15 · frontend
+
+The session resumed from `62dda4a` with a clean worktree. Node.js is now normally installed (`C:\Program Files\nodejs`); `.tools/` is not used.
+
+| Command | Result |
+| --- | --- |
+| `node --version`, `npm.cmd --version` | v24.24.0, 11.21.3 |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 42 files already formatted |
+| `npm.cmd --prefix frontend run lint`, `npx tsc --noEmit`, `npm.cmd --prefix frontend run test` (before any change) | Passed, passed, 3 files and 9 tests passed |
+
+User checkpoints for this session: (1) commit after the strength chart page with Vitest, ESLint and `tsc`; (2) commit after the volume, comparison and dashboard parts; then the full verification, the remaining docs, the version bump and a final commit. No merge and no push.
+
+##### Checkpoint 1 · strength chart
+
+- **Recharts:** `npm.cmd --prefix frontend install recharts@^3` installed 3.11.3 and 36 transitive packages. The lock file only gained entries. npm reformatted the `engines` line in `package.json`; it was restored to one line. Licenses read from each package's `package.json`: MIT (recharts, redux, @reduxjs/toolkit, react-redux, redux-thunk, reselect, immer, es-toolkit, eventemitter3, decimal.js-light, tiny-invariant, react-is, use-sync-external-store, @standard-schema/utils, the @types/d3-* packages), ISC (d3-array, d3-color, d3-format, d3-interpolate, d3-path, d3-scale, d3-shape, d3-time, d3-time-format, d3-timer, internmap), BSD-3-Clause (d3-ease) and MIT AND ISC AND BSD-3-Clause (victory-vendor). To be recorded in SOURCES with DECISIONS 038. npm 11 warned that `esbuild`'s existing install script is not covered by `allowScripts`; the build still works.
+- **Palette:** the first three dark slots of the dataviz reference palette (`#338ced`, `#e76624`, `#00a888`) passed `validate_palette.js --mode dark --surface #181d19 --pairs all`: worst CVD ΔE 12.8, worst normal-vision ΔE 19.4, all at least 3:1. Recorded in `chart-theme.ts`.
+- **New files:** `chart-theme.ts` (kept out of `charts.tsx` because the React Refresh lint rule allows only primitive constant exports beside components), `charts.tsx` (`Marker`, `LegendKey`, `ChartFigure`), `analytics-format.ts`, `progress.tsx`, `tests/analytics-format.test.ts` (7 cases), `e2e/analytics.spec.ts` (strength chart test).
+- **Changed files:** `types.ts` (all V0.2b response types), `messages.ts` (`charts`, `progress`, `records.viewProgress`), `navigation.ts` (`links.progress`), `app.tsx` (route `#/exercises/{id}/progress`, loaded with `React.lazy` inside `Suspense`), `records.tsx` ("Strength chart" link; `groupKey`, `groupTitle` and the exclusion label moved to `records-format.ts` for reuse), `catalog.tsx` ("Progress" link on library cards), `styles.css`.
+- **Chart:** one kg axis, days on a linear time axis computed in UTC. Measured best load: solid line, filled circles. Raw e1RM: dashed line, hollow circles. RIR-adjusted e1RM: dashed line, hollow diamonds. The legend says "Measured: …" and "Estimated: …". The tooltip and the data table give the set behind each point and Epley, Brzycki and model divergence. The figure caption summarizes the span and each series' count, lowest and highest value. Series without a point are not drawn.
+- **Finding:** the opened data table widened the figure (page 1341 px on a 1280 px viewport); the E2E overflow check caught it. Fixed with `grid-template-columns: minmax(0, 1fr)` on `.chart-figure`, as for `.records-group` in V0.2a.
+- **Observed in screenshots** (temporary spec, deleted): where the raw and RIR-adjusted session bests are equal (the regression session, 119.13 kg), the diamond covers the hollow circle. The tooltip and table show both values. Left as is.
+
+| Command | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run test` | 4 files, 16 tests passed |
+| `npx tsc --noEmit` in `frontend/` | Passed |
+| `npm.cmd --prefix frontend run lint` | Passed |
+| `npm.cmd --prefix frontend run build` (before the last CSS fix) | Built. Main chunk 303.35 kB, `progress` chunk 430.53 kB with Recharts, no chunk warning |
+| `npx playwright test e2e/analytics.spec.ts` with `AST_E2E_BROWSER_CHANNEL=chrome` | 2 passed (desktop, mobile), after the overflow fix |
+
+Committed as `0800dec`.
+
+##### Checkpoint 2 · muscle volume, period comparison, dashboard
+
+- **New files:** `analytics-nav.tsx` (links between the two analytics views, `aria-current`), `muscle-volume.tsx` (route `#/analytics/volume`, lazy), `period-comparison.tsx` (route `#/analytics/compare`, lazy, tables only).
+- **Changed files:** `app.tsx` ("Analytics" navigation item, current for every `#/analytics/` route; two lazy routes), `dashboard.tsx` (section "Training analytics" from `GET /analytics/overview`), `analytics-format.ts` (presets, week labels, trained muscles, groups per muscle, volume load text, volume summary, signed differences, `n`), `messages.ts` (`analytics`, `volume`, `compare`, dashboard copy), `navigation.ts`, `styles.css`, `tests/analytics-format.test.ts` (7 → 12 cases), `e2e/analytics.spec.ts` (comparison and volume tests).
+- **Muscle volume:** reference date, 4–52 weeks, Direct or Weighted sets. A table of the muscles with counted sets × weeks, with the week in progress labelled and an "Exercises without muscles" row when there are unassigned sets; muscles without sets are named below. Selecting a muscle (a button with `aria-pressed`) shows its bar chart (one series, 24 px bars, the week in progress as a dashed outline), its data table, and the comparison groups that train it with their weekly volume load, never summed.
+- **Period comparison:** presets "Last 4 weeks and the 4 before" and "Last 12 weeks and the 12 before" from a reference date (B ends on it, A is as long and just before), or four custom dates. Tables for all training, each comparison group and the muscles, with `n` (sessions) next to each value and "Insufficient data" where the API says so. Best load is omitted for `bodyweight` groups. The copy says the comparison is descriptive, with no significance test and no cause.
+- **Dashboard:** sessions and counted sets in the last 28 days with the 28 days before and the difference, the top 5 muscles by weighted sets as CSS bars (no chart library on the dashboard), and the latest session of up to 3 comparison groups with best load (Measured) and best e1RM (Estimated), linked to the strength chart.
+- **Findings:**
+  - `sr-only` text in the week headers is absolutely positioned. `.table-scroll` was not a containing block, so that text escaped the scrolling region and widened the mobile page to 688 px on a 412 px viewport. Fixed with `position: relative` on `.table-scroll`; this applies to every scrolling table.
+  - The muscle button's `aria-label` replaced the row header's name; removed, the visible name and `aria-pressed` remain.
+  - The volume section and its table region had the same accessible name; the section is now "Muscles by week".
+  - Two expected values in my tests were wrong and the code right: 90 × 5 gives 103.13 (mean of 105 and 101.25), and 84 days ending 2026-12-15 start on 2026-09-23.
+- **Screenshots** (temporary spec, deleted): volume, comparison and dashboard on desktop and mobile. Wide comparison tables scroll within their region on mobile.
+
+| Command | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run test` | 4 files, 21 tests passed |
+| `npx tsc --noEmit`, `npx eslint .` in `frontend/` | Passed, passed |
+| `npx playwright test` (whole suite) with `AST_E2E_BROWSER_CHANNEL=chrome` | 16 passed: analytics (3 tests), body, catalog, records (2), workout, each on desktop and mobile |
+
+Committed as `3770d59`.
+
+##### Final stage · docs, versions, full verification
+
+- **Docs:** DECISIONS 038 (Recharts, supplementing 008, lazy loading, three channels besides color); SOURCES "Chart library (V0.2b)" (the license table above and WCAG 1.4.1); ROADMAP (V0.2b as delivered, new row V0.2c muscle map, "Out of scope after V0.2b", next step); README (version, steps 7–9 for the strength chart, Analytics and the dashboard, Node.js from the normal installer on PATH; the portable-Node sentence was removed, and no file outside HANDOFF and the plan names `.tools/`); CHANGELOG 0.2.0a2; ARCHITECTURE (frontend pages and lazy loading).
+- **Versions:** 0.2.0a2 in `pyproject.toml` and `ast_app.__version__`; 0.2.0-alpha.2 in `frontend/package.json` and both root entries of `package-lock.json`.
+- **Findings in the final screenshots and keyboard probe** (temporary spec, deleted):
+  - Recharts focuses `svg.recharts-surface` (role `application`), and the arrow keys move the tooltip. My CSS hid the focus outline on that element; it now shows on `:focus-visible`.
+  - With RIR 0, the raw and RIR-adjusted session bests are equal, and the RIR-adjusted line hid the raw one completely. The raw series is now drawn over the adjusted one; hollow markers have no surface ring, the diamond is 1.75 × the radius so its outline clears the circle, and the two estimate lines use different dashes (`6 4` and `2 3`).
+  - Recharts 3.11.3 marks `Cell` as deprecated (removed in 4.0). The in-progress week's bar now uses the `shape` prop with `Rectangle` instead; a screenshot with sets in the week in progress shows the dashed outline. `.chart-canvas` lost its fixed 300 px height, which left a gap under the 260 px bar chart.
+  - The strength chart's column "Counted sets" used the records' counting, in which failed sets do not count, while "counted sets" in Analytics includes failed sets with repetitions. It is renamed "Sets for bests". The E2E assertion for that column was too weak (`toContainText('2')` matched "2026"); it now checks the cell: 3 sets on Jan 15 and 1 on Feb 1.
+- **Bundle:** main chunk 299.17 kB (gzip 89.98) at `cb5de29`, measured in a temporary worktree, and 315.68 kB (gzip 94.98) now. The 16.5 kB come from the dashboard section, the shared formatting and the copy. Recharts is in the lazy `charts` chunk (408.18 kB, gzip 118.01), shared by `progress` (29.57 kB) and `muscle-volume` (34.93 kB). No chunk-size warning.
+- **Timing** (one-off script in the session scratchpad, not kept): a temporary database with the starter catalog, 104 weekly body measurements and 416 workouts of 5 exercises × 5 sets = 10,400 sets over 104 weeks, with some failed sets and missing RIR. Seven in-process requests (FastAPI TestClient) per endpoint:
+
+| Endpoint | Median | Max | Response |
+| --- | --- | --- | --- |
+| `GET /exercises/{id}/records` (V0.2a, reference) | 75 ms | 127 ms | 231 KiB |
+| `GET /exercises/{id}/session-bests`, all time | 54 ms | 56 ms | 239 KiB |
+| `GET /analytics/muscle-volume`, 8 weeks | 28 ms | 67 ms | 23 KiB |
+| `GET /analytics/muscle-volume`, 52 weeks | 167 ms | 217 ms | 103 KiB |
+| `GET /analytics/period-comparison`, 12 vs 12 weeks | 124 ms | 191 ms | 39 KiB |
+| `GET /analytics/period-comparison`, 366 vs 366 days | 575 ms | 606 ms | 39 KiB |
+| `GET /analytics/overview` | 253 ms | 287 ms | 5 KiB |
+
+  All stay under 1 s on this history, so no cache was added (DECISIONS 013). The longest comparison is the slowest; it reads two years of observations. Re-measure if histories grow well beyond this size.
+
+**Final verification · 2026-12-15** (commands from the repository root; all ran after the last code change)
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 HTTPX deprecation warning |
+| `.\.venv\Scripts\python.exe -m ruff check backend tests` / `ruff format --check backend tests` | All checks passed / 42 files already formatted |
+| `.\.venv\Scripts\python.exe -m pip check` | No broken requirements found |
+| `alembic upgrade head`, `alembic check`, `alembic current` with `AST_DATABASE_URL` on a scratch database (deleted afterwards) | No new upgrade operations; `0002_v011 (head)` |
+| `npm.cmd --prefix frontend run lint`, `npx tsc --noEmit` | Passed, passed |
+| `npm.cmd --prefix frontend run test` | 4 files, 21 tests passed |
+| `npm.cmd --prefix frontend run build` | Built, no chunk-size warning (sizes above) |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 16 passed |
+| Screenshots of the strength chart, muscle volume, period comparison and dashboard on desktop and mobile, and a keyboard probe of the chart (temporary spec, deleted) | Reviewed; findings above |
+
+pytest, Ruff, `pip check` and Alembic ran after the version bump. The later changes (focus outline, marker drawing, the "Sets for bests" label, the E2E assertion, `Cell` replaced, chart height) touched only the frontend, and every frontend check above ran after them.
+
+#### Known issues and notes
+
+- `GET /exercises/{id}/session-bests` has no merge test of its own. It uses the same `get_catalog_exercise` as records, whose merge test passes. (Fixed by review finding P3-6.)
+- A week or period without sets of a key has a volume load of 0 kg. "No data" (`null`) means a counted set without a positive load. METHODOLOGY says so, and the change was made late in the session: the period comparison first returned `null` for an empty period.
+- The overview's latest sessions use records counting. A key trained only with failed sets in the look-back does not appear there, although those sets count in the overview's set totals.
+- Muscle assignments are not versioned (DECISIONS 035).
+
+#### Commits on `feat/v0.2b` · not merged, not pushed
+
+| Commit | Content |
+| --- | --- |
+| `cec23af` | WIP: backend, METHODOLOGY, DECISIONS 032–037, plan |
+| `62dda4a` | ARCHITECTURE contracts |
+| `0800dec` | Checkpoint 1: Recharts, types, strength chart page |
+| `3770d59` | Checkpoint 2: muscle volume, period comparison, dashboard section |
+| Commit after `3770d59` | Docs, versions 0.2.0a2 / 0.2.0-alpha.2, final fixes and verification |
+
+#### Checklist for the independent review (separate session, read-only)
+
+Review `cb5de29..feat/v0.2b` against the plan, METHODOLOGY "V0.2b training analytics", DECISIONS 032–038 and the ARCHITECTURE contracts.
+
+1. **Definitions against code:** session bests use exactly the records' counted sets, loads and normal-confidence estimates (`analytics/sessions.py`); ties keep the first set; two workouts on one date are two sessions.
+2. **Counted-set rule (change 2):** failed sets with ≥ 1 repetition count toward direct and weighted sets, volume load (load × completed repetitions), sessions and the dashboard; never toward session bests, records or e1RM. `failed_attempt`, warm-ups, planned sets and 0-repetition sets are excluded. Check `analytics/volume.py` `volume_exclusion` and the tests.
+3. **Weights and weeks:** direct sets = primary only; weighted sets = stored weights (1.0 / 0.5 default, custom values); Monday-start weeks; the week of `as_of` is incomplete before Sunday; later sets ignored; unassigned exercises reported.
+4. **Volume load never summed** across comparison keys or into a muscle, in the API and in the UI (`muscle-volume.tsx` lists groups per muscle with their own totals). "No data" when a counted set lacks a positive load; 0 kg when there are no sets.
+5. **Sufficiency threshold:** a difference needs ≥ 2 contributing sessions in each period, per metric (for bests: sessions with that best). Check that the UI shows `n` next to every compared value.
+6. **No causal or evaluative wording:** "Difference (B − A)", never "improvement" or "progress" in comparison copy (`messages.ts` `compare`, `dash`). Note: the strength chart's link label "Progress" in the library is a page name.
+7. **Measured and estimated in three channels besides color:** solid vs dashed line, filled vs hollow markers, circle vs diamond and two dash patterns for the two estimates; legend text says "Measured" / "Estimated". The palette was validated against `#181d19` (`chart-theme.ts`).
+8. **Text alternatives and keyboard:** every chart has a figure caption summary and a "Data table" with all plotted values; Recharts' keyboard layer focuses the SVG surface with a visible `:focus-visible` outline; tables scroll in focusable labelled regions; the muscle buttons use `aria-pressed`.
+9. **Rounding:** API rounds kg, weighted sets and per-week rates to 0.01; a difference is the rounded B minus the rounded A. The UI does not re-derive any value.
+10. **Package purity:** `ast_app.analytics` imports only the standard library and `ast_app.domain` (`test_analytics.py` import test covers the new modules).
+11. **Recharts:** licenses (SOURCES), the lock file gained only Recharts and its dependencies, and the bundle: Recharts only in the lazy `charts` chunk; the main chunk grew 16.5 kB from app code (see above).
+12. **Scope:** no SVG muscle map, no current-strength estimate, EWMA, stimulus, balance, fatigue or recommendations; no migration; no cache.
+13. **Known points to judge:**
+    - The strength chart's "Sets for bests" differs from Analytics' "counted sets" by design; is the label clear enough?
+    - The overview's latest sessions follow session-bests counting, so a key trained only with failed sets in the look-back is missing there although its sets count in the tiles (see "Known issues and notes").
+    - Muscle volume lists every muscle with any direct or weighted set, so a muscle with only secondary sets shows 0 direct sets per week.
+    - Two `Loading…` statuses can appear together on the dashboard (dashboard and overview requests).
+
+### Next executable step
+
+1. `feat/v0.2b` was merged into `main` locally on 2026-12-15 at the user's request, before the review. Pushing `main` needs the user's explicit authorization.
+2. An independent read-only review of `cb5de29..main` in a separate session, with the checklist above. Fix accepted findings on a new branch.
+
+## Multi-user readiness audit · 2026-12-15
+
+One agent (Claude) worked alone, with no subagents. At the user's request it audited readiness for several users without implementing login, which belongs to V0.6. It read `models.py`, the migrations, every router, `observation_store.py`, `transfer.py` and the tests, and searched `backend/` and `tests/` for `user_id`, `LOCAL_USER_ID` and `owner`. The audit itself ran no checks and changed no code.
+
+### Tables
+
+| Table | Owner | Note |
+| --- | --- | --- |
+| `workouts`, `body_measurements`, `equipment`, `gyms` | `user_id` (FK `users`, not null) | Unique keys and the workout index include `user_id` |
+| `workout_exercises`, `workout_sets`, `readiness_logs` | Inherited from `workouts` | Every read in the code joins or loads through an owner-filtered `Workout` |
+| `exercises`, `exercise_aliases`, `exercise_muscles`, `exercise_requests` | None | Shared catalog. No creator or requester is recorded |
+| `muscles`, `users` | None | Reference data or the owner itself |
+
+Every personal-data endpoint filters by `LOCAL_USER_ID`. That covers workouts and the dashboard, body measurements, equipment and gyms, CSV export and import, and the analytics loaders `load_observations` and `load_body_mass` used by records, strength, session bests, muscle volume, period comparison and the overview. `get_workout`, `get_measurement` and `find_equipment` return 404 for another owner. With one owner, no data crosses owners today.
+
+### Gaps and proposed fixes
+
+Update 2026-12-20: gaps 1, 2, 4, 5 and the ARCHITECTURE sentence of 9 are fixed, and 3 and 6 have tests of the current behavior. The decisions on 3, 6, 7 and 8 and the profile setting of 9 stay for V0.6. See "Maintenance · owner scoping and demo material".
+
+| # | Gap | Proposed fix |
+| --- | --- | --- |
+| 1 | The owner is the module constant `LOCAL_USER_ID`, imported in `body.py`, `equipment.py`, `workouts.py`, `observation_store.py` and `transfer.py`. It is not a request dependency. | Add a FastAPI dependency `current_user_id` that returns `LOCAL_USER_ID` for now, and pass `user_id` explicitly to helpers and loaders. V0.6 then replaces only the dependency. |
+| 2 | No test uses a second user. | Add a synthetic second owner with data in a fixture. Assert 404 or absence on every personal-data endpoint, in analytics, on the dashboard and in the CSV export. |
+| 3 | The database does not require same-owner references: `workout_exercises.equipment_id` and `equipment.gym_id` could point at another owner's row. Only `find_equipment` and `get_or_create_gym` prevent it. | Add a test now. Decide on composite `(user_id, id)` keys in V0.6. |
+| 4 | `observation_store.equipment_names` looks equipment up by ID only. | Add an `Equipment.user_id` filter as defense in depth. |
+| 5 | `transfer.export_csv` reads equipment with `session.get(Equipment, …)`, without an owner filter. Together with gap 3, it could export another owner's equipment. | Use `find_equipment`. |
+| 6 | CSV import: a workout, measurement or equipment ID owned by someone else gives 409 "identity is unavailable", which confirms that the ID exists (low risk, UUIDs). A colliding workout-exercise or set ID gives the generic `IntegrityError` 409. | Add tests now. Decide the response in V0.6. |
+| 7 | The catalog is global and open to every caller: creating exercises, editing muscle weights, adding and removing aliases, approving and merging. A weight edit changes everyone's muscle-volume analytics. A merge bumps the revision of every owner's affected workouts. Alias uniqueness is global. A CSV import adds pending exercises to the shared catalog. | Open decisions: shared or private catalog, and roles (PROJECT_SPEC "Multiple users (V0.6)"). |
+| 8 | No creator is recorded on `exercises` and no requester on `exercise_requests`. `GET /exercise-requests` lists everyone's requests. | A migration adding nullable `exercises.created_by_user_id` and `exercise_requests.requested_by_user_id`, backfilled with `LOCAL_USER_ID`. Depends on the open decision on the administrative queue. |
+| 9 | Minor: `AST_BODY_MASS_MAX_AGE_DAYS` is global and belongs in a future user profile. ARCHITECTURE "Write consistency and access" says the local user owns "workouts and equipment" and omits gyms and body measurements. | Move the setting to `user_profiles` in V0.6. Correct the ARCHITECTURE sentence. |
+
+### Docs changed
+
+- AGENTS.md: owner-scoping rule.
+- DECISIONS 039.
+- PROJECT_SPEC: section "Multiple users (V0.6)" and the nonfunctional line on owner scoping.
+- ROADMAP V0.6: the requirement, the open decisions and two-user ownership tests.
+- This file and PROJECT_STATUS.
+
+### Next executable step
+
+Done on 2026-12-20 for the gaps that need no migration. The rest waits for the V0.6 decisions.
+
+## Stage 3 · V0.2b · Independent review and fixes · 2026-12-15
+
+### Review (read-only, `cb5de29..main` at `a5ea80f`)
+
+One agent (Claude) worked alone, with no subagents. It reviewed `main` after the merge against the plan, METHODOLOGY "V0.2b training analytics", DECISIONS 032–038, the ARCHITECTURE contracts and the checklist under "Stage 3 · V0.2b". The worktree was clean before and after. The probes ran only in the session scratchpad.
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 203 passed, 1 warning |
+| `ruff check backend tests` / `ruff format --check backend tests` / `pip check` | All checks passed / 42 files already formatted / no broken requirements |
+| `npm.cmd --prefix frontend run lint`, `npx tsc --noEmit` | Passed, passed (Node.js 24.24.0, installed normally) |
+| `npm.cmd --prefix frontend run test` | 4 files, 21 tests passed |
+| `npm.cmd --prefix frontend run build` | Built, no chunk warning. Main chunk 315.68 kB (gzip 94.98). Recharts only in the lazy `charts` chunk (408.18 kB), imported by `progress` and `muscle-volume` and never by the main chunk or `period-comparison`. |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 16 passed |
+| License walk of the lock file from `recharts` (non-peer dependencies), compared with each package's `package.json` | 37 packages, all MIT, ISC, BSD-3-Clause or `MIT AND ISC AND BSD-3-Clause` |
+| API probe on a temporary synthetic database (TestClient) | Values quoted in the findings |
+
+**Confirmed:**
+- The counted-set rule matches DECISIONS 034. A failed 100 × 3 counted 1 direct set and 300 kg of volume load and gave no session best.
+- Weights 1.0 and 0.5, Monday-start weeks, and a week ending on a Sunday `as_of` is complete.
+- Volume load is never summed across keys or into a muscle, in the package, the API or the UI.
+- The comparison has `n` next to every compared value and no causal or evaluative copy.
+- Measured and estimated values are distinguished by line style, marker fill and marker shape as well as color. Each chart has a data table, a caption summary and a `:focus-visible` outline.
+- The three analytics pages are lazy. README and CI need only a normally installed Node.js. Package purity holds. Scope as planned.
+
+| # | Priority | Finding | Resolution |
+| --- | --- | --- | --- |
+| P2-1 | P2 | An early reference date gives 500 instead of 422: `as_of=0001-01-10` on `/analytics/muscle-volume`, `/analytics/overview`, `/exercises/{id}/session-bests?window=365` and (V0.2a) `/exercises/{id}/records?window=365`. Date arithmetic raises `OverflowError`. The date input allows such a year. | Accepted. **Fixed:** `strength.require_calendar_span` and `require_window` return 422 before any date arithmetic can overflow, on records, strength, session bests, muscle volume (also near 9999-12-31) and the overview. The frontend `dayNumber` mapped years 0–99 to 1900–1999 (a `Date.UTC` quirk) and now uses `setUTCFullYear`. Tests: `test_reference_dates_at_the_ends_of_the_calendar_return_422` (6 cases), `test_early_reference_dates_that_fit_the_calendar_still_work`, Vitest `dayNumber`/`presetPeriods` for years 50 and 60. |
+| P2-2 | P2 | Count differences depend on the session threshold. 0 sessions before and 8 now give "Difference: Insufficient data" on the dashboard tiles; the same applies to sessions and sets per week in "All training". | Accepted. **User decision: option (a)**, counts always get a difference, rules `ast-training-v2`. At the user's request, the review also assessed whether the threshold should cover only bests (recommendation below). **Fixed** per DECISIONS 040: `periods.total_difference` (no threshold) and `best_difference` (`min_sessions_for_bests`, 2); the API field `min_sessions_per_period` is renamed. Tests: `test_one_session_in_a_period_compares_totals_but_not_bests`, `test_a_key_or_muscle_trained_in_one_period_only_has_a_total_difference`, the overview test (0 → 4 sessions gives +4), the API comparison and overview tests, and the E2E comparison (squat 0 → 0.5 sets per week gives +0.5, volume load +250 kg, best load still "Insufficient data"). |
+| P3-1 | P3 | A volume-load difference is `insufficient_data` when the cause is a missing load: a bodyweight key with 2 sessions per period and no body mass. | Accepted. **Fixed:** new status `no_data`, shown as "No data" and muted. Tests: `test_an_unknown_volume_load_has_no_data_rather_than_insufficient_data`, `test_unknown_volume_load_difference_is_no_data`, Vitest `differenceText`. |
+| P3-2 | P3 | The library button says "Progress", while the page and the Records link say "Strength chart". "Progress" is also evaluative. | Accepted. **Fixed:** `messages.progress.open` is "Strength chart"; README step 7 follows. The accessible name was already "Strength chart for …", which the E2E test uses. |
+| P3-3 | P3 | SOURCES omits `@standard-schema/spec` 1.1.0 (MIT), a runtime dependency of `@reduxjs/toolkit`. | Accepted. **Fixed:** added to the MIT row; license read from the installed `package.json`, dependency path confirmed with `npm ls`. |
+| P3-4 | P3 | Keyboard access to the chart has no automated test, only the earlier manual probe. | Accepted. **Fixed:** the strength chart E2E test tabs back onto the chart surface from "Data table", checks the solid focus outline and the tooltip of the first session, and moves with ArrowRight and ArrowLeft. The pointer is first moved off the chart, because Recharts lets a hovering pointer override the keyboard index (this made the desktop run fail at first). |
+| P3-5 | P3 | Dashboard: two "Loading…" statuses at once; "Sets logged" (all sets, warm-ups included) stands next to "Counted sets" without an explanation; `noLatest` speaks of a best load or estimate although a listed session can have neither. | Accepted. **Fixed:** the analytics status is shown only after the dashboard has loaded; "Sets logged" has the note "All time, including warm-ups and failed attempts"; `noLatest` says that no completed sets fall in the last 365 days and that warm-ups and failed sets are not listed. Copy only: no test asserts these texts; the dashboard E2E still passes. |
+| P3-6 | P3 | `session-bests` has no merge test of its own. | Accepted. **Fixed:** `test_session_bests_of_a_merged_exercise_return_404_and_move_to_the_target`. |
+
+Checklist item 13 was judged acceptable as designed: the "Sets for bests" label, keys trained only with failed sets missing from "Latest sessions", and 0 direct sets for muscles with only secondary assignments.
+
+**Threshold scope (recommended in this session, before the change):** apply `min_sessions` only to the bests (best load, raw and RIR-adjusted e1RM). Sessions, sets, direct and weighted sets and volume load, per week too, are exact totals of logged data, so their difference is always reported, with `no_data` when a volume load is unknown. A best is a maximum over sessions: it rises with the number of sessions alone and one session is one day's form, so the threshold stays there. The comparison is descriptive (DECISIONS 036), so a threshold on totals protects no inference. Recorded as DECISIONS 040.
+
+### Fixes · verified on `fix/v0.2b-review`
+
+Branch `fix/v0.2b-review` was created from `main` at `a5ea80f`. Versions stay 0.2.0a2: the version has no tag or release (no tags locally or on `origin`, checked 2026-12-15), so the fixes go under 0.2.0a2 in CHANGELOG, as for the V0.2a review fixes. One agent (Claude) worked alone, with no subagents.
+
+- **Code:**
+  - `analytics/periods.py`, `overview.py`, `model.py` (rules `ast-training-v2`, `min_sessions_for_bests`, `DifferenceStatus.NO_DATA`) and `volume.py` (docstring).
+  - `strength.py` (`require_calendar_span`, `require_window`) and `training.py` (calendar checks, `no_data` in `DifferenceRead`, renamed field).
+  - Frontend: `types.ts`, `analytics-format.ts`, `period-comparison.tsx`, `dashboard.tsx` and `messages.ts`.
+- **Tests:** `tests/test_training_analytics.py` (32, was 30), `tests/test_training_api.py` (18, was 9), `frontend/tests/analytics-format.test.ts` and `frontend/e2e/analytics.spec.ts`.
+- **Docs:**
+  - DECISIONS 040, with notes on 032, 036 and 037.
+  - METHODOLOGY: rules v2, the comparison rule, dashboard indicators and what changed from v1.
+  - ARCHITECTURE: endpoint 422s, `TrainingModelRead`, `DifferenceRead` and the comparison rule.
+  - README steps 7 and 8, SOURCES, ROADMAP row V0.2b and CHANGELOG 0.2.0a2.
+- **No migration.** No schema change; a stored row has no rules version.
+
+| Command (2026-12-15) | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 214 passed, 1 warning (HTTPX deprecation) |
+| `ruff check backend tests` / `ruff format --check backend tests` / `pip check` | All checks passed / 42 files already formatted / no broken requirements |
+| `npm.cmd --prefix frontend run lint`, `npx --no-install tsc --noEmit` in `frontend` | Passed, exit 0 |
+| `npm.cmd --prefix frontend run test` | 4 files, 21 tests passed |
+| `npm.cmd --prefix frontend run build` | Built, no chunk warning. Main chunk 316.30 kB (gzip 95.16), `charts` 408.18 kB, `period-comparison` 6.44 kB |
+| `npm.cmd --prefix frontend run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 16 passed |
+| `npx playwright test e2e/analytics.spec.ts:29` three separate times | 2 passed each time (desktop and mobile) |
+
+Alembic was not run, because no migration was added.
+
+**Integration (user decision, 2026-12-15):** the user asked to commit the fixes on `fix/v0.2b-review`, merge them into `main` by fast-forward, push `main` to `origin` and delete the local branch `fix/v0.2b-review`. Before the push, `origin/main` was at `a5ea80f`, so the user had already pushed V0.2b (observed with `git fetch` on 2026-12-15).
+
+#### Known issues
+
+- **P3 · E2E tests are not isolated under `--repeat-each`** (found while verifying P3-4, accepted by the user as a known issue). The specs create equipment with fixed names, for example per project, in the one temporary database of a run, so a repeat within the same run gets 409 "Equipment at this location already uses that name." and every repeated test fails. Separate runs pass, because each starts a fresh database. Fix when convenient, for example with names made unique per run or per repeat (`testInfo.repeatEachIndex`, a run ID or a timestamp), so that flakiness checks can use `--repeat-each`.
+
+**Fixed on 2026-12-20**, see "Maintenance · owner scoping and demo material".
+
+## Maintenance · owner scoping and demo material · 2026-12-20
+
+One agent (Claude) works alone, with no subagents. Base commit `5d2af48`, branch `chore/owner-scoping-and-demo`, clean worktree at the start. The user approved two stages, each with its own commit, without merge or push. V0.2c and V0.3 are not started.
+
+- **Stage A:** audit gaps 1, 2, 4, 5 and 9 (documentation sentence only), tests that document gaps 3 and 6, and E2E isolation under `--repeat-each`. No migration. Gaps 7 and 8 stay open for V0.6.
+- **Stage B:** synthetic demo database script, screenshot script and a README "Screenshots" section. No feature change.
+
+Baseline on 2026-12-20: 214 pytest passed, Ruff check and format clean (42 files).
+
+### Stage A · owner scoping and E2E isolation · verified, committed as `1f1d154`
+
+| Item | Change |
+| --- | --- |
+| Gap 1 | New `backend/ast_app/identity.py` with the dependency `current_user_id` and the alias `CurrentUserId`. All 25 personal-data endpoints take it and pass `user_id` as a keyword to queries, helpers and loaders. Helpers that hold an owned row use its `user_id`. `LOCAL_USER_ID` is read only in `identity.py` (DECISIONS 041). |
+| Gap 2 | Fixture `other_client` in `tests/conftest.py` (second synthetic owner through a dependency override) and `tests/test_owner_scoping.py`, 27 tests. Both owners use the same dates, equipment name and gym name, and most tests run in both directions. |
+| Gap 3 | Tests only. The database accepts a workout entry that points at another owner's device, or a device in another owner's gym. `GET /workouts/{id}` then shows that device's name and `GET /equipment` that gym's name. Analytics and the CSV export do not show the device. |
+| Gap 4 | `observation_store.equipment_names` filters by owner. |
+| Gap 5 | `transfer.export_csv` uses `find_equipment`. A foreign reference is omitted and the entry and its sets are kept. |
+| Gap 6 | Tests only. A foreign workout, equipment or measurement ID in an import gives 409 "identity is unavailable"; a foreign exercise-entry or set ID gives the generic 409. Nothing is written. |
+| Gap 9 | ARCHITECTURE "Write consistency and access" names everything the owner owns. Moving `AST_BODY_MASS_MAX_AGE_DAYS` to a profile stays in V0.6. |
+| E2E (P3) | `frontend/e2e/isolation.ts`: `runLabel` for names and `runSlot` for dates and years, unique per project, repeat and retry. Playwright ports can be overridden, and such a run uses its own Vite cache (`AST_VITE_CACHE_DIR`). |
+
+**Check of the tests:** on copies of the repository, each of these owner filters was removed on its own: equipment names, export equipment, observations, body mass, dashboard. Each removal made 2 to 7 of the 27 tests fail.
+
+**Verification · 2026-12-20**, after the last code change. The parts ran at the same time, as independent processes.
+
+| Check | Result |
+| --- | --- |
+| pytest, five groups of files | 241 passed (214 before plus 27) |
+| `ruff check` / `ruff format --check` on `backend tests`, `pip check` | All checks passed / 44 files already formatted / no broken requirements |
+| `alembic upgrade head`, `check`, `current` on a scratch database | No new upgrade operations; `0002_v011 (head)` |
+| ESLint, `tsc --noEmit`, Vitest, build | Passed, passed, 21 passed, built without chunk warning |
+| Playwright with `AST_E2E_BROWSER_CHANNEL=chrome`, desktop and mobile as two runs | 8 + 8 passed |
+| Playwright with both projects in one run and one database (before the Vite cache setting was added) | 16 passed |
+| Playwright with `--repeat-each=3`, desktop and mobile in one database per run | 30 passed (body, catalog, records, workout) and 18 passed (analytics) |
+
+**Found on the way:** Vite servers started at the same time must not share `node_modules/.vite`. Three parallel runs did, and one failed completely with `EPERM` on a rename. That is why a run on its own port now has its own cache.
+
+### Stage B · demo database and screenshots · verified, committed after `1f1d154`
+
+| Area | Files |
+| --- | --- |
+| Demo data | `scripts/seed_demo.py` (pure generator, writing through migrations, Pydantic inputs and the application's write functions), `research/demo-data.md` (model and manifest), `tests/test_seed_demo.py` (7) |
+| Screenshots | `scripts/serve_demo.py` (temporary demo database and API), `frontend/playwright.screenshots.config.ts`, `frontend/screenshots/readme.spec.ts`, npm script `screenshots`, 14 images in `docs/images/` (7 views, desktop and mobile) |
+| Shared setup | `frontend/e2e/serve-api.mjs` takes the Python script as an optional argument, `tsconfig.json` includes `screenshots`, and CI and README run Ruff on `scripts` too |
+| Docs | README "Screenshots" and "Try the demo data", research/README, CHANGELOG, ROADMAP next step |
+
+- The default output is `.ast-local/ast-demo.sqlite3`, ignored by Git. The script refuses the configured working database and any file whose workouts or measurements lack the demo label, also with `--replace`. It builds a partial file first and then moves it into place.
+- The browser clock is fixed to the last demo day (2026-12-16), so the images do not depend on the date of the run. The day is written in both `seed_demo.py` (`DEFAULT_END`) and `readme.spec.ts` (`demoDay`); change both together.
+- The screenshots are not part of CI. Each image must stay under 300 KiB; the spec checks it.
+
+**Verification · 2026-12-20**, after the last code change, in independent parallel parts:
+
+| Check | Result |
+| --- | --- |
+| pytest, six groups of files | 248 passed (241 plus 7) |
+| `ruff check` / `ruff format --check` on `backend scripts tests`, `pip check` | All checks passed / 47 files already formatted / no broken requirements |
+| Alembic `upgrade head`, `check`, `current` on a scratch database | No new upgrade operations; `0002_v011 (head)` |
+| ESLint, `tsc --noEmit`, Vitest, build | Passed, passed, 21 passed, built without chunk warning |
+| Playwright, desktop and mobile as two runs, then both in one run as in CI | 8 + 8 passed, then 16 passed |
+| `playwright test --config playwright.screenshots.config.ts`, desktop and mobile | 7 + 7 passed, images reviewed |
+| README demo commands in PowerShell with today's end date | Database created, API served it, dashboard and overview filled |
+
+### Open points
+
+- V0.6 decisions: same-owner references in the database (gap 3), the 409 for imported foreign identities (gap 6), the shared catalog (7), requesters (8) and the body-mass setting in a profile (9).
+- CI has not run on this branch, because nothing was pushed.
+
+### Next executable step
+
+The user reviews `5d2af48..chore/owner-scoping-and-demo` and decides on the merge and push. V0.2c (muscle map) follows on a new branch.
+
+## Known issue · P3 · test servers leave temporary folders, and an aborted run leaves servers · 2026-12-20
+
+Found while cleaning up after tests. **Fixed on 2026-12-22 on `fix/e2e-temp-cleanup`**, see "Maintenance · E2E and screenshot server folders (known P3)" below. The text of this section describes the state on 2026-12-20.
+
+**Observed on Windows** (Playwright 1.65.2, uvicorn 0.42.0, `e2e/body.spec.ts` on desktop with separate ports and temporary directory):
+
+| Case | Servers afterwards | Folder `ast-e2e-*` |
+| --- | --- | --- |
+| Normal run, 1 passed | None | Left behind with its database |
+| Only the Playwright process killed during startup | `serve-api.mjs` and both `serve_e2e.py` processes kept running, API still listening | Left behind |
+
+**Causes**
+
+1. Every run leaves a folder. `tests/serve_e2e.py` and `scripts/serve_demo.py` rely on `TemporaryDirectory`, which cleans up only when Python leaves the `with` block. On Windows Playwright ignores `gracefulShutdown` ("Graceful shutdown is not supported on Windows") and runs `taskkill /T /F`, so Python never gets there. The screenshot configuration reuses the same server entry and has the same problem.
+2. A graceful SIGTERM would not be enough either. After its shutdown uvicorn raises the captured signal again with the default handler, which ends the process inside the `with` block. Checked on Windows with `signal.raise_signal(SIGTERM)`: the folder stayed; with a SIGTERM handler that calls `sys.exit(0)`, installed before `uvicorn.run`, it was removed. Linux (CI) was not measured.
+3. Servers survive only when the Playwright process itself is killed (closed terminal, tool timeout, Task Manager), because then no teardown runs. Nothing tells `serve-api.mjs` or the Python server that their parent is gone.
+
+**Proposed fix**
+
+- Let the Playwright configurations own the folder: create it once per run, pass its path to the server (for example `AST_E2E_DATA_DIR`), and remove it after the servers have stopped. Check the order first: a `globalTeardown` may run before the web servers are stopped, and the open database would then block the removal on Windows. If so, use a small wrapper script around the Playwright command.
+- In both Python servers, install a SIGTERM handler that calls `sys.exit(0)` before `uvicorn.run`.
+- For aborted runs, let the Python server exit when its parent disappears, for example with a pipe on stdin from `serve-api.mjs` and a thread that stops the server at end of file. `serve-api.mjs` needs the same check against Playwright. As a fallback, remove `ast-e2e-*` and `ast-demo-*` folders older than one day at startup and ignore the ones that cannot be removed.
+- Done when a normal run, a failed run and a killed Playwright process leave no server and no new folder, on desktop, mobile and the screenshot run.
+
+**Two folders that could not be removed:** `%TEMP%\ast-e2e-wnew_o1v` and `%TEMP%\ast-e2e-wx1d5648`. No running process is left from AST tests, and Windows was restarted on 2026-12-20, after the folders were created on 2026-12-04, so a hung server does not explain them and another restart is not expected to help. The current user may not even read their permissions. The likely cause is that a sandbox account created them (`CodexSandboxOffline` and `CodexSandboxOnline` exist on this computer) with access for that account only; the owner could not be read, so this is not confirmed. They are harmless. Removing them needs an administrator, by the user's decision.
+
+## Stage 4 · V0.2c · muscle map · verified · 2026-12-20
+
+One agent (Claude) works alone, with no subagents. Base commit `08d42f8`, branch `feat/v0.2c-muscle-map`, clean worktree at the start. The approved plan, with the user's decisions, is [plans/V0.2c.md](plans/V0.2c.md).
+
+### Baseline · 2026-12-20
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 248 passed, 1 HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 47 files already formatted |
+| `npm.cmd --prefix frontend run lint`, `run test`, `run build` | Passed, 21 passed, built without chunk warning (main chunk 316.30 kB) |
+
+### Checkpoint · figure drawn and approved by the user
+
+- New `frontend/src/body-shapes.ts` (region IDs and original paths) and `frontend/src/body-figure.tsx` (one view as an SVG whose regions are buttons), with styles in `styles.css`. About 6 KB of source.
+- Level colors `#f5d75c`, `#e87c1e` and `#c92f3d` on `#181d19`: `validate_palette.js --mode dark --pairs all` passed chroma, color-vision separation (worst ΔE 15.2), normal vision (17.6) and contrast (at least 3:1). It failed only its lightness band for categorical colors, because of the yellow. Accepted: the levels are ordered, their lightness falls from low to high, and the level is always given in words too.
+- Screenshots with made-up levels on desktop and mobile were taken outside the repository and reviewed. ESLint on both files, `tsc` and the build passed.
+
+### Delivered after the checkpoint
+
+| Area | Files |
+| --- | --- |
+| Pure package | New `analytics/muscle_map.py` (`build_muscle_map`, `volume_level`, `days_before`). `model.py`: `BodyRegion`, `BODY_REGIONS` (the only mapping) and `MuscleMapConfig` (`ast-muscle-map-v1`). |
+| API and settings | `training.py`: `GET /analytics/muscle-map`. `config.py`: `muscle_map_moderate_from`, `muscle_map_high_above` and the check of their order. `.env.example`. |
+| Backend tests | New `tests/test_muscle_map.py`; the endpoint added to `test_owner_scoping.py` and `test_training_api.py` (422) |
+| Frontend | New `muscle-map.tsx`, `excluded-notes.tsx` (shared with `muscle-volume.tsx`); `body-figure.tsx` (tooltip link, Escape), `analytics-format.ts`, `analytics-nav.tsx`, `app.tsx`, `navigation.ts`, `messages.ts`, `types.ts`, `styles.css` |
+| Frontend tests | New `tests/muscle-map.test.ts` and `e2e/muscle-map.spec.ts`; `screenshots/readme.spec.ts` |
+| Docs and versions | METHODOLOGY V0.2c, DECISIONS 042–045, ARCHITECTURE, ROADMAP, SOURCES, DATA_DICTIONARY, README, CHANGELOG; 0.2.0a3 and 0.2.0-alpha.3 |
+
+### Findings while implementing
+
+- The middle of a region's box is not always inside the region: between the shoulders it is the neck. Tests therefore click one path of a region.
+- The tooltip could fall below the window for low regions. It now moves above the region when there is less than 320 px below. It is measured in the next frame, because focus can still scroll the page.
+- The second column of weights in the details was cut off on desktop, and so were the last columns of the 28-day table. Their headers wrap now.
+- The screenshots of history (mobile), strength chart (mobile) and workout editor (desktop) came out with 4 to 74 slightly different pixels. This is rendering noise, so the committed versions were kept.
+
+### Verification · 2026-12-20, after the last code change
+
+| Check | Result |
+| --- | --- |
+| pytest, five groups of files at the same time | 276 passed (248 before plus 28), 1 known warning per group |
+| `ruff check` / `ruff format --check` on `backend scripts tests`, `pip check` | All checks passed / 49 files already formatted / no broken requirements |
+| Alembic `upgrade head`, `check`, `current` on a scratch database | No new upgrade operations; `0002_v011 (head)` |
+| ESLint, `tsc --noEmit` (in the build), Vitest | Passed, passed, 5 files and 26 tests passed |
+| Build | No chunk warning. `muscle-map` 11.28 kB (gzip 3.90), without an import of `charts`. Main chunk 319.96 kB (316.30 before). |
+| Playwright with `AST_E2E_BROWSER_CHANNEL=chrome`, both projects in one run as in CI | 20 passed |
+| `e2e/muscle-map.spec.ts` with `--repeat-each=3`, desktop and mobile | 6 + 6 passed |
+| Screenshot run, desktop and mobile | 8 + 8 passed; map, muscle volume and period comparison reviewed |
+
+### Known limitations
+
+- CI has not run, because nothing was pushed.
+- The adductors are a narrow target on a phone. The table selects the same regions.
+- The response time and the demo are covered in "Stage 4 · V0.2c · review and fixes" below.
+
+#### Checklist for the independent review (separate session, read-only)
+
+Review `08d42f8..feat/v0.2c-muscle-map` against [plans/V0.2c.md](plans/V0.2c.md), METHODOLOGY "V0.2c muscle map", DECISIONS 042–046 and the ARCHITECTURE contract of `MuscleMapResponse`.
+
+1. **Mapping:** each of the 21 vocabulary muscles is in exactly one of the 15 regions, and only `BODY_REGIONS` holds the mapping. The drawing (`body-shapes.ts`) has exactly those regions and views. A vocabulary that differs from the mapping is an error, not a silent gap.
+2. **Value per set:** each counted set adds the largest weight among its muscles in a region, never their sum. A region with one muscle equals that muscle's weighted sets in muscle volume, and the contributions of the exercises add up to the region.
+3. **Counting:** which sets count is the V0.2b rule `ast-training-v2` (`counted_in_range`). Warm-ups, failed attempts, planned sets and sets with 0 repetitions are left out and listed.
+4. **Periods:** the last 7 days are the default; the current week runs from Monday to the reference date and is never extrapolated; 28 days are divided by 4. Check the first and last day of each, and the 422 at the ends of the calendar.
+5. **Levels:** decided on the value rounded half up to 0.01, as shown (DECISIONS 043, amended). Boundaries 0.005, 9.995 and 20.005. Limits come from the settings with at most two decimal places, and their order is checked at startup. With equal limits the legend says "Moderate: 10".
+6. **Effort split:** RIR 4 or less, over 4 and not recorded add up to the counted sets, a missing RIR is never 0, and the split never changes the value or the level.
+7. **Wording:** the legend, METHODOLOGY and README call the levels a volume heuristic, not a measure of overtraining, fatigue or recovery, and red is not a warning.
+8. **Access:** regions are buttons named with their value and level in words. Tab, Enter, Space and Escape work. The tooltip stays in the window and can be hovered (WCAG 1.4.13, DECISIONS 046). The table lists the same numbers. Over 28 days every sum says "in 28 days". Color is never the only channel.
+9. **Owner scoping:** the endpoint takes `CurrentUserId`, and `test_owner_scoping.py` shows that another owner's sets never appear, for all three periods.
+10. **Package and bundle:** `ast_app.analytics` imports only the standard library and `ast_app.domain`. The map is a lazy chunk without Recharts, well under 100 KB.
+11. **Response time:** see the measurement below. Re-measure if histories grow well beyond it.
+12. **Scope:** no migration and no new dependency; versions 0.2.0a3 and 0.2.0-alpha.3; documents consistent with the code.
+13. **Demo and backup:** the demo stays labeled and reproducible, adds the dumbbell shrug only through the application's function, and shows every level. `scripts/backup_db.py` never overwrites, checks each copy, deletes only its own copies with `--keep`, and refuses a folder in the repository.
+
+### Next executable step
+
+See "Stage 4 · V0.2c · review and fixes" below.
+
+## Stage 4 · V0.2c · review and fixes · 2026-12-21
+
+### Check after the system crash
+
+The computer stopped responding on 2026-12-20 after `dd0dcee` was committed at 20:03 (Kernel-Power 41, restart at 20:13). On 2026-12-21, before any change:
+
+| Check | Result |
+| --- | --- |
+| `git fsck --full`, `git status`, branches | Only dangling objects from earlier `git add`; clean tree; `main` = `08d42f8` = `origin/main`, `feat/v0.2c-muscle-map` = `dd0dcee`; no lock files or interrupted operations |
+| Local databases | No working database existed (see 2026-12-13 above: an empty file from `alembic check` was deleted). The 7 old check databases in `.ast-local` pass `integrity_check` and `foreign_key_check` on copies. |
+| `pip check`, `npm ls --depth=0` | No broken requirements; all 20 packages present |
+| Processes | No AST test server left |
+| pytest, Ruff, ESLint, `tsc`, Vitest, build, Playwright | 276, passed, passed, passed, 26, identical to the build before the crash, 20 passed |
+
+### Review (read-only, `08d42f8..dd0dcee`)
+
+Done by the session that wrote V0.2c, so it is not fully independent. There was no checklist yet; it followed the plan and the V0.2b checklist. No P1.
+
+| ID | Priority | Finding | Resolution (user accepted all on 2026-12-21) |
+| --- | --- | --- | --- |
+| P2-1 | P2 | Over 28 days the exercise contributions (tooltip, details) and the muscle counts were period sums, labeled only "Weighted sets" or "Direct sets" next to the value per week. Demo: chest 7.25 per week, tooltip "Barbell Bench Press: 21". | Every sum over 28 days says "in 28 days" (columns, rows, tooltip heading). E2E checks the labels for 7 and 28 days. |
+| P3-1 | P3 | The level was decided before rounding, so 9.9975 (39.99 over 28 days with a weight of 0.33) was shown as 10 and was low. | The level is decided on the value rounded half up to 0.01. Limits have at most two decimal places. METHODOLOGY, DECISIONS 043 and the boundary tests updated. |
+| P3-2 | P3 | The tooltip disappeared when the pointer moved toward it (WCAG 1.4.13). | The map tooltip takes the pointer and stays 300 ms; a region crossed on the way waits as long. The Recharts tooltips are accepted as they are (DECISIONS 046). |
+| P3-3 | P3 | No V0.2c checklist in HANDOFF, and an outdated note that the response time was not measured. | Checklist added under "Stage 4 · V0.2c"; the note replaced by the measurement below. |
+| Nit | – | With equal limits the legend said "Moderate: 10 to 10". | It says "Moderate: 10". |
+
+**Response time** (in-process TestClient, 7 requests after a warm-up, median / maximum, synthetic databases outside the repository):
+
+| Database | 7 days | Current week | 28 days | Muscle volume, 8 weeks |
+| --- | --- | --- | --- | --- |
+| Demo: 1,062 sets, 542 in 28 days | 13 / 19 ms | 13 / 87 ms | 22 / 23 ms | 34 / 38 ms |
+| Demo copied eightfold in SQL: 8,496 sets, 4,336 in 28 days | 37 / 41 ms | 27 / 93 ms | 92 / 148 ms | 178 / 269 ms |
+
+No cache is needed (DECISIONS 013).
+
+### Fixes and additions
+
+- **Backend:** `shown_value` and `MAP_VALUE_STEP`; `volume_level` uses the shown value; `MuscleMapConfig` and the settings refuse limits with more than two decimal places; the API returns the shown value.
+- **Frontend:** `periodTotal` labels sums over 28 days; the tooltip has a heading for its exercise list; `BodyFigure` reports pointer enter and leave separately, and the page keeps the tooltip 300 ms and delays a switch while a tooltip is open. Found by the new E2E test: with the tooltip above the chest, the way to it crosses the traps region, whose tooltip replaced the open one.
+- **Demo:** the last block rotates accessories (knee raises and dumbbell shrugs for calf raises, hip thrusts for leg curls), and its last week adds rows and face pulls. The last 7 days show every level: calves none, upper back high (21). The dumbbell shrug is added through `create_exercise` with the source "Synthetic demo data"; `starter.json` is unchanged. Same seed; 73 completed workouts instead of 74.
+- **Backup:** new `scripts/backup_db.py` (SQLite backup API, date and time in the name, reserved name so nothing is overwritten, `integrity_check` before the final name, `--keep`, refuses a folder in the repository except `.ast-local`) and `tests/test_backup_db.py`. README describes it and a weekly task in Windows Task Scheduler.
+- **Working database:** created on 2026-12-21 at the user's request in `.ast-local/ast.sqlite3` with `alembic upgrade head` and `python -m ast_app.seed`: revision `0002_v011`, 30 starter exercises, 21 muscles, 1 local user, no workouts, measurements or equipment; `integrity_check` ok. No demo or test data.
+- Removed at the user's request: `%TEMP%\ast-e2e-_lujdxz_`.
+
+### Verification · 2026-12-21, after the last code change
+
+| Check | Result |
+| --- | --- |
+| pytest, four groups of files at the same time | 294 passed (276 + 9 map + 8 backup + 1 demo) |
+| `ruff check`, `ruff format --check` on `backend scripts tests`, `pip check` | Passed, 51 files formatted, no broken requirements |
+| Alembic `upgrade head`, `check`, `current` on a scratch database | No new upgrade operations; `0002_v011 (head)` |
+| ESLint, `tsc --noEmit`, Vitest | Passed, passed, 27 passed |
+| Build (to a scratch folder) | No chunk warning. `muscle-map` 11.88 kB (gzip 4.11), main chunk 320.15 kB |
+| Playwright, desktop and mobile in one run | 21 passed, 1 skipped (hover needs a mouse, desktop only) |
+| `e2e/muscle-map.spec.ts --repeat-each=3` | 15 passed, 3 skipped (the hover test on mobile) |
+| Screenshots, desktop and mobile | 16 passed. Reviewed: map desktop and mobile, dashboard, muscle volume, strength chart and period comparison on desktop. Three images are pixel-identical to the old ones. |
+
+A mistake of mine during the run: a background command lost its variables, so one Playwright run wrote `e2e.log` and `e2e-full` to the Git installation folder (`G:\Git`) and failed to start a browser. Both were deleted; the run was repeated correctly (above).
+
+### First backup and weekly task · 2026-12-21
+
+The user chose a backup folder outside the repository and approved the task. The folder is on the user's machine and is not recorded in the repository; the task's action shows it.
+
+| Step | Result |
+| --- | --- |
+| Folder | Created, it did not exist |
+| `scripts/backup_db.py --to <folder> --keep 8` | Exit 0, one copy of 241,664 bytes. `PRAGMA integrity_check` on the copy: ok; revision `0002_v011`; 30 exercises, no workouts, sets or measurements |
+| `Register-ScheduledTask`, the command in README with that folder | Task "AST weekly database backup", state Ready: `pythonw.exe scripts\backup_db.py --to <folder> --keep 8` in the repository folder, user's account, interactive logon, limited rights, Sundays at 20:00, start when available, 10-minute limit. Next run 2026-12-27 20:00. |
+| `Start-ScheduledTask`, then `Get-ScheduledTaskInfo` | `LastTaskResult` 0. A second copy appeared, 32 seconds after the first; `integrity_check` ok |
+
+The task runs from this working tree with its `.venv`. Moving the repository or deleting `.venv` breaks it; `LastTaskResult` then is not 0. README says how to check, run and remove it.
+
+### Integration (user decision, 2026-12-21)
+
+The user accepted the screenshots and decided that no review in a separate session is needed. At the user's request `main` is fast-forwarded from `08d42f8` to `feat/v0.2c-muscle-map` (this commit), `main` is pushed to `origin` and the local branch is deleted. CI runs on that push.
+
+### Next executable step
+
+Check the CI run of the push to `main`. V0.3 follows on a new branch.
+
+## Maintenance · starter catalog additions · 2026-12-21 · verified
+
+On branch `feat/starter-catalog-additions`, created from `main` at `8ff8274` (clean, in sync with `origin/main`). The user supplied 26 exercises authored for AST in an ignored local file and asked to append them to `data/exercises/starter.json` without changing slugs or names: the user's workout import refers to exercise IDs derived from the slugs. Metadata and muscles are to be checked, with any change asked first. Then full verification and a commit on this branch, without merge; then a backup of the working database and the seed on it. Workouts are not imported by the agent; the user imports them through the interface.
+
+### Check of the 26 entries
+
+A script validated the 30 existing and 26 new records together with the seed's own model (`StarterExercise`) and its duplicate rules: all 56 pass. Every field and value is valid, every muscle is in the 21-muscle vocabulary, no muscle is both primary and secondary, and no slug, name or alias collides after name normalization. Muscles and metadata are plausible. Nothing was changed: the entries are appended exactly as supplied, and the first 30 are byte-for-byte unchanged (the diff is additions only). Observations reported to the user, not acted on:
+
+- Captain's Chair Leg Raise has the category "Strength", while Hanging Knee Raise, Push-Up and Pull-Up use "Bodyweight". The similar Hanging Knee Raise is also "compound" with hip flexors primary; the new exercise is "isolation" with hip flexors secondary, which gives the quadriceps region 0.5 per set instead of 1.0 on the muscle map.
+- Machine Row (aliases Iso-Lateral Row, Plate-Loaded Row) and Cross Cable Lat Pulldown use the loading convention "total". It is only the exercise's default: each set records its own convention, and analytics compare loads in the recorded convention.
+- The new pulldowns have no forearms as secondary muscle, unlike Lat Pulldown and the pull-ups.
+
+### Changes
+
+- `data/exercises/starter.json`: 26 entries appended, 30 → 56.
+- `tests/test_catalog.py`: a new test seeds an empty database (56, then 0) and checks for every record that the exercise's ID is derived from its slug, with its name, source, aliases and muscle roles. No existing test depended on the count; the fixtures only check that the seed adds something.
+- The demo's dumbbell shrug is now a starter exercise, so `scripts/seed_demo.py` no longer creates its own (its existence check would have skipped it anyway), and `tests/test_seed_demo.py` expects the source "AST starter catalog v1". The demo history is otherwise identical.
+- README (56 definitions, running the seed again after a catalog update), SOURCES (provenance: authored for AST, no third-party dataset, IDs from slugs), research/demo-data.md, CHANGELOG ("Unreleased"). `CATALOG_SOURCE` stays "AST starter catalog v1". No migration and no version change.
+
+### Verification · 2026-12-21, after the last code change
+
+| Check | Result |
+| --- | --- |
+| pytest, 4 parallel groups | 295 passed (53 + 85 + 72 + 85) |
+| Ruff check and format, `pip check` | Clean after formatting `scripts/seed_demo.py` (two blank lines) |
+| Alembic `upgrade head`, `check`, `current` on a scratch database | No new operations, `0002_v011` |
+| `python -m ast_app.seed` twice on that database | "Added 56 starter exercises.", then "Added 0 starter exercises."; 56 exercises, 164 muscle assignments, `integrity_check` ok |
+| ESLint, `tsc --noEmit`, `npm run test` | Clean, clean, 27 passed. A first call of `npx vitest run` without the `tests` folder also collected the Playwright files and failed on them; the project script is the valid check |
+| Vite build to a scratch folder | Passed; muscle map chunk 11.88 kB, main chunk 320.15 kB, as before |
+| Playwright, desktop and mobile, installed Chrome | 21 passed, 1 skipped (the hover test on mobile) |
+
+README screenshots show no exercise list, so they were not taken again. The run left one temporary server folder (known P3); it held only the synthetic test database and was deleted.
+
+### Commit, backup and seed of the working database
+
+The changes above are committed as `69fbf59`. Then, at the user's request:
+
+| Step | Result |
+| --- | --- |
+| Working database before, read-only | `.ast-local/ast.sqlite3`: 30 exercises, 69 aliases, 100 muscle assignments, 1 user, no workouts, sets, measurements or equipment |
+| `scripts/backup_db.py --to <the user's backup folder> --keep 8` | Exit 0, one new copy of 241,664 bytes, three copies in the folder. A separate read-only check of the copy: `integrity_check` ok, `0002_v011`, 30 exercises, no workouts |
+| `python -m ast_app.seed`, no `AST_DATABASE_URL` | "Added 26 starter exercises." |
+| Working database after, read-only | 56 exercises, 129 aliases, 164 muscle assignments, still no workouts, sets, measurements or equipment; `integrity_check` ok, `foreign_key_check` empty. All 56 catalog entries are found under the ID derived from their slug, with their canonical name |
+
+Workouts were not imported: the user imports them through the interface.
+
+### Next executable step
+
+The user imports the workouts through the interface (the observations below are decided, and the branch is merged). Check the CI run of the push to `main`. V0.3 follows on a new branch, then the user guide (ROADMAP).
+
+### Decisions on the observations · 2026-12-21
+
+The user decided: (1) Captain's Chair Leg Raise gets the category "Bodyweight", its muscles unchanged; (2) the loading conventions stay; (3) the three new pulldowns get the forearms as a secondary muscle. Both go into `starter.json` and into the working database without changing IDs. The administration API has no endpoint to change an active exercise's category, so the user chose one SQL `UPDATE` of that field, after a backup; the muscles go through `PUT /exercises/{id}/muscles`. The user also asked for a roadmap item after V0.3: `docs/USER_GUIDE.md` in English with screenshots from the demo data, and a Polish version outside the repository. Then full verification, a commit on this branch, a fast-forward of `main`, a push of `main` to `origin` and deletion of the branch.
+
+- `data/exercises/starter.json`: the category and the three forearms entries, nothing else.
+- `tests/test_catalog.py`: the contract test also compares category, pattern, equipment type, mechanics, execution and loading convention with the catalog.
+- ROADMAP: row "After V0.3 · User guide"; the stale "Next step" corrected. CHANGELOG under "Unreleased".
+
+| Check, 2026-12-21, after the last change | Result |
+| --- | --- |
+| pytest, 4 parallel groups | 295 passed (53 + 85 + 72 + 85) |
+| Ruff check and format, `pip check` | Clean |
+| Alembic `upgrade head`, `check`, `current`, then the seed twice, on a scratch database | No new operations, `0002_v011`; 56 then 0 exercises added, 167 muscle assignments, `integrity_check` ok |
+| ESLint, `tsc --noEmit`, `npm run test`, Vite build to a scratch folder | Clean, clean, 27 passed, passed |
+| Playwright, desktop and mobile, installed Chrome | 21 passed, 1 skipped (the hover test on mobile). The temporary server folder of the run held only the synthetic database and was deleted |
+
+Working database, at the user's request:
+
+| Step | Result |
+| --- | --- |
+| `scripts/backup_db.py --to <the user's backup folder> --keep 8` | Exit 0, a copy of 282,624 bytes, integrity ok |
+| API on `127.0.0.1:8410` against the working database, `PUT /exercises/{id}/muscles` for the three pulldowns with their assignments plus forearms secondary | 200 each, same IDs; lats primary 1.0, upper back, biceps and forearms secondary 0.5. The server process was then stopped by its ID |
+| One transaction: `UPDATE exercises SET category = 'Bodyweight' WHERE id = <ID of captains-chair-leg-raise> AND category = 'Strength'` | 1 row changed |
+| Read-only check | `integrity_check` ok, `foreign_key_check` empty; 56 exercises, 167 muscle assignments, no workouts, sets, measurements or equipment. All 56 catalog entries match the database under the ID derived from their slug: name, category, pattern, equipment type, mechanics, execution, loading convention and muscle roles |
+
+## Stage 5 · V0.3 · Adaptive Progression · verified, awaiting review · 2026-12-21
+
+One agent (Claude) works sequentially, with no subagents. Base commit `57bea76` (clean, in sync with `origin/main`), branch `feat/v0.3-progression`. The plan was approved after three rounds of user changes: [plans/V0.3.md](plans/V0.3.md). No merge and no push without the user's request.
+
+### Baseline · 2026-12-21
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 295 passed, 1 HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 51 files already formatted |
+| `npm.cmd --prefix frontend run lint`, `run test` | Passed, 5 files and 27 tests passed |
+
+### Checkpoints
+
+| # | Content | State |
+| --- | --- | --- |
+| 0 | Branch, baseline, plan, status and handoff | Committed |
+| 1 | Pure package, scenario tests, METHODOLOGY, DECISIONS | Committed, see below |
+| 2 | Migration 0003, router, API, owner and migration tests, ARCHITECTURE, DATA_DICTIONARY | Committed, see below |
+| 3 | Walk-forward replay and report | Committed (`a3711ab`), see below |
+| 4 | Frontend: Next session, print, history, Vitest, Playwright | Committed (`1ca2b63`), see below |
+| 5 | Docs, versions 0.3.0a1, screenshots, full verification | Committed, see below |
+
+### Checkpoint 1 · pure package
+
+- `analytics/model.py`: `ProgressionConfig` (`ast-progression-v1`), with `payload()` and `payload_hash()` for `model_versions`; `BARBELL_BENCH_PRESS_ID` from the slug, as in `seed.py`.
+- `analytics/observations.py`: optional `muscular_failure` and `discomfort` on `SetObservation`. Existing analytics ignore them.
+- New `analytics/loads.py`: candidates, minimum step, harder, easier, round down, assistance mirrored.
+- New `analytics/progression.py`: sessions, rhythm T, rules 1–8 with the gap override, warm-ups, reason codes, `next_session` and `snapshot`.
+- New `analytics/outcomes.py`: next session, decision, result.
+- Tests: `tests/test_progression.py` (36) and `tests/test_progression_outcomes.py` (9). The outcome tests import helpers from `test_progression.py`.
+- Docs: METHODOLOGY "V0.3 adaptive progression"; DECISIONS 047–052.
+
+Choices made while implementing, within the plan:
+- A workout counts as a session of a group only with at least one working set.
+- The bodyweight decline uses its own action `hold_decline`.
+- No heavier candidate at the top gives `top_no_load` with `no_heavier_load`. This also covers assistance at 0.
+- The snapshot lists the last 3 sessions. `input_workout_ids` holds those and any session dated on the reference date.
+
+| Command (2026-12-21) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 340 passed (295 + 36 + 9), 1 known warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 56 files already formatted |
+
+### Checkpoint 2 · storage and API
+
+- Migration `0003_v03` (`backend/migrations/versions/0003_v03_progression.py`): four new tables, no change to existing ones. The downgrade logs the rows it drops.
+- `models.py`: `ModelVersion`, `ProgressionRepRange`, `Recommendation`, `RecommendationOutcome`. `domain.py`: `RecommendationStatus`. `models.py` now imports the action, decision, result and range-source enums from `ast_app.analytics` for its CHECK constraints; the migration repeats the values literally.
+- `observation_store.py`: `load_observations` fills `muscular_failure` and `discomfort`; new `exercise_profiles`, `device_profiles` and `workout_titles` (the last two owner-filtered).
+- New router `progression.py` with 8 owner-scoped endpoints (ARCHITECTURE "API contract"). `catalog.merge_exercise` moves saved targets and repetition ranges.
+- Tests: new `tests/test_progression_api.py` (11) and `tests/test_migration_0003.py` (10). `tests/test_owner_scoping.py`: scoped endpoints 26 → 34, next-session in the personal reads, and a two-owner test for saved targets and ranges. `tests/test_migration_0002.py`: tests that downgrade to 0001 or check 0002 alone now upgrade to `0002_v011` instead of `head`; the two that compare the schema with the models still use `head`.
+- Docs: ARCHITECTURE (runtime, API contract, write consistency, migrations) and DATA_DICTIONARY (schema at 0003_v03).
+
+Choices made while implementing, within the plan:
+- Only groups with a target are saved, so every stored row has a target and the target columns are non-null except `load_kg` (bodyweight).
+- Statuses shown in responses follow the live outcome: a stored `open` target whose next session exists is shown as `evaluated`, and the save stores it. A stored `evaluated` target whose session was deleted returns to `open` at the next save.
+- A save with no group to save gives 422 and changes nothing. A save supersedes every open target of the saved groups (a merge can leave several).
+- A manual decision may be set before the next session; it is kept in the outcome row with empty computed fields. Marking a superseded target gives 409.
+- The next-session page lists a saved target under a group only while it is open and has no next session.
+- Exports and imports do not include saved targets or ranges in this release.
+
+| Command (2026-12-21) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 363 passed, 1 known warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests` | All checks passed / 60 files already formatted |
+| `alembic upgrade head`, `check`, `downgrade 0002_v011`, `upgrade head` on a scratch database in the session scratchpad (`AST_DATABASE_URL`) | Upgrade and downgrade ran; `check`: "No new upgrade operations detected."; current `0003_v03 (head)` |
+
+### Resumed session · 2026-12-21
+
+The previous session stopped on its token limit during checkpoint 3. On resuming: checkpoints 0–2 were committed (`c09003b`, `2e1d5b6`, `8201ebc`). The only uncommitted file was an untracked, not yet run `research/progression_replay.py`. Nothing was removed or reset. The frontend was not changed yet, so no frontend checks were run.
+
+| Command (2026-12-21, on resuming) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 363 passed, 1 known warning |
+| `ruff check backend scripts tests research` | All checks passed |
+| `ruff format --check backend scripts tests research` | 1 file would be reformatted (the new replay script), 62 formatted; formatted afterwards |
+
+### Checkpoint 3 · walk-forward replay
+
+- `research/progression_replay.py`: builds the demo database with `scripts/seed_demo.py` (default seed `20261216`, end 2026-12-16) in a temporary folder, or opens `--database` read-only (SQLite `mode=ro`). For every session D of every group it runs `recommend_next` on the sets dated before D with `as_of = D`, then `evaluate_outcome` on the group's sets. `--output` defaults to `research/progression-replay.md` for the demo and `.ast-local/progression-replay.md` for a database; a private report inside the repository (outside `.ast-local`) or onto any database file is refused.
+- `research/progression-replay.md`: generated report with manifest (input, seed, end date, rules version and configuration hash, strength version, base commit), summary, the count of every action, the T distribution and a per-group table.
+- `tests/test_progression_replay.py` (9): no look-ahead (editing later sessions leaves earlier targets unchanged), each step judged by its own session, a deterministic report under permuted input, a read-only replay of an API-built database (file bytes unchanged), and the output checks.
+- research/README: the replay and how to run it on your own database.
+
+Observed on the demo (VERIFIED, report generated twice and compared byte for byte, identical): 17 groups, 293 replayed sessions, 260 with a target, all with a following session. Followed 50 (19%), modified 115 (44%), not followed 95 (37%); met when followed 42 of 50. Actions: `recalibrate` 138, `increase_reps` 54, `increase_load` 38, `insufficient_data` 33, `hold_effort` 9, `top_no_load` 8, `hold_single_weaker` 6, `hold_discomfort` 4, `hold_after_gap` 3, `recalibrate_break` 0; 12 sessions under the gap override. T was 7 days at 145 sessions, 3–5 days at 94, 10.5 at 5.
+
+Finding for review (no rule changed): most `recalibrate` actions come from groups the demo trains at about 5 repetitions (back squat, deadlift and similar) under the default range 8–10. Both S1 and S2 are then far below the range, so the rule recalibrates every session to a lighter load for 10 repetitions. This is the approved behavior; with a personal range (for example 4–6) these groups would follow double progression. The user may want to decide whether the defaults should differ by exercise beyond Bench 5–8. The demo's two October weeks without training gave no `recalibrate_break`: the groups' gaps stayed at or below max(28, 2 × T) days.
+
+| Command (2026-12-21) | Result |
+| --- | --- |
+| `python research/progression_replay.py`, twice, and `cmp` | Identical reports |
+| `pytest -q -p no:cacheprovider tests/test_progression_replay.py` | 9 passed |
+| `pytest -q -p no:cacheprovider` (full) | 372 passed, 1 known warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 65 files already formatted |
+
+### Checkpoint 4 · frontend
+
+- `next-session.tsx` (lazy, `#/progression`, nav item "Next session" after History, highlighted for `#/progression/…`): reference date, Save targets, Print and a link to the saved targets. Sections by the title of the workout each group was last trained in, longest ago first, in that workout's exercise order. Each row: exercise (link to its progress page), group, action badge with text, warm-ups, target line, aim and RIR, the main reason and the saved state. "Why this target" (`details`) holds every reason, the last session, the rhythm and the repetition-range editor (save, or "Use default" for a personal range).
+- Print: a separate `.print-sheet` (Exercise | Warm-up | Target | Done, the last column blank), headed by the date and rules version; `@media print` hides the sidebar, notifications and the screen content.
+- `progression-history.tsx` (lazy, `#/progression/history`): saved targets newest first with group, target, the next session as done, computed decision and result, and a select for the manual decision ("Use computed" clears it).
+- `progression-format.ts`: convention-aware loads, target and aim lines, warm-ups, the text of every reason code, the main reason, action tones, set summaries, outcome lines and sections. `types.ts`, `messages.ts` (`labels.progressionAction`, `rangeSource`, `recommendationStatus`, `outcomeDecision`, `outcomeResult`; `messages.progression`), `navigation.ts`, `app.tsx`, `styles.css`.
+- Tests: `tests/progression-format.test.ts` (18, including a check that every reason code the rules give has its own text) and `e2e/progression.spec.ts` (2 tests × desktop and mobile). The e2e tests train in their own year from 2600 on their own bar and titles; the range test resets the Barbell Bent-Over Row range before and after, because ranges belong to the exercise.
+- No `api.ts` change was needed: the generic `read` and `write` cover the new endpoints.
+
+| Command (2026-12-21, PowerShell for npm) | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run lint`, `npx tsc --noEmit` | Passed |
+| `npm.cmd run test` (Vitest) | 6 files, 45 tests passed (27 + 18) |
+| `npm.cmd run build` | Passed. `next-session` 12.0 kB and `progression-history` 3.0 kB chunks import only the main chunk (and history the next-session chunk), not Recharts |
+| `AST_E2E_BROWSER_CHANNEL=chrome npx playwright test e2e/progression.spec.ts` | 4 passed |
+| same with `--repeat-each=3` | 12 passed |
+| full `npx playwright test` | 25 passed, 1 skipped (the existing hover test on mobile) |
+
+### Checkpoint 5 · docs, versions, screenshots, verification
+
+- Screenshots: `frontend/screenshots/readme.spec.ts` gained "next session" (the first target's "Why this target" open) and "next session print" (print media emulation, desktop only). Only these were run (`--grep "next session"`), so the 16 existing images are unchanged. New: `docs/images/next-session-desktop.png`, `next-session-mobile.png` and `next-session-print-desktop.png`, reviewed on desktop, mobile and in print.
+- Finding from that review, fixed: under `hold_after_gap` the "Why" list showed "Next load 45 kg, from 42.5 kg", while the target held 42.5 kg. The `next_load` reason keeps the load the rule would have given (unchanged backend). The interface now renders it with the action, as "The load would rise to 45 kg; after the gap it stays at 42.5 kg this time." (`next_load_held` in `messages.ts`; `reasonText` and `mainReason` take the optional action; one more Vitest assertion).
+- ROADMAP: V0.3 row describes what was delivered, a new "Out of scope after V0.3" (Mode B, updates between sets, fatigue and deloads, training profiles, LLM, saved targets in CSV, defaults for ranges beyond Bench 5–8), next step.
+- README: version text, the Next session steps (rules, holds, Why, Print, Save targets and Saved targets, the replay on your own database), the upgrade note for migration `0003_v03`, two screenshot rows and the mobile image, Ruff commands with `research`.
+- CHANGELOG: 0.3.0a1. Versions: `backend/ast_app/__init__.py` and `pyproject.toml` 0.3.0a1; `frontend/package.json` and `package-lock.json` (two places) 0.3.0-alpha.1.
+
+| Command (2026-12-21, after the last code change) | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 372 passed, 1 known HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 65 files already formatted |
+| `pip check` | No broken requirements found |
+| `alembic upgrade head`, `check`, `downgrade 0002_v011`, `upgrade head`, `current` on a scratch database in the session scratchpad (`AST_DATABASE_URL`) | All ran; `check`: "No new upgrade operations detected."; `0003_v03 (head)` |
+| `npm.cmd run lint`, `npx tsc --noEmit` (PowerShell, `frontend`) | Passed |
+| `npm.cmd run test` | 6 files, 45 tests passed |
+| `npm.cmd run build` | Passed; `next-session` 12.1 kB and `progression-history` 3.0 kB chunks, neither contains Recharts |
+| `AST_E2E_BROWSER_CHANNEL=chrome npm.cmd run test:e2e` | 25 passed, 1 skipped (the existing hover test on mobile) |
+| `npx playwright test --config playwright.screenshots.config.ts --grep "next session"` | 3 passed, 1 skipped (print on mobile); images reviewed |
+
+Not rerun in checkpoint 5: the replay (no rule or loader changed since checkpoint 3, and its manifest names the base commit), and `progression.spec.ts --repeat-each=3` (checkpoint 4, 12 passed; the spec and the page behavior did not change, only one reason text).
+
+### Known limitations after V0.3
+
+- The default range 8–10 made demo groups trained at about 5 repetitions recalibrate every session (checkpoint 3 finding). Resolved for back squat and deadlift by the review (5–8, DECISIONS 053); other exercises keep 8–10 unless a personal range is set.
+- Saved targets and repetition ranges are not in CSV export or import.
+- The one-line reason under a target was the first reason code. Resolved by the review: it follows the action.
+- The working database `.ast-local/ast.sqlite3` is still at `0002_v011`. Back it up and migrate it only at the user's request after the merge.
+
+### Checklist for the independent review (separate session, read-only)
+
+Scope: `57bea76..feat/v0.3-progression`.
+1. The rules against [plans/V0.3.md](plans/V0.3.md) and METHODOLOGY "V0.3 adaptive progression": decision order, the gap override and relative thresholds (T, max(14, 1.5 × T), max(28, 2 × T), active window max(42, 3 × T)), minimum step per equipment and dumbbell threshold, conventions `added` and `assistance`, RIR validity, warm-ups.
+2. `loads.py` rounding directions, including the assistance mirror and loads from history never giving a smaller step.
+3. Outcomes: next-session selection (input workouts excluded, same-day sessions entered after saving), the followed / modified / not followed boundaries, result only at the target load, manual override.
+4. Migration `0003_v03`: CHECKs match `models.py`, downgrade counts and drops only the new tables, `alembic check` clean; DATA_DICTIONARY matches.
+5. Owner scoping of all 8 endpoints, including saving (no foreign target superseded or evaluated) and `model_versions` as the only unscoped new table; the 409 on a configuration hash change.
+6. `catalog.merge_exercise` with saved targets and ranges (target keeps its own range).
+7. Replay: no look-ahead, read-only opening, refusal of private output inside the repository; report wording (plausibility, not validity).
+8. Frontend: every reason code has text (including `next_load_held`), convention-aware loads, the print sheet, keyboard use and narrow screens; screenshots match the page.
+9. Docs: README, CHANGELOG, ROADMAP, ARCHITECTURE, DECISIONS 047–052; versions 0.3.0a1 / 0.3.0-alpha.1.
+10. No personal data: `research/progression-replay.md` is from the synthetic demo only.
+
+### Next executable step
+
+Independent review of `57bea76..feat/v0.3-progression` in a separate session, with the checklist above. After it and the user's merge decision: back up the working database and migrate it to `0003_v03` only on the user's request, then optionally run the replay on it (`--database .ast-local\ast.sqlite3`, report in `.ast-local/`).
+
+## Stage 5 · V0.3 · review and fixes · 2026-12-21 to 2026-12-22
+
+### Review (read-only, `57bea76..ccbfb9b`)
+
+A separate read-only session of the same agent (Claude) reviewed the branch with the checklist above. It ran pytest (372 passed), Ruff, `pip check`, the Alembic round trip on a scratch database, the replay twice into the scratchpad (identical, and equal to the committed report except the commit line), the replay refusals from the command line, ESLint, `tsc`, Vitest (45), build, `progression.spec.ts --repeat-each=3` (12 passed) and the full e2e (25 passed, 1 skipped). No P1.
+
+| ID | Finding | User decision |
+| --- | --- | --- |
+| P2-1 | `recalibrate_break` after a session far above the range took 90 % of the e1RM load, which can exceed W: 60 × 15 for 8–10 gave 62.5 kg after 30 days, and 60 × 14 gave 60 kg, no cut at all. A shorter gap capped the same case at 60 kg. | Limit the base, not the result: base = min(W, e1RM load), then × 0.90 and a cut of at least one minimum step below W. 60 × 12, 14 and 15 after 30 days must give clearly less than 60 kg. |
+| P3-1 | `increase_reps` could aim below the range: 80 × 9, 9, 6 for 8–10 gave aim 7, while a worse session (`hold_single_weaker`) aims at 8. | Aim no lower than L. |
+| P3-2 | The range editor hint said a new range recalibrates when the last session is outside it, but only a range that differs from the last saved target's does. | Correct the hint. |
+| P3-3 | Targets could be saved for a past reference date. They were then judged at once by a session already recorded and superseded newer open targets. | 422 only when a group being saved has a session dated strictly after the reference date; a session on that date is a normal input. Test both. |
+| P3-4 | For a target of 0 kg (no added load, no assistance) the 10 % band is 0, so any other load was not followed. | Use a minimum-step margin for a 0 kg target. |
+| P3-5 | Near zero, +1 kg added could not be cut to 0 and 1 kg assistance could not progress to 0, because the minimum step went past the end of the scale. | Allow 0 when the step passes it. |
+
+User decisions with the fixes: default range 5–8 also for Barbell Back Squat and Barbell Deadlift (others 8–10); the one-line reason under a target follows the chosen action (for `recalibrate_break`, the restart after a break of N days), with the full list kept under "Why". The rules stay `ast-progression-v1` (nothing released; the working database has no `model_versions` row yet).
+
+### Fixes · verified 2026-12-22
+
+- **P2-1** (`analytics/progression.py`, `_after_break`): the base is W, or the unrounded e1RM load when S1 was far outside the range and that load is lighter than W; the restart is `reduced(0.10, base)`, a cut at least one minimum step below W. `estimate_load` was split so `estimated_load` gives the unrounded value. 60 × 12, 14 and 15 for 8–10 after 30 days now give 52.5 kg (were 55, 60 and 62.5); 80 × 5 twice gives 60 kg from the e1RM base.
+- **P3-1:** `increase_reps` aims at max(L, min(U, lowest + 1)); the gap override reuses that aim.
+- **P3-2:** the range editor hint names the saved target's range.
+- **P3-3** (`progression.py`, `save_targets`): 422 listing the exercises when a group being saved has a session dated after `as_of`, checked before anything is written. A session on `as_of` stays an input.
+- **P3-4:** `Recommendation.zero_margin_kg` (the lightest candidate at least one minimum step above 0, for a 0 kg target) is stored in the snapshot as `zero_margin_kg`, and `evaluate_outcome` takes it; the API and the replay pass it. With the 2 kg step and the 2.5 kg grid it is 2.5 kg, so +2.5 kg is modified and +5 kg not followed. A plain 2 kg margin would still have judged +2.5 kg as not followed.
+- **P3-5** (`loads.py`): `easier` stops at 0 for added load, `harder` at 0 assistance.
+- **Defaults:** `BARBELL_BACK_SQUAT_ID` and `BARBELL_DEADLIFT_ID` from their slugs, 5–8 in `exercise_rep_ranges`. The configuration hash changes; the version stays `ast-progression-v1` (user decision).
+- **One-line reason** (`progression-format.ts`, `mainReason`): the reason behind the action, for example `top_reached` for `increase_load`, the recalibration cause for `recalibrate` even after a gap, and new texts for `recalibrate_break` ("Restart after a break of N days: the load starts at least 10% lower than last time", or lighter, or at the bottom of the range) and `hold_after_gap`.
+- **Tests:** `test_progression.py` +5 (break base three cases, break from the e1RM base, break cut of one step, zero steps with the margin, aim within the range) and the default ranges; `test_progression_outcomes.py` +1 (0 kg target); `test_progression_api.py` +1 (refused save and a same-day session as input); Vitest `mainReason` rewritten for the action-based choice.
+- **Docs:** METHODOLOGY (defaults, rule 3, rule 8, breaks, zero, outcomes, reference date of a save), DECISIONS 053, ARCHITECTURE (POST 422, the one-line reason), README, CHANGELOG, ROADMAP (defaults item). Screenshots of the Next session page retaken and reviewed on desktop, mobile and print. The replay report is regenerated in the commit after the fixes, so its manifest names that commit.
+- **Demo replay after the fixes** (scratchpad run, the committed report follows): `recalibrate` 138 → 105, `increase_reps` 54 → 69, `hold_single_weaker` 6 → 23, `hold_after_gap` 3 → 4; followed 50 → 51, modified 115 → 128, not followed 95 → 81 of 260.
+
+| Command (2026-12-22, after the last code change) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 379 passed, 1 known HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research`; `pip check` | All checks passed / 65 files already formatted; no broken requirements |
+| Alembic `upgrade head`, `check`, `downgrade 0002_v011`, `upgrade head` on a scratch database | All ran; no drift; `0003_v03 (head)` |
+| `npm.cmd run lint`, `npx tsc --noEmit`, `npm.cmd run test` | Passed; 45 Vitest passed |
+| `npm.cmd run build` | Passed; `next-session` 13.0 kB, `progression-history` 3.0 kB |
+| `npx playwright test e2e/progression.spec.ts --repeat-each=3` (Chrome) | 12 passed |
+| `npm.cmd run test:e2e` | 25 passed, 1 skipped (existing mobile hover test) |
+| Screenshots `--grep "next session"` | 3 passed, 1 skipped (print on mobile); reviewed |
+
+### Integration and the working database (user request, 2026-12-22)
+
+- **Commits and merge:** `35518f2` (fixes) and `7c1109c` (replay report regenerated on `35518f2`, two runs identical apart from the commit line). `main` fast-forwarded from `57bea76` to `7c1109c` and pushed to `origin/main`; `feat/v0.3-progression` deleted (it was never pushed).
+- **Working database** (`.ast-local/ast.sqlite3`, no API or dev server running, `AST_DATABASE_URL` unset): before, `0002_v011`, 35 workouts, `integrity_check` ok. `scripts/backup_db.py --to G:\backup_repo\ast` wrote `ast-backup-20261222-001221.sqlite3` (471,040 bytes, integrity ok); opened read-only, it shows `0002_v011` and 35 workouts. `alembic upgrade head` gave `0003_v03 (head)`; after it: 35 workouts, `integrity_check` ok, `foreign_key_check` empty, the four new tables empty.
+- **Replay of the working database:** the first run failed with `TypeError: '<' not supported between instances of 'ComparisonKey'`. The real history has two groups of one exercise without a device that differ only in execution; `replay()` sorted keys by exercise and equipment and then compared the keys themselves. The report's per-group label also lacked the execution, so such groups would have shared a label and been ordered by hash. Fixed on `main` in the working tree, **not committed**: sorting by `key_order`, the execution in the label, and a regression test (`test_groups_differing_only_in_execution_are_replayed_apart`). The committed demo report predates the label change, so it must be regenerated with the fix. With the fix the replay ran read-only (SHA-256 of the database unchanged) and wrote `.ast-local/progression-replay-own.md` (Git-ignored, not committed). Its figures stay out of the repository.
+
+| Command (2026-12-22, fix in the working tree) | Result |
+| --- | --- |
+| `pytest -q -p no:cacheprovider` | 380 passed, 1 known warning |
+| `pytest tests/test_progression_replay.py` | 10 passed |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 65 files already formatted |
+
+### Next executable step
+
+Done: the replay fix (`e4f7ac1`) and the regenerated report (`020c389`) are on `origin/main` (observed with `git ls-remote` on 2026-12-22). The personal ranges followed in "Stage 6 · V0.3.1".
+
+## Stage 6 · V0.3.1 · quick entry, notebook import and convenience · verified, awaiting review · 2026-12-22
+
+One agent (Claude) works sequentially, with no subagents. Base commit `020c389` (clean, equal to `origin/main`), branch `feat/v0.3.1-quick-entry`. The approved plan, with the user's decisions and additions, is [plans/V0.3.1.md](plans/V0.3.1.md). Checkpoints 0–6 each end with a commit. No merge and no push.
+
+### Baseline · 2026-12-22
+
+| Command | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 380 passed, 1 known HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 65 files already formatted |
+| `npm.cmd --prefix frontend run lint`, `run test` | Passed, 6 files and 45 tests passed |
+
+### Checkpoint 0 · personal repetition ranges in the working database
+
+At the user's request, set through the API and not in code. The endpoint is `/api/v1/progression/rep-ranges/{exercise_id}`; the router has the prefix `/progression`.
+
+| Step | Result |
+| --- | --- |
+| Processes and ports | No uvicorn or Vite process; ports 8000, 8410 and 5173 free; `AST_DATABASE_URL` unset |
+| `scripts/backup_db.py --to G:\backup_repo\ast --keep 8` | `ast-backup-20261222-010003.sqlite3`, 544,768 bytes, integrity ok. Opened read-only: `0003_v03`, 35 workouts, no ranges |
+| uvicorn on `127.0.0.1:8410` against `.ast-local/ast.sqlite3`; `PUT …/rep-ranges/{id}` `{"rep_min":10,"rep_max":15}` for Dumbbell Lateral Raise, Reverse Pec Deck, Cable Face Pull and Machine Standing Calf Raise | 200 each; `GET /api/v1/progression/rep-ranges` lists the four at 10–15. The server tree was stopped with `taskkill /T /F` and no process or listener was left |
+| Read-only check of the working database | `integrity_check` ok, `foreign_key_check` empty, 35 workouts, exactly those 4 ranges |
+
+All other exercises keep their defaults: 8–10, and 5–8 for Barbell Bench Press, Barbell Back Squat and Barbell Deadlift.
+
+### Checkpoint 1 · parser and notation guide
+
+- New pure package `backend/ast_app/notation/`:
+  - `issues.py`: `IssueCode`, severities, English messages;
+  - `sets.py`: the set grammar, `parse_sets(text, convention, drop_set=)`;
+  - `document.py`: notebook structure, `parse_notebook(text, year=, today=)`, `exercise_sets`, `superset_notes`, name modifiers;
+  - `render.py`: canonical text.
+
+  It imports only the standard library and `ast_app.domain` (purity test).
+- New `docs/NOTEBOOK_NOTATION.md`, the user guide. Its 44 examples run as tests (`tests/test_notation_guide.py`), which also fails on an example without a result block. The guide has an example for every set-grammar issue code.
+- Tests: `tests/test_notation_sets.py` (69) and `tests/test_notation_notebook.py` (37).
+
+Choices made while implementing, within the plan:
+- An explicit `DD.MM.YYYY` also sets the year for the dates below it, as a year line does.
+- A date that does not exist (31.02) never moves the year.
+- After a set, a comma between digits always separates sets, as in the user's `75x9,9`: `80x8, 72,5x8` is 80 × 8, 80 × 72 and 5 × 8, and the preview shows it. The decimal-comma ambiguity applies to weights before the group's first `x`, where `72,5x8` and `70,75x9` are reported.
+- Unrecognized text is reported once, from where it starts to the end of the entry (`80 kg x 8` gives `kg x 8`).
+- `drop-set` with a hyphen counts as `drop set`.
+- A line of sets after a cardio line, or after any skipped line, has no exercise above it: `sets_without_exercise`.
+
+| Command (2026-12-22) | Result |
+| --- | --- |
+| `pytest tests/test_notation_sets.py tests/test_notation_notebook.py tests/test_notation_guide.py` | 151 passed |
+| `ruff check` / `ruff format --check` on `backend scripts tests research` | All checks passed / 73 files already formatted |
+
+A deliberately wrong expected result made the guide comparison fail. That was a one-off check, not kept.
+
+### Checkpoint 2 · quick entry
+
+- API: new router `notation_api.py`, `POST /api/v1/notation/sets` `{text, loading_convention}` → `{sets, issues, has_errors}`. With errors, `sets` is empty. It stores nothing and reads no data, so it is in `UNSCOPED` of `tests/test_owner_scoping.py`. `IssueRead` and `ParsedSetRead` are shared with the notebook import.
+- Frontend:
+  - new `quick-entry.tsx` in each exercise of the workout editor: a textarea, a hint, a status line, the issues, a preview table in a scrolling region and "Add N sets" (also Ctrl+Enter);
+  - new `notation-format.ts`;
+  - `usePreview` in `hooks.ts`, a POST that stores nothing and is requested again 200 ms after the text changes;
+  - `write` accepts an abort signal;
+  - `types.ts`: `notationIssueCodes` and the parse types;
+  - `messages.ts`: `workout.quickEntry` and `notation` (issue texts by code);
+  - `styles.css`.
+
+  The added sets are appended to the draft, and the workout is saved as before.
+- Tests:
+  - `tests/test_notation_api.py` (6), including a check that `types.ts` lists exactly the parser's issue codes;
+  - Vitest `tests/notation-format.test.ts` (5), which also checks that every code has a text;
+  - `e2e/quick-entry.spec.ts`: a blocked ambiguous entry, the preview before adding, Add, Ctrl+Enter, save, reopen, values, failure flag and notes, no overflow.
+
+| Command (2026-12-22) | Result |
+| --- | --- |
+| `pytest tests/test_notation_api.py tests/test_owner_scoping.py` | 34 passed (before the frontend-codes test, then 6 of 6 in `test_notation_api.py`) |
+| `npm.cmd --prefix frontend run test`, `npx eslint .`, `npx tsc --noEmit` | 7 files, 50 tests passed; clean; clean |
+| `npx playwright test e2e/quick-entry.spec.ts` (Chrome) | 2 passed (desktop, mobile), after a fix of the test's own locator, which also matched "Add set" |
+
+### Checkpoint 3 · notebook import backend
+
+The user paused the work after the first draft of the router and resumed it the same day. Nothing written before the pause was lost or damaged: the draft was reviewed, completed and tested.
+
+- Migration `0004_v031` adds the owner-scoped table `user_exercise_aliases` (model `UserExerciseAlias`):
+  - unique `(user_id, normalized_name)`;
+  - the downgrade logs the dropped rows;
+  - `catalog.merge_exercise` moves the rows to the target.
+- New router `notebook.py`, owner-scoped: `POST /api/v1/notebook/preview` and `POST /api/v1/notebook/import`.
+  - The body is `{text, year, today, names, equipment, workouts}`. Both endpoints parse the text again and apply the choices; the preview writes nothing.
+  - Matching order: personal alias, exact catalog name or alias, up to 3 candidates (uncertain), else unrecognized.
+  - A choice is an exercise ID or `new` (a provisional exercise, only for a name the catalog does not give), plus `remember`. Remembering skips names the catalog already gives and updates an alias that pointed elsewhere.
+  - Equipment per (name, gym). The suggestion is the owner's equipment last used for the exercise: at the line's gym when one is named, else the most recent. The convention follows the equipment, else the exercise. An explicit `equipment_id: null` means no equipment.
+  - Dates and titles can be changed per workout. A changed date replaces the parser's date issues and is checked against today.
+  - Duplicates match the date plus exercise, weight and reps, against the owner's workouts or an earlier workout in the paste. A duplicate is left out unless included.
+  - Errors block only included workouts, plus issues outside every workout. Unresolved names block only when they appear in included workouts.
+  - The import refuses with 422 `NOT_IMPORTABLE`, or writes pending exercises, workouts (completed) and aliases in one `session.begin()`.
+- Tests:
+  - new `tests/test_migration_0004.py` (4);
+  - new `tests/test_notebook_import_api.py` (20, including the merge test and a write failure midway that leaves nothing);
+  - `test_owner_scoping.py`: notebook test in both directions; the scoped count is 34 → 36;
+  - `test_migration_0003.py`: now upgrades to `0003_v03` instead of head and expects only 0004's table and index as differences from the models.
+- Negative check: removing the owner filter on aliases, then on the equipment history, made the owner test fail each time. Both filters were restored and checked with `grep`.
+
+| Command (2026-12-22) | Result |
+| --- | --- |
+| `pytest tests/test_notebook_import_api.py tests/test_migration_0003.py tests/test_migration_0004.py` | 34 passed |
+| `pytest tests/test_owner_scoping.py` | 31 passed |
+| `pytest -q -p no:cacheprovider` (full) | 563 passed, 1 known warning |
+| `ruff check` and `ruff format --check` on `backend scripts tests research` | clean, 79 files |
+
+### Checkpoint 4 · notebook import page
+
+- New lazy page `notebook-import.tsx` at `#/history/notebook`, opened by "Import notebook" in Training history. The History navigation item stays current on the page.
+  - The text and Year field are previewed automatically (400 ms after a change), with no Preview button.
+  - Status lines: found, blocking or ready, warnings.
+  - Problems outside workouts.
+  - Exercise names: match pill, a select with the recognized exercise or "Choose an exercise", candidates, an exercise picked from the catalog search and "New provisional exercise", plus "Remember" (on by default after a choice). The catalog search only chooses; it creates nothing.
+  - Equipment and loading per name and gym: equipment, convention, execution, and a "Suggested" pill.
+  - Workout cards: include checkbox, duplicate notice, date, title, written date, issues, exercises with logged name, equipment, convention, superset note and sets in canonical words.
+  - "Import N workouts" is enabled only when the server says `can_import` and no preview is pending. After the import it goes to history with a notice.
+- A change of the text clears the per-workout choices (they are keyed by position). Name and equipment choices stay.
+- The pure logic is in `notebook-format.ts` and the copy in `messages.notebook`, with a local `count()` plural helper. The API adds `matched_exercise_name` to each name. The types are in `types.ts`, and the styles are in `styles.css` under "Notebook import".
+- Tests:
+  - Vitest `tests/notebook-format.test.ts` (6);
+  - `e2e/notebook-import.spec.ts`: year `1950 + runSlot`, names, gym and equipment per run. It confirms an uncertain name from the search (remembered), makes a new exercise, chooses equipment, checks the preview and imports. It then checks the history and the stored values through the API. A second paste shows a duplicate left out, the names recognized and the equipment suggested. It also checks for horizontal overflow.
+
+| Command (2026-12-22) | Result |
+| --- | --- |
+| `npm.cmd --prefix frontend run test` | 8 files, 56 tests passed |
+| `npx eslint .`, `npx tsc --noEmit -p .` | clean |
+| `npx playwright test e2e/notebook-import.spec.ts` (Chrome) | 2 passed (desktop, mobile) |
+| the same with `e2e/quick-entry.spec.ts`, `--repeat-each=3` | 12 passed |
+| full `npx playwright test` | 29 passed, 1 skipped (the existing hover test on mobile) |
+| `pytest tests/test_notebook_import_api.py tests/test_owner_scoping.py` after `matched_exercise_name` | 51 passed; Ruff clean |
+
+### Checkpoint 5 · start script
+
+- New `scripts/start.ps1`, ASCII only, because Windows PowerShell 5.1 reads a file without a BOM as ANSI. Parameters: `-ApiPort 8000`, `-ClientPort 5173`, `-NoBrowser`, `-Check` and `-TimeoutSeconds 60`.
+- Before starting it checks:
+  - `.venv`, `frontend\node_modules\vite` and `node` exist;
+  - the two ports differ and are free, by `Get-NetTCPConnection` and a loopback bind;
+  - read-only, that the database is at the newest migration. Otherwise it stops and points to backup and `alembic upgrade head`; it never migrates.
+
+  The Python code of that check has no double quotes, because PowerShell 5.1 passes them unescaped. Error output is read under `Continue`.
+- It starts uvicorn and `node vite.js --strictPort` with `-NoNewWindow`.
+  - It sets `VITE_API_PROXY_TARGET`, and `AST_FRONTEND_ORIGINS` when the frontend port is not 5173 and the variable is unset.
+  - It waits for `/api/v1/health` directly and through the Vite proxy.
+  - It opens the browser and waits.
+  - In `finally` it stops both process trees with `taskkill /T /F`, also when one server exits.
+- README: a new section "Start with one command", including the `-ExecutionPolicy Bypass` form.
+
+| Check (2026-12-22, scratch databases in the session scratchpad, ports 8517 and 5517) | Result |
+| --- | --- |
+| `-Check`, database at head | exit 0 in about 3 s; health 200 directly and through the proxy; afterwards no listening port, and the python and node processes are the same as before |
+| `-Check` with port 8517 held by a test listener | exit 1, "Port 8517 is in use…" |
+| `-Check` with an invalid `AST_DATABASE_URL` | exit 1, "The database could not be read…" (before the revision check existed, the API exited and the script stopped Vite: exit 1) |
+| `-Check`, database at `0003_v03` | exit 1, "The database is at revision 0003_v03, but this version needs 0004_v031…" |
+| Ctrl+C sent to the script's own console (classic conhost, through `GenerateConsoleCtrlEvent`), run twice | the console ended; 0 server processes and 0 listening ports left |
+| `WM_CLOSE` to the script's console window, run twice | the same |
+
+Not verified: Windows Terminal as the console host. The working database was not used, and a default-port run was not made, because the working database is still at `0003_v03`.
+
+### Checkpoint 6 · docs, versions, screenshots, full verification
+
+- Docs:
+  - README: version and notation link, quick entry and notebook import in the tour and in "Log a session", the start script (checkpoint 5), and "Upgrade a V0.3 database" (backup, then `alembic upgrade head` to `0004_v031`);
+  - ARCHITECTURE: the `notation` package and `notebook.py`, the three endpoints and their contracts, transactions, ownership of personal aliases, migration 0004;
+  - METHODOLOGY: "Notebook notation (V0.3.1)" under Observations, covering how marks become stored values and supersets as notes only;
+  - DATA_DICTIONARY (checkpoint 3);
+  - DECISIONS 054–057;
+  - ROADMAP: the V0.3.1 row, "Out of scope after V0.3.1" and the next step;
+  - CHANGELOG 0.3.1a1;
+  - PROJECT_STATUS.
+- Versions: 0.3.1a1 in `pyproject.toml` and `ast_app/__init__.py`; 0.3.1-alpha.1 in `frontend/package.json` and in both places of `package-lock.json`.
+- Screenshots (`frontend/screenshots/readme.spec.ts`), desktop and mobile, reviewed:
+  - `workout-editor` retaken: quick entry with a preview of `85x5, 82.5x6(!), 6(X)`, nothing added;
+  - new `notebook-import`: synthetic text with two dates in the demo period, a gym, recognized, uncertain (confirmed) and unrecognized names, a superset, assistance with a name line, a dropset and a cardio line. The mobile image shows the first workout card.
+
+  Sizes 76–153 KB, all under 300 KB.
+
+| Command (2026-12-22, after the last code change) | Result |
+| --- | --- |
+| `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider` | 563 passed, 1 known HTTPX deprecation warning |
+| `ruff check` / `ruff format --check` on `backend scripts tests research`; `pip check` | All checks passed / 79 files already formatted; no broken requirements |
+| Scratch database: `alembic upgrade head`, `check`, `downgrade 0003_v03`, `upgrade head`, `current` | clean, "No new upgrade operations detected", ends at `0004_v031 (head)` |
+| `npm.cmd --prefix frontend run lint`, `run test`, `run build` | clean; 8 files, 56 tests passed; built, `notebook-import` chunk 10.16 kB without Recharts |
+| `npm.cmd --prefix frontend run test:e2e` (Chrome) | 29 passed, 1 skipped (the existing hover test on mobile) |
+| `npx playwright test e2e/quick-entry.spec.ts e2e/notebook-import.spec.ts --repeat-each=3` | 12 passed |
+| `npx playwright test --config playwright.screenshots.config.ts --grep "workout editor\|notebook import"` | 4 passed, images reviewed |
+| `scripts\start.ps1 -ApiPort 8527 -ClientPort 5527 -Check` on a scratch database at head | exit 0 in 5 s, health 200 directly and through the proxy, no listening port afterwards |
+| Read-only check of the working database | `integrity_check` ok, still `0003_v03` (not migrated, no alias table), 35 workouts, the 4 ranges at 10–15 |
+
+This session's `%TEMP%\ast-e2e-*` folders and the scratch databases were removed. 10 older folders remain (known P3).
+
+### Check after the pause (user request, 2026-12-22)
+
+Each plan item is in a commit on this branch:
+- items 1–6 and additions 9–13 (`Super set`, `Super seria`, `Superseria`, `do odciny`, `(BARK!)` and `(ZA DUŻO!)` as notes, a name line followed by its sets, the rep-range endpoint) have tests and guide examples;
+- the commits since `020c389`: `28f8b2c`, `6791e37`, `e37c6da`, `7572bd9`, `a448dd1`, `7c7ae26` and the checkpoint 6 commit.
+
+The full verification above ran after the last change, so nothing written before the pause is broken.
+
+### Known limitations after V0.3.1
+
+- Remembered names cannot be listed or removed in the UI yet. Supersets are notes and order, not a model field. Personal aliases are not part of the CSV export. See ROADMAP, "Out of scope after V0.3.1".
+- `start.ps1` was not tried under Windows Terminal as the console host, nor on the default ports with the working database, which is still at `0003_v03`.
+
+### Next executable step
+
+A review of `020c389..feat/v0.3.1-quick-entry`, then a merge only at the user's request (no push without it). Before using 0.3.1 with the working database, the user backs it up (`scripts/backup_db.py --to G:\backup_repo\ast --keep 8`) and runs `alembic upgrade head` to `0004_v031`; `start.ps1` refuses to start until then.
+
+## Stage 6 · V0.3.1 · review and fixes · verified · 2026-12-22
+
+### Review (read-only, `020c389..bf91448`)
+
+A separate read-only session of the same agent (Claude) reviewed the branch. Part A was an acceptance test on the user's own 2026 notebook: a copy of the working database, migrated to `0004_v031` in the scratchpad, with the API running on it and `POST /notebook/preview` of the notebook text. The working database was not changed (same SHA-256 before and after). The detailed report, which holds personal data, is `.ast-local/review-v031-20261222.md` (Git-ignored). Only counts are recorded here:
+- workouts: 36 previewed against 35 stored, all 35 dates equal;
+- sets: 399 of 405 comparable sets equal on the original text, 472 of 490 after mechanical corrections of the text;
+- names: of 79 distinct names, 2 were recognized, 28 uncertain and 49 unrecognized (no personal aliases existed yet).
+
+Part B was a code review. It re-ran the full verification of Checkpoint 6 with the same results (563 pytest, 56 Vitest, 29 + 1 skipped e2e, 12 in the repeat run, Alembic round trip clean, `start.ps1 -Check` exit 0).
+
+| ID | Finding | User decision |
+| --- | --- | --- |
+| P1-1 | A set line whose weight looks like a date (`12.5 x 12, 10`, `22.5 x 10`) was read as a date line: a new workout on 12.05 with the "gym" `x 12, 10`, the following exercises moved to it and its sets were lost, with at most warnings | Fix |
+| P1-2 | The import page unmounted the whole preview on every choice: typing in a title lost characters and focus, and a checkbox made the cards vanish for a moment | Fix |
+| P2-1 | Implausible repetitions passed silently (`74x121`) | Fix: a warning above 30 repetitions |
+| P2-2 | Sets glued to a name were lost with a warning (`Bench-80x8`); `{70x5` became an exercise name | Fix: an error; a leading `{` outside a superset is `stray_brace` and the rest is read |
+| P2-3 | Equipment was suggested from another gym, or from the most recent use when the line names no gym | Suggest only from the same gym named on the date line; no gym, no suggestion. Correct DECISIONS 057 |
+| P2-4 | A different workout on a date that already has one was not signalled; a second paste imported 22 second workouts | Fix: a visible notice |
+| P3-1 | A trailing comma was an error, contrary to the code comment | Accept it quietly |
+| P3-2 | `ł` was not folded in name keys | Fold it in notebook and personal-alias keys |
+| P3-3 | Weak fuzzy candidates | Fuzzy-only candidates need a score of at least 80 |
+| P3-4 | Convention-dependent errors before a name is resolved; `+14 x 8, 9` cascaded into an error for `9` | Hide them for unresolved names; stop the cascade |
+| P3-5 | No upper limit: a 400-digit weight gave `null` in quick entry; the import's 422 gave no reason | Weight and repetitions at most 1000, with an issue code; the 422 names the reason |
+| P3-6 | The 422 for "no workout included" reused the "resolve errors" text | Its own text |
+| P3-7 | `start.ps1` created an empty database when the file was missing | Check that the file exists first |
+| P3-8 | `start.ps1` left environment variables in the session | Restore them in `finally` |
+| P3-9 | Cardio with units (`600m x25 min`) was read as an exercise | A line with time or distance units and no digit-x-digit is cardio |
+| P3-10 | Every title was "Notebook workout", with no provenance | The date in the default title and a provenance note |
+| P3-11 | An invalid Year showed "paste text" | Its own status |
+| D1 | `70x12 (X)`: the database has 11 | Keep DECISIONS 055 (the number is the reps done, the next one failed); correct the stored set in the working database to 12 through the API, after a backup |
+| D2 | `do odciny` in a name was only removed from the name | RIR 0 and failure for every set of that exercise, with a test and a guide example |
+| D3 | 14 notebook lines such as `70,80,80 x12` were blocked as ambiguous decimal commas | A comma separates sets; only `<digits>,<one digit>x` (`72,5x8`) is ambiguous. Guide and tests, including the 14 set patterns |
+| Add | Personal aliases from history | A one-off script that stores an alias for each unambiguous name in the owner's workouts and lists conflicts for a decision; run on the working database after a backup and the migration, then preview the notebook again on a copy (goal: about 0 unrecognized names) |
+
+### Plan of the fixes
+
+1. Parser (`notation/`): P1-1, P2-1, P2-2, P3-1, P3-4, P3-5, P3-9, D2, D3, with tests and guide examples.
+2. `notebook.py`: P2-3, P2-4, P3-2, P3-3, P3-6, P3-10 and the 422 reason.
+3. Frontend: P1-2, P3-11, the new codes and texts, e2e for typing in a title.
+4. `start.ps1`: P3-7, P3-8.
+5. `scripts/backfill_personal_aliases.py` with tests on synthetic data.
+6. Full verification, docs, commit on this branch. No merge and no push.
+7. Working database: backup, `alembic upgrade head`, backfill, D1 through the API, read-only checks; a preview of the notebook on a fresh copy.
+
+All seven steps are done. The agent was the same Claude session throughout, with no subagents.
+
+### Fixes as implemented
+
+- **Parser** (`notation/sets.py`, `document.py`, `issues.py`):
+  - `date_line` rejects a date whose rest starts like a set or with `,` or `;` (P1-1). `12.5 x 12, 10` and `12.10 x10` are sets; `12.10 Gym name` stays a date.
+  - `MANY_REPETITIONS` is a warning above 30 repetitions (P2-1). `NUMBER_OUT_OF_RANGE` refuses a weight or repetitions above 1000 (P3-5).
+  - `SETS_IN_NAME` is an error, and the exercise is refused. A leading `{` with more text is `stray_brace` (or `nested_superset`), and the rest of the line is read (P2-2).
+  - A trailing comma is accepted quietly (P3-1). A refused `WxR` keeps its weight for the following numbers, so the errors no longer cascade (P3-4).
+  - Time and distance units without a digit-x-digit set make the line cardio (P3-9).
+  - `do odciny` sets `to_failure`: RIR 0 and failure for every set. `(!)` or a non-zero RIR is `conflicting_marks` (D2).
+  - The comma check flags only `<digits>,<one digit>x` with tight commas (D3). The 14 review lines are `REVIEW_COMMA_PATTERNS` in `tests/test_notation_sets.py`, kept as numbers only, with the one personal note replaced by `(note)`.
+- **Import** (`notebook.py`, `domain.py`):
+  - Equipment is suggested only from the owner's history at the gym named on the date line (P2-3, DECISIONS 057 corrected).
+  - `same_date` on workouts and in the summary: a different workout on a date that already has one (P2-4).
+  - `personal_name_key` folds `ł`, `đ` and `ø` for notebook and personal-alias keys; catalog keys are unchanged (P3-2).
+  - Fuzzy-only candidates need a score of at least 80 (P3-3).
+  - `CONVENTION_DEPENDENT` issues wait while a name is unresolved (P3-4).
+  - The 422 refusals: `NOTHING_INCLUDED` has its own text (P3-6). A validation failure names the workout, the line and the field (P3-5).
+  - The default title is the gym, else "Notebook workout DD.MM.YYYY". Imported workouts carry the note "Imported from a notebook." (P3-10).
+- **Page:**
+  - `usePreview` returns `latest`, so the cards stay mounted while a new preview is pending. A choice shows at once through `groupValues` and `choice?.include` (P1-2).
+  - `inputStatus` reports an invalid year before any request (P3-11). There are a same-date notice and a summary line.
+- **`start.ps1`:** a missing database file stops the script with a message and is not created (P3-7). `VITE_API_PROXY_TARGET` and `AST_FRONTEND_ORIGINS` are restored in `finally` (P3-8).
+- **`scripts/backfill_personal_aliases.py`:**
+  - For each name in the owner's workouts it takes the name part of `original_name` as the parser splits it (`split_name`, then `match_name`). It normalizes that part with `personal_name_key`, and follows catalog merges.
+  - A name is stored only when all its entries are one exercise. Conflicts are listed and never stored: several exercises; remembered for another exercise; the catalog gives another exercise. A name the catalog already gives to the same exercise is counted and not stored.
+  - It is a dry run unless `--apply`. `--report` is refused inside the repository outside `.ast-local`. The script stops when the alias table is missing.
+  - Tested by 14 tests on synthetic data, including owner scoping and merges.
+- **Tests added:** e2e "notebook import keeps typed text and focus while the preview updates" (typing into a title, unticking a workout, an invalid year, the same-date notice, the stored note). A negative check confirmed that the test catches P1-2: it failed with `result = preview.data` and passed after the fix was restored.
+
+### Verification after the last code change (VERIFIED, 2026-12-22)
+
+| Check | Outcome |
+| --- | --- |
+| `python -m pytest -q -p no:cacheprovider` | 636 passed, 1 known HTTPX warning |
+| `ruff check backend scripts tests research`; `ruff format --check …` | Passed; 81 files formatted |
+| `pip check` | No broken requirements |
+| Alembic on a scratch database: `upgrade head`, `check`, `downgrade 0003_v03`, `upgrade head`, `check` | All exit 0; `0004_v031 (head)`; no new operations |
+| `npm.cmd run lint`, `npx tsc --noEmit`, `npm.cmd test`, `npm.cmd run build` | Clean; 8 files and 58 Vitest tests passed; build passed. (A plain `npx vitest run` also collects the Playwright specs and fails on them; use `npm.cmd test`.) |
+| `npm.cmd run test:e2e` with `AST_E2E_BROWSER_CHANNEL=chrome` | 31 passed, 1 skipped |
+| `playwright test e2e/notebook-import.spec.ts e2e/quick-entry.spec.ts --repeat-each=3` | 18 passed |
+| `start.ps1 -Check -ApiPort 8611 -ClientPort 5611 -NoBrowser` on a scratch database, run inside a PowerShell session | Exit 0, both servers stopped. Afterwards `VITE_API_PROXY_TARGET` kept its earlier value and `AST_FRONTEND_ORIGINS` was unset again. |
+| `start.ps1 -Check` with `AST_DATABASE_URL` at a missing file | Exit 1, "There is no database at …", the file was not created |
+
+Screenshots in `docs/images` were not regenerated: the review fixes change no layout shown in them.
+
+### Working database (VERIFIED, 2026-12-22)
+
+The detailed outputs, which hold personal data, are in `.ast-local/` (`aliases-dry-run-20261222.txt`, `aliases-applied-20261222.txt`, `d1-dry-20261222.txt`, `d1-applied-20261222.txt`, `acceptance-after-fixes-20261222.txt`, and the review report with its section "Po poprawkach"). Only counts are recorded here.
+
+1. No API or frontend was running, and `AST_DATABASE_URL` was unset. Backup with `scripts/backup_db.py --to G:\backup_repo\ast --keep 8`: `ast-backup-20261222-154116.sqlite3`, integrity ok, with the same counts as the working database (`0003_v03`, 35 workouts, 187 entries, 496 sets, 4 repetition ranges, 1 user).
+2. `alembic upgrade head` gave `0004_v031`. Afterwards integrity was ok, there were 0 foreign-key violations and 0 aliases.
+3. `scripts/backfill_personal_aliases.py` dry run: 72 new aliases, 0 already remembered, 2 names already given by the catalog, 0 conflicts. With `--apply`, 72 aliases were stored. (A first dry run showed the earlier rule, which kept set text in some names; the rule was changed to the parser's split before anything was written.)
+4. D1 through the API: uvicorn on 127.0.0.1:8410, `GET` then `PUT /api/v1/workouts/{id}` with the stored revision, 200, revision 1 → 2. Only the one set named by D1 changed, from 11 to 12 repetitions. Its weight, RIR 0, failure and the set note were kept. The server was stopped and the port freed.
+5. Read-only checks: integrity ok, 0 foreign-key violations, `0004_v031`, 35 workouts, 187 entries, 496 sets, 4 ranges, 72 aliases.
+6. Acceptance preview on a fresh copy, on port 8619, with the first block skipped as in the original import. The copy was deleted afterwards.
+
+| Measure | Review | After the fixes |
+| --- | --- | --- |
+| Distinct names | 79: 2 recognized, 28 uncertain, 49 unrecognized | 74: 72 personal alias, 2 catalog, 0 uncertain, **0 unrecognized** |
+| Workouts previewed against 35 stored | 36 | 35, all dates equal |
+| Errors / warnings | 35 / 7 | 19 / 10 |
+| Comparable sets equal | 399 / 405 | 443 / 448 |
+| Existing duplicates / same date | 7 / not reported | 10 / 25 |
+
+The 5 remaining set differences:
+- 4 are the `x121`-style lines, which now carry the `many_repetitions` warning.
+- 1 is the D1 set, where the comparison script reads the stored note.
+
+The 19 errors are real gaps in the notebook notation, listed in the local report. Nothing was imported from the preview.
+
+### Known limitations after the review
+
+- The working database is now at `0004_v031`; the earlier note that it was at `0003_v03` no longer holds. `start.ps1` was still not tried with Windows Terminal as the host, nor on the default ports with the working database.
+- The HANDOFF text of Stage 6 · V0.3.1 above describes the earlier equipment rule (the most recent use when no gym is named). DECISIONS 057 and 058 hold the current rule.
+- Remembered names still cannot be listed or removed in the UI, and personal aliases are not in the CSV export.
+- `many_repetitions` is a warning only, so `74x121` imports as 121 repetitions if the user does not correct the text.
+
+### Next executable step
+
+The user decides about merging `feat/v0.3.1-quick-entry` into `main` and pushing; neither happens without their request. The 19 notation errors in the notebook can be corrected in the text by the user before an import, using the local report. The working database is ready for 0.3.1: `scripts\start.ps1`.
+
+## V0.3.1 closed · merged and pushed · 2026-12-22
+
+At the user's request:
+- `feat/v0.3.1-quick-entry` was fast-forwarded into `main` (`020c389..4e7f059`) and `main` was pushed to `origin`.
+- The branch was deleted locally. It had never been pushed, and `git ls-remote --heads origin feat/v0.3.1-quick-entry` returned nothing.
+
+### CI (VERIFIED)
+
+`gh` is not installed. The public GitHub API (`/repos/…/actions/runs?head_sha=4e7f059…`) showed one run, "Verify", for the push to `main`. Its job `verify` ran from 15:34:11 to 15:37:53 UTC and completed with `success`.
+
+### `start.ps1` on the working database and default ports (VERIFIED)
+
+1. Before the test: ports 8000 and 5173 had no listener, `AST_DATABASE_URL` was unset and there is no `.env`, so the default `.ast-local/ast.sqlite3` applied. The SHA-256 of the database began with `2F337B4B4954B706`. The only Python processes running were four VS Code Black formatter servers.
+2. `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Check -NoBrowser` exited with 0. The revision check passed (`0004_v031`). Uvicorn ran on 127.0.0.1:8000. `GET /api/v1/health` gave 200 directly and 200 through the Vite proxy on 5173, and both servers were stopped.
+3. After the test:
+   - the same four formatter processes and no others;
+   - no listener on 8000 or 5173, only TIME_WAIT sockets owned by PID 0;
+   - the database SHA-256 unchanged (`2F337B4B…1090`).
+
+This closes the known limitation "default ports with the working database". Windows Terminal as the console host is still not tried.
+
+### Polish notation guide
+
+The Polish notation guide is `.ast-local/NOTEBOOK_NOTATION.pl.md`. It stays outside Git, because AGENTS.md keeps repository documentation in English and the file quotes the user's notebook.
+- It has a cheat sheet, a section "Czego unikać" with the remaining patterns from the user's notebook, and a translation of every description.
+- The 104 fenced examples and results are byte-identical to `docs/NOTEBOOK_NOTATION.md` at `4e7f059`.
+- Every suggested rewrite was checked with `parse_sets`.
+- The copy is not tested, so a later change to the notation can make it stale.
+
+### Next executable step
+
+1. A user guide: how to start the tracker, log a workout, use quick entry and the notebook import, read progression targets and back up the database. Agree on its scope and language with the user first.
+2. Then V0.4, following [ROADMAP.md](ROADMAP.md), after a plan approved by the user.
+
+## Maintenance · E2E and screenshot server folders (known P3) · fixed · 2026-12-22
+
+Unattended session (Claude, no subagents). Branch `fix/e2e-temp-cleanup` from `main` at `07c2b30`, clean worktree at the start. Not merged, not pushed. The user's working database and `.ast-local/` were not opened.
+
+### Baseline
+
+`%TEMP%` held 19 folders `ast-e2e-*` and `ast-demo-*`, none with a marker, and no AST server process was running. Playwright 1.65.2 source (`node_modules/playwright/lib/runner/index.js`) confirms the order: web servers start first, so they stop last, after global teardown; reporter `onEnd`/`onExit` run after that. A web server gets a standard input pipe from Playwright (`launchProcess`, stdio `pipe`) and runs through a shell (`cmd.exe /d /s /c`).
+
+### Causes (confirmed)
+
+1. On Windows Playwright stops web servers with `taskkill /T /F` and ignores `gracefulShutdown`, so `TemporaryDirectory` in the Python servers never cleaned up. On a graceful stop, uvicorn raises the captured signal again with the default handler, which also ends the process inside the `with` block.
+2. When only the Playwright process was killed, nothing told `serve-api.mjs`, Python or Vite that their parent was gone. Observed in this session before the Vite fix: after killing only Playwright's main process, the API had stopped (new stdin watch) but `vite.js --port 5517` kept running. That Vite process was stopped by its PID.
+
+### Changes
+
+| File | Change |
+| --- | --- |
+| `scripts/server_lifecycle.py` (new) | `exit_on_stop_signals()` ends the process through `SystemExit` on SIGTERM, SIGINT and SIGBREAK. `server_folder(prefix)` is the temporary folder with the marker `ast-server.json` (server PID and `AST_E2E_RUN_ID`). `serve()` runs uvicorn and, with `AST_EXIT_ON_STDIN_EOF=1`, stops at the end of standard input (read with `os.read`, not the buffered `sys.stdin`). |
+| `tests/serve_e2e.py`, `scripts/serve_demo.py` | Use the helper. Same database, seed and port as before. |
+| `frontend/e2e/parent-exit.mjs` (new) | Calls a stop function once when the wrapper's standard input from Playwright ends. |
+| `frontend/e2e/serve-api.mjs` | Gives Python a stdin pipe and `AST_EXIT_ON_STDIN_EOF=1`. When Playwright is gone it ends that pipe, so Python stops and removes its folder; a kill after 15 s is the fallback. |
+| `frontend/e2e/serve-ui.mjs` (new) | Wraps Vite the same way and kills it when Playwright is gone. The `Test UI` command now uses it. |
+| `frontend/e2e/server-folders.ts` (new) | `removeStoppedServerFolders()`: removes `ast-e2e-*` and `ast-demo-*` folders in the temporary folder whose marker names a stopped process. It waits up to `waitMs` for the servers of its own run. Folders without a valid marker, with another name or with a running server are never touched. |
+| `frontend/e2e/global-setup.ts` (new) | In Playwright's main process: a sweep at start (leftovers of aborted runs) and a synchronous sweep in a process `exit` handler, which runs after the web servers have stopped, whatever reporter is chosen. |
+| `frontend/playwright.config.ts` | `globalSetup`, `AST_E2E_RUN_ID` (a UUID per run, inherited by workers and servers), the Vite wrapper. The screenshot configuration inherits all of it. |
+| `tests/test_server_lifecycle.py` (new) | 5 tests: the marker and removal in process; both servers started as subprocesses with `TEMP` in a pytest folder, stopped by end of input and by a stop signal (CTRL_BREAK_EVENT on Windows, SIGTERM elsewhere), each must exit 0 and leave nothing. |
+| `frontend/tests/server-folders.test.ts` (new) | 5 Vitest tests: stopped and running servers, invalid or missing markers and other names untouched, waiting for its own run, a wait that runs out, a missing folder. |
+
+A negative check: with the signal handlers and the stdin watch disabled, 4 of the 5 pytest cases failed; with the fix restored all passed.
+
+### Verification · Windows, 2026-12-22, after the last code change
+
+| Scenario (installed Chrome, `AST_E2E_BROWSER_CHANNEL=chrome`) | Folders afterwards | Servers afterwards |
+| --- | --- | --- |
+| `body.spec.ts --project=desktop`, 1 passed | No new folder | None |
+| Same spec with `--timeout=1`, 1 failed; a watcher saw the marked folder during the run | No new folder | None |
+| `workout.spec.ts catalog.spec.ts`, only Playwright's main `node.exe` killed with `Stop-Process -Force` during the run | No new folder (the Python server removed it) | None, 15 s later: no `cmd.exe`, wrapper, Python, Vite or esbuild process |
+| Playwright killed with `taskkill /T /F` (nothing can clean up), then a normal run | The marked folder stayed after the kill and was removed by the next run | None |
+| Screenshot run (`playwright.screenshots.config.ts`), 21 passed, 1 skipped; a watcher saw one marked `ast-demo-*` folder with the run ID | No new folder | None |
+| Two suites at once (ports 5527/8520 and the defaults): the first one finished while the second ran | The second suite's folder was kept while it ran, then removed by its own run; both passed | None |
+| `npm run test:e2e` (full suite, desktop and mobile) | No new folder | None |
+
+`docs/images` was rewritten by the screenshot runs and restored with `git checkout -- docs/images`; no image changes on this branch.
+
+| Check | Outcome |
+| --- | --- |
+| `python -m pytest -q -p no:cacheprovider` | 641 passed, 1 known HTTPX warning |
+| `ruff check backend scripts tests research`; `ruff format --check …`; `pip check` | Passed; 83 files formatted; no broken requirements |
+| `npm run lint`, `npm test`, `npm run build` (includes `tsc --noEmit`) | Clean; 9 files and 63 Vitest tests passed; built |
+| `npm run test:e2e` | 31 passed, 1 skipped |
+| `node --check` on the three `.mjs` wrappers | Passed (ESLint covers only `*.ts` and `*.tsx`) |
+
+The first Vitest run of the new file in Git Bash failed once with "vitest is imported inside …" before any test ran; the next five runs and `npm test` passed. This looks like the lower-case drive letter issue under "Environment notes".
+
+### Not verified
+
+- Linux (CI) was not run locally: the graceful SIGTERM path there is covered by the pytest stop-signal case, which uses SIGTERM on Linux, but the whole Playwright run on Linux is only exercised by CI after a push. Nothing was pushed.
+- macOS was not tried.
+
+### Decisions pending user review
+
+1. **Old folders without a marker are not removed.** The 19 folders that existed before this fix (17 from earlier runs and the two that need an administrator, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`) carry no marker, so the sweep leaves them, and this session did not delete them because they were not created by its tests. Safest variant chosen: no age-based deletion in code. To remove them by hand, from PowerShell: `Get-ChildItem $env:TEMP -Directory -Filter 'ast-e2e-*' | Where-Object { -not (Test-Path (Join-Path $_.FullName 'ast-server.json')) } | Remove-Item -Recurse -Force`, and the same with `ast-demo-*`. Alternative: add a rule that removes unmarked folders older than one day. **Resolved 2026-12-23:** at the user's request 17 were removed; the 2 that deny access remain.
+2. **Folder location unchanged.** The folders stay in the system temporary folder with the same prefixes, rather than moving to a repository folder such as `frontend/test-results/`. Alternative: a repository folder, which is easier to find but sits inside the checkout. **Resolved 2026-12-23:** accepted unchanged by the user.
+3. **A shell value of `AST_E2E_RUN_ID` is reused.** If someone sets it permanently, two concurrent suites share it; the only effect is that the first one to finish waits up to 10 s for the other's server and prints "still in use". Not worth extra code unless the user wants it. **Resolved 2026-12-23:** accepted unchanged by the user.
+
+### Next executable step
+
+The user reviews `fix/e2e-temp-cleanup` and decides about merging and pushing. CI on the push exercises the Linux path. Done on 2026-12-23: see "Integration of the unattended session's branches".
+
+## Documentation · user guide · checked · 2026-12-22
+
+Unattended session (Claude, no subagents). Branch `docs/user-guide` from `main` at `07c2b30`. Not merged, not pushed. The user's working database, its backups and `.ast-local/` were not opened; every check used scratch databases in the session's temporary folder.
+
+### Delivered
+
+- `docs/USER_GUIDE.md`, task-oriented, in English, 16 sections: install and start (`start.ps1`), first run, equipment, workout editor and quick entry, notebook import (links to NOTEBOOK_NOTATION.md and its sections), history, exercise library and administration (requests, aliases, muscle assignments, merges), body measurements, records and the strength chart (what is measured and what is estimated), muscle volume, muscle map, period comparison, Next session (how targets are made, Why this target, repetition ranges, printing, saving targets, Saved targets with computed and manual decisions), CSV, backups and restoring, demo data.
+- README: a link under the introduction and in "Project reference"; the screenshot sentence names the guide.
+- `frontend/screenshots/readme.spec.ts`: a "user guide" block with four desktop-only shots (`exercise-library`, `administration`, `equipment`, `body-measurements`), skipped on mobile through the `isMobile` fixture, read-only on the demo database.
+- `docs/images`: the four new images and all README images retaken. Several existing images still showed the navigation from before V0.3 (no "Next session" item, observed in `records-desktop.png`), so the retaken ones were kept. 2.9 MB in total; every image is under the script's 300 KB limit.
+- ROADMAP "Next step" and CHANGELOG updated.
+
+### How each step was checked (VERIFIED, 2026-12-22)
+
+| Area | Check and outcome |
+| --- | --- |
+| First run | Scratch database: `alembic upgrade head`, `python -m ast_app.seed` added 56 exercises, a second run added 0 |
+| Start script | `start.ps1 -Check -NoBrowser` on ports 8611/5611 with a demo database by absolute URL, and on 8621/5621 with `sqlite:///./frontend/test-results/guide-demo.sqlite3` (a temporary copy, deleted afterwards): both exit 0 |
+| Walkthrough 1 (Playwright library script against uvicorn 8612 and Vite 5612 on a fresh demo database ending 2026-12-22) | Dashboard; Add equipment with increment, refused invalid available loads; Start workout from History, fuzzy search `bench pres`, equipment copies the convention, Add set, RIR 2.5; Quick entry `70, 75x9, 80x8(!)` → "3 sets ready to add.", Add 3 sets, `80x8x3` blocked; unrecognized exercise; readiness; Save draft; reopen and Finish workout; discomfort listed in History; calendar day and Clear selected day; Copy gives planned sets without discomfort; Delete with confirmation; notebook import with a gym date line, candidate chosen, Remember, "Imported from a notebook." note; a second paste marked as a duplicate; library search and links; Review dialog of a request; Add alias then search by it; Muscle assignments; Merge with the warning text and "Logged as …" kept. 21 checks pass. |
+| Walkthrough 2 | Remembered name in a later import; no equipment suggested without a gym; body measurement added, policy text, CSV controls; records Measured and Estimated, reference date, periods, estimates per set, exclusions; Strength chart link and data table; muscle volume weeks and count, muscle selection; muscle map periods, region details, All regions, 28-day average text; period comparison presets, n, custom dates, Insufficient data; Next session sections, Why this target, last session and rhythm, a range saved and reset; print sheet with Done; saving for 2026-12-10 refused with HTTP 422 naming the exercises with later sessions; saving for 2026-12-22; Saved targets "Awaiting the next session."; a session on 2026-12-23 gave "Computed: Followed" and "Result: Met", and the manual decision changed; workout CSV export then import → "0 workouts imported"; body CSV the same. |
+| Walkthrough 3 | History newest first (78 rows); a copy keeps the equipment; a "New provisional exercise" from an import appears under Exercise requests |
+| CSV into a fresh database | The exported workout CSV into a copy of the first-run database: 77 created, then 77 skipped; body CSV 40 created. Equipment that no workout used was not in the export. |
+| Backups | `backup_db.py --database <demo> --to <scratch> --keep 2` three times: "integrity ok" each time, the oldest copy deleted; `--to ./docs` refused. Restore: API stopped, database renamed, backup copied in its place, API restarted: 77 workouts served through the proxy. |
+| Links | A script checked 64 links in the guide and 56 in the README (files, images, `#anchors` with GitHub slugs): 0 broken. A probe file with a broken anchor and a missing image made it fail as expected. |
+| Screenshots | `npm run screenshots`: 25 passed, 5 skipped; the guide block alone: 4 passed, 4 skipped, images unchanged. All four new images and the retaken records and dashboard images were looked at. |
+| Frontend | `npm run lint` clean (after replacing an empty destructuring pattern with the `isMobile` skip), `npx tsc --noEmit` clean |
+
+The first runs of the walkthrough scripts had failures caused by the scripts' own assumptions (an ambiguous "Add set" match, a candidate that was not offered, the order of period options, a check made before the page loaded); each was investigated on the running tracker, the six affected checks of walkthrough 2 were corrected and re-run (all pass; muscle rows use vocabulary names such as "Pectorals"), and the guide follows what the tracker does. In total 43 checks: 21 in walkthrough 1, 18 in walkthrough 2, 3 in walkthrough 3 and the ordering check. Observed details now in the guide: the records periods are listed as last 30, 90, 365 days and all time; the map periods as last 7 days, last 28 days and current week; a workout imported with a gym is titled with the gym name, otherwise "Notebook workout DD.MM.YYYY".
+
+Each screenshot run on this branch (without the fix on `fix/e2e-temp-cleanup`) left one `ast-demo-*` folder in `%TEMP%`; the four folders created by this session's runs were removed by name. The 19 older folders were not touched.
+
+### Not verified
+
+- The weekly Task Scheduler task was not registered again: the guide links to the README instructions, which were run on 2026-12-21. Registering a task changes the system, so it was left out.
+- Mobile layouts of the new pages (the guide shows them on desktop only).
+
+### Decisions pending user review
+
+1. **Screenshots retaken.** All README images were replaced by current ones from the demo database, because several were stale. Alternative: keep the old images and retake only the stale ones; that would leave mixed versions. **Resolved 2026-12-23:** the user keeps them.
+2. **New images are desktop-only.** Alternative: also take mobile versions (about 0.5 MB more). **Resolved 2026-12-23:** accepted unchanged by the user (desktop only).
+3. **No Polish version.** ROADMAP says a Polish version is kept outside the repository; `.ast-local/` was off limits in this session, so it was not written. **Resolved 2026-12-23:** later, at the user's request.
+4. **Overlap with the README.** The README keeps its "Log a session" section, which now partly repeats the guide. Alternative: shorten that README section to a summary with links into the guide. **Resolved 2026-12-23:** the README section is shortened.
+
+### Next executable step
+
+The user reads `docs/USER_GUIDE.md` on `docs/user-guide` and decides about merging and pushing. Done on 2026-12-23: see "Integration of the unattended session's branches".
+
+## Integration of the unattended session's branches · 2026-12-23
+
+At the user's request (2026-12-23):
+
+| Branch | Outcome |
+| --- | --- |
+| `fix/e2e-temp-cleanup` | Fast-forwarded into `main` (`07c2b30..b8fad2f`), `main` pushed, branch deleted. It was never pushed, so there was no remote branch. |
+| `docs/user-guide` | The README section "Log a session" was shortened to a summary with links into the guide (`6a9a943`). The branch was then rebased onto `b8fad2f`. Conflicts in CHANGELOG, HANDOFF and PROJECT_STATUS were resolved by keeping both entries. It was fast-forwarded into `main` (`b8fad2f..6a9a943`), `main` was pushed and the branch deleted. The new screenshots stay. |
+| `docs/v0.4-plan-draft` | Rebased onto `main` after this section was committed and pushed to `origin` for review. **Not merged.** In the ROADMAP "Next step" conflict the V0.4 sentence was kept. |
+
+### Checks (VERIFIED, 2026-12-23)
+
+- **Documentation on the rebased `docs/user-guide`:**
+  - The link checker (relative files, image paths and `#anchors` with GitHub slugs) covered README (67 links), USER_GUIDE (64), NOTEBOOK_NOTATION, HANDOFF, PROJECT_STATUS, ROADMAP and CHANGELOG. 0 broken.
+  - All 25 images in `docs/images` are referenced by README or the guide.
+  - No conflict markers are left in any Markdown file.
+  - ESLint on `screenshots`, `e2e` and `playwright.config.ts` is clean, and `tsc --noEmit` is clean.
+- **Old temporary folders:** the folders without a marker were removed from `%TEMP%` (decision 1 under "Maintenance · E2E and screenshot server folders"). No AST test server was running at the time. 17 were removed. 2 were skipped because access is denied even for listing them: `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, both from 2026-12-04. Removing them needs an administrator.
+- **CI "Verify":** runs for `b8fad2f` and `6a9a943` had started (in progress when this was written). **Outcome, checked on 2026-12-23 through the public GitHub API (`/repos/…/actions/runs?head_sha=…`; `gh` is not installed):** the push runs for `b8fad2f`, `6a9a943` and `c256a34` on `main` each completed with `success` (finished 23:55, 23:56 and 23:58 UTC on 2026-12-22). The workflow runs on pushes to `main` and on pull requests only, so the pushed `docs/v0.4-plan-draft` has no run.
+
+### Decisions taken by the user
+
+- The E2E fix and the user guide are merged.
+- The old unmarked folders are removed.
+- The retaken screenshots stay.
+- The README overlap is removed by shortening "Log a session".
+- The Polish version of the guide comes later, outside the repository.
+
+### Waiting for review
+
+- **V0.4 plan draft** on `docs/v0.4-plan-draft` (on `origin`): `docs/plans/V0.4-draft.md` on that branch, with decisions D1–D17. No V0.4 code before the plan is approved.
+- **From the E2E fix** (resolved 2026-12-23, accepted unchanged):
+  - decision 2: the folder location stays in `%TEMP%`;
+  - decision 3: a shell value of `AST_E2E_RUN_ID` is reused.
+- **From the user guide** (resolved 2026-12-23, accepted unchanged): decision 2, the new images are desktop only.
+
+### Next executable step
+
+1. The user reviews the V0.4 draft on `docs/v0.4-plan-draft` and decides D1–D17.
+2. The Polish version of the user guide, outside the repository, when the user asks for it.
+
+## V0.4 · plan draft · written, awaiting the user's decisions · 2026-12-22
+
+Unattended session. The user asked for a V0.4 Goal Forecasting plan draft with no implementation. Branch `docs/v0.4-plan-draft` from `main` (`07c2b30`), rebased onto `c256a34` and pushed to `origin` for review on 2026-12-23 at the user's request. Not merged.
+
+### What was done
+
+- `plans/V0.4-draft.md`, commit `d987835` on `docs/v0.4-plan-draft` after the rebase onto `c256a34` (it was `3e7f136` before the rebase; the status commit is `1385f67`), has 13 sections. On `feat/v0.4-goal-forecasting` the file is renamed to [plans/V0.4.md](plans/V0.4.md) with the user's decisions (see "V0.4 · decisions and checkpoint 1"):
+  1. Goals from PROJECT_SPEC, ROADMAP and METHODOLOGY, and the principles (no probability of reaching a goal).
+  2. Available data and its limits, checked on the demo data.
+  3. Goal types and measurability.
+  4. Baseline models (naive, moving average, linear regression, simple and Holt exponential smoothing), the evidence gates, the past-error band, the longest horizon and walk-forward rules without leakage.
+  5. Stagnation detection.
+  6. Plan effectiveness.
+  7. Data model (migration `0005_v04`: `goals`, `goal_forecast_snapshots`, a `model_versions` row `ast-forecast-v1`, owner-scoped per DECISIONS 039).
+  8. API.
+  9. Interface.
+  10. Tests.
+  11. Checkpoints 0–6.
+  12. Risks.
+  13. Decisions D1–D17 for the user, each with a recommendation and alternatives.
+- PROJECT_STATUS (header and a row "IN PROGRESS"), ROADMAP "Next step" and this section.
+
+### Exploration behind section 2 (synthetic data only)
+
+- Database: a fresh demo database made with `scripts/seed_demo.py` in the session scratchpad (outside the repository; demo end date 2026-12-16). The working database and `.ast-local/` were not opened.
+- Method: a scratch Python script read session bests per comparison group from the V0.2b endpoint `/exercises/{id}/session-bests` through the application, then ran a walk-forward replay. Every forecast from an origin date t used only sessions dated on or before t, and its error was measured against the first later session h to h + 7 days after t. The script is not committed (decision D17).
+- Observed (demo data, 17 groups):
+  - 16–36 sessions per group, about 0.85–1.7 sessions a week.
+  - 3 groups have no e1RM (more than 15 repetitions or no load); RIR-adjusted e1RM is sparse in machine groups.
+  - Median session-to-session change of raw e1RM: 5.4% (90th percentile 16.7%, 167 pairs).
+  - Walk-forward mean absolute error in kg, naive / MA3 / linear 56 days / SES 0.3 / Holt:
+    - 14 days: 8.38 / 7.23 / 7.74 / 7.34 / 6.99 (n 115)
+    - 28 days: 8.24 / 6.56 / 7.26 / 6.77 / 6.58 (n 103)
+    - 56 days: 4.37 / 5.49 / 7.37 / 5.22 / 4.80 (n 70)
+  - Every model had negative bias.
+- These figures describe the generator of the demo data, not real training. The draft says so and proposes replacing them with a committed replay report in checkpoint 1.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| Links in the draft (scratch link checker, also used for the user guide) | VERIFIED: 5 links, 0 broken |
+| Cited decision numbers against DECISIONS.md | VERIFIED by reading: 012, 013, 024, 039, 041, 047, 049, 052. One wrong citation (missing RIR cited as 024) was corrected to METHODOLOGY "Estimation" before the commit. |
+| No probability or likelihood wording in recommendations | VERIFIED by search: the only matches state that no probability is shown |
+| Tests | Not run: the branch changes documentation only |
+
+### Decisions pending user review
+
+- **D1–D17 in section 13 of the draft.** Each has a recommendation and alternatives. Nothing in V0.4 should be built before the user decides them and approves the plan (AGENTS.md: build and test the current release before the next one).
+- **decision pending user review:** the file is named `V0.4-draft.md`, not `V0.4.md` as earlier plans were. The safest variant keeps "draft" in the name until approval; rename it on approval. **Resolved 2026-12-23:** renamed to `V0.4.md` with the user's decisions on `feat/v0.4-goal-forecasting`; the status stays "proposal" until the user accepts checkpoint 1.
+- **decision pending user review:** ROADMAP "Next step" is edited on this branch and on `docs/user-guide`. Merging both gives a one-line conflict; keep the V0.4 sentence and drop "The user guide follows" once the guide is merged. **Resolved 2026-12-23:** in the rebase onto `main` the V0.4 sentence was kept, as the user asked.
+
+### Next executable step
+
+1. The user reviews the draft and decides D1–D17.
+2. Rename the draft to `plans/V0.4.md` with the decisions applied, then start checkpoint 0 on a new branch from `main`. Done on 2026-12-23 on `feat/v0.4-goal-forecasting`: see the next section.
+
+## V0.4 · decisions and checkpoint 1 (research only) · done, awaiting the user's acceptance · 2026-12-23
+
+Session with the user (Claude, no subagents). Branch `feat/v0.4-goal-forecasting` from `docs/v0.4-plan-draft` at `1385f67`, clean worktree at the start. No product code in this stage: the user accepts checkpoint 1 before any of it. Not merged, not pushed.
+
+The user's decisions: D1–D3, D6 and D8–D17 as recommended; D4, D5 and D7 changed (recorded in [plans/V0.4.md](plans/V0.4.md), section 13). Tasks: the plan with the decisions; `research/forecast_replay.py` with leakage tests and a demo report, including why naive at 56 days had a smaller error than at 14 days in the draft; a read-only replay of the working database written only to `.ast-local/`; a proposal of model, parameters and thresholds; the stale CI status and draft hash in this file (fixed above); E2E decisions 2 and 3 and the desktop-only screenshots accepted unchanged (marked above).
+
+### Delivered
+
+| Item | Where |
+| --- | --- |
+| Plan with the decisions, renamed from `V0.4-draft.md` | [plans/V0.4.md](plans/V0.4.md): sections 2–5, 8–13 revised; section 14 holds the results and proposals P1–P7 and the open decision D18 (current level). The pure rename was staged by `git mv` and landed in the research commit `4e82944`; the content changes are in the docs commit after it. |
+| Replay script | `research/forecast_replay.py` (commit `4e82944`). Reuses the progression replay's database reading and output rules (`check_output`, `read_only_engine`, `load_inputs`) by loading that script. |
+| Demo report | [research/forecast-replay.md](../research/forecast-replay.md), generated on a clean tree at `4e82944` |
+| Tests | `tests/test_forecast_replay.py`, 35 tests (25 of them the generated-history leakage property) |
+| Private report | `.ast-local/forecast-replay.md` (Git-ignored, `git check-ignore` confirms); not committed, and its counts are not copied into the repository |
+| Docs | PROJECT_STATUS (header and two rows), ROADMAP "Next step", CHANGELOG "Unreleased", research/README |
+
+### Findings
+
+- **The draft's naive figures are reproduced exactly** (8.38, 8.24, 4.37 kg; n 115, 103, 70), so the smaller 56-day error is not a bug. It comes from the demo's deload cycle (the raw e1RM ignores RIR; 8 weeks is the distance between two deloads) and from a smaller, earlier set of 56-day forecasts. On common origins naive is 4.1 / 5.3 / 4.1% at 14 / 28 / 56 days. Plan section 14.2.
+- **Repetition changes create artificial jumps:** at constant strength 12 → 8 repetitions moves the raw e1RM by −8.7% to +3.7% depending on the person's curve. Proposal: a current repetition range (±2 around the median of the last 3 points) for level, trend, pace and stagnation, with `rep_range_changed`. Plan section 14.4.
+- **Proposed trend (fixed before the user's replay):** least squares over the last 84 days of the current range, ≥ 6 points spanning ≥ 42 days. Gate per horizon: ≥ 20 forecasts, ≥ 3 groups with ≥ 3 each, ≥ 10 distinct target dates, MAE ≥ 10% below naive. On the demo it passes only at 14 days (skill +0.1009) and 84 days (+0.16).
+- **The user's database is too short and sparse for a trend:** no horizon meets the gate's evidence with either series. Counts per threshold are in the private report and in the session's final message.
+- **Data-quality observations** from the private replay were given to the user in the session only.
+
+### Checks (VERIFIED, 2026-12-23)
+
+| Check | Outcome |
+| --- | --- |
+| `python -m pytest -q -p no:cacheprovider` | 676 passed (641 before + 35 new), 1 known HTTPX warning |
+| `ruff check backend scripts tests research`; `ruff format --check …` | All checks passed; 86 files already formatted |
+| Negative leakage checks (temporary edits of the script, restored byte for byte from a scratch copy) | A forecast that saw the next point: 25 of 25 leakage cases failed. A load that used the latest body mass of all: 25 of 25 failed, at the assertion on points up to the cutoff. Restored: 35 passed. |
+| Demo report determinism | A second run gave a byte-identical file |
+| Working database read-only | SHA-256 of `.ast-local/ast.sqlite3` identical before and after every replay; no `-wal` or `-shm` file appeared |
+| Links (scratch link checker: files and `#anchors`) | plan, HANDOFF, PROJECT_STATUS, ROADMAP, CHANGELOG, research README, the report and README: 96 links, 0 broken |
+| CI status of `b8fad2f`, `6a9a943`, `c256a34` | `success` each (public GitHub API) |
+
+Not run: the frontend checks and Playwright, because no frontend file changed; Alembic, because no migration changed.
+
+### Decisions pending user review
+
+1. **Accept or change proposals P1–P7** (plan section 14.6): model, series, gate, horizons, past error, measurability.
+2. **D18, the current level:** median of the last 3 points of the current range (recommended) or the last point.
+3. **P5, gate per horizon or the stricter rule** (every shorter horizon must pass too).
+4. **The plan's own approval** (checkpoint 0), together with the above.
+
+### Next executable step
+
+1. The user reviews plan section 14 and the demo report, and decides P1–P7 and D18.
+2. Then: METHODOLOGY "V0.4 goal forecasting" and DECISIONS entries for the accepted values (D1–D18, P1–P7), and checkpoint 2, the pure package `ast_app.forecasting`, on this branch. Done on 2026-12-23: see the next section.
+
+## V0.4 · implementation (checkpoints 2–5) · done, awaiting review · 2026-12-23
+
+Session with the user (Claude, no subagents) on `feat/v0.4-goal-forecasting` from `7b8d358`, clean worktree at the start.
+
+### The user's instructions (2026-12-23)
+
+- **Decisions:**
+  - P1–P7 accepted.
+  - D18: the median of the last 3 points.
+  - P5: the gate per horizon. For a deadline between evaluated horizons the next longer horizon decides, and beyond the longest evaluated horizon no trend is shown.
+- **Addition 1:** in stagnation, a noise band above a configured limit gives "not assessed" with `inconsistent_history`, never "stalled". The limit is to be proposed from a starting point of 15%. Test: a very noisy group is neither stalled nor declining.
+- **Addition 2:** a target outside the group's current repetition range (105 kg × 1 against sets of 6–8) gets `target_outside_rep_range`. It carries a note that the remaining difference depends on the e1RM conversion and can be understated or overstated by a few percent, and the best measured result always beside it. Tests.
+- **Order of work:** first the accepted values in the plan, METHODOLOGY and DECISIONS; then checkpoints 2–5, a commit after each; USER_GUIDE and the demo replay updated too.
+- **Working database:** not touched. Migration 0005 is applied to it only after the merge and at the user's request.
+- **Verification:** pytest, Ruff, Alembic up and down, ESLint, `tsc`, Vitest, build, and Playwright with `--repeat-each=3` for the new tests. Screenshots of the new pages are reviewed.
+- **Limits:** stop after a finished checkpoint if the limit nears, with the next step here. No merge, no push. A review checklist here at the end.
+
+### Stage 0 · accepted values in the documents · done
+
+- METHODOLOGY: new section "V0.4 goal forecasting (rules `ast-forecast-v1`)". "Deferred" (V0.2a) and the planned-work paragraph now point to it.
+- DECISIONS 059–065.
+- Plan: status approved, D18 and the additions in section 13, a new section 14.7 (P8 noise limit 10%, P9 spread of `target_outside_rep_range`, choices made while implementing), measurability table and checkpoint states.
+- PROJECT_STATUS: header and rows.
+- **The noise limit (P8): 10%, not 15%.** Demo bands are 3.7–7.1% (pooled 5.4%). At 15%, a four-week fall of up to 15%, more than a deload week, would read as "stalled". For the user to confirm (review checklist).
+- **The spread in addition 2, computed:** for 1 against 7 repetitions, 0.15 / 1.37 / 1.90% of the level under Lombardi / Brzycki / Epley. For 8 against 12, −2.44 to +8.03% (scratch computation with `estimate_e1rm`, the same as the replay's constant-strength table).
+- **Choices for the user's review:**
+  - Repetition goals show no trend scenario (`trend_not_validated`).
+  - A forecast's gate horizon counts from the last point.
+  - "Recent break" is a note, not a state.
+  - `no_recent_session` makes a goal partly measurable.
+
+### Checkpoint 2 · pure package `ast_app.forecasting` · done
+
+- **Files:**
+  - `backend/ast_app/forecasting/config.py`: `ForecastConfig` `ast-forecast-v1` and its payload hash.
+  - `series.py`: group histories, the e1RM series with the 11–15 fallback, the current range, the level, the rhythm and breaks.
+  - `evaluation.py`: the trend `fit_trend`, `walk_forward`, past error and the per-horizon gate with `Gates.judged_at`.
+  - `stagnation.py`: ordered checks, with the noise limit before any label.
+  - `goals.py`: `GoalSpec`, attainment, the best measured result, the repetition series, measurability, the conversion spread, forecasts at the display dates and the deadline, the fastest pace, the schedule, plan effectiveness and `forecast_goal`.
+  - `__init__.py`.
+- **Imports:** only the stdlib, `ast_app.domain` and `ast_app.analytics`. A test enforces this.
+- **Tests:** `tests/test_forecasting.py`, 80 tests:
+  - equality with the research replay's `naive` and `linear_84_range`, including the gates, on 12 random histories without low points;
+  - nothing after as_of changes the gates or a goal forecast (10 seeds);
+  - stagnation scenarios: steady gain, plateau, five sessions without a best, one weak session, sustained decline, a very noisy flat or falling group (not assessed, `inconsistent_history`; stalled or declining without the limit), after a break, repetition change, sparse history, old last session;
+  - `target_outside_rep_range` for 105 × 1 against 6–8 (spread 0.2–1.9%, best measured result beside it, still measurable) and within tolerance (no note);
+  - the spread table from P9;
+  - attainment (working, AMRAP, back-off only; assistance; bodyweight);
+  - measurability codes, gates, horizons, schedule, effectiveness.
+- **Findings while testing:**
+  - The longest horizon (min(182, span)) always comes before the evaluated horizons, because the config forbids `max_horizon_days` above the longest evaluated horizon. Beyond it, both forecasts are empty (`beyond_longest_horizon`). `beyond_evaluated_horizons` remains only as a defensive branch.
+  - Without the noise limit, the very noisy falling test history reads as "stalled", not "declining": its four-week change stays inside a 25% band. This is the case the limit exists for.
+- **VERIFIED, 2026-12-23:**
+  - `.\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider`: 756 passed.
+  - `ruff check backend scripts tests research`: clean.
+  - `ruff format --check backend scripts tests research`: 93 files formatted.
+- **Next step:** checkpoint 3 (done, below).
+
+### Checkpoint 3 · migration 0005, models, API, owner scoping · done
+
+- **Migration `0005_v04`** (`backend/migrations/versions/0005_v04_goals.py`):
+  - creates `goals` (owner FK, choice and range checks, `revision`) and `goal_forecast_snapshots` (`goal_id` with ON DELETE CASCADE, `model_version_id`, `generated_on`, JSON);
+  - rebuilds `ck_model_versions_kind` to accept `forecast`;
+  - the downgrade logs the counts of goals, snapshots and forecast rules versions, deletes those versions and restores the 0004 check.
+- **Models:** `Goal`, `GoalForecastSnapshot`; `domain.GoalRecordStatus` (`active`, `abandoned`).
+- **API** `backend/ast_app/goals.py`, 10 owner-scoped endpoints:
+  - `GET`/`POST /goals`, `POST /goals/preview` (writes nothing);
+  - `GET`/`PUT`/`DELETE /goals/{id}`, with `PUT` refusing a stale `revision` with 409;
+  - `GET /goals/{id}/forecast`;
+  - `POST`/`GET /goals/{id}/forecast-snapshots`;
+  - `GET /analytics/stagnation`.
+  - A foreign or unknown goal returns 404, and foreign equipment returns 404 "Equipment not found.".
+  - A merged exercise resolves to the survivor.
+- **Next session:** each group carries `stagnation` (`StagnationRead`, shared from `progression.py`).
+- **Progression:**
+  - `progression.model_version` takes `kind`, so the forecast rules get a `forecast` row on the first snapshot.
+  - Its 409 text is now generic: "Nothing is saved, so saved results stay reproducible." The existing test checks only the first sentence.
+- **Catalog merge:** moves goals to the surviving exercise and raises their revision.
+- **Performance:** the 10,000-set forecast took 1.09 s at first, against the plan's 1 s.
+  - `walk_forward` and the fastest pace now read only each origin's windows by bisection.
+  - This is equivalent: a window of fewer than 3 points cannot hold the 6 a trend needs. The replay-equality and leakage tests pass unchanged.
+  - Measured afterwards: 0.54 s.
+- **Tests:**
+  - `tests/test_goals_api.py`, 26 tests: CRUD, validation, preview, revision, abandon, reached and expired, `as_of`, recomputation after a workout edit, snapshots with the 409 on a changed hash, merge, stagnation in both places, plateau, calendar ends, performance.
+  - `tests/test_migration_0005.py`, 5 tests.
+  - `test_owner_scoping.py`: 36 → 46 scoped endpoints; `/goals` and `/analytics/stagnation` added to the personal reads; a two-way goals test. The "every response differs" check skips `/goals`, which is empty for both owners in that test.
+  - `test_migration_0003/0004`: pinned to their own revision, and expect 0005's tables in the difference from head.
+- **VERIFIED, 2026-12-23:**
+  - `pytest`: 789 passed.
+  - `ruff check` and `ruff format --check`: clean.
+  - Alembic on a scratch database in the session scratchpad: `upgrade head`, `check` gave "No new upgrade operations detected", `downgrade 0004_v031`, `current` gave `0004_v031`, `upgrade head`, `current` gave `0005_v04 (head)`, `check` clean.
+  - The working database was not opened.
+- **Next step:** checkpoint 4, the frontend.
+  - Types and `messages.goals`.
+  - Goals page and form with preview.
+  - Goal page with chart and table.
+  - The stagnation line in Next session.
+  - Vitest and Playwright `goals.spec.ts` with `--repeat-each=3`.
+
+### Checkpoint 4 · frontend · done
+
+- **Types and copy:**
+  - `types.ts`: the goal, forecast, gate, schedule, effectiveness and stagnation types; `GroupTarget.stagnation`.
+  - `messages.ts`: `goalLabels` and `messages.goals`. No probability words. A Vitest scan of the whole goals copy enforces this, allowing only "low confidence".
+- **Formatting:** `goals-format.ts` holds the pure helpers.
+  - Target, remaining difference, deadline, the best set, reasons, notes with the conversion spread, pace, forecasts, the gate result, stagnation, the chart data and its summary, and the form state to `GoalInput`.
+  - Tested in `tests/goals-format.test.ts`.
+- **Pages:**
+  - `goals.tsx` (lazy) holds the list, active and abandoned.
+    - The form picks the exercise and a group from the exercise's session bests.
+    - A live check (`POST /goals/preview`, 300 ms debounce) shows measurability, the reasons, the `target_outside_rep_range` note and the best measured result before saving.
+  - `goal.tsx` (lazy) is the goal page:
+    - the state, measurability and facts;
+    - a Recharts chart with the noise band, target, deadline, no-change and trend lines, and the series with low-confidence and outside-range points marked;
+    - a data table twin;
+    - forecasts by date;
+    - "Evidence from your history", the gate per horizon;
+    - effectiveness and saved forecasts;
+    - Edit, Abandon or Make active again, and Delete behind a dialog.
+  - Navigation: a "Goals" item (`Flag` icon), `#/goals` and `#/goals/{id}`.
+- **Next session:**
+  - A stalled or declining group shows one line: "Stagnation: …" under its target, and the same in the "Why" list.
+  - Other states show nothing.
+- **Found by E2E:**
+  - Long group names in the form's select, and the wide gate table, widened the page: 691 px at 412 px on mobile, and 1422 px at 1280 px on desktop.
+  - Fixed as for `.records-group`: `minmax(0, 1fr)` columns on `.goal-page-wrapper`, `.goal-form` and `.goal-page`, and the form's selects shrink.
+- **Existing test adjusted:** `e2e/muscle-map.spec.ts` (mobile) failed in the full suite.
+  - Cause: the extra navigation item makes the mobile header taller. Focusing the chest region scrolls the page, and the pointer left over the shoulders by the earlier tap then hovers that region and swaps the tooltip.
+  - As in the strength chart test (P3-4), the pointer moves off the figure before the focus.
+  - The app is unchanged.
+- **VERIFIED, 2026-12-23** (from `frontend` in PowerShell):
+  - `npx.cmd tsc --noEmit`: clean.
+  - `npm.cmd run lint`: clean.
+  - `npm.cmd test`: 10 files, 78 tests passed.
+  - `npm.cmd run build`: built, no chunk warning.
+    - Main chunk 349.82 kB (gzip 106.02). The last recorded size was 320.15 kB, at V0.2c; V0.3 recorded none. `messages.ts`, with V0.4's goals copy, is in the main chunk.
+    - Lazy chunks: `goals` 7.87 kB, `goals-format` 12.34 kB, `goal` 34.56 kB (Recharts stays in `charts`).
+  - `npx.cmd playwright test e2e/goals.spec.ts --repeat-each=3` (`AST_E2E_BROWSER_CHANNEL=chrome`): 12 passed.
+  - `e2e/muscle-map.spec.ts --repeat-each=3`: 15 passed, 3 skipped (the hover test on mobile, as before).
+  - Full Playwright suite, once: 35 passed, 1 skipped (the hover test on mobile).
+- **Next step:** checkpoint 5.
+  - Docs: ARCHITECTURE, DATA_DICTIONARY, USER_GUIDE, README, CHANGELOG, ROADMAP, PROJECT_STATUS.
+  - Versions 0.4.0a1 / 0.4.0-alpha.1.
+  - Demo goals in `scripts/seed_demo.py`.
+  - Screenshots of the new pages, reviewed.
+  - The replay regenerated with the accepted config and a stagnation section.
+  - Full verification and the review checklist.
+
+### Checkpoint 5 · demo goals, versions, screenshots, replay, docs · done
+
+- **Demo goals** (`scripts/seed_demo.py`, D16):
+  - `GOALS` holds five goals, saved through `GoalInput`, `checked_group` and `apply_goal` with the demo note. Deadlines count from the end date, so other `--end-date` values still work.
+  - Bench press 115 kg × 1 shows `target_outside_rep_range` against the demo's 3–7, spread −2.5 to +1.8%, best measured 105 × 1.
+  - Back squat 135 × 5, within its range.
+  - 15 pull-ups, a repetition goal.
+  - Incline 32 × 8, reached on 2026-12-10.
+  - Deadlift 180 × 4, abandoned, with `faster_than_history`.
+  - `is_demo_database` still checks only workouts and measurements, so an older demo without the goals table can still be replaced.
+  - New test `test_the_demo_goals_fill_the_goals_pages`.
+- **Versions:** 0.4.0a1 in `pyproject.toml` and `ast_app/__init__.py`; 0.4.0-alpha.1 in `frontend/package.json` and both places of `package-lock.json`.
+- **Screenshots:** `goals` and `goal` (desktop and mobile) added to `screenshots/readme.spec.ts`. Every other image was retaken because the navigation gained "Goals".
+- **Found in the screenshots, fixed:**
+  - A reached goal also showed "Remaining: +2.51 kg", the estimated level against the target. That contradicts a goal a logged set already reached. `remainingText` now gives nothing for a reached goal, and the goal page hides the required pace and the schedule for it (Vitest case added).
+  - In the list, "Current level: 143.23 kg" next to "135 kg × 5" read like a load. The list now uses the goal page's wording: "… estimated 1RM (median of the last 3 sessions)".
+  - The forecasts table was wider than its panel on desktop. Its past-error cell puts the two forecasts on labeled lines, which wrap.
+- **Replay** (`research/forecast_replay.py`, `research/forecast-replay.md`):
+  - The configuration is labeled "ast-forecast-v1 (accepted 2026-12-23)".
+  - A test checks every shared value against the product's `ForecastConfig`.
+  - New section "Stagnation" counts the product's `assess_stagnation` states of every active group every 7 days. The demo gives:
+
+    | State | Group-dates |
+    | --- | --- |
+    | Stalled | 31 (3 in deload weeks) |
+    | Declining | 6 |
+    | Not stalled | 131 |
+    | Not assessed, `few_sessions` | 100 |
+    | Not assessed, `inconsistent_history` | 16 |
+    | Not assessed, `rep_range_changed` | 8 |
+
+  - Noise bands reached 13.8% (leg press) at some dates. METHODOLOGY's paragraph on the noise limit now says so.
+  - Two new tests, 37 in the file.
+  - The report was regenerated on the clean tree after the checkpoint 5 commit `f833198`, so its manifest names that base commit. It is committed on its own, together with this note.
+- **Docs:**
+  - ARCHITECTURE: the forecasting package and router, 10 endpoints, the goal contracts, write consistency, owner scoping and migration 0005.
+  - DATA_DICTIONARY: schema at `0005_v04`, `goals`, `goal_forecast_snapshots`, and the `model_versions` kinds; `goals` removed from the planned extensions.
+  - USER_GUIDE: new section 14 "Set goals and follow their forecasts", the stagnation line in section 13, sections 15–17 renumbered with their links, the demo goals, and "goals are not in CSV".
+  - README: version, summary, screenshots, "Upgrade a V0.3.1 database", guide links.
+  - Also CHANGELOG 0.4.0a1, ROADMAP (V0.4 row, "Out of scope after V0.4", next step), PROJECT_STATUS, `research/README.md` and `research/demo-data.md`.
+- **VERIFIED, 2026-12-23**, after the last code change (repository root unless noted):
+  - `pytest -q -p no:cacheprovider`: 792 passed.
+  - `ruff check` and `ruff format --check` (backend, scripts, tests, research): clean, 97 files.
+  - `pip check`: no broken requirements.
+  - Alembic on a new scratch database in the session scratchpad (`AST_DATABASE_URL`):
+    - `upgrade head`, then `check`: "No new upgrade operations detected";
+    - `downgrade 0004_v031`, then `current`: `0004_v031`;
+    - `upgrade head`, then `current`: `0005_v04 (head)`; `check` clean.
+  - From `frontend`:
+    - `npx.cmd tsc --noEmit` and `npm.cmd run lint`: clean.
+    - `npm.cmd test`: 78 passed.
+    - `npm.cmd run build`: no chunk warning; main chunk 349.82 kB; `goal` 34.75 kB, `goals` 7.89 kB, `goals-format` 12.36 kB.
+  - `npx.cmd playwright test e2e/goals.spec.ts --repeat-each=3`: 12 passed.
+  - Full Playwright suite, once: 35 passed, 1 skipped (the hover test on mobile).
+  - `npm.cmd run screenshots`: 29 passed, 5 skipped (desktop-only and print cases), then the goals cases again after the fixes, 4 passed. Every new image reviewed on desktop and mobile; each is under 300 KB.
+  - The working database `.ast-local/ast.sqlite3` was not opened. Migration 0005 is not applied to it.
+
+### Review checklist · V0.4 (for the user, or a separate read-only session)
+
+Review `7b8d358..feat/v0.4-goal-forecasting` against [plans/V0.4.md](plans/V0.4.md) sections 13–14, METHODOLOGY "V0.4 goal forecasting" and DECISIONS 059–065.
+
+1. **The noise limit (P8): 10%, not the suggested 15%.** Confirm or change `stagnation_max_noise_pct`.
+   - At the demo's end date bands are 3.7–7.1%.
+   - Over its history they reach 13.8%, and 16 of 300 group-dates are `inconsistent_history` (replay, "Stagnation").
+   - A change needs a new rules version, because the config hash is stored with saved forecasts.
+2. **Choices made while implementing** (plan 14.7), each to confirm:
+   - Repetition goals show no trend (`trend_not_validated`).
+   - A forecast's gate horizon counts from the series' last point, not from the reference date. In the demo screenshot, the date "in 4 weeks" is judged at 56 days, because the last point is 2 days before the reference date.
+   - "Recent break" is a note, not a state.
+   - `no_recent_session` makes a goal partly measurable.
+3. **Reached goals** hide the remaining difference, the required pace and the schedule. This was decided from the screenshots, not in the plan.
+4. **`target_outside_rep_range`:**
+   - The text on the bench press goal page: "may be understated or overstated by a few percent", the range "2.5% smaller and 1.8% larger", and the best measured result beside it.
+   - The sign convention of `conversion_spread`: positive means the true difference is larger than shown.
+5. **No probability:**
+   - read `messages.goals` and both pages;
+   - the Vitest scan bans probability words except "low confidence";
+   - the past error is labeled "80% of past forecasts were closer", which describes past errors and makes no claim about the goal.
+6. **Owner scoping** (DECISIONS 039):
+   - `goals.user_id` is not null;
+   - snapshots are reached only through `get_goal`;
+   - a foreign goal or equipment returns 404;
+   - `tests/test_owner_scoping.py` counts 46 scoped endpoints.
+7. **Migration 0005:**
+   - Upgrade, downgrade and upgrade on V0.3.1 data (`tests/test_migration_0005.py`).
+   - The downgrade deletes the forecast rows of `model_versions` before restoring the kind check.
+   - The rebuild of `ck_model_versions_kind` is a batch operation with foreign keys off (ARCHITECTURE "Write consistency").
+8. **Performance:** 10,000 sets in 0.54 s (`test_goals_api.py`). `walk_forward` and the fastest pace read each origin's windows by bisection; the equality and leakage tests guard this.
+9. **Frontend:**
+   - The goal chart's band appears only at distances with evidence (4 and 8 weeks in the demo), so it is a trapezoid rather than a full band.
+   - Keyboard access to the data table and the evidence `details`.
+   - No horizontal overflow at 412 px (E2E).
+10. **Main chunk** 349.82 kB (320.15 kB last recorded, at V0.2c). `messages.ts` with the goals copy is in it; the pages are lazy.
+11. **Changed outside V0.4's files:**
+    - `e2e/muscle-map.spec.ts` moves the pointer off the figure before focusing a region (the strength chart test's P3-4 pattern). The extra navigation item had shifted the mobile layout under the resting pointer.
+    - The progression 409 text is now generic.
+    - `test_migration_0003/0004` are pinned to their own revisions.
+12. **After the review, at the user's request only:**
+    - merge;
+    - back up the working database: `.\.venv\Scripts\python.exe scripts\backup_db.py --to <backup folder>`, which checks the copy with `PRAGMA integrity_check`;
+    - `.\.venv\Scripts\python.exe -m alembic upgrade head` to `0005_v04`;
+    - push.
+
+## V0.4 · independent review (checkpoint 6) · findings recorded and fixed; work paused · 2026-12-23/24
+
+A separate read-only session (Claude) reviewed `c256a34..3a966d5` against plan sections 13–14, METHODOLOGY "V0.4 goal forecasting" and DECISIONS 059–065, with an acceptance test on a copy of the user's database (copy made with `scripts/backup_db.py`, migrated up, down and up, API on loopback; working database opened read-only, hash unchanged). Personal figures are only in `.ast-local/review-v04-20261223.md`.
+
+### Result
+
+- **No P1.** 5 P2 and 15 P3.
+- **VERIFIED in the review, 2026-12-23:** 792 pytest, Ruff check and format, `tsc`, ESLint, 78 Vitest, build (main chunk 349.82 kB), `e2e/goals.spec.ts --repeat-each=3` (12 passed).
+- **Confirmed correct:** no future leakage (code and a probe on the user's history at three reference dates with later sets changed and a later body mass added); relative errors pooled only in percent; attainment only by a logged working, AMRAP or back-off set; recomputation after a workout edit and a delete; body mass on or before each date; inverted hardness of assistance; catalog merge; migration 0005 both ways, also with goals and a snapshot; owner scoping on the running API with a second owner (all 404); no probability or causal wording.
+- **Accepted by the user (before the review):** noise limit 10%; reached goals hide the remaining difference; no trend for repetition goals; "recent break" as a note; main chunk size.
+
+### Findings (all accepted by the user on 2026-12-23, with the clarifications below)
+
+| # | Finding | Where | Fix (accepted) |
+| --- | --- | --- | --- |
+| P2-1 | The walk-forward scores horizon h on targets h to h + 7 days after the origin, but `Gates.judged_at` picks the smallest h ≥ H, so a forecast 29–35 days after the last point is judged at 56 days. | `forecasting/evaluation.py` `walk_forward`, `Gates.judged_at` | Judge H at the smallest h with H ≤ h + `target_window_days`. Boundary tests 28, 35, 36 (and 21, 22, 63, 64, 189, 190). |
+| P2-2 | `rep_range_changed` fires for a single session outside the range (a one-rep test day among sets of 4–8, one 13-rep set among 8–12); `previous_repetitions` can lie inside the current range. On the user's data both `rep_range_changed` groups were such cases. | `forecasting/goals.py` measurability, `forecasting/stagnation.py`, `forecasting/series.py` `current_range` | A change only when most of the last points before `changed_on` (2 of 3) are outside the range and their median is too; `previous_repetitions` from outside points only; otherwise `few_sessions`. Tests: single test day, single AMRAP, real 12 → 8, alternating 5/10. |
+| P2-3 | The past-error band and the "No change" error column use naive (the last point), but the no-change line is the median of the last 3 points. | `forecasting/goals.py` `_forecast_at`, `frontend/src/goals-format.ts` `goalChartData` | **User clarification:** the median of 3 becomes a walk-forward model; the band and the no-change error use it. The trend passes a gate only if its MAE is at least 10% below both naive and the median of 3. |
+| P2-4 | `faster_than_history` can rest on one fitted window, and gives no count. | `forecasting/goals.py` `_fastest_pace`, `forecast_goal` | Report the number of fitted windows and their span; the note needs at least 4 windows whose origins span at least 28 days, otherwise `fastest_pace` is reported as not comparable. |
+| P2-5 | The gate pools every series quality: on the user's data all forecasts came from low-confidence fallback series, several from a group above the noise limit, and some compare points outside the origin's current range. | `forecasting/evaluation.py` `walk_forward`, `gate` | **All four points:** evidence only from the goal series' confidence class (normal or low-confidence fallback); groups whose noise band is above the limit at the origin are left out; targets outside the origin's current range are skipped, and naive is the last current-range point; the evidence table shows the class. |
+| P3-1 | "Not assessed: Not assessed: …" on the goal page. | `frontend/src/goal.tsx` (stagnation row of `Facts`) | Label only once. |
+| P3-2 | Stagnation returns `few_sessions` when there is no level 28 days earlier, whose text ("fewer than 6 sessions in the last 8 weeks") is then false; `level_before` has no recency limit. | `forecasting/stagnation.py` | Own reason `no_level_before`; the earlier level only from points within the stagnation window. |
+| P3-3 | "Too far ahead … (more than N days)" for a deadline fewer than N days ahead (the limit counts from the last session); "more than 0 days" for one session. | `messages.ts` `forecastReasons.beyond_longest_horizon`, `forecasting/goals.py` | Say "more than N days after your last session on …"; for a series spanning 0 days, its own reason `single_session`. |
+| P3-4 | The default rhythm (7 days) is called "your usual rhythm" with fewer than 2 gaps; "median of the last 3 sessions" with fewer than 3. | `messages.ts` `scheduleLine`, `levelValue`; schedule in `forecasting/goals.py` | Flag a default rhythm and the number of points behind the level. |
+| P3-5 | A reached goal still shows the `target_outside_rep_range` note about the hidden remaining difference. | `forecasting/goals.py` notes | No such note for a reached goal. |
+| P3-6 | Percent per week rounded to one decimal gives "+0%". | `frontend/src/goals-format.ts` `paceText`, `noteText` | Two decimals for weekly paces. |
+| P3-7 | The stalled line reads "level X kg–X kg" (both ends equal) for estimates. | `messages.ts` `stagnationText.stalled`, `goals-format.ts` | "estimated 1RM …", one value when equal, low-confidence flagged. |
+| P3-8 | `not_stalled` text is generic; with a band near 0 a tiny change decides between stalled, not stalled and declining. | `forecasting/stagnation.py`, `forecasting/config.py`, `messages.ts` | **User decision:** a lower bound of the noise band, 2% (`stagnation_min_noise_pct`); the text says which condition holds. |
+| P3-9 | The form preview shows "Current level" without "estimated 1RM". | `frontend/src/goals.tsx` preview | Use `levelValue`. |
+| P3-10 | "a logged set reaches the goal" reads like a promise. | `messages.ts` `alreadyAbove` | "only a logged set … counts". |
+| P3-11 | "a few percent" next to a spread that can be larger than the remaining difference itself. | `messages.ts` `notes.target_outside_rep_range` | Drop "a few percent"; give the spread. |
+| P3-12 | A normal point is preferred on a date even when only its low-confidence set lies in the range, so the date drops out. | `forecasting/series.py` `build_histories`, `e1rm_series` | **User decision:** in the low-confidence fallback series a date's point is the highest e1RM of its sets up to 15 repetitions; the normal series still uses only sets up to 10. |
+| P3-13 | The goal page and the walk-forward choose points, the trend window and the horizon differently (trend window from the reference date, horizon from the last in-range point, naive from any range). | `forecasting/goals.py`, `forecasting/evaluation.py` | **User decision:** one set of functions for both: points, trend window anchored at the last point, horizon from it. |
+| P3-14 | No API test for a delete, or an edit lowering a load, reverting a reached goal; an assistance target at or above body mass gives no target value without a reason. | `tests/test_goals_api.py`, `forecasting/goals.py` `effective_target_load` | Tests; reason `assistance_above_body_mass`. |
+| P3-15 | DECISIONS 063 still says repetition goals are pending review. | `docs/DECISIONS.md` | Record the user's acceptance. |
+
+### Session paused by the user · 2026-12-24 · status of the stages
+
+The user gave an unattended five-stage instruction (0, A, B, C, D, then a final report) and paused the session on 2026-12-24 during stage A. Its full text, translated, is kept below so that a new session needs nothing else.
+
+| Stage | Status | Commits |
+| --- | --- | --- |
+| 0 · Record the review findings in HANDOFF.md with code locations | **Done** | `dfadda0` |
+| A · Implement the fixes, tests, docs, replay, screenshots, full verification, repeat the acceptance test on a fresh copy of the user's database | **Done** (resumed 2026-12-24; repeat of the acceptance test below) | `e015c97` backend, `edcd625` frontend, `d3b59bd` perf, `958b0d3` docs and replay section, `8a90ef4` replay regenerated, `d90da3d` screenshots and copy, then this handoff |
+| B · Merge, push, CI; back up and migrate the working database; delete the scratch copies | **Done** (2026-12-24) | `main` = `origin/main` = `7c9060b`, record `65f18f9` |
+| C · Polish user guide in `.ast-local/USER_GUIDE.pl.md` | **Done** (2026-12-24) | none by design: the file is Git-ignored |
+| D · Draft plan for V0.5 on `docs/v0.5-plan-draft` | **Done** (2026-12-24) | `5ea1863` on `docs/v0.5-plan-draft`, pushed, not merged |
+
+**State at the pause on 2026-12-24** (historical; the current state is under "Stages C and D" below):
+- `main` and `origin/main` at `c256a34`. `feat/v0.4-goal-forecasting` is 17+ commits ahead, **not merged, not pushed**. `docs/v0.4-plan-draft` exists locally (pushed earlier, not merged).
+- The user's working database `.ast-local/ast.sqlite3` is **unchanged at migration `0004_v031`**: SHA-256 equal to the value recorded before the review, size and mtime unchanged (2026-12-22). No goals in it.
+- Scratch copies of the user's database (made with `scripts/backup_db.py`, outside the repository) are in this session's scratchpad folder `review-v04`, including `review-v04/rerun/copy.sqlite3`, migrated to `0005_v04` for the repeat of the acceptance test. They contain personal data; stage B deletes them. No server or background job is running.
+
+**Verification of stage A, VERIFIED on 2026-12-24** (after commit `d90da3d`; nothing changed in code since):
+- `pytest`: 823 passed (110 in `test_forecasting.py`, 27 in `test_goals_api.py`). Ruff check and format clean; `pip check` clean.
+- Alembic on a scratch database: `upgrade head`, `check` ("No new upgrade operations detected"), `downgrade 0004_v031`, `upgrade head`, `current` = `0005_v04 (head)`.
+- `tsc --noEmit` and ESLint clean; Vitest 82 passed; `npm run build` passed, main chunk 351.31 kB (was 349.82 kB; size accepted by the user).
+- Whole Playwright suite (installed Chrome): 35 passed, 1 skipped (the known hover test on mobile). `npm run screenshots`: 29 passed; `goal-desktop.png` and `goal-mobile.png` retaken.
+- Research replay regenerated at a clean commit (`8a90ef4`); `tests/test_forecast_replay.py` and `tests/test_seed_demo.py` pass.
+- The final check runs at the pause are recorded below under "Checks at the pause".
+
+**What the fixes changed on the demo** (not tuned, as the user asked): the trend now passes the gate only at 84 days in the normal class (skill +0.12 against naive, +0.11 against the median of 3). At 14 days it is +0.10 against naive but −0.16 against the median of 3, so it is no longer shown there. The low-confidence class has evidence at 14 and 28 days and does not pass. Details in plan section 14.8 and `research/forecast-replay.md`, "Product gates".
+
+**Timing:** `test_the_forecast_answers_within_a_second_on_10000_sets` measured 0.65–0.75 s (limit 1 s) and failed once at about 1 s while the machine was busy right after a Playwright run; three reruns passed. The gates take about 0.4 s of it, the rest is loading. `current_range` was made a single pass (`d3b59bd`). Watch this test; if it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
+
+**Checks at the pause, VERIFIED on 2026-12-24:** `pytest` 823 passed; Ruff check "All checks passed!", format "118 files already formatted"; `tsc --noEmit` exit 0; Vitest 82 passed. No failures to record. Working database SHA-256 unchanged.
+
+### Repeat of the acceptance test · 2026-12-24 · VERIFIED
+
+Resumed session. First the recorded state was checked: branch, `main` = `origin/main` = `c256a34`, origin branches `main` and `docs/v0.4-plan-draft`, working database read-only at `0004_v031` with `integrity_check` ok, `foreign_key_check` empty, 35 workouts and an unchanged SHA-256; 823 pytest and Ruff passed. No discrepancy.
+
+On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to `0005_v04`, API on loopback, stopped afterwards; code `00c1584`; reference date 2026-12-23 as in the review), the same five goals were created and compared with the review's private results. Personal figures are only in `.ast-local/review-v04-rerun-20261224.md`. Summary without them:
+- Measurability, levels, best measured results, required paces and states of the five goals are unchanged.
+- **P2-2:** the two spurious `rep_range_changed` groups are gone (now `few_sessions`); no group has `rep_range_changed`.
+- **P2-1:** the forecasts at 4, 8 and 12 weeks are judged at 28, 56 and 84 days (they were judged one horizon longer).
+- **P2-4:** `faster_than_history` disappeared from the two bench goals, whose fastest pace rests on one window (reported as not comparable).
+- **P2-5:** the normal class has no forecasts; the low-confidence class has fewer, without the group above the noise limit and without targets across the range, and still no evidence. No trend is shown for any goal, as before.
+- **P3-3, P3-4, P3-5:** `single_session` for the one-session repetition goal; the deadline text counts from the last session; the default rhythm is flagged; the reached goal has no rep-range note.
+- **P3-8, a visible consequence of the 2% floor:** one low-confidence group whose band is below 2% changed from "not stalled" to "stalled" (its level rose by less than 2% in 4 weeks without a new best in 9 sessions). Stalled 2, declining 0, not stalled 0, not assessed 27 of 29 active groups. Not tuned; for the user's review.
+- Working database unchanged (SHA-256 equal) after the test.
+
+**Full verification after the history rewrite, VERIFIED on 2026-12-24** (at `80bb59a`): 823 pytest; Ruff check and format clean; `pip check` clean; Alembic on a scratch database `upgrade head`, `check` clean, `downgrade 0004_v031`, `downgrade base`, `upgrade head` = `0005_v04 (head)`; ESLint and `tsc` clean; 82 Vitest; build (main chunk 351.31 kB); whole Playwright 35 passed, 1 skipped (the known mobile hover test). Stage B may start.
+
+### Decisions pending user review (made by the agent under "choose the safest variant")
+
+**All 11 accepted by the user on 2026-12-24** (DECISIONS 067). Note added on that date.
+
+1. **Version name stays `ast-forecast-v1`**; only the configuration hash changed. V0.4 was never released, so no stored data uses the old hash. A local demo or test database that saved a forecast snapshot under the old hash refuses new snapshots with 409 until it is reseeded. Alternative: rename to `ast-forecast-v2`.
+2. **Change of repetition range (P2-2):** implemented as "a run of at least 2 consecutive points outside the range, on the same side, just before the current points", not the recorded "2 of the last 3 before the change and their median outside". It is simpler and gives the same result on every test case (single test day, single AMRAP, alternating 5/10, real 12 → 8).
+3. **Walk-forward target:** the first point of the origin's current range within [h, h + 7] days; points outside the range are skipped, not ended on.
+4. **`assistance_above_body_mass` is a blocking reason** (not measurable), because the target has no comparable load.
+5. **Fastest-pace thresholds:** 4 windows whose dates span at least 28 days (`fastest_min_windows`, `fastest_min_span_days`), as proposed in the finding.
+6. **Trend window anchored at the last current-range point** (P3-13), not at the reference date. With an old last session the page still fits the window that ends there; such a goal is already partly measurable through `no_recent_session`.
+7. **Origins only where the origin's own point is in its current range**, and `min_history_points` (4) counts current-range points.
+8. **The decisive band (with the 2% floor) is also the band shown** in the "declining" and "level rise" texts; `inconsistent_history` uses the raw band.
+9. **Copy:** `gate_not_passed` and the forecasts intro name both reference models; the fastest pace line names its windows and dates; "Not stalled" texts say which condition holds.
+10. **The 2% noise floor turns one low-confidence group of the user's history from "not stalled" to "stalled"** (level change below 2% in 4 weeks, no new best in 9 sessions). Accepted rule, not tuned; the user may prefer a lower floor.
+11. **Branch history rewritten before the first push** (2026-12-24): a few figures from the user's data (one estimated level, day counts, a spread) and the list of the user's acceptance-test goals had been written into HANDOFF.md and a Vitest case in commits `60eee9f`…`ceb1547`, none of them pushed. They were replaced by synthetic values or a pointer to `.ast-local` in every one of those commits with `git filter-branch --tree-filter` (the diff to the original is those 7 lines only). The rewritten commits are `dfadda0`…`5b14660`. The original is kept only locally as branch `backup/v0.4-before-scrub` (and `refs/original/`), never to be pushed; delete it once the user agrees.
+
+### Stage B · 2026-12-24 · VERIFIED
+
+1. `git merge --ff-only feat/v0.4-goal-forecasting` on `main` (`c256a34` → `7c9060b`), `git push origin main`. CI "Verify" run 17 for `7c9060bf…` (push to `main`, 09:40:40–09:44:31 UTC): **success**, read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`; `gh` is not installed). The local branch `feat/v0.4-goal-forecasting` was deleted (it was never on origin). `backup/v0.4-before-scrub` stays local only (decision 11).
+2. Working database, with no server listening on 8000, 5173 or 8799 and `AST_DATABASE_URL` unset:
+   - before: `0004_v031`, `integrity_check` ok, `foreign_key_check` empty, 35 workouts;
+   - `scripts/backup_db.py --to G:\backup_repo\ast --keep 8` wrote `ast-backup-20261224-105005.sqlite3` (585,728 bytes, integrity ok) and deleted the oldest copy, so 8 remain; the copy opened read-only shows `0004_v031`, 35 workouts, no foreign-key violation;
+   - `alembic upgrade head` → `0005_v04 (head)`;
+   - after: `0005_v04`, `integrity_check` ok, `foreign_key_check` empty; the row count of every existing table is unchanged (35 workouts); `goals` and `goal_forecast_snapshots` exist and are empty. No goal was created.
+3. The scratchpad folder `review-v04` with the review's copies of the user's database (four copies and the rerun copy) was deleted. The other databases under `.ast-local` are synthetic test databases of earlier sessions, Git-ignored and left alone.
+
+### Stages C and D · 2026-12-24
+
+- **C:** `.ast-local/USER_GUIDE.pl.md` written, a Polish translation of `docs/USER_GUIDE.md` (the same 38 headings, including the goals section) with button and field names in English, as in the app. Image links point to `../docs/images/`. The file is Git-ignored (`.gitignore` `.ast-local/`) and not committed, as instructed.
+- **D:** `docs/plans/V0.5-draft.md` on branch `docs/v0.5-plan-draft` (`5ea1863`, from `main` at `65f18f9`), pushed to origin, **not merged**. It covers:
+  - six stages, starting with a next-workout proposal;
+  - relative regional balance against the owner's set budget;
+  - a greedy heuristic with a swap pass, checked against exact enumeration, with no OR-Tools or scipy;
+  - a deload suggestion only from two of four signal families;
+  - stability and decision rules, and the migration `0006_v05` as a proposal;
+  - ten decisions for the user, each with a recommendation.
+
+**State after stage D:** `main` = `origin/main`; the branches on origin are `main`, `docs/v0.4-plan-draft` and `docs/v0.5-plan-draft`. The working database is at `0005_v04`, with no goals.
+
+**Next executable step:** wait for the user's review of the pending decisions 1–11 above and of the V0.5 draft's decisions (plan section 10). Do not start V0.5 before the user accepts the plan. Once the user agrees (decision 11), delete the local branch `backup/v0.4-before-scrub` and `refs/original/`.
+
+### Final control · 2026-12-24 · VERIFIED
+
+Checks run at `16ca224` (with the two test edits below):
+- **Backend:** `pytest` 823 passed (120 s), including the timing test; Ruff check "All checks passed!", format "118 files already formatted"; `pip check` "No broken requirements found".
+- **Migrations:** Alembic on a temporary database (`AST_DATABASE_URL` pointed at the scratchpad): `upgrade head`, `check` ("No new upgrade operations detected"), `downgrade 0004_v031`, `downgrade base`, `upgrade head` = `0005_v04 (head)`.
+- **Frontend:** ESLint and `tsc --noEmit` clean; Vitest 82 passed; build passed (main chunk 351.31 kB); whole Playwright suite in installed Chrome: 35 passed, 1 skipped (the known mobile hover test); `e2e/goals.spec.ts` rerun after the edit, 4 passed.
+- **Start script:** `scripts/start.ps1 -Check` exits 0 ("Check passed: both servers answered", both servers stopped). Nothing is listening on 8000, 5173 or 8799 afterwards.
+- **CI:** "Verify" run 18 for `65f18f9`: success. Run 19 for `16ca224` started.
+- **Working database:** read-only, `0005_v04`, `integrity_check` ok, `foreign_key_check` empty, 35 workouts, 496 sets, no goals. The pre-migration backup `ast-backup-20261224-105005.sqlite3` opens at `0004_v031` with 35 workouts.
+- **Branches:** `docs/v0.5-plan-draft` is on origin and not merged into `origin/main`.
+- **Private data:** the pushed branches were searched for the figures and goal list removed in decision 11. None remain.
+  - A Vitest case had used 98 days from the last session, a number that also occurs in the user's private results (its other values were synthetic). It now uses 90.
+  - Two items for the user's review:
+    - the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and plan V0.4 is the user's own wording of their rule, and was on `main` before this session;
+    - the backup folder path in the backup commands has been in the repository since V0.3.1.
+- **Review item without a dedicated test (P3-9):** the form preview's "estimated 1RM (median of the last 3 sessions)" now has an assertion in `e2e/goals.spec.ts` for the preview and the goal list.
+
+### Full instructions for the unfinished stages (translated from the user's message of 2026-12-23)
+
+General rules: work without supervision; do not wait for decisions, choose the safest variant and record it in HANDOFF.md as "decision pending user review"; commit after each stage; the repository stays in English and holds none of the user's private data; if a limit approaches, stop after a stage and describe the next step.
+
+**Stage A, remaining part:** repeat part A of the review on a fresh copy of the user's database and compare with the review's results.
+- Part A of the review, as the user wrote it: no writes to the working database, results only in `.ast-local/`. Copy the database to a scratch folder with the backup script, migrate the copy to 0005 and run the API on it on loopback. Create the five goals the user listed (four exercises with chosen loads, repetitions and one deadline, plus one goal already reached), recorded in the private `.ast-local/review-v04-20261223.md`. For each goal show measurability and its reasons, the current level, the best measured result, the required pace, the sessions, the forecasts and stagnation. Count the groups that are stalled, declining or not assessed.
+- State: the copy exists and is migrated (`review-v04/rerun/copy.sqlite3` in the scratchpad), and the review's scripts are copied into `review-v04/rerun/` and adapted to the new fields (`api.py`, `create_goals.py`, `dump.py`, `stag.py`). No goal was created yet.
+- Compare with `.ast-local/review-v04-20261223.md` and write the result to `.ast-local/review-v04-rerun-<date>.md` (private, Git-ignored). Expected changes: the bench groups' spurious `rep_range_changed` disappear; gates are per class; the noise floor may change the stalled group whose band was 0.
+- Then record the comparison here without personal figures and commit.
+
+**Stage B** (only if all of stage A passes):
+1. Merge `feat/v0.4-goal-forecasting` into `main` by fast-forward, push `main`, delete the branch, check CI (workflow "Verify"). If CI fails, do not do point 2.
+2. Back up the user's working database with `scripts/backup_db.py --to G:\backup_repo\ast --keep 8` (integrity check), then `alembic upgrade head` to `0005_v04`. Check `integrity_check`, `foreign_key_check` and row counts before and after (35 workouts unless the user added some). Create no goals in it. No API or dev server may run on it meanwhile; `AST_DATABASE_URL` unset.
+3. Delete the `review-v04` folder from the session's scratchpad (it holds copies of the user's database). The folder is in this session's scratchpad; a new session will not have it. Then check for any other copies made during the review.
+
+**Stage C:** a Polish user guide in `.ast-local/USER_GUIDE.pl.md`, based on `docs/USER_GUIDE.md`, with a section on goals. Button names stay in English, as in the app. Do not commit.
+
+**Stage D:** a draft plan for V0.5 · Intelligent Training Planning, with no implementation, on a branch `docs/v0.5-plan-draft` from the current `main`: `docs/plans/V0.5-draft.md`.
+- Scope from ROADMAP and PROJECT_SPEC: estimated fatigue, deload suggestions from many signals, exercise substitutes, exercise selection and plan optimization, training profiles.
+- Assumptions: the user has no fixed plan and trains 2–3 times a week, usually one exercise per muscle group with 3 sets, at different gyms; the plan should help balance neglected muscle groups. Simplicity: split V0.5 into small stages, each useful on its own, starting with a proposal of the next workout; compare a simple heuristic with an optimizer and justify whether an extra dependency (for example OR-Tools) is needed. The plan stays stable between sessions and can be accepted, changed or rejected, with a justification. Heuristics are described as heuristics, with no medical claims and no injury probabilities.
+- End with at most 10 decisions for the user, each with a recommendation.
+- Push this branch to origin without merging.
+
+**Final report** (to the user, in Polish): results per stage, commit hashes, CI, the state of the user's database, decisions for review.
+
+### Next executable step (superseded on 2026-12-24 by the stage B record below)
+
+Resume stage A: start the API on loopback against the migrated scratch copy (if the scratchpad was cleared, make a new copy with `scripts/backup_db.py --to <scratch folder>` and migrate the copy, never the working database), run the adapted scripts (create the five goals, dump the forecasts, the stagnation list), compare with the review's private results and record the outcome. Then stage B.
+
+## Environment notes
+
+- Use the commands in README.md from a normal Windows PowerShell at the repository root.
+- Node.js 24.24.0 with npm 11.21.3 is installed normally in `C:\Program Files\nodejs` (observed 2026-12-15) and was used for all V0.2b frontend checks. Earlier frontend checks (up to 2026-12-13) ran with a local Node 24.23.0 in the ignored `.tools/` directory, which is not a project requirement and was not used for V0.2b.
+- Vitest fails with "Cannot read properties of undefined (reading 'config')" when the working directory has a lower-case drive letter (`g:\`), as Git Bash can give. A normal PowerShell uses `G:\` and passes (observed 2026-12-20).
+- npm 11 warns that the existing `esbuild` install script is not covered by `allowScripts`. Builds and tests still pass.
+- The Starlette TestClient emits one HTTPX deprecation warning. pytest may also warn that it cannot write `.pytest_cache` on this checkout because of directory permissions left by the earlier sandbox. Neither warning affects results.

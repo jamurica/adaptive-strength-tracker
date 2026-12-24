@@ -616,7 +616,8 @@ def test_a_workout_cannot_use_foreign_equipment(owners: tuple[Owner, Owner]) -> 
     assert viewer.get(f"/workouts/{viewer.workout['id']}") == viewer.workout
 
 
-# Audit gap 3 (HANDOFF "Multi-user readiness audit"): current behavior, to be decided in V0.6.
+# Audit gap 3 (docs/handoff-archive.md, "Multi-user readiness audit"): current behavior, to be
+# decided in V0.6.
 
 
 def test_the_database_accepts_a_foreign_equipment_reference(
