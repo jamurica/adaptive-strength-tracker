@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from rapidfuzz import fuzz
-from sqlalchemy import delete, select, update
+from sqlalchemy import String, cast, delete, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from ast_app.database import get_session
@@ -279,6 +279,16 @@ def delete_alias(exercise_id: UUID, alias_id: UUID, session: DatabaseSession) ->
     return result
 
 
+def merged_substitutes(item: PlanProposalItem, source_id: str, target_id: str) -> list[dict]:
+    """The offered substitutes after a merge, without the exercise itself or one listed twice."""
+    found: dict[str, dict] = {}
+    for entry in item.substitutes:
+        name = target_id if entry["exercise_id"] == source_id else entry["exercise_id"]
+        if name != item.exercise_id:
+            found.setdefault(name, entry | {"exercise_id": name})
+    return list(found.values())
+
+
 @router.post("/exercises/{source_id}/merge")
 def merge_exercise(
     source_id: UUID, payload: ExerciseMergeInput, session: DatabaseSession
@@ -330,12 +340,17 @@ def merge_exercise(
         .where(Goal.exercise_id == source.id)
         .values(exercise_id=target.id, revision=Goal.revision + 1, updated_at=utc_now())
     )
-    # So do the exercises of saved workout proposals; their substitutes keep the source ID.
+    # So do the exercises of saved workout proposals and their substitutes.
     session.execute(
         update(PlanProposalItem)
         .where(PlanProposalItem.exercise_id == source.id)
         .values(exercise_id=target.id)
     )
+    offering = select(PlanProposalItem).where(
+        cast(PlanProposalItem.substitutes, String).contains(source.id)
+    )
+    for item in session.scalars(offering):
+        item.substitutes = merged_substitutes(item, source.id, target.id)
     # Personal aliases follow the exercise; each stays with its owner and keeps its name.
     session.execute(
         update(UserExerciseAlias)

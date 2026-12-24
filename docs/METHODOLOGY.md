@@ -312,7 +312,7 @@ Only for compound barbell exercises with the `total` convention and a target of 
 
 ### Saved targets and outcomes
 
-The "Next session" page computes targets on request and stores nothing. **Save targets** stores each target with:
+The tab **All targets** of Next workout (until V0.4 the page "Next session") computes targets on request and stores nothing. **Save targets** stores each target with:
 - the rules version;
 - the reference date;
 - the reason codes;
@@ -449,7 +449,7 @@ Descriptive, per comparison group, on the current-range points of the e1RM serie
 5. **Stalled:** none of the last 6 points set a new best of the current range, and the level changed by no more than the decisive band either way. A new best is higher than every earlier point in the range, and the first point of the range counts as its first best, so "stalled" needs at least 7 points.
 6. Otherwise **not stalled**, with the condition that holds: `recent_best` (a new best within the last 6 points) or `level_rise` (no new best, but the level rose by more than the decisive band).
 
-The output is facts, never advice: "no new best in 7 sessions since 3 Nov; estimated 1RM 102–104 kg", one value when both ends are equal, and a flag for low-confidence estimates (review P3-7). It appears on the goal page, in Next session's "Why this target" as one line for a stalled or declining group (D10), and in `GET /analytics/stagnation`.
+The output is facts, never advice: "no new best in 7 sessions since 3 Nov; estimated 1RM 102–104 kg", one value when both ends are equal, and a flag for low-confidence estimates (review P3-7). It appears on the goal page, in "Why this target" under All targets as one line for a stalled or declining group (D10), and in `GET /analytics/stagnation`.
 
 **The noise limit of 10%** (proposed for the user's addition, which suggested 15% as a starting point):
 - On the demo every group's band is 3.7–7.1% at the end date and the pooled median is 5.4%, so 10% is about twice the noise of a periodized plan with deloads and above every demo group then.
@@ -480,7 +480,7 @@ These are simple descriptive forecasts on one person's sparse and noisy log. The
 
 AST proposes which exercises to train in the next workout, in which order and with how many sets. The load and repetitions of each exercise come from the V0.3 target. The rules spread the owner's own amount of training over the body. They are heuristics: no recovery time, medical statement or probability is involved. They live in the pure package `ast_app.planning`, their values in `PlanConfig`.
 
-**Size.** The medians of exercises and of sets per exercise in the last 8 workouts, or 5 × 3 with fewer than 3 workouts. Both can be overridden.
+**Size.** The medians of exercises and of sets per exercise in the last 8 workouts, or 5 × 3 with fewer than 3 workouts. The usual sets are at most 8, the limit of one region. Both can be overridden.
 
 **Need of a region.** Each of the 15 map regions has a weekly target: its share of the priority weights (1.0; 0.25 for forearms, traps and neck, lower back and adductors) of the owner's usual weekly sets × 2 credits. Exposure `u` is half the last 28 days and half the last 7 days, each against the target. The next set is worth weight × e^(−2u). Hip flexors give no credit to the quadriceps here.
 
@@ -493,7 +493,9 @@ AST proposes which exercises to train in the next workout, in which order and wi
 5. a free place, given to the largest need;
 6. a second place for the arms or shoulders. Further places are free.
 
-A workout of n exercises uses the first n places, so one of 4 exercises has no free place. "Direct" means that the region holds the first primary muscle. In places 4 and 6 the region trained directly the longest ago comes first; the larger need decides a tie. When no exercise can fill a place (discomfort, trained directly today or yesterday, nothing available at the gym, or the limits below), the place becomes free and the proposal says why.
+A workout of n exercises uses the first n places, so one of 4 exercises has no free place and with it no direct abdominal work (confirmed by the user). "Direct" means that the region holds the first primary muscle. In places 4 and 6 the region trained directly the longest ago comes first; the larger need decides a tie. When no exercise can fill a place (discomfort, trained directly today or yesterday, nothing available at the gym, or the limits below), the place becomes free and the proposal says why.
+
+**Candidates.** The owner's exercises of the last 365 days, and a basic exercise (barbell, dumbbell, body weight) for a main region without a compound exercise of the history. With a gym the same preference applies to what the gym has (user decision); only where it has no own and no basic exercise for a main region does the rest of the catalog join. Every other available exercise can only be a substitute. An exercise whose equipment the gym does not have is not offered at all.
 
 **Limits.** At most 2 exercises for legs and glutes together and 1 in each other area, no movement pattern or main region twice, at most 8 weighted sets per region.
 

@@ -5,13 +5,16 @@
 ### 0.5.0a1 · Next workout (V0.5a) · 2026-12-24
 
 - Added **Next workout**: what to train next, as a short list of exercises with the V0.3 target, the reason and up to two substitutes for each. The gym, date, number of exercises and sets are optional. A proposal can be saved, accepted, changed by swapping an exercise, rejected with a reason, and printed. The workout that follows is compared with it.
-- Next workout (what to train) and Next session (targets per exercise) explain the difference and link to each other.
+- **Next workout** is one navigation entry with two tabs: **Proposed workout** (what to train) and **All targets** (the former page Next session). Old addresses still work.
 - Migration `0006_v05a`: saved proposals with their items and the equipment types of a gym. API under `/api/v1/planning`, limited to the owner (DECISIONS 070).
 - Added the pure package `ast_app.planning` with the rules `ast-plan-v1` ([plan](docs/plans/V0.5.md), DECISIONS 068).
 - Workout skeleton, turns of biceps, triceps and shoulders, and a variety limit of 2 in 3 workouts (DECISIONS 069).
 - Progression rules `ast-progression-v2`: Captain's Chair Leg Raise and Hanging Knee Raise default to 12–20 repetitions. Targets saved under `ast-progression-v1` stay readable.
-- Starter catalog: Dumbbell Standing Calf Raise (57 exercises). Run `python -m ast_app.seed` to add it to an existing database.
+- Starter catalog: Dumbbell Standing Calf Raise (57 exercises). Run `python -m ast_app.seed` to add it to an existing database. It is one of the basic exercises that can be proposed without history.
 - Added `research/planning_replay.py` and its report on the demo history: limits, gap to the exact optimum, sensitivity and simulated consecutive workouts.
+- With a gym, the proposal prefers your own exercises as it does without one, and neither an exercise nor a substitute needs equipment that the gym does not have (DECISIONS 071).
+- Fixes of the independent review: true texts about turns, rejections and exercises logged at another gym; a whole workout also with more than 8 usual sets; substitutes, notes and saved proposals follow merges, swaps and edits of uncounted sets; a refused decision shows the current proposal.
+- The speed tests of the forecasts measure processor time against a fixed calculation, so a busy computer does not fail them.
 - HANDOFF.md now holds only the current state; finished stages are in docs/handoff-archive.md (DECISIONS 067).
 
 ### 0.4.0a1 · Goal forecasting (V0.4) · 2026-12-23

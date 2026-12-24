@@ -6,6 +6,7 @@ import { dateKey, formatDate } from './dates'
 import { useAction, useResource } from './hooks'
 import { labels, messages } from './messages'
 import { links } from './navigation'
+import { PlanningTabs } from './planning-nav'
 import {
   actionLabel, actionTone, aimLine, mainReason, reasonText, savedNote, setsText, targetLine, targetSections,
   warmUpText,
@@ -177,7 +178,7 @@ export function NextSessionPage({ notify }: { notify: (text: string) => void }) 
   return (
     <>
       <div className="screen-only next-session">
-        <PageHeader title={copy.title}>
+        <PageHeader title={messages.planning.title}>
           <a className="button secondary" href={links.progressionHistory}>
             <History size={18} aria-hidden="true" />{copy.historyLink}
           </a>
@@ -185,9 +186,8 @@ export function NextSessionPage({ notify }: { notify: (text: string) => void }) 
             <Printer size={18} aria-hidden="true" />{copy.print}
           </button>
         </PageHeader>
-        <p className="muted page-intro">
-          {copy.intro} {copy.whatToTrain} <a className="text-link" href={links.nextWorkout}>{copy.nextWorkoutLink}</a>
-        </p>
+        <PlanningTabs current={links.progression} />
+        <p className="muted page-intro">{copy.intro} {copy.whatToTrain}</p>
         <div className="panel history-controls">
           <label>{copy.asOf}
             <input type="date" required value={asOf} onChange={(event) => setAsOf(event.currentTarget.value)} />

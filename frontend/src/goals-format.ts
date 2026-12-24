@@ -212,7 +212,7 @@ export function stagnationText(item: Stagnation): string {
   }
 }
 
-/** The one line for Next session's "Why this target": only for a stalled or declining group (D10). */
+/** The one line for "Why this target": only for a stalled or declining group (D10). */
 export function stagnationLine(item: Stagnation | undefined): string | null {
   if (!item || (item.state !== 'stalled' && item.state !== 'declining')) return null
   return copy.stagnationText.line(stagnationText(item))

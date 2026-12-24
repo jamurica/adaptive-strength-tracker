@@ -21,7 +21,7 @@ The notebook notation (V0.3.1, DECISIONS 054–058) has one parser for both of i
 - `scripts/backfill_personal_aliases.py` stores personal aliases from the owner's workout history once (DECISIONS 058): a dry run by default, one transaction with `--apply`, owner-scoped reads and writes.
   - Issue texts are rendered by code from `messages.ts`.
 
-The next workout proposal (V0.5a, rules `ast-plan-v1`, [plans/V0.5.md](plans/V0.5.md), DECISIONS 068–070):
+The next workout proposal (V0.5a, rules `ast-plan-v1`, [plans/V0.5.md](plans/V0.5.md), DECISIONS 068–071):
 - `planning/` depends only on the standard library, `ast_app.domain` and `ast_app.analytics`, which a test enforces.
   - `config.py`: `PlanConfig` with the region weights, the limits per area, the basic exercises and the payload hash.
   - `regions.py`: the size of a workout, the credits of a set per region and the need of each region.
@@ -31,7 +31,7 @@ The next workout proposal (V0.5a, rules `ast-plan-v1`, [plans/V0.5.md](plans/V0.
   - `proposal.py`: the proposal with reasons and notes, the exchange of one exercise, its basis, and the comparison with the previous one.
   - `outcomes.py`: the workout that followed a proposal, compared exercise by exercise.
 - `next_workout.py` (the router) is owner-scoped. Its `Planner` reads the owner's history once per request. A GET computes and writes nothing; saving, a decision and a gym's equipment types are the only writes. It rounds values and converts results to stored JSON and responses.
-- In the browser, the lazy `next-workout.tsx` (`#/next-workout`) shows the live or saved proposal, its decisions, the balance, saved proposals and the print sheet. `planning-format.ts` holds its choices and texts. The page keeps `latest`, the last result, while a new one is read. A decision on an unsaved proposal first stores exactly what the page shows (`expected`).
+- In the browser, Next workout is one navigation entry with two tabs (`planning-nav.tsx`): the proposed workout and the targets of all exercises (`next-session.tsx`, still at `#/progression`). The lazy `next-workout.tsx` (`#/next-workout`) shows the live or saved proposal, its decisions, the balance, saved proposals and the print sheet. `planning-format.ts` holds its choices and texts. The page keeps `latest`, the last result, while a new one is read. A decision on an unsaved proposal first stores exactly what the page shows (`expected`).
 - `research/planning_replay.py` holds the exact optimum and an independent checker of the limits. The product does not use them.
 
 Goal forecasting (V0.4, rules `ast-forecast-v1`, METHODOLOGY "V0.4 goal forecasting", DECISIONS 059–065) follows the same split:
@@ -41,7 +41,7 @@ Goal forecasting (V0.4, rules `ast-forecast-v1`, METHODOLOGY "V0.4 goal forecast
   - `evaluation.py`: the trend, the walk-forward replay of past forecasts and the evidence gate per horizon.
   - `stagnation.py`: the stagnation state, with the noise limit checked before any label.
   - `goals.py`: attainment, the best measured result, measurability, the conversion spread, forecasts by date, the schedule, plan effectiveness and `forecast_goal`.
-- `goals.py` (the router) is owner-scoped. It loads one context per request (histories, body mass, saved targets with their live outcomes), computes the gates only when a response needs them, and writes only goals and saved forecasts. `progression.py` shares `StagnationRead` with it, so Next session carries each group's stagnation.
+- `goals.py` (the router) is owner-scoped. It loads one context per request (histories, body mass, saved targets with their live outcomes), computes the gates only when a response needs them, and writes only goals and saved forecasts. `progression.py` shares `StagnationRead` with it, so the targets of all exercises carries each group's stagnation.
 - In the browser:
   - The lazy `goals.tsx` (`#/goals`) lists the goals and holds the form, whose live check uses `usePreview` on `POST /goals/preview`.
   - The lazy `goal.tsx` (`#/goals/{id}`) draws the goal chart with Recharts from `charts.tsx`, with a data table, forecasts by date, the evidence per horizon and saved forecasts.
@@ -97,7 +97,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | GET /progression/rep-ranges | | `RepRange[]` of the owner, by exercise name |
 | PUT /progression/rep-ranges/{exercise_id} | `{rep_min, rep_max}`, 1 ≤ min < max ≤ 20 | `RepRange`, 404 for an unknown or merged exercise |
 | DELETE /progression/rep-ranges/{exercise_id} | | 204, or 404 when no range is set |
-| GET /planning/next-workout | Optional `as_of` (default today, or the next usual training date when today is logged), `gym` (an ID or `any`), `exercises` 1–10, `sets` 1–6 | `{proposal, regenerated[], changes[]}`. The waiting saved proposal while its basis holds, else a new one with the reasons. Writes nothing. 404 for an unknown gym |
+| GET /planning/next-workout | Optional `as_of` (default today, or the next usual training date when today is logged), `gym` (an ID or `any`), `exercises` 1–10, `sets` 1–6 | `{proposal, regenerated[], changes[]}`. The waiting saved proposal while its basis holds, else a new one with the reasons. Writes nothing. 404 for an unknown gym, 422 for a date in the first four weeks of the calendar |
 | POST /planning/proposals | `{as_of, gym_id, exercises, sets, expected[], accept}`, all optional | 201 `Proposal`. Replaces a waiting one. 409 when the result differs from `expected` or the rules changed without a new version, 422 when a later workout is logged or nothing can be proposed |
 | GET /planning/proposals | Optional `limit`, 1–100 (default 20) | `Proposal[]` with their outcomes, newest first |
 | GET /planning/proposals/{id} | | `Proposal` |
@@ -206,7 +206,7 @@ The goal endpoints (`goals.py`, V0.4) compute every state, forecast and gate on 
 The planning endpoints (`next_workout.py`, V0.5a) return one shape for live and saved proposals.
 - **`Proposal`:** `id` and `status` (null while not saved), `as_of` (the date of the workout), `version`, `gym`, `size` (`exercises`, `sets`, `sessions_per_week`, `workouts` behind the medians, and whether each number was chosen), `items[]`, `notes[]`, `regions[]` (`slug`, `weight`, `weekly_target`, `weekly_sets`, `days_since`, `planned_sets`), `decision_reason`, `created_at`, `decided_at` and `outcome` (the workout that followed with counts and added exercises, or null).
 - **Item:** `place` (`legs_glutes`, `chest`, `back`, `arms_shoulders` or `free`), `group`, the target (`sets`, `rep_low`, `rep_high`, `target_reps`, `target_rir`, `load_kg`, `warm_ups`), `needs_own_load`, `reasons[]`, `substitutes[]`, `replaced[]`, `avoided`, `outcome` and `trained_instead`.
-- **`regenerated`:** `workouts_changed`, `gym_changed`, `size_changed`, `rules_changed`, `break_passed` or `date_changed`. **`changes`:** `kept`, `added` or `removed` with `why`.
+- **`regenerated`:** `workouts_changed`, `gym_changed`, `size_changed`, `rules_changed`, `break_passed`, `date_changed` or `exercises_merged` (two exercises of the proposal became one). **`changes`:** `kept`, `added` or `removed` with `why`.
 - A proposal that was rejected, replaced or followed by a workout cannot be decided any more (409).
 
 The notation endpoints (V0.3.1) share `IssueRead` (`code`, `severity` `error` or `warning`, an English `message`, `token`, `start`, `end`, and `line` and `column` in a notebook) and `ParsedSetRead` (`set_type`, `status` always `completed`, `weight_kg`, `repetitions`, `rir`, `muscular_failure`, `notes`, `start`, `end`). The issue codes are listed in `notation/issues.py`, and a test checks that `frontend/src/types.ts` lists the same ones.
@@ -230,7 +230,7 @@ The notation endpoints (V0.3.1) share `IssueRead` (`code`, `severity` `error` or
 
 - Saving targets (with its outcome updates), a manual decision and a range change each use a transaction. A catalog merge moves the source's saved targets and repetition ranges to the target; an owner's range for the target is kept and the source's is dropped. Snapshots keep the IDs they were made from.
 - Goals are written one row per request. A goal's saved forecasts are deleted with it (`ON DELETE CASCADE`). A catalog merge moves goals to the surviving exercise and raises their revision.
-- Saving a workout proposal with its items and replacing the waiting one is one transaction, as is each decision. A catalog merge moves proposal items to the surviving exercise.
+- Saving a workout proposal with its items and replacing the waiting one is one transaction, as is each decision. A catalog merge moves proposal items and their substitutes to the surviving exercise.
 - A notebook import reads the text again and writes its provisional exercises, workouts and personal aliases in one transaction. It writes nothing while a blocking issue or an unresolved name remains in an included workout. A catalog merge moves personal aliases to the target; each keeps its owner and name.
 - Composite workout changes, catalog merges, muscle assignment updates, body measurement writes, seed and CSV imports each use a transaction. Foreign keys are enforced on application SQLite connections.
 - Alembic runs SQLite migrations with foreign-key enforcement off. With enforcement on, SQLite's batch table rebuild (copy, drop, rename) cascades deletes to child rows: a rehearsal of migration 0002 lost every workout set this way. `migrations/env.py` opens its connection with `make_engine(settings, enforce_foreign_keys=False)`, runs the migration in one transaction and then runs `PRAGMA foreign_key_check`. Any violation raises and rolls the migration back. The same check runs before migrating: a database that already holds violations is refused with its own message, so they are not mistaken for migration damage. Migration 0002 also refuses to run with enforcement on, or in offline SQL mode, and compares row counts in every pre-existing table before and after. The workout revision prevents a stale edit from replacing a newer session.

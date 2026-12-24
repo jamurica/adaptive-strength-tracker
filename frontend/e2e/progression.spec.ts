@@ -61,8 +61,9 @@ async function saveWorkout(
 
 async function openNextSession(page: Page, reference: string) {
   await page.goto('/#/')
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Next session' }).click()
-  await expect(page.getByRole('heading', { name: 'Next session', level: 1 })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Next workout' }).click()
+  await page.getByRole('navigation', { name: 'Next workout views' }).getByRole('link', { name: 'All targets' }).click()
+  await expect(page.getByRole('button', { name: 'Save targets' })).toBeVisible()
   await page.getByLabel('Reference date', { exact: true }).fill(reference)
 }
 
@@ -115,7 +116,7 @@ test('next-session targets can be saved and printed', async ({ page }, testInfo)
   await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeHidden()
   await expect(page.getByRole('button', { name: 'Save targets' })).toBeHidden()
   const sheet = page.locator('.print-sheet')
-  await expect(sheet.getByRole('heading', { level: 1 })).toHaveText(`Next session · ${monthDay(day.reference)}`)
+  await expect(sheet.getByRole('heading', { level: 1 })).toHaveText(`Targets of all exercises · ${monthDay(day.reference)}`)
   const table = sheet.getByRole('table').filter({ hasText: title })
   await expect(table.getByRole('columnheader')).toHaveText(['Exercise', 'Warm-up', 'Target', 'Done'])
   const printed = table.getByRole('row').filter({ hasText: 'Barbell Bench Press' })

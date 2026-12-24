@@ -102,11 +102,18 @@ test('a proposal is changed, accepted, printed and compared with the workout', a
     }
     await openPage(page, day(14), '5')
 
-    // The two pages explain each other.
+    // One entry in the navigation with two tabs that explain each other.
+    const main = page.getByRole('navigation', { name: 'Main navigation' })
+    const tabs = page.getByRole('navigation', { name: 'Next workout views' })
+    await expect(main.getByRole('link', { name: 'Next session' })).toHaveCount(0)
+    await expect(tabs.getByRole('link', { name: 'Proposed workout' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByText('What to train next: a short list of exercises')).toContainText('without choosing among them')
-    await page.getByRole('link', { name: 'Open Next session' }).click()
-    await expect(page.getByRole('heading', { name: 'Next session', level: 1 })).toBeVisible()
-    await page.getByRole('link', { name: 'See Next workout for a proposal of exercises.' }).click()
+    await tabs.getByRole('link', { name: 'All targets' }).click()
+    await expect(page).toHaveURL(/#\/progression$/)
+    await expect(tabs.getByRole('link', { name: 'All targets' })).toHaveAttribute('aria-current', 'page')
+    await expect(main.getByRole('link', { name: 'Next workout' })).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByText('Proposed workout chooses what to train')).toBeVisible()
+    await tabs.getByRole('link', { name: 'Proposed workout' }).click()
     await page.getByLabel('Workout date').fill(day(14))
     await page.getByRole('combobox', { name: 'Exercises', exact: true }).selectOption('5')
 
@@ -123,6 +130,11 @@ test('a proposal is changed, accepted, printed and compared with the workout', a
     await expect(chest).toContainText(/sets × \d+–\d+ reps/)
     await expect(chest).toContainText(/Chest: [\d.]+ sets a week/)
     await expectNoHorizontalOverflow(page)
+
+    // The turn makes no claim about the other regions.
+    // Its text depends on the direct work that other tests of this run left in the history.
+    await expect(list).toContainText(/Turn of the (biceps|triceps|shoulders): (no direct work logged yet|.+ Arms and shoulders take turns)\./)
+    await expect(list).not.toContainText('longest')
 
     // Opening the page stored nothing; a swap stores and accepts the workout with that change.
     const use = chest.getByRole('button', { name: /^Use .+ instead of / }).first()
@@ -165,7 +177,43 @@ test('a proposal is changed, accepted, printed and compared with the workout', a
   }
 })
 
-test('a gym limits the exercises and a rejection gives another proposal', async ({ page }, testInfo) => {
+test('the addresses of the former Next session page still work', async ({ page }) => {
+  const main = page.getByRole('navigation', { name: 'Main navigation' })
+  await page.goto('/#/progression')
+  await expect(page.getByRole('heading', { name: 'Next workout', level: 1 })).toBeVisible()
+  await expect(page.getByLabel('Reference date', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Saved targets' }).click()
+  await expect(page).toHaveURL(/#\/progression\/history$/)
+  await expect(page.getByRole('heading', { name: 'Saved targets', level: 1 })).toBeVisible()
+  await expect(main.getByRole('link', { name: 'Next workout' })).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('link', { name: 'Back to all targets' }).click()
+  await expect(page.getByLabel('Reference date', { exact: true })).toBeVisible()
+})
+
+test('a refused save shows the current proposal', async ({ page }, testInfo) => {
+  const day = dates(testInfo, 5)
+  const label = runLabel(testInfo)
+  const log = await Log.open(page.request)
+  try {
+    for (const [date, entries] of [[2, dayA], [5, dayB], [8, dayA]] as const) {
+      await log.add(`Synthetic outdated day ${date} (${label})`, day(date), entries)
+    }
+    await openPage(page, day(14), '5')
+    const list = page.getByRole('region', { name: 'Proposed exercises' })
+    const shown = await list.getByRole('heading', { level: 3 }).allTextContents()
+    // Another tab logs a workout, so the page is outdated.
+    await log.add(`Synthetic outdated day 11 (${label})`, day(11), dayB)
+    await page.getByRole('button', { name: 'Accept', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('The proposal changed meanwhile.')
+    await expect(list).toHaveAttribute('aria-busy', 'false')
+    await expect.poll(() => list.getByRole('heading', { level: 3 }).allTextContents()).not.toEqual(shown)
+    await expect(list).toContainText('Not saved')
+  } finally {
+    await log.clean()
+  }
+})
+
+test('a gym limits the exercises and a rejection is kept with its reason', async ({ page }, testInfo) => {
   const day = dates(testInfo, 9)
   const label = runLabel(testInfo)
   const gymName = `Synthetic plan gym (${label})`
@@ -187,7 +235,7 @@ test('a gym limits the exercises and a rejection gives another proposal', async 
     await expect(list.getByRole('heading', { level: 2 })).toHaveText(`Workout for ${shownDate(day(14))} · ${gymName}`)
     const equipment = page.getByRole('form', { name: `Equipment at ${gymName}` })
     await expect(equipment).toContainText('No list saved yet')
-    await expect(equipment).toContainText('1 registered device at this gym is always included.')
+    await expect(equipment).toContainText('Exercises you logged on the 1 registered device of this gym are always included.')
     await expect(equipment.getByRole('checkbox', { name: 'Barbell' })).toBeChecked()
     await equipment.getByRole('checkbox', { name: 'Barbell' }).uncheck()
     await equipment.getByRole('checkbox', { name: 'Cable' }).check()
@@ -203,16 +251,18 @@ test('a gym limits the exercises and a rejection gives another proposal', async 
     await page.getByRole('button', { name: 'Accept', exact: true }).click()
     await expect(list.locator('.action-badge')).toHaveText('Accepted')
 
-    const chest = list.locator('.plan-item').filter({ has: page.getByText('Chest', { exact: true }) })
-    const refused = (await chest.getByRole('heading', { level: 3 }).getByRole('link').textContent())!
+    const back = list.locator('.plan-item').filter({ has: page.getByText('Back', { exact: true }) })
+    const refused = (await back.getByRole('heading', { level: 3 }).getByRole('link').textContent())!
     await page.getByRole('button', { name: 'Reject…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Reject this workout' })
+    await expect(dialog).toContainText('Without a tick, the next proposal can be the same.')
     await dialog.getByRole('checkbox', { name: refused, exact: true }).check()
     await dialog.getByLabel('Reason (optional)').fill(`Synthetic reason (${label})`)
     await dialog.getByRole('button', { name: 'Reject workout' }).click()
     await expect(dialog).toBeHidden()
     await expect(list).toContainText('Not saved')
-    await expect(list.getByRole('heading', { level: 3 }).getByRole('link', { name: refused, exact: true })).toHaveCount(0)
+    // Whether the next one leaves the exercise out depends on the rest of the history (tests/test_planning_api.py).
+    await expect(list.locator('.plan-item')).toHaveCount(5)
     const rejected = page.getByRole('region', { name: 'Saved proposals' }).getByRole('listitem')
       .filter({ hasText: `Synthetic reason (${label})` }).first()
     await expect(rejected).toContainText('Rejected')

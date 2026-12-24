@@ -50,6 +50,7 @@ from ast_app.planning import (
     DEFAULT_PLAN_CONFIG,
     Candidate,
     CatalogExercise,
+    Gym,
     PlanConfig,
     PlanInputs,
     Problem,
@@ -198,6 +199,10 @@ def _primary(entry: CatalogExercise) -> list[str]:
     ]
 
 
+def _primary_of(entries: Mapping[str, CatalogExercise], name: str) -> list[str]:
+    return _primary(entries[name]) if name in entries else []
+
+
 def _workout_limits(items: Sequence[tuple[CatalogExercise, int]], config: PlanConfig) -> list[str]:
     broken = []
     entries = [entry for entry, _ in items]
@@ -328,8 +333,9 @@ def violations(
     observations: Iterable[SetObservation],
     catalog: Iterable[CatalogExercise],
     config: PlanConfig = DEFAULT_PLAN_CONFIG,
+    gym: Gym | None = None,
 ) -> list[str]:
-    """Every broken limit of a proposal without a gym, in words. Empty when all hold."""
+    """Every broken limit of a proposal, in words. Empty when all hold."""
     day = proposal.as_of
     entries = {entry.exercise_id: entry for entry in catalog}
     own = [item for item in observations if item.performed_on <= day]
@@ -340,6 +346,22 @@ def violations(
         if (day - item.performed_on).days < config.history_days
     }
     broken = []
+    available = set(entries)
+    if gym is not None:
+        on_devices = {i.key.exercise_id for i in own if i.key.equipment_id in gym.equipment_ids}
+        available = {
+            name
+            for name, entry in entries.items()
+            if name in on_devices or entry.equipment_type in gym.equipment_types
+        }
+    # What the owner trains or the basic list has, by main region; the gym may lack all of it.
+    preferred = {
+        name for name in in_history | set(config.basic_exercises) if _primary_of(entries, name)
+    }
+    missing = {_main(entries[name]) for name in preferred} - {
+        _main(entries[name]) for name in preferred & available
+    }
+    in_history &= available
     if len(proposal.items) > proposal.size.exercises:
         broken.append("more exercises than asked for")
     chosen = [(entries[item.exercise_id], item.candidate.sets) for item in proposal.items]
@@ -374,6 +396,8 @@ def violations(
         for entry in entries.values():
             if entry.exercise_id in twice or not _primary(entry) or rests(entry):
                 continue
+            if entry.exercise_id not in available:
+                continue
             same_area = _is_leg(entry) == _is_leg(item) and (
                 _is_leg(item)
                 or any(
@@ -390,14 +414,17 @@ def violations(
         for name in twice & in_history
         if not rests(entries[name]) and (found := alternatives(name))
     }
+    # The gym has no own and no basic exercise for the main region of these.
+    fallback = {name for name in available if _primary(entries[name])}
+    fallback = {name for name in fallback if _main(entries[name]) in missing}
     usable = {
         name
-        for name in in_history & entries.keys()
+        for name in (in_history | fallback) & entries.keys()
         if _primary(entries[name]) and name not in replaceable and not rests(entries[name])
     }
     broken += _skeleton_problems(proposal, entries, counted, usable)
     # Exercises that only a repeated one brought in, because the history has no other choice.
-    opened = {
+    opened = fallback | {
         other
         for found in replaceable.values()
         if not found & in_history
@@ -407,6 +434,8 @@ def violations(
     def check(candidate: Candidate, label: str) -> None:
         entry = entries[candidate.exercise_id]
         primary = _primary(entry)
+        if candidate.exercise_id not in available:
+            broken.append(f"{label} needs equipment that the gym does not have")
         sessions = [item for item in own if item.key.exercise_id == entry.exercise_id]
         if sessions:
             last = max((item.performed_on, item.workout_id) for item in sessions)

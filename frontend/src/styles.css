@@ -50,6 +50,8 @@ main:focus { outline: none; }
 
 .page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: .25rem 0 .5rem; }
 .page-intro { max-width: 48rem; margin-bottom: 1rem; }
+/* A page with a separate print sheet: the part for the screen is spaced as main is. */
+.screen-only { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
 .field-legend { grid-column: 1 / -1; margin-bottom: .25rem; color: var(--accent-strong); font-weight: 650; font-size: .9375rem; }
 .panel { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
@@ -288,10 +290,10 @@ select {
 .chart-tooltip li > span { display: grid; gap: .125rem; }
 .chart-tooltip .estimate-cell { white-space: normal; }
 
-.analytics-tabs { width: fit-content; max-width: 100%; flex-wrap: wrap; }
-.analytics-tabs a { display: inline-flex; align-items: center; padding: .5rem .875rem; min-height: 2.5rem; color: var(--muted); border-radius: .5rem; font-weight: 650; }
-.analytics-tabs a:hover { color: #fff; }
-.analytics-tabs a[aria-current] { background: #33452c; color: var(--accent-strong); }
+.view-tabs { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.view-tabs a { display: inline-flex; align-items: center; padding: .5rem .875rem; min-height: 2.5rem; color: var(--muted); border-radius: .5rem; font-weight: 650; }
+.view-tabs a:hover { color: #fff; }
+.view-tabs a[aria-current] { background: #33452c; color: var(--accent-strong); }
 .history-controls > .segmented { flex-shrink: 0; }
 .week-open { display: block; color: #f0d7a4; font-size: .75rem; font-weight: 650; }
 .volume-table td, .volume-table thead th:not(:first-child) { text-align: right; }
@@ -375,7 +377,7 @@ select {
 .dialog::backdrop { background: #090c0acb; }
 .dialog .panel-heading { align-items: flex-start; }
 
-/* Next session (V0.3). The badge carries its text; color only repeats it. */
+/* Targets of all exercises (V0.3). The badge carries its text; color only repeats it. */
 .target-section { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
 .target-list { list-style: none; padding: 0; display: grid; }
 .target-row { display: grid; gap: .5rem; padding: .875rem 0; border-top: 1px solid var(--line); min-width: 0; overflow-wrap: anywhere; }
@@ -423,7 +425,6 @@ select {
 .print-sheet { display: none; }
 
 /* Next workout (V0.5a). */
-.next-workout > .panel { margin-bottom: 1rem; }
 .plan-controls > .hint { flex: 1 1 100%; max-width: 52rem; }
 .plan-gym { padding: .875rem; }
 .plan-gym summary { width: fit-content; cursor: pointer; color: var(--accent-strong); font-weight: 650; }
@@ -498,7 +499,7 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* Printing Next session or Next workout gives a plain table with a column to write in. */
+/* Printing a proposed workout or the targets gives a plain table with a column to write in. */
 @media print {
   :root { color-scheme: light; color: #000; background: #fff; }
   body { background: #fff; color: #000; }

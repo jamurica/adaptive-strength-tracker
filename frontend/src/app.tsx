@@ -1,4 +1,4 @@
-import { CalendarDays, ChartColumn, ClipboardList, Dumbbell, Flag, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, Weight, X } from 'lucide-react'
+import { CalendarDays, ChartColumn, Dumbbell, Flag, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, Weight, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BodyMeasurementsPage } from './body'
 import { Administration, ExerciseLibrary } from './catalog'
@@ -37,8 +37,8 @@ const NotebookImportPage = lazy(
 const navigation = [
   { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
   { href: links.history, label: messages.history, icon: CalendarDays, section: '#/history/' },
-  { href: links.nextWorkout, label: messages.planning.title, icon: ListChecks },
-  { href: links.progression, label: messages.progression.title, icon: ClipboardList, section: '#/progression/' },
+  // One entry with two tabs: the proposed workout and the targets of all exercises.
+  { href: links.nextWorkout, label: messages.planning.title, icon: ListChecks, section: links.progression },
   { href: links.goals, label: messages.goals.title, icon: Flag, section: '#/goals/' },
   { href: links.library, label: messages.library, icon: LibraryBig },
   { href: links.analyticsVolume, label: messages.analytics.title, icon: ChartColumn, section: '#/analytics/' },

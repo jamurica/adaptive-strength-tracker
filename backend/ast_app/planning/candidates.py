@@ -64,12 +64,14 @@ class Gym:
 
 
 class Source(StrEnum):
-    """Where an exercise comes from. OUTSIDE exercises appear only as substitutes."""
+    """Where an exercise comes from. The owner's history is preferred, with and without a gym."""
 
     HISTORY = "history"
     BASIC = "basic"
-    GYM = "gym"
+    # The rest of the catalog: a substitute, and proposed only where nothing else is available.
     OUTSIDE = "outside"
+    # The chosen gym does not have its equipment, so it is not even a substitute there.
+    UNAVAILABLE = "unavailable"
 
 
 class Blocked(StrEnum):
@@ -86,10 +88,13 @@ class Candidate:
     key: ComparisonKey
     source: Source
     # Whether the proposal may choose it. A basic exercise without history only fills a main region
-    # that the history has no compound exercise for; elsewhere it is offered as a substitute.
+    # that the history has no available compound exercise for, and the rest of the catalog only one
+    # that the gym has no own or basic exercise for. Elsewhere they are offered as substitutes.
     eligible: bool
     # Whether the exercise was logged in the history window, and in how many recent workouts.
     in_history: bool
+    # Logged, but only on devices that the chosen gym does not have.
+    logged_elsewhere: bool
     recent_workouts: int
     credits: tuple[tuple[str, float], ...]
     primary: tuple[str, ...]
@@ -191,12 +196,31 @@ def build_candidates(
         if (as_of - item.performed_on).days < config.regular_days:
             regular[item.key.exercise_id].add(item.workout_id)
     basic = frozenset(config.basic_exercises)
-    covered = {
-        regions.primary(entry.muscles)[0]
+    usable_groups = {
+        entry.exercise_id: _usable_groups(history.get(entry.exercise_id, {}), gym)
         for entry in catalog
-        if entry.exercise_id in recent
+    }
+    sources = {
+        entry.exercise_id: _source(entry, usable_groups[entry.exercise_id], recent, basic, gym)
+        for entry in catalog
+    }
+    main_regions = {
+        entry.exercise_id: primary[0]
+        for entry in catalog
+        if (primary := regions.primary(entry.muscles))
+    }
+    covered = {
+        main_regions[entry.exercise_id]
+        for entry in catalog
+        if sources[entry.exercise_id] == Source.HISTORY
         and entry.mechanics == Mechanics.COMPOUND
-        and regions.primary(entry.muscles)
+        and entry.exercise_id in main_regions
+    }
+    # Regions whose own and basic exercises all need equipment that the gym does not have. Only
+    # there does the rest of the catalog join the choice.
+    preferred = {name for name in main_regions if name in recent or name in basic}
+    missing = {main_regions[name] for name in preferred} - {
+        main_regions[name] for name in preferred if sources[name] != Source.UNAVAILABLE
     }
     found = []
     for exercise in sorted(catalog, key=lambda entry: entry.exercise_id):
@@ -204,8 +228,8 @@ def build_candidates(
         if not primary:
             continue
         groups = history.get(exercise.exercise_id, {})
-        usable = _usable_groups(groups, gym)
-        source = _source(exercise, usable, recent, basic, gym)
+        usable = usable_groups[exercise.exercise_id]
+        source = sources[exercise.exercise_id]
         key, recommendation = _default_key(exercise), None
         if usable:
             key = max(
@@ -240,9 +264,11 @@ def build_candidates(
                 key,
                 recommendation,
                 source=source,
-                eligible=source in {Source.HISTORY, Source.GYM}
-                or (source == Source.BASIC and primary[0] not in covered),
+                eligible=source == Source.HISTORY
+                or (source == Source.BASIC and main not in covered)
+                or (source == Source.OUTSIDE and main in missing),
                 in_history=exercise.exercise_id in recent,
+                logged_elsewhere=bool(groups) and not usable,
                 recent_workouts=len(regular.get(exercise.exercise_id, ())),
                 blocked=blocked,
                 starts=tuple(slug for slug in primary if states[slug].untrained),
@@ -253,7 +279,7 @@ def build_candidates(
                 usual_rir=progression.target_rir,
             )
         )
-    return _vary(found, _repeated(counted, config), gym)
+    return _vary(found, _repeated(counted, config))
 
 
 def _repeated(counted: Sequence[SetObservation], config: PlanConfig) -> frozenset[str]:
@@ -271,9 +297,7 @@ def _repeated(counted: Sequence[SetObservation], config: PlanConfig) -> frozense
     return frozenset(name for name, count in times.items() if count >= config.variety_max)
 
 
-def _vary(
-    found: Sequence[Candidate], repeated: Collection[str], gym: Gym | None
-) -> tuple[Candidate, ...]:
+def _vary(found: Sequence[Candidate], repeated: Collection[str]) -> tuple[Candidate, ...]:
     """Rest a repeated exercise when another one of its area trains its main region directly.
 
     The owner's own exercises come first. Only without one do basic exercises become eligible, and
@@ -288,7 +312,7 @@ def _vary(
             for other in found
             if other.blocked is None
             and other.exercise_id not in repeated
-            and (gym is None or other.source == Source.GYM)
+            and other.source != Source.UNAVAILABLE
             and other.area.slug == item.area.slug
             and item.main_region in other.primary
         ]
@@ -316,11 +340,10 @@ def _source(
     basic: Collection[str],
     gym: Gym | None,
 ) -> Source:
-    if gym is not None:
-        here = any(key.equipment_id in gym.equipment_ids for key in usable)
-        if here or exercise.equipment_type in gym.equipment_types:
-            return Source.GYM
-        return Source.OUTSIDE
+    if gym is not None and exercise.equipment_type not in gym.equipment_types:
+        # Equipment registered at the gym is there, whatever the list says.
+        if not any(key.equipment_id in gym.equipment_ids for key in usable):
+            return Source.UNAVAILABLE
     if exercise.exercise_id in recent:
         return Source.HISTORY
     return Source.BASIC if exercise.exercise_id in basic else Source.OUTSIDE
@@ -334,6 +357,7 @@ def _candidate(
     source: Source,
     eligible: bool,
     in_history: bool,
+    logged_elsewhere: bool,
     recent_workouts: int,
     blocked: Blocked | None,
     starts: tuple[str, ...],
@@ -369,6 +393,7 @@ def _candidate(
         source=source,
         eligible=eligible,
         in_history=in_history,
+        logged_elsewhere=logged_elsewhere,
         recent_workouts=recent_workouts,
         credits=regions.credits(exercise.muscles),
         primary=primary,

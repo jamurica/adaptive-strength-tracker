@@ -12,6 +12,21 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
   )
 }
 
+/** Links between the views of one page. Each view is its own route, so these are links, not ARIA tabs. */
+export function ViewTabs({ label, tabs, current }: {
+  label: string
+  tabs: { href: string; label: string }[]
+  current: string
+}) {
+  return (
+    <nav className="segmented view-tabs" aria-label={label}>
+      {tabs.map((tab) => (
+        <a key={tab.href} href={tab.href} aria-current={current === tab.href ? 'page' : undefined}>{tab.label}</a>
+      ))}
+    </nav>
+  )
+}
+
 export function Feedback({ text, error = false }: { text: string | null; error?: boolean }) {
   if (!text) return null
   return (

@@ -18,7 +18,7 @@ def starter_id(slug: str) -> str:
     return str(uuid5(NAMESPACE_URL, f"urn:ast:exercise:{slug}"))
 
 
-# Exercises that can be proposed without a gym and without history (decision 5). The conventional
+# Exercises that can be proposed without history, where the owner has no compound one (decision 5). The conventional
 # deadlift is left out: it is primary for three regions and secondary for three more, so it would
 # win nearly every workout. The Romanian deadlift and the hip thrust cover the same regions, and
 # the deadlift stays a candidate for owners who log it, and a substitute for everyone.
@@ -40,6 +40,8 @@ BASIC_EXERCISES = (
     "push-up",
     "pull-up",
     "hanging-knee-raise",
+    # The only basic exercise for the calves, which no compound exercise trains directly.
+    "dumbbell-standing-calf-raise",
 )
 
 # Lower weights for regions trained mostly indirectly (decision 3).

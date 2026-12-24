@@ -64,13 +64,16 @@ describe('targets', () => {
 
 describe('explanations', () => {
   it.each([
-    [reason('direct_rotation', { region: 'triceps', days_since: 9 }), 'Turn of the triceps: last direct work 9 days ago, the longest among arms and shoulders.'],
+    [reason('direct_rotation', { region: 'triceps', days_since: 9 }), 'Turn of the triceps: last direct work 9 days ago. Arms and shoulders take turns.'],
     [reason('direct_rotation', { region: 'biceps', days_since: null }), 'Turn of the biceps: no direct work logged yet.'],
     [reason('region_untrained', { region: 'quadriceps', days_since: 35 }), 'Quadriceps: last trained 35 days ago.'],
     [reason('careful_start', { sets: 2, target_rir: 3 }), 'A careful start: 2 sets at RIR 3.'],
     [reason('below_target', { region: 'upper_back', weekly_sets: 2.25, weekly_target: 6.1 }), 'Upper back: 2.3 sets a week, below its share of 6.1.'],
     [reason('v03_target', { action: 'increase_load' }), 'Target from your last sessions: add load.'],
     [reason('no_target_yet', { action: 'insufficient_data', sessions: 1 }), '1 session logged so far, so there is no load target yet.'],
+    [reason('spread', { region: 'lats', weekly_sets: 9, weekly_target: 5 }), 'Lats: 9 sets a week, at or above its share of 5; it completes the workout.'],
+    [reason('no_history'), 'You have not logged this exercise yet, so its target is only a range and RIR.'],
+    [reason('no_history_here'), 'You logged this exercise only on equipment of another gym, so its target here is only a range and RIR.'],
     [reason('new_code'), 'Rule new_code.'],
   ])('explains %o', (value, expected) => {
     expect(planReasonText(value)).toBe(expected)
@@ -92,7 +95,11 @@ describe('explanations', () => {
     expect(changeLines([
       { ...change, change: 'added', why: null },
       { ...change, exercise_name: 'Lat Pulldown', change: 'removed', why: 'repeated' },
-    ])).toEqual(['New: Leg Press.', 'Gone: Lat Pulldown (in both of your last two workouts).'])
+      { ...change, exercise_name: 'Machine Row', change: 'removed', why: 'only_substitute' },
+    ])).toEqual([
+      'New: Leg Press.', 'Gone: Lat Pulldown (in both of your last two workouts).',
+      'Gone: Machine Row (offered only as a substitute).',
+    ])
   })
 })
 

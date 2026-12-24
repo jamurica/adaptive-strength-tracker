@@ -152,7 +152,7 @@ test('a goal is created with a live check, forecast, saved and removed', async (
   await expect(page.getByRole('status').filter({ hasText: 'Goal deleted.' })).toBeVisible()
 })
 
-test('a stalled group says so in Next session and on its goal', async ({ page }, testInfo) => {
+test('a stalled group says so under All targets and on its goal', async ({ page }, testInfo) => {
   const label = runLabel(testInfo)
   const barName = `Synthetic plateau bar (${label})`
   const title = `Synthetic plateau day (${label})`

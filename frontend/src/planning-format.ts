@@ -101,6 +101,7 @@ export function planReasonText(reason: ProgressionReason): string {
       return text.v03_target(labels.progressionAction[reason.params.action as ProgressionAction] ?? String(reason.params.action))
     case 'no_target_yet': return text.no_target_yet(numberOf(reason, 'sessions'))
     case 'no_history': return text.no_history
+    case 'no_history_here': return text.no_history_here
     case 'in_previous_proposal': return text.in_previous_proposal
     default: return text.unknown(reason.code)
   }

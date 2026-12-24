@@ -59,6 +59,8 @@ class PlanInputs:
 
     as_of: date
     size: WorkoutSize
+    # Every set up to the date. The targets and the hold for discomfort also read uncounted ones.
+    observations: tuple[SetObservation, ...]
     counted: tuple[SetObservation, ...]
     assignments: Mapping[str, tuple]
     states: Mapping[str, RegionState]
@@ -137,6 +139,7 @@ def prepare(
     return PlanInputs(
         as_of=as_of,
         size=size,
+        observations=tuple(item for item in observations if item.performed_on <= as_of),
         counted=counted,
         assignments=assignments,
         states=states,
@@ -170,7 +173,10 @@ def selection_problem(
 ) -> Problem:
     """The candidates that may be chosen; with ``outside`` also those only fit to substitute."""
     allowed = tuple(
-        item for item in inputs.candidates if item.blocked is None and (outside or item.eligible)
+        item
+        for item in inputs.candidates
+        if item.blocked is None
+        and (item.eligible or (outside and item.source != Source.UNAVAILABLE))
     )
     by_compound = compound_starts(item for item in allowed if item.eligible)
     problem = Problem(
@@ -248,7 +254,7 @@ def _reasons(
 def _load_reason(candidate: Candidate) -> Reason:
     recommendation = candidate.recommendation
     if recommendation is None or not recommendation.sessions:
-        return reason("no_history")
+        return reason("no_history_here" if candidate.logged_elsewhere else "no_history")
     if recommendation.target is None:
         return reason(
             "no_target_yet",
@@ -410,7 +416,8 @@ def _notes(
         left = [name for name in regions[slug] if name not in taken]
         why = _why_empty(inputs.candidates, left)
         found.append(reason("place_unfilled", place=slug, why=why))
-    if len(problem.unfilled) == 0:
+    # An empty place for arms or shoulders already gives the reason of every region.
+    if not any(place.rotates and place.slug in problem.unfilled for place in config.skeleton):
         for slug in problem.passed_over:
             why = _why_empty(inputs.candidates, (slug,))
             found.append(reason("rotation_passed", region=slug, why=why))
@@ -476,7 +483,7 @@ class ProposalBasis:
     exercises: int
     sets: int
     config_hash: str
-    # Every counted set, so an edit of an old workout also makes a new proposal.
+    # Every set, so an edit of an old workout also makes a new proposal.
     history_hash: str
 
 
@@ -489,11 +496,11 @@ def proposal_basis(inputs: PlanInputs, config: PlanConfig = DEFAULT_PLAN_CONFIG)
         exercises=inputs.size.exercises,
         sets=inputs.size.sets,
         config_hash=config.payload_hash(),
-        history_hash=_history_hash(inputs.counted),
+        history_hash=_history_hash(inputs.observations),
     )
 
 
-def _history_hash(counted: Iterable[SetObservation]) -> str:
+def _history_hash(observations: Iterable[SetObservation]) -> str:
     rows = sorted(
         "|".join(
             str(value)
@@ -507,10 +514,11 @@ def _history_hash(counted: Iterable[SetObservation]) -> str:
                 item.weight_kg,
                 item.repetitions,
                 item.rir,
+                item.muscular_failure,
                 item.discomfort,
             )
         )
-        for item in counted
+        for item in observations
     )
     return hashlib.sha256("\n".join(rows).encode("utf-8")).hexdigest()
 
@@ -559,7 +567,7 @@ class Change(StrEnum):
 class ItemChange:
     exercise_id: str
     change: Change
-    # Why an exercise is gone: trained, blocked, unavailable or replaced. None otherwise.
+    # Why an exercise is gone: trained, blocked, unavailable, only a substitute, or replaced.
     why: str | None = None
 
 
@@ -575,10 +583,13 @@ def compare_proposals(
         if item in now:
             continue
         candidate = by_id.get(item)
-        if candidate is None or candidate.source == Source.OUTSIDE:
+        if candidate is None or candidate.source == Source.UNAVAILABLE:
             why = "unavailable"
         elif candidate.blocked is not None:
             why = candidate.blocked.value
+        elif not candidate.eligible:
+            # The owner swapped it in; the rules choose it only as a substitute.
+            why = "only_substitute"
         else:
             why = "trained" if item in trained else "replaced"
         changes.append(ItemChange(item, Change.REMOVED, why))

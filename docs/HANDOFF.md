@@ -5,7 +5,7 @@ The current state only. Finished stages, with their commands, findings and resul
 ## Current state · 2026-12-24
 
 - **Release:** V0.4 (0.4.0a1, goal forecasting) is on `main` and `origin/main`, reviewed and fixed (DECISIONS 059–067). The user accepted its 11 pending decisions on 2026-12-24.
-- **Next release:** V0.5a, the next workout proposal, on `feat/v0.5a-next-workout` (local only, not pushed). The plan with the user's decisions is [plans/V0.5.md](plans/V0.5.md) (DECISIONS 068). Version 0.5.0a1 is implemented and reviewed (stage A); see "Active stage".
+- **Next release:** V0.5a, the next workout proposal, on `feat/v0.5a-next-workout` (local only, not pushed). The plan with the user's decisions is [plans/V0.5.md](plans/V0.5.md) (DECISIONS 068). Version 0.5.0a1 is implemented, reviewed and fixed (stages A and B); see "Active stage".
 - **CI:** "Verify" run 21 for `5907e0c` on `main` succeeded (2026-12-24).
 - **Working database** `.ast-local/ast.sqlite3`: at `0005_v04`, no goals (observed 2026-12-24). Migrate it only at the user's request, after a backup; V0.5a needs `0006_v05a` and one run of `python -m ast_app.seed`.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the draft; not merged).
@@ -21,17 +21,32 @@ The user asked for an independent review of `main..feat/v0.5a-next-workout`, the
 | Stage | Content | State |
 | --- | --- | --- |
 | A | Read-only review of the whole branch, and the whole flow on a copy of the user's database | Done, findings below |
-| B | Fix every P1, P2 and P3 that changes no accepted rule, with tests. Remarks that need a decision about the method: "decision pending user review", not built. Build the five decisions below. Full verification with the whole Playwright and the new tests with `--repeat-each=3`. Repeat the 4 workouts on a copy of the user's database and check that they still satisfy the skeleton | Open |
+| B | Fix every P1, P2 and P3 that changes no accepted rule, with tests. Remarks that need a decision about the method: "decision pending user review", not built. Build the five decisions below. Full verification with the whole Playwright and the new tests with `--repeat-each=3`. Repeat the 4 workouts on a copy of the user's database and check that they still satisfy the skeleton | Done, results below |
 | C | Only when the whole verification passed and no P1 or P2 is open. (1) Fast-forward `main`, push `main`, delete the branch, check CI; without a green CI stop before 2. (2) Working database: `backup_db.py` to the user's backup folder with `--keep 8` and its integrity check, then `alembic upgrade head` and `python -m ast_app.seed`; check integrity, foreign keys and that the numbers of workouts and sets are the same; save no proposal in it. (3) `start.ps1 -Check`; delete the copies of the user's database from the scratchpad | Open |
 | Report | Findings and fixes, the 4 workouts, test results, hashes and CI, state of the working database, decisions for the user | Open |
 
-### The user's decisions to build in stage B (2026-12-24)
+### The user's decisions built in stage B (2026-12-24, DECISIONS 071)
 
 1. With a gym, the same preference for the history as without one; exercises outside the history mainly as substitutes.
 2. One navigation entry with two tabs for Next workout and Next session. Old addresses keep working. Update USER_GUIDE and the screenshots.
 3. Workouts of 4 or fewer exercises may have no abdominal work: no change in the code, record the decision.
 4. Dumbbell Standing Calf Raise becomes a basic exercise.
 5. The timing test of the forecasts must not fail because the computer is busy (for example a relative measure or processor time), but must still find a large slowdown.
+
+### Stage B: results
+
+- **R1–R12:** all fixed, with tests. Two more texts were corrected on the way: a ticked exercise can come back at once when nothing fits its place better (the dialog promised "less often"), and only exercises logged on a registered device count as always available at its gym. The sections of both tabs now have the same spacing as other pages.
+- **Decisions 1, 2, 4 and 5** are built, 3 is recorded. The tabs are named "Proposed workout" and "All targets".
+- **Speed tests:** `tests/processor_time.py` compares the processor time of the work with a fixed calculation. The forecast costs 1.6–1.9 (limit 3.5), the gates 0.6–0.8 (limit 1.6), the same when idle and with 12 busy processes. With the rules run three times both tests fail.
+- **The tests find the old behaviour:** in copies of the code, substitutes without equipment, the free choice at a gym, and a list without the calf raise fail 10, 6 and 2 tests.
+- **Verification (2026-12-24), VERIFIED:**
+  - 954 pytest in five parallel groups, including both speed tests under that load. Ruff check and format, `pip check`.
+  - Alembic upgrade, check, downgrade to `0005_v04` and upgrade on a scratch database; seed 57, then 0.
+  - ESLint, `tsc`, 102 Vitest, build.
+  - Whole Playwright: 43 passed, 1 skipped (hovering on a phone, as before). `next-workout`, `progression` and `goals` with `--repeat-each=3`: 48 passed.
+  - Two tests failed first and were corrected: both expected a result of the rules that depends on the history that other tests leave in the shared database. The rules are tested in pytest.
+  - Demo replay generated again: the same results, 0 broken limits. 38 screenshot tests; those of both tabs, the print sheet, the muscle volume and the dashboard were viewed.
+- **A fresh copy of the user's database:** the migration changed no existing table, seed 1, then 0. The 4 workouts are the same as before the fixes, every place filled, 0 broken limits; direct work biceps 2, triceps 1, shoulders 1. The scenario (proposal, swap, accept, workout, outcome, next proposal, rejection) works, and at the user's gym no substitute needs other equipment. The working database was only read; its SHA-256 did not change.
 
 ### Stage A: findings
 
@@ -54,7 +69,7 @@ No P1.
 | R11 | P3 | The basis reads only counted sets, so a later edit of a failed set, a failure mark or discomfort on a warm-up does not renew a saved proposal, although the targets and the hold read them | `proposal.py` (`_history_hash`) |
 | R12 | P3 | "At its share" is said also far above the share. After a refused save or decision the page keeps the outdated proposal | `messages.ts`, `next-workout.tsx` |
 
-**Decision pending user review:** a forgotten workout that is entered later, but dated between the last known workout and the proposal, becomes the outcome of that proposal (DECISIONS 070: the first new workout on or after the last known one). Alternative: count only workouts dated on or after the day the proposal was saved, or its date when earlier. A workout done a day before the proposed date of an older proposal would then no longer count.
+**Decisions pending user review:** see "Open decisions".
 
 ## Implementation stage under review · V0.5a, revised rules, then migration, API and interface (2026-12-24)
 
@@ -124,7 +139,6 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
 
 ## Open issues
 
-- **Timing test:** `test_the_forecast_answers_within_a_second_on_10000_sets` took 0.65–0.75 s against its limit of 1 s and fails while another program loads the processor. On 2026-12-24, with a game running, it took 1.04–1.28 s alone and failed four times. The same test on the code of `main`, run alternately under that load, took 0.92 and 1.01 s, against 0.95 and 1.15 s on the branch, and the branch changes nothing in the code it measures, so there is no sign of a regression. Run alone after the game was closed, it passed. If it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
@@ -133,11 +147,10 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
 
 ## Open decisions
 
-- **Two pages or one.** Next workout and Next session have nearly the same name and mostly the same targets, so they can be confused although both pages explain the difference. Proposal, not built: one navigation entry "Next workout" with two tabs, "Proposed workout" and "All targets" (today's Next session). Old links keep working, the API and the data do not change. A smaller alternative is to rename Next session to "Exercise targets".
-- **With a gym, exercises you never logged compete with your own.** Without a gym, a basic exercise is proposed only where the history has no compound one (plan 3.4). With a gym, every exercise for its equipment may be chosen; the demo with a gym proposes push-ups to somebody who bench presses. Recommendation: apply the rule without a gym here too, so new exercises stay substitutes. It changes `ast-plan-v1` only for proposals with a gym; the four workouts and the demo replay use none.
-- **V0.5a rules, consequences to confirm** (DECISIONS 069):
-  - a workout of 4 or fewer exercises never contains direct abdominal work, because the free place is dropped first;
-  - Dumbbell Standing Calf Raise is not on the list of basic exercises, so an owner without calf history is offered it only as a substitute.
+- **V0.5a, decision pending user review** (not built):
+  1. **Late entry.** A forgotten workout that is entered later, but dated between the last known workout and the proposal, becomes the outcome of that proposal (DECISIONS 070: the first new workout on or after the last known one). Alternative: count only workouts dated on or after the day the proposal was saved, or its date when earlier. A workout done a day before the proposed date of an older proposal would then no longer count.
+  2. **Calves in the place for legs.** A calf raise alone can fill "legs or glutes". Since the dumbbell calf raise is basic, this also happens to an owner who logs a leg press and Romanian deadlifts but no calf work: calves have the largest need, so the calf raise takes the place. In random histories it is the only leg exercise in 15 instead of 8 cases with 3 exercises, and in 7 instead of 5 with 5. The user's own 4 workouts are not affected. Option: the place needs quadriceps, hamstrings or glutes, and calves compete for the free place.
+  3. **Rejection without an alternative.** A rejected exercise can be proposed again at once: in 60 random histories 15% of the rejected ones without a gym and 22% at a gym with barbells, dumbbells and body weight, nearly always because no other exercise is eligible for the region (2% when one is). Then only its substitutes help. Option: a rejection opens the basic exercises and then the catalog, as the variety rule does.
 - **Two notes from the V0.4 final control, for the user:**
   - the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording;
   - the path of the backup folder appears in backup commands since V0.3.1.
@@ -146,4 +159,4 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
 
 ## Next executable step
 
-Stage B: fix R1–R12 with tests and build the user's five decisions, then the full verification.
+Stage C, in the order of the table above. Before it, no P1 or P2 is open.

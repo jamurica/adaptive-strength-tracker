@@ -82,7 +82,13 @@ from ast_app.progression import (
     user_ranges,
 )
 from ast_app.schemas import APIModel
-from ast_app.strength import get_settings, optional_kg, rounded, strength_model
+from ast_app.strength import (
+    get_settings,
+    optional_kg,
+    require_calendar_span,
+    rounded,
+    strength_model,
+)
 from ast_app.training import NamedGroupRead, named_key_read
 
 router = APIRouter(prefix="/planning", tags=["Next workout"])
@@ -323,6 +329,11 @@ class Planner:
         rate = typical_size(self.counted, CONFIG).sessions_per_week
         return last + timedelta(days=max(1, round(7 / rate)))
 
+    def reference_date(self, as_of: date | None) -> date:
+        reference = as_of or self.default_date()
+        require_calendar_span(reference, days_before=CONFIG.long_days)
+        return reference
+
     def plan_gym(self, gym_id: str | None) -> PlanGym | None:
         if gym_id is None:
             return None
@@ -454,6 +465,9 @@ def reasons_to_replace(
         found.append("gym_changed")
     if date_given and row.generated_on != inputs.as_of:
         found.append("date_changed")
+    exercises = [item.exercise_id for item in current_items(row)]
+    if len(set(exercises)) < len(exercises):
+        found.append("exercises_merged")
     return found
 
 
@@ -501,6 +515,10 @@ def item_payloads(proposal: WorkoutProposal) -> list[dict[str, Any]]:
         }
         for item in proposal.items
     ]
+
+
+def notes_payload(proposal: WorkoutProposal) -> list[dict[str, Any]]:
+    return [entry.model_dump() for entry in reasons_read(proposal.notes)]
 
 
 def region_payloads(proposal: WorkoutProposal) -> list[dict[str, Any]]:
@@ -768,7 +786,7 @@ def get_next_workout(
     unspecified = gym is None and exercises is None and sets is None
     if unspecified and rows and planner.outcome(rows[0]) is None:
         request = stored_request(rows[0])
-    reference = as_of or planner.default_date()
+    reference = planner.reference_date(as_of)
     live = compute(planner, reference, request, rows)
     regenerated: list[str] = []
     changes = []
@@ -810,7 +828,7 @@ def save_proposal(
     planner = Planner(session, settings, user_id)
     gym = get_gym(session, payload.gym_id, user_id=user_id) if payload.gym_id else None
     request = Request(gym.id if gym else None, payload.exercises, payload.sets)
-    reference = payload.as_of or planner.default_date()
+    reference = planner.reference_date(payload.as_of)
     later = max((item.performed_on for item in planner.observations), default=reference)
     if later > reference:
         raise HTTPException(
@@ -826,7 +844,7 @@ def save_proposal(
     if payload.expected is not None and [str(item) for item in payload.expected] != list(
         proposal.exercise_ids
     ):
-        raise HTTPException(409, "The proposal changed meanwhile. Reload it and try again.")
+        raise HTTPException(409, "The proposal changed meanwhile. Check the new one and try again.")
     for row in rows:
         if planner.outcome(row) is None:
             row.status = ProposalStatus.SUPERSEDED
@@ -847,7 +865,7 @@ def save_proposal(
             "previous": list(live.previous),
             "regions": region_payloads(proposal),
         },
-        explanation=[item.model_dump() for item in reasons_read(proposal.notes)],
+        explanation=notes_payload(proposal),
         decided_at=utc_now() if accepted else None,
         items=[
             PlanProposalItem(position=position, version=0, **values)
@@ -941,12 +959,12 @@ def reject_proposal(
     """Reject the workout, with an optional reason and the exercises to avoid for 28 days."""
     planner = Planner(session, settings, user_id)
     row = open_proposal(planner, proposal_id)
-    items = {item.exercise_id: item for item in current_items(row)}
+    items = current_items(row)
     avoid = {str(item) for item in payload.avoid}
-    if not avoid <= items.keys():
+    if not avoid <= {item.exercise_id for item in items}:
         raise HTTPException(422, "Only exercises of this proposal can be avoided.")
-    for exercise_id in avoid:
-        items[exercise_id].avoided = True
+    for item in items:
+        item.avoided = item.exercise_id in avoid
     row.status = ProposalStatus.REJECTED
     row.decision_reason = (payload.reason or "").strip() or None
     row.decided_at = utc_now()
@@ -978,7 +996,8 @@ def swap_item(
     )
     if reasons_to_replace(row, inputs, today=row.generated_on, date_given=False):
         raise HTTPException(
-            409, "Your history or gym changed after this proposal was made. Make a new one."
+            409,
+            "Your history, gym or exercises changed after this proposal was made. Make a new one.",
         )
     result = swap_exercise(
         inputs,
@@ -999,6 +1018,7 @@ def swap_item(
         else:
             for name in ("place", "reasons", "substitutes"):
                 setattr(items[index], name, values[name])
+    row.explanation = notes_payload(result)
     row.status = ProposalStatus.MODIFIED
     row.decided_at = utc_now()
     return committed(planner, row)

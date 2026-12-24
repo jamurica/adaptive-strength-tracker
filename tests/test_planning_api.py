@@ -191,6 +191,16 @@ def test_a_day_with_a_workout_moves_the_default_date_on(
     assert get(client, NEXT)["proposal"]["as_of"] == (today + timedelta(days=3)).isoformat()
 
 
+def test_a_date_before_the_first_weeks_of_the_calendar_is_refused(client: TestClient) -> None:
+    for call in (
+        client.get(f"{API}{NEXT}", params={"as_of": "0001-01-02"}),
+        client.post(f"{API}{SAVED}", json={"as_of": "0001-01-02"}),
+    ):
+        assert call.status_code == 422 and "reference date" in call.json()["detail"]
+    for day in ("0001-02-01", "9999-12-31"):
+        assert client.get(f"{API}{NEXT}", params={"as_of": day}).status_code == 200
+
+
 @pytest.mark.parametrize(
     "params",
     [{"exercises": 0}, {"exercises": 11}, {"sets": 0}, {"sets": 7}, {"gym": "x"}, {"as_of": "x"}],
@@ -437,6 +447,16 @@ def test_a_gym_limits_the_exercises_to_its_equipment(
     saved = save(client, gym_id=gym["id"])
     assert upcoming(client)["proposal"]["id"] == saved["id"]
     assert upcoming(client, gym="any")["regenerated"] == ["gym_changed"]
+    # A substitute does not need equipment that the gym lacks, so no cable exercise is offered.
+    for item in proposal["items"]:
+        for found in item["substitutes"]:
+            group = found["group"]
+            here = group["equipment_id"] == press["id"]
+            assert here or types[group["exercise_id"]] in gym["equipment_types"]
+    # The owner's chest exercises are there, so no new one is proposed.
+    [chest] = [item for item in proposal["items"] if item["place"] == "chest"]
+    assert chest["group"]["exercise_name"] in UPPER_A | UPPER_B
+
     path = f"{API}/planning/gyms/{gym['id']}/equipment-types"
     changed = client.put(path, json={"equipment_types": ["dumbbell", "cable", "dumbbell"]})
     assert changed.status_code == 200, changed.text
@@ -465,6 +485,76 @@ def test_a_merge_moves_the_exercises_of_saved_proposals(
     )
     shown = get(client, f"{SAVED}/{saved['id']}")
     assert target["id"] in ids(shown) and source["group"]["exercise_id"] not in ids(shown)
+
+
+def test_a_merged_substitute_can_still_be_swapped_in(
+    client: TestClient, catalog: dict[str, dict], history: list[dict]
+) -> None:
+    saved = save(client, exercises=5)
+    index, item = next(
+        (index, item) for index, item in enumerate(saved["items"]) if item["place"] == "back"
+    )
+    source, other = item["substitutes"]
+    # Neither was logged, so the history and with it the saved proposal stay as they are.
+    assert source["load_kg"] is None
+    target = catalog["Dumbbell Seal Row"]
+    assert target["id"] not in {found["group"]["exercise_id"] for found in item["substitutes"]}
+    path = f"/exercises/{source['group']['exercise_id']}/merge"
+    post(client, path, {"target_id": target["id"]})
+    shown = upcoming(client)["proposal"]
+    assert shown["id"] == saved["id"]
+    offered = [found["group"]["exercise_id"] for found in shown["items"][index]["substitutes"]]
+    assert offered == [target["id"], other["group"]["exercise_id"]]
+    swap = {"item_id": item["id"], "exercise_id": target["id"]}
+    assert target["id"] in ids(post(client, f"{SAVED}/{saved['id']}/swap", swap))
+    # A substitute merged into the exercise itself, or into the other substitute, is dropped.
+    path = f"/exercises/{other['group']['exercise_id']}/merge"
+    post(client, path, {"target_id": target["id"]})
+    for entry in get(client, f"{SAVED}/{saved['id']}")["items"]:
+        found = [entry["group"], *(substitute["group"] for substitute in entry["substitutes"])]
+        listed = [group["exercise_id"] for group in found]
+        assert len(set(listed)) == len(listed)
+        assert other["group"]["exercise_id"] not in listed
+
+
+def test_two_exercises_merged_into_one_make_a_new_proposal(
+    client: TestClient, catalog: dict[str, dict]
+) -> None:
+    # Without a history the merge changes no logged set, only the proposal.
+    saved = save(client, exercises=5)
+    first, second = (item["group"]["exercise_id"] for item in saved["items"][:2])
+    post(client, f"/exercises/{first}/merge", {"target_id": second})
+    result = upcoming(client)
+    assert result["regenerated"] == ["exercises_merged"]
+    assert len(set(ids(result["proposal"]))) == 5
+    # Rejecting the old one marks the exercise in both places.
+    rejected = post(client, f"{SAVED}/{saved['id']}/reject", {"avoid": [second]})
+    assert [item["avoided"] for item in rejected["items"]] == [True, True, False, False, False]
+
+
+def test_a_swap_renews_the_notes(client: TestClient, catalog: dict[str, dict]) -> None:
+    # Two calf raises in the catalog: after one is swapped in, the other is its substitute.
+    calves = {"Dumbbell Standing Calf Raise": (20, 12), "Machine Standing Calf Raise": (40, 12)}
+    for n, (name, value) in enumerate(calves.items()):
+        log(client, catalog, DAY - timedelta(days=30 + n), {name: value})
+    saved = save(client, exercises=8)
+    engine_notes = {note["code"] for note in saved["notes"]}
+    for index, item in enumerate(saved["items"]):
+        if not item["substitutes"]:
+            continue
+        swap = {
+            "item_id": item["id"],
+            "exercise_id": item["substitutes"][0]["group"]["exercise_id"],
+        }
+        changed = post(client, f"{SAVED}/{saved['id']}/swap", swap)
+        without = sum(not entry["substitutes"] for entry in changed["items"])
+        noted = [
+            note["params"]["exercises"]
+            for note in changed["notes"]
+            if note["code"] == "no_substitute"
+        ]
+        assert noted == ([without] if without else []), (index, engine_notes)
+        saved = changed
 
 
 def test_a_changed_rules_configuration_under_the_same_version_is_refused(

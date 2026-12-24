@@ -1127,6 +1127,7 @@ export type ProposalStatus = 'proposed' | 'accepted' | 'modified' | 'rejected' |
 export type PlanItemOutcome = 'trained' | 'substituted' | 'not_trained'
 export type RegenerationReason =
   | 'workouts_changed' | 'gym_changed' | 'size_changed' | 'rules_changed' | 'break_passed' | 'date_changed'
+  | 'exercises_merged'
 
 /** `load_kg` is null for body weight, or with `needs_own_load` when no load can be given. */
 export interface PlannedExercise {

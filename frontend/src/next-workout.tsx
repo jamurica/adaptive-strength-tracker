@@ -1,4 +1,4 @@
-import { Check, ClipboardList, Printer, Repeat2, Save, X } from 'lucide-react'
+import { Check, Printer, Repeat2, Save, X } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
@@ -11,6 +11,7 @@ import {
   planOutcomeText, planReasonText, saveInput, withChoice,
 } from './planning-format'
 import type { PlanChoice } from './planning-format'
+import { PlanningTabs } from './planning-nav'
 import { warmUpText } from './progression-format'
 import { groupTitle } from './records-format'
 import type {
@@ -308,6 +309,19 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
   const refresh = () => { resource.refresh(); saved.refresh() }
   const change = (shown: WorkoutProposal, value: Partial<PlanChoice>) => setChoice(withChoice(choice, shown, value))
 
+  /**
+   * A refused write means that the page is outdated, or that a proposal was stored just before, so
+   * the page reads the current one and keeps the error.
+   */
+  async function decide<T>(work: () => Promise<T>): Promise<T> {
+    try {
+      return await work()
+    } catch (error) {
+      refresh()
+      throw error
+    }
+  }
+
   /** A decision needs a stored proposal, so an unsaved one is stored first, exactly as shown. */
   async function stored(shown: WorkoutProposal, accept = false): Promise<WorkoutProposal> {
     return shown.id ? shown : write<WorkoutProposal>('/planning/proposals', 'POST', saveInput(shown, accept))
@@ -320,13 +334,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
 
   async function swap(shown: WorkoutProposal, position: number, exerciseId: string) {
     const current = await stored(shown)
-    try {
-      await write(proposalPath(current.id!, '/swap'), 'POST', { item_id: current.items[position].id, exercise_id: exerciseId })
-    } catch (error) {
-      // The proposal may have been stored just now, so the page shows it even when the swap fails.
-      refresh()
-      throw error
-    }
+    await write(proposalPath(current.id!, '/swap'), 'POST', { item_id: current.items[position].id, exercise_id: exerciseId })
   }
 
   async function reject(shown: WorkoutProposal, reason: string, avoid: string[]) {
@@ -338,13 +346,11 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
     <>
       <div className="screen-only next-workout">
         <PageHeader title={copy.title}>
-          <a className="button secondary" href={links.progression}>
-            <ClipboardList size={18} aria-hidden="true" />{copy.nextSessionLink}
-          </a>
           <button type="button" className="button secondary" disabled={!proposal || proposal.items.length === 0} onClick={() => window.print()}>
             <Printer size={18} aria-hidden="true" />{copy.print}
           </button>
         </PageHeader>
+        <PlanningTabs current={links.nextWorkout} />
         <p className="muted page-intro">{copy.intro} {copy.difference}</p>
 
         {proposal && (
@@ -417,12 +423,12 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
             <div className="actions">
               {(proposal.status === null || proposal.status === 'proposed') && (
                 <button type="button" className="button primary" disabled={busy} onClick={() => {
-                  void action.run(() => accept(proposal), () => { notify(copy.accepted); refresh() })
+                  void action.run(() => decide(() => accept(proposal)), () => { notify(copy.accepted); refresh() })
                 }}><Check size={18} aria-hidden="true" />{copy.accept}</button>
               )}
               {!proposal.id && (
                 <button type="button" className="button secondary" disabled={busy} onClick={() => {
-                  void action.run(() => stored(proposal), () => { notify(copy.saved); refresh() })
+                  void action.run(() => decide(() => stored(proposal)), () => { notify(copy.saved); refresh() })
                 }}><Save size={18} aria-hidden="true" />{copy.save}</button>
               )}
               <button type="button" className="button secondary" disabled={busy} onClick={() => setRejecting(true)}>
@@ -432,7 +438,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
             <ol className="target-list">
               {proposal.items.map((item, index) => (
                 <ItemRow key={item.place + index} item={item} position={index + 1} disabled={busy} onSwap={(exerciseId, name) => {
-                  void action.run(() => swap(proposal, index, exerciseId), () => {
+                  void action.run(() => decide(() => swap(proposal, index, exerciseId)), () => {
                     notify(copy.swapped(name, item.group.exercise_name))
                     refresh()
                   })
@@ -457,7 +463,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
       </div>
       {rejecting && proposal && (
         <RejectDialog proposal={proposal} onClose={() => setRejecting(false)} onReject={async (reason, avoid) => {
-          await reject(proposal, reason, avoid)
+          await decide(() => reject(proposal, reason, avoid))
           notify(copy.rejected)
           refresh()
         }} />

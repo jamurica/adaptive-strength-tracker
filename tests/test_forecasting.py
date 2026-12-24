@@ -54,9 +54,11 @@ from ast_app.forecasting import (
     repetition_series,
     walk_forward,
 )
+from processor_time import relative_cost
 from test_progression import START, group, session
 
 CFG = DEFAULT_FORECAST_CONFIG
+GATES_COST_LIMIT = 1.6  # Measured 0.6 to 0.8, idle and with 12 busy processes.
 KEY = group()
 ADDED = group(LoadingConvention.ADDED, exercise="exercise-b")
 ASSISTED = group(LoadingConvention.ASSISTANCE, exercise="exercise-c")
@@ -1024,10 +1026,8 @@ def test_the_fastest_pace_needs_enough_windows_to_compare() -> None:
     assert "faster_than_history" not in {item.code for item in result.notes}
 
 
-def test_walk_forward_and_gates_on_10000_sets_take_under_a_second() -> None:
+def test_walk_forward_and_gates_stay_fast_on_10000_sets() -> None:
     """Twenty groups with 100 sessions of five sets each."""
-    import time
-
     rng = random.Random(7)
     observations: list[SetObservation] = []
     for number in range(20):
@@ -1040,12 +1040,14 @@ def test_walk_forward_and_gates_on_10000_sets_take_under_a_second() -> None:
             )
     assert len(observations) == 10_000
     as_of = last_day(observations)
-    started = time.perf_counter()
-    histories = build_histories(observations)
-    gates = evaluate_gates({key: item.days for key, item in histories.items()}, as_of)
-    elapsed = time.perf_counter() - started
-    assert gates.normal.by_horizon[0].forecasts > 0
-    assert elapsed < 1.0, elapsed
+
+    def work() -> object:
+        histories = build_histories(observations)
+        return evaluate_gates({key: item.days for key, item in histories.items()}, as_of)
+
+    assert work().normal.by_horizon[0].forecasts > 0
+    cost = relative_cost(work)
+    assert cost < GATES_COST_LIMIT, cost
 
 
 # User addition 2: a target outside the group's current repetition range.

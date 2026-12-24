@@ -74,8 +74,9 @@ def typical_size(counted: Sequence[SetObservation], config: PlanConfig) -> Worko
     gap = float(statistics.median(gaps)) if gaps else None
     return WorkoutSize(
         exercises=max(1, half_up(statistics.median(len(by_workout[key]) for key in recent))),
-        sets=max(
-            1,
+        # More sets than one region may get in a workout would leave no exercise to propose.
+        sets=min(
+            max(1, math.floor(config.max_region_sets)),
             half_up(statistics.median(n for key in recent for n in by_workout[key].values())),
         ),
         sessions_per_week=_frequency(gaps, config),

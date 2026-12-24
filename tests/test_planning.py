@@ -223,6 +223,17 @@ def test_a_short_history_uses_the_default_size() -> None:
     assert (size.exercises, size.sets, size.workouts) == (5, 3, 0)
 
 
+def test_very_many_usual_sets_still_give_a_whole_workout() -> None:
+    history = []
+    for number in range(6):
+        entries = {slug: (load, [8] * 10) for slug, (load, _) in FULL_A.items()}
+        history += workout(DAY - timedelta(days=3 + 3 * number), entries)
+    proposal = propose_workout(history, CATALOG, as_of=DAY, config=NO_VARIETY)
+    # The limit per region is 8 sets, so 10 sets would leave no exercise at all.
+    assert (proposal.size.sets, proposal.size.exercises) == (8, 4)
+    assert {"legs_glutes", "chest", "back"} <= set(places(proposal))
+
+
 def test_weekly_targets_share_the_usual_sets_by_weight() -> None:
     proposal = propose_workout(upper_history(), CATALOG, as_of=DAY)
     targets = {slug: state.weekly_target for slug, state in proposal.states.items()}
@@ -488,6 +499,25 @@ def test_a_place_without_equipment_at_the_gym_is_free_and_says_why() -> None:
     ]
 
 
+def test_a_passed_over_turn_is_noted_next_to_an_unrelated_empty_place() -> None:
+    # The shoulders were never trained directly, so it is their turn, but every exercise for them
+    # is gone from the catalog. The chest hurts.
+    history = [
+        replace(item, discomfort=3)
+        if item.key.exercise_id
+        in {starter_id("barbell-bench-press"), starter_id("incline-dumbbell-press")}
+        else item
+        for item in full_history()
+    ]
+    regions = RegionMap(CONFIG)
+    catalog = [item for item in CATALOG if regions.primary(item.muscles)[0] != "shoulders"]
+    size = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
+    proposal = propose_workout(history, catalog, as_of=DAY, size=size)
+    notes = {note.code: note.values for note in proposal.notes}
+    assert notes["place_unfilled"] == {"place": "chest", "why": "discomfort"}
+    assert notes["rotation_passed"] == {"region": "shoulders", "why": "not_available"}
+
+
 def test_a_substitute_keeps_its_place_filled() -> None:
     size = WorkoutSize(exercises=6, sets=3, sessions_per_week=2.5)
     proposal = propose_workout(full_history(), CATALOG, as_of=DAY, size=size)
@@ -532,20 +562,28 @@ def test_once_in_the_last_two_workouts_is_no_reason_to_rest() -> None:
 
 
 def test_without_an_own_alternative_basic_exercises_and_then_the_catalog_open() -> None:
-    def candidates(slug: str, load: str | None) -> dict[str, Candidate]:
+    def candidates(
+        slug: str, load: str | None, config: PlanConfig = CONFIG
+    ) -> dict[str, Candidate]:
         history = twice({slug: (load, [12] * 3)})
         return {
             SLUGS[item.exercise_id]: item
-            for item in prepare(history, CATALOG, as_of=DAY).candidates
+            for item in prepare(history, CATALOG, as_of=DAY, config=config).candidates
         }
 
     raises = candidates("captains-chair-leg-raise", None)
     assert raises["captains-chair-leg-raise"].blocked == Blocked.REPEATED
     assert raises["hanging-knee-raise"].eligible
-    calves = candidates("machine-standing-calf-raise", "50")
-    assert calves["machine-standing-calf-raise"].blocked == Blocked.REPEATED
-    assert calves["dumbbell-standing-calf-raise"].source == Source.OUTSIDE
-    assert calves["dumbbell-standing-calf-raise"].eligible
+    other = starter_id("dumbbell-standing-calf-raise")
+    without = tuple(item for item in CONFIG.basic_exercises if item != other)
+    for config, source in (
+        (CONFIG, Source.BASIC),
+        (replace(CONFIG, basic_exercises=without), Source.OUTSIDE),
+    ):
+        calves = candidates("machine-standing-calf-raise", "50", config)
+        assert calves["machine-standing-calf-raise"].blocked == Blocked.REPEATED
+        assert calves["dumbbell-standing-calf-raise"].source == source
+        assert calves["dumbbell-standing-calf-raise"].eligible
 
 
 def test_an_exercise_without_an_alternative_does_not_rest() -> None:
@@ -676,6 +714,95 @@ def test_a_gym_limits_the_candidates_to_what_is_there() -> None:
         )
 
 
+FREE_WEIGHTS = frozenset({EquipmentType.BARBELL, EquipmentType.DUMBBELL, EquipmentType.BODYWEIGHT})
+
+
+def test_a_gym_keeps_the_preference_for_the_history() -> None:
+    # The user's decision of 2026-12-24: new exercises stay substitutes at a gym too.
+    size = WorkoutSize(exercises=6, sets=3, sessions_per_week=2.5)
+    everything = Gym(gym_id="gym", equipment_types=frozenset(EquipmentType))
+    anywhere = propose_workout(full_history(), CATALOG, as_of=DAY, size=size)
+    there = propose_workout(full_history(), CATALOG, as_of=DAY, size=size, gym=everything)
+    assert there.items == anywhere.items
+    # The bench press covers the chest, so push-ups and dumbbells are only substitutes.
+    gym = Gym(gym_id="gym", equipment_types=FREE_WEIGHTS)
+    history = [
+        item
+        for item in full_history()
+        if item.key.exercise_id != starter_id("incline-dumbbell-press")
+    ]
+    inputs = prepare(history, CATALOG, as_of=DAY, size=size, gym=gym)
+    found = {SLUGS[item.exercise_id]: item for item in inputs.candidates}
+    assert found["barbell-bench-press"].eligible and not found["push-up"].eligible
+    proposal = build_proposal(inputs)
+    chest = item_of(proposal, "barbell-bench-press")
+    assert {item.candidate.source for item in chest.substitutes} <= {Source.BASIC, Source.OUTSIDE}
+    # The leg press is not there, so a basic exercise may stand in for the quadriceps.
+    assert found["leg-press"].source == Source.UNAVAILABLE
+    assert found["barbell-back-squat"].eligible
+
+
+def test_only_a_gym_without_own_and_basic_exercises_opens_the_catalog() -> None:
+    gym = Gym(gym_id="gym", equipment_types=frozenset({EquipmentType.MACHINE}))
+    size = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
+    inputs = prepare(full_history(), CATALOG, as_of=DAY, size=size, gym=gym)
+    found = {SLUGS[item.exercise_id]: item for item in inputs.candidates}
+    # The leg press is the owner's own exercise, so the leg extension waits as a substitute.
+    assert found["leg-press"].source == Source.HISTORY
+    assert not found["leg-extension"].eligible
+    for slug in ("machine-chest-fly", "machine-row", "machine-preacher-curl"):
+        assert found[slug].source == Source.OUTSIDE and found[slug].eligible, slug
+    proposal = build_proposal(inputs)
+    assert Counter(places(proposal)) == Counter(
+        ["legs_glutes", "chest", "back", "arms_shoulders", "free"]
+    )
+    # Without a gym, forearms, traps and adductors have no own or basic exercise; they stay out.
+    bands = Gym(gym_id="gym", equipment_types=frozenset({EquipmentType.DUMBBELL}))
+    shrug = next(
+        item
+        for item in prepare(full_history(), CATALOG, as_of=DAY, gym=bands).candidates
+        if item.exercise_id == starter_id("dumbbell-shrug")
+    )
+    assert shrug.source == Source.OUTSIDE and not shrug.eligible
+
+
+@pytest.mark.parametrize("block", range(4))
+def test_no_limit_is_broken_at_a_gym(tools: ModuleType, block: int) -> None:
+    """Also: every exercise and substitute is available there."""
+    for seed in range(block * 25, (block + 1) * 25):
+        history, day = random_history(seed)
+        source = random.Random(seed)
+        types = source.sample(sorted(EquipmentType), source.randint(1, 5))
+        moved = [
+            replace(item, key=replace(item.key, equipment_id=source.choice((None, "here", "away"))))
+            for item in history
+        ]
+        gym = Gym(gym_id="gym", equipment_ids=frozenset({"here"}), equipment_types=frozenset(types))
+        size = WorkoutSize(exercises=source.randint(1, 8), sets=3, sessions_per_week=2.5)
+        proposal = propose_workout(moved, CATALOG, as_of=day, gym=gym, size=size)
+        assert tools.violations(proposal, moved, CATALOG, gym=gym) == [], f"seed {seed}"
+
+
+def test_an_exercise_logged_only_elsewhere_is_not_called_new() -> None:
+    history = [
+        item
+        for number in range(3)
+        for item in workout(
+            DAY - timedelta(days=3 + 3 * number),
+            {"barbell-bench-press": ("80", [6] * 3)},
+            equipment={"barbell-bench-press": "bar-elsewhere"},
+        )
+    ]
+    gym = Gym(gym_id="gym", equipment_types=FREE_WEIGHTS)
+    size = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
+    proposal = propose_workout(history, CATALOG, as_of=DAY, gym=gym, size=size, config=NO_VARIETY)
+    bench = item_of(proposal, "barbell-bench-press")
+    assert bench.candidate.load_kg is None
+    assert "no_history_here" in {reason.code for reason in bench.reasons}
+    others = {reason.code for item in proposal.items if item != bench for reason in item.reasons}
+    assert "no_history" in others and "no_history_here" not in others
+
+
 def test_the_most_recent_group_of_an_exercise_is_proposed() -> None:
     history = upper_history(end=DAY - timedelta(days=6))
     for days in (9, 3):
@@ -716,6 +843,24 @@ def test_a_rejection_fades_and_is_never_a_ban() -> None:
     assert term(DAY) == pytest.approx(term(None) - 0.5)
     assert term(DAY - timedelta(days=14)) == pytest.approx(term(None) - 0.25)
     assert term(DAY - timedelta(days=28)) == term(None)
+
+
+def test_a_rejected_exercise_without_an_alternative_returns_with_substitutes() -> None:
+    # The penalty lowers a value; it opens no exercise outside the history. The dialog says so.
+    chest = {starter_id("barbell-bench-press"), starter_id("incline-dumbbell-press")}
+    size = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
+    for own in (chest, {starter_id("incline-dumbbell-press")}):
+        history = [
+            item
+            for item in full_history()
+            if item.key.exercise_id not in chest or item.key.exercise_id in own
+        ]
+        inputs = prepare(history, CATALOG, as_of=DAY, size=size)
+        first = next(item for item in build_proposal(inputs).items if item.place == "chest")
+        after = build_proposal(inputs, rejections={first.exercise_id: DAY})
+        second = next(item for item in after.items if item.place == "chest")
+        assert (second.exercise_id == first.exercise_id) == (len(own) == 1)
+        assert second.substitutes
 
 
 # Substitutes (S3).
@@ -803,6 +948,16 @@ def test_a_saved_proposal_is_made_again_only_for_a_listed_reason() -> None:
     )
     # An edited repetition of an old set counts, the order of reading does not.
     edited = [replace(history[0], repetitions=12), *history[1:]]
+    # So does an edit of a set that counts toward no volume, because the hold and targets read it.
+    warm = workout(DAY - timedelta(days=3), {"leg-press": ("40", [8])}, set_type=SetType.WARM_UP)
+    with_warm = proposal_basis(prepare([*history, *warm], CATALOG, as_of=DAY))
+    hurt = [*history, *(replace(item, discomfort=3) for item in warm)]
+    assert regeneration_reasons(
+        with_warm,
+        proposal_basis(prepare(hurt, CATALOG, as_of=DAY)),
+        generated_for=DAY,
+        today=DAY,
+    ) == (Regeneration.WORKOUTS_CHANGED,)
     for changed, expected in ((edited, (Regeneration.WORKOUTS_CHANGED,)), (history[::-1], ())):
         found = proposal_basis(prepare(changed, CATALOG, as_of=DAY))
         assert regeneration_reasons(basis, found, generated_for=DAY, today=DAY) == expected
@@ -851,6 +1006,26 @@ def test_changes_against_the_previous_proposal_have_reasons() -> None:
     kept = {slug for slug, item in changes.items() if item.change == Change.KEPT}
     assert kept == set(slugs(before)) & set(slugs(after))
     assert {i for i, item in changes.items() if item.change != Change.REMOVED} == set(slugs(after))
+
+
+def test_an_exercise_swapped_in_from_the_catalog_is_gone_as_a_substitute() -> None:
+    inputs = prepare(upper_history(), CATALOG, as_of=DAY)
+    proposal = build_proposal(inputs)
+    swapped_in = starter_id("leg-press")
+    [change] = [
+        item
+        for item in compare_proposals((swapped_in,), proposal, inputs, since=DAY)
+        if item.change == Change.REMOVED
+    ]
+    assert change.why == "only_substitute"
+    gym = Gym(gym_id="gym", equipment_types=FREE_WEIGHTS)
+    inputs = prepare(upper_history(), CATALOG, as_of=DAY, gym=gym)
+    [change] = [
+        item
+        for item in compare_proposals((swapped_in,), build_proposal(inputs), inputs, since=DAY)
+        if item.change == Change.REMOVED
+    ]
+    assert change.why == "unavailable"
 
 
 # A swap and the outcome of a proposal.

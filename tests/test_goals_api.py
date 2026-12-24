@@ -3,7 +3,6 @@
 Synthetic history only: weekly bench sessions of 3 × 8 on one bar, the load rising 1 kg a week.
 """
 
-import time
 from datetime import date, timedelta
 
 import pytest
@@ -11,6 +10,7 @@ from ast_app.config import Settings
 from ast_app.database import make_engine
 from ast_app.models import Goal, GoalForecastSnapshot, ModelVersion
 from fastapi.testclient import TestClient
+from processor_time import relative_cost
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from test_progression_api import bar, get, save_workout, working  # noqa: F401
@@ -20,6 +20,7 @@ GOALS = f"{API}/goals"
 START = date(2026, 8, 3)
 WEEKS = 16
 LAST = START + timedelta(weeks=WEEKS - 1)
+FORECAST_COST_LIMIT = 3.5  # Measured 1.6 to 1.9, idle and with 12 busy processes.
 AS_OF = LAST.isoformat()
 
 
@@ -409,7 +410,7 @@ def test_reference_dates_near_the_calendar_ends_are_refused(client: TestClient) 
         assert response.status_code == 422
 
 
-def test_the_forecast_answers_within_a_second_on_10000_sets(
+def test_the_forecast_stays_fast_on_10000_sets(
     client: TestClient,
     bench: dict,
     bar: dict,  # noqa: F811
@@ -442,8 +443,8 @@ def test_the_forecast_answers_within_a_second_on_10000_sets(
     payload = goal_payload({"bench": {"id": exercises[0]}, "bar": bar}, equipment_id=None)
     goal = create(client, payload | {"target_load_kg": 200, "target_repetitions": 5})
     as_of = (day + timedelta(days=3 * 249)).isoformat()
-    started = time.perf_counter()
-    forecast = get(client, f"{GOALS}/{goal['id']}/forecast", as_of=as_of)
-    elapsed = time.perf_counter() - started
+    path = f"{GOALS}/{goal['id']}/forecast"
+    forecast = get(client, path, as_of=as_of)
     assert sum(gate["forecasts"] for gate in forecast["gates"]) > 1000
-    assert elapsed < 1.0, elapsed
+    cost = relative_cost(lambda: get(client, path, as_of=as_of))
+    assert cost < FORECAST_COST_LIMIT, cost
