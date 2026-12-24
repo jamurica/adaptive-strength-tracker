@@ -2153,7 +2153,7 @@ The user gave an unattended five-stage instruction (0, A, B, C, D, then a final 
 | Stage | Status | Commits |
 | --- | --- | --- |
 | 0 · Record the review findings in HANDOFF.md with code locations | **Done** | `60eee9f` |
-| A · Implement the fixes, tests, docs, replay, screenshots, full verification, repeat the acceptance test on a fresh copy of the user's database | **Partial**: everything done and verified except the repeat of the acceptance test | `ca548a3` backend, `5de9552` frontend, `eda573d` perf, `a060567` docs and replay section, `b8d5f2d` replay regenerated, `6ab42c2` screenshots and copy, then this handoff |
+| A · Implement the fixes, tests, docs, replay, screenshots, full verification, repeat the acceptance test on a fresh copy of the user's database | **Done** (resumed 2026-12-24; repeat of the acceptance test below) | `ca548a3` backend, `5de9552` frontend, `eda573d` perf, `a060567` docs and replay section, `b8d5f2d` replay regenerated, `6ab42c2` screenshots and copy, then this handoff |
 | B · Merge, push, CI; back up and migrate the working database; delete the scratch copies | **Not started** | – |
 | C · Polish user guide in `.ast-local/USER_GUIDE.pl.md` | **Not started** | – |
 | D · Draft plan for V0.5 on `docs/v0.5-plan-draft` | **Not started** | – |
@@ -2176,6 +2176,20 @@ The user gave an unattended five-stage instruction (0, A, B, C, D, then a final 
 **Timing:** `test_the_forecast_answers_within_a_second_on_10000_sets` measured 0.65–0.75 s (limit 1 s) and failed once at about 1 s while the machine was busy right after a Playwright run; three reruns passed. The gates take about 0.4 s of it, the rest is loading. `current_range` was made a single pass (`eda573d`). Watch this test; if it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
 
 **Checks at the pause, VERIFIED on 2026-12-24:** `pytest` 823 passed; Ruff check "All checks passed!", format "118 files already formatted"; `tsc --noEmit` exit 0; Vitest 82 passed. No failures to record. Working database SHA-256 unchanged.
+
+### Repeat of the acceptance test · 2026-12-24 · VERIFIED
+
+Resumed session. First the recorded state was checked: branch, `main` = `origin/main` = `c256a34`, origin branches `main` and `docs/v0.4-plan-draft`, working database read-only at `0004_v031` with `integrity_check` ok, `foreign_key_check` empty, 35 workouts and an unchanged SHA-256; 823 pytest and Ruff passed. No discrepancy.
+
+On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to `0005_v04`, API on loopback, stopped afterwards; code `dfc72b3`; reference date 2026-12-23 as in the review), the same five goals were created and compared with the review's private results. Personal figures are only in `.ast-local/review-v04-rerun-20261224.md`. Summary without them:
+- Measurability, levels, best measured results, required paces and states of the five goals are unchanged.
+- **P2-2:** the two spurious `rep_range_changed` groups are gone (now `few_sessions`); no group has `rep_range_changed`.
+- **P2-1:** the forecasts at 4, 8 and 12 weeks are judged at 28, 56 and 84 days (they were judged one horizon longer).
+- **P2-4:** `faster_than_history` disappeared from the two bench goals, whose fastest pace rests on one window (reported as not comparable).
+- **P2-5:** the normal class has no forecasts; the low-confidence class has fewer, without the group above the noise limit and without targets across the range, and still no evidence. No trend is shown for any goal, as before.
+- **P3-3, P3-4, P3-5:** `single_session` for the one-session repetition goal; the deadline text counts from the last session; the default rhythm is flagged; the reached goal has no rep-range note.
+- **P3-8, a visible consequence of the 2% floor:** one low-confidence group whose band is below 2% changed from "not stalled" to "stalled" (its level rose by less than 2% in 4 weeks without a new best in 9 sessions). Stalled 2, declining 0, not stalled 0, not assessed 27 of 29 active groups. Not tuned; for the user's review.
+- Working database unchanged (SHA-256 equal) after the test.
 
 ### Decisions pending user review (made by the agent under "choose the safest variant")
 
@@ -2214,7 +2228,7 @@ General rules: work without supervision; do not wait for decisions, choose the s
 
 **Final report** (to the user, in Polish): results per stage, commit hashes, CI, the state of the user's database, decisions for review.
 
-### Next executable step
+### Next executable step (superseded on 2026-12-24 by the stage B record below)
 
 Resume stage A: start the API on loopback against the migrated scratch copy (if the scratchpad was cleared, make a new copy with `scripts/backup_db.py --to <scratch folder>` and migrate the copy, never the working database), run the adapted scripts (create the five goals, dump the forecasts, the stagnation list), compare with the review's private results and record the outcome. Then stage B.
 
