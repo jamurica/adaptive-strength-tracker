@@ -22,7 +22,7 @@ The current state only. Finished stages, with their commands, findings and resul
 | --- | --- | --- |
 | A | The ten decisions accepted as recommended, with two additions: (1) the prices and rules of Fly.io's free plan are checked again before V0.6c, the fallback is Mikrus with the same container; (2) V0.6a is tested in the emulation of an iPhone and an Android phone, and the trial on real phones moves to V0.6c, on synthetic data, before the user's data moves. The draft becomes `docs/plans/V0.6.md`; PROJECT_SPEC, ROADMAP and DECISIONS follow. Merge the documentation alone into `main`, push, delete the draft branch, check CI | Done, `b325f88`, CI run 25 success |
 | B | V0.6a · Workout screen on `feat/v0.6a-workout-screen` from `main`. First add the exact plan to V0.6.md, then build without waiting, by section 9. In particular: start from the accepted proposal, the last workout or an empty one; a set exists only after **Save set** and a skipped RIR stays empty; entries survive a reload, a closed tab and no connection; sending again duplicates nothing; with two conflicting versions the application asks and does not overwrite; the screen always says where the workout is saved; the present form, quick entry and notebook import work as before. Tests, also an interrupted connection, a closed tab, two tabs and a double send; Playwright in the sizes of an iPhone and an Android phone with `--repeat-each=3`; viewed screenshots; USER_GUIDE; version 0.6.0a1. Full verification. No merge and no push; a review checklist in this file | Done, waiting for the user's review: 0.6.0a1, not merged, not pushed. Results and checklist below |
-| C | If the limit allows: checkpoint 1 of V0.6c on `feat/v0.6c-hosted-mode` from `main`: hosted mode as a setting, one server for the page and the API, security headers, and a refusal to start with an unsafe configuration. No sign-in, no deployment and no changes in local mode. No merge and no push | Not started |
+| C | If the limit allows: checkpoint 1 of V0.6c on `feat/v0.6c-hosted-mode` from `main`: hosted mode as a setting, one server for the page and the API, security headers, and a refusal to start with an unsafe configuration. No sign-in, no deployment and no changes in local mode. No merge and no push | Done on its own branch `feat/v0.6c-hosted-mode` (`60478d3`), not merged, not pushed. Its results are in HANDOFF.md of that branch |
 
 ### V0.6a · Workout screen (0.6.0a1): results
 
@@ -45,7 +45,7 @@ VERIFIED on 2026-12-24, each command run on the final code:
 | Relative links in the documents | 262, none broken |
 | Screens viewed at 375 and 412 pixels and on a desktop: start page, sets, correction, substitutes, finish, conflict, no connection | fixed what was found, see below |
 
-Found and fixed while testing: the page was wider than an iPhone when a list was open; a tab that missed a change of another tab refused the press but kept showing the old number; "Start empty" moved while the cards above it loaded, so a quick tap could miss it; an older message took space on the workout screen.
+Found and fixed while testing: with some contents the page was wider than the phone; a tab that missed a change of another tab refused the press but kept showing the old number; "Start empty" moved while the cards above it loaded, so a quick tap could miss it; an older message took space on the workout screen.
 
 ### V0.6a: review checklist
 
@@ -95,4 +95,4 @@ Known limits: a reload without a connection cannot load the page before V0.6c (t
 
 ## Next executable step
 
-The user reviews V0.6a with the checklist above. Then, at the user's request: merge into `main`, push and check CI. The first stage in the table that is not done comes next.
+The user reviews V0.6a with the checklist above. Then, at the user's request: merge into `main`, push and check CI, and after it `feat/v0.6c-hosted-mode`. The code of both branches merges without a conflict (checked with `git merge-tree`); CHANGELOG, DECISIONS, HANDOFF, PROJECT_STATUS and V0.6.md get text from both sides at the same place, and both texts stay. After the merge, add `#/train` to the pages of `hosted.spec.ts`. Next in the plan: the sign-in of V0.6c, or V0.6b, the backup in a second place.
