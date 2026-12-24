@@ -21,6 +21,16 @@ The notebook notation (V0.3.1, DECISIONS 054–058) has one parser for both of i
 - `scripts/backfill_personal_aliases.py` stores personal aliases from the owner's workout history once (DECISIONS 058): a dry run by default, one transaction with `--apply`, owner-scoped reads and writes.
   - Issue texts are rendered by code from `messages.ts`.
 
+The next workout proposal (V0.5a, rules `ast-plan-v1`, [plans/V0.5.md](plans/V0.5.md)) exists as a pure package only; it has no table, endpoint or page yet:
+- `planning/` depends only on the standard library, `ast_app.domain` and `ast_app.analytics`, which a test enforces.
+  - `config.py`: `PlanConfig` with the region weights, the limits per area, the basic exercises and the payload hash.
+  - `regions.py`: the size of a workout, the credits of a set per region and the need of each region.
+  - `candidates.py`: which exercises may be proposed, with their V0.3 target, and which are held back.
+  - `selection.py`: the objective, the limits, and the greedy choice with a swap pass.
+  - `substitutes.py`: similar exercises that fit the limits.
+  - `proposal.py`: the proposal with reasons and notes, its basis, and the comparison with the previous one.
+- `research/planning_replay.py` holds the exact optimum and an independent checker of the limits. The product does not use them.
+
 Goal forecasting (V0.4, rules `ast-forecast-v1`, METHODOLOGY "V0.4 goal forecasting", DECISIONS 059–065) follows the same split:
 - `forecasting/` is pure. It depends only on the standard library, `ast_app.domain` and `ast_app.analytics`, which a test enforces.
   - `config.py`: `ForecastConfig` and its payload hash.

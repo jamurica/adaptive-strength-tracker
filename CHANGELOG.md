@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Next workout proposal (V0.5a, in progress)
+
+- Added the pure package `ast_app.planning` with the rules `ast-plan-v1` ([plan](docs/plans/V0.5.md), DECISIONS 068). It is not connected to the API or the interface yet.
+- Added `research/planning_replay.py` and its report on the demo history: limits, gap to the exact optimum, sensitivity and simulated consecutive workouts.
+- HANDOFF.md now holds only the current state; finished stages are in docs/handoff-archive.md (DECISIONS 067).
+
 ### 0.4.0a1 · Goal forecasting (V0.4) · 2026-12-23
 
 - Added **goals** (Goals in the navigation, DECISIONS 059–065, rules `ast-forecast-v1` in METHODOLOGY "V0.4 goal forecasting").

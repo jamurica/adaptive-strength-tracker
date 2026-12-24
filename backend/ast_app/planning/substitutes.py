@@ -1,0 +1,67 @@
+"""Alternatives for a proposed exercise that is not available or not wanted (S3).
+
+A substitute trains similar muscles and fits the limits next to the other exercises. It keeps its
+own V0.3 target, or has no load; nothing is transferred from the exercise it replaces.
+"""
+
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from ast_app.planning.candidates import Candidate, Source
+from ast_app.planning.config import PlanConfig
+from ast_app.planning.selection import EPSILON, Problem
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Substitute:
+    candidate: Candidate
+    # Cosine similarity of the muscle weights, 0 to 1.
+    similarity: float
+    same_pattern: bool
+    other_equipment: bool
+
+
+def muscle_similarity(first: Candidate, second: Candidate) -> float:
+    """Cosine of the two exercises' muscle weights."""
+    one = {share.muscle: float(share.weight) for share in first.exercise.muscles}
+    two = {share.muscle: float(share.weight) for share in second.exercise.muscles}
+    # A fixed order of muscles, so the order of the assignments cannot change the sum.
+    dot = sum(one[muscle] * two[muscle] for muscle in sorted(one.keys() & two.keys()))
+    norms = math.sqrt(sum(one[m] ** 2 for m in sorted(one)) * sum(two[m] ** 2 for m in sorted(two)))
+    return dot / norms if norms else 0.0
+
+
+def find_substitutes(
+    problem: Problem, chosen: Sequence[int], index: int, config: PlanConfig
+) -> tuple[Substitute, ...]:
+    """Up to ``max_substitutes`` for one chosen exercise, best first."""
+    item = problem.candidates[index]
+    rest = [other for other in chosen if other != index]
+    ranked: list[tuple[float, int, Substitute]] = []
+    for other, candidate in enumerate(problem.candidates):
+        if other in chosen or not problem.fits(rest, other):
+            continue
+        similarity = muscle_similarity(item, candidate)
+        if similarity < config.min_similarity - EPSILON:
+            continue
+        pattern = item.exercise.movement_pattern
+        same_pattern = pattern is not None and candidate.exercise.movement_pattern == pattern
+        score = similarity + config.substitute_term_share * problem.terms[other]
+        score += config.pattern_bonus if same_pattern else 0.0
+        score -= config.outside_penalty if candidate.source == Source.OUTSIDE else 0.0
+        found = Substitute(
+            candidate=candidate,
+            similarity=similarity,
+            same_pattern=same_pattern,
+            other_equipment=candidate.exercise.equipment_type != item.exercise.equipment_type,
+        )
+        ranked.append((round(score, 9), other, found))
+    ranked.sort(key=lambda entry: (-entry[0], entry[1]))
+    best = [entry[2] for entry in ranked[: config.max_substitutes]]
+    # A missing machine is the usual reason to swap, so one alternative uses other equipment.
+    if best and not any(entry.other_equipment for entry in best):
+        other_type = next((entry[2] for entry in ranked if entry[2].other_equipment), None)
+        if other_type is not None:
+            best[-1 if len(best) == config.max_substitutes else len(best) :] = [other_type]
+    return tuple(best)

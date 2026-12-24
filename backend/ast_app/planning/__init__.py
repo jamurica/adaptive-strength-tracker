@@ -1,0 +1,73 @@
+"""Pure next-workout proposals (rules ``ast-plan-v1``, plan V0.5).
+
+Like ``ast_app.analytics``, this package imports only the standard library, ``ast_app.domain`` and
+``ast_app.analytics``. It never imports FastAPI, Pydantic, SQLAlchemy or other application modules,
+which a test enforces. The rules are heuristics for spreading logged training over the body. Nothing
+here is medical advice, a recovery time or a probability.
+"""
+
+from ast_app.planning.candidates import (
+    Blocked,
+    Candidate,
+    CatalogExercise,
+    Gym,
+    Source,
+)
+from ast_app.planning.config import DEFAULT_PLAN_CONFIG, Area, PlanConfig, starter_id
+from ast_app.planning.proposal import (
+    Change,
+    ItemChange,
+    PlanInputs,
+    ProposalBasis,
+    ProposalItem,
+    Regeneration,
+    WorkoutProposal,
+    build_proposal,
+    compare_proposals,
+    needs_own_load,
+    prepare,
+    proposal_basis,
+    propose_workout,
+    regeneration_reasons,
+    reweighted,
+    selection_problem,
+)
+from ast_app.planning.regions import RegionMap, RegionState, WorkoutSize, typical_size
+from ast_app.planning.selection import Problem, select
+from ast_app.planning.substitutes import Substitute, muscle_similarity
+
+__all__ = [
+    "DEFAULT_PLAN_CONFIG",
+    "Area",
+    "Blocked",
+    "Candidate",
+    "CatalogExercise",
+    "Change",
+    "Gym",
+    "ItemChange",
+    "PlanConfig",
+    "PlanInputs",
+    "Problem",
+    "ProposalBasis",
+    "ProposalItem",
+    "Regeneration",
+    "RegionMap",
+    "RegionState",
+    "Source",
+    "Substitute",
+    "WorkoutProposal",
+    "WorkoutSize",
+    "build_proposal",
+    "compare_proposals",
+    "muscle_similarity",
+    "needs_own_load",
+    "prepare",
+    "proposal_basis",
+    "propose_workout",
+    "regeneration_reasons",
+    "reweighted",
+    "select",
+    "selection_problem",
+    "starter_id",
+    "typical_size",
+]

@@ -1,0 +1,433 @@
+"""The next workout: size, region needs, chosen exercises, reasons and substitutes (V0.5a).
+
+``prepare`` turns the history into a selection problem and ``build_proposal`` solves it, so the
+replay can vary weights and terms without computing every V0.3 target again. The reference date is
+the date of the proposed workout.
+"""
+
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import date
+from enum import StrEnum
+
+from ast_app.analytics.loads import DeviceProfile
+from ast_app.analytics.model import (
+    DEFAULT_MODEL,
+    DEFAULT_PROGRESSION_CONFIG,
+    ModelConfig,
+    ProgressionConfig,
+)
+from ast_app.analytics.observations import (
+    NO_BODY_MASS,
+    BodyMassSeries,
+    ComparisonKey,
+    SetObservation,
+)
+from ast_app.analytics.progression import Reason, reason
+from ast_app.domain import LoadingConvention, Mechanics
+from ast_app.planning.candidates import (
+    Blocked,
+    Candidate,
+    CatalogExercise,
+    Gym,
+    Source,
+    build_candidates,
+)
+from ast_app.planning.config import DEFAULT_PLAN_CONFIG, PlanConfig
+from ast_app.planning.regions import (
+    RegionMap,
+    RegionState,
+    WorkoutSize,
+    counted_sets,
+    region_states,
+    typical_size,
+)
+from ast_app.planning.selection import Problem, compound_starts, exercise_term, select
+from ast_app.planning.substitutes import Substitute, find_substitutes
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlanInputs:
+    """Everything the selection reads, computed once from the history up to the workout's date."""
+
+    as_of: date
+    size: WorkoutSize
+    counted: tuple[SetObservation, ...]
+    assignments: Mapping[str, tuple]
+    states: Mapping[str, RegionState]
+    candidates: tuple[Candidate, ...]
+    gym: Gym | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProposalItem:
+    candidate: Candidate
+    reasons: tuple[Reason, ...]
+    substitutes: tuple[Substitute, ...]
+
+    @property
+    def exercise_id(self) -> str:
+        return self.candidate.exercise_id
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class WorkoutProposal:
+    as_of: date
+    version: str
+    size: WorkoutSize
+    items: tuple[ProposalItem, ...]
+    states: Mapping[str, RegionState]
+    # Notes about the whole workout, for example fewer exercises than asked for.
+    notes: tuple[Reason, ...]
+    value: float
+    gym_id: str | None = None
+
+    @property
+    def exercise_ids(self) -> tuple[str, ...]:
+        return tuple(item.exercise_id for item in self.items)
+
+
+def prepare(
+    observations: Iterable[SetObservation],
+    catalog: Iterable[CatalogExercise],
+    *,
+    as_of: date,
+    size: WorkoutSize | None = None,
+    gym: Gym | None = None,
+    devices: Mapping[str, DeviceProfile] | None = None,
+    user_ranges: Mapping[str, tuple[int, int]] | None = None,
+    previous_ranges: Mapping[ComparisonKey, tuple[int, int]] | None = None,
+    body_mass: BodyMassSeries = NO_BODY_MASS,
+    config: PlanConfig = DEFAULT_PLAN_CONFIG,
+    progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
+    strength: ModelConfig = DEFAULT_MODEL,
+) -> PlanInputs:
+    observations = tuple(observations)
+    catalog = tuple(catalog)
+    regions = RegionMap(config)
+    counted = tuple(counted_sets(observations, as_of))
+    assignments = {entry.exercise_id: entry.muscles for entry in catalog}
+    size = size or typical_size(counted, config)
+    states = region_states(counted, assignments, as_of=as_of, size=size, regions=regions)
+    candidates = build_candidates(
+        observations,
+        counted,
+        catalog,
+        states,
+        as_of=as_of,
+        size=size,
+        regions=regions,
+        gym=gym,
+        devices=devices,
+        user_ranges=user_ranges,
+        previous_ranges=previous_ranges,
+        body_mass=body_mass,
+        progression=progression,
+        strength=strength,
+    )
+    return PlanInputs(
+        as_of=as_of,
+        size=size,
+        counted=counted,
+        assignments=assignments,
+        states=states,
+        candidates=candidates,
+        gym=gym,
+    )
+
+
+def reweighted(inputs: PlanInputs, config: PlanConfig) -> PlanInputs:
+    """The same history under other weights, windows or terms, for the sensitivity analysis.
+
+    Sets, targets and blocked exercises do not depend on those values and stay as they are.
+    """
+    states = region_states(
+        inputs.counted,
+        inputs.assignments,
+        as_of=inputs.as_of,
+        size=inputs.size,
+        regions=RegionMap(config),
+    )
+    return replace(inputs, states=states)
+
+
+def selection_problem(
+    inputs: PlanInputs,
+    config: PlanConfig,
+    *,
+    previous: Collection[str] = (),
+    rejections: Mapping[str, date] | None = None,
+    outside: bool = False,
+) -> Problem:
+    """The candidates that may be chosen; with ``outside`` also those only fit to substitute."""
+    allowed = tuple(
+        item for item in inputs.candidates if item.blocked is None and (outside or item.eligible)
+    )
+    by_compound = compound_starts(item for item in allowed if item.eligible)
+    return Problem(
+        candidates=allowed,
+        terms=tuple(
+            exercise_term(
+                item,
+                config,
+                as_of=inputs.as_of,
+                by_compound=by_compound,
+                previous=previous,
+                rejections=rejections,
+            )
+            for item in allowed
+        ),
+        states=inputs.states,
+        exercises=inputs.size.exercises,
+        usual_sets=inputs.size.sets,
+        max_region_sets=config.max_region_sets,
+    )
+
+
+def _main_need(candidate: Candidate, states: Mapping[str, RegionState]) -> str:
+    """The primary region that needs sets most; the main region wins a tie."""
+    return max(
+        candidate.primary,
+        key=lambda slug: (round(states[slug].need, 9), slug == candidate.main_region),
+    )
+
+
+def _reasons(
+    candidate: Candidate, states: Mapping[str, RegionState], previous: Collection[str]
+) -> tuple[Reason, ...]:
+    found = []
+    if candidate.starts:
+        for slug in candidate.starts:
+            found.append(
+                reason("region_untrained", region=slug, days_since=states[slug].days_since)
+            )
+        found.append(reason("careful_start", sets=candidate.sets, target_rir=candidate.target_rir))
+    else:
+        state = states[_main_need(candidate, states)]
+        code = "below_target" if state.weekly_sets < state.weekly_target else "spread"
+        found.append(
+            reason(
+                code,
+                region=state.slug,
+                weekly_sets=round(state.weekly_sets, 2),
+                weekly_target=round(state.weekly_target, 2),
+                days_since=state.days_since,
+            )
+        )
+    found.append(_load_reason(candidate))
+    if candidate.exercise_id in previous:
+        found.append(reason("in_previous_proposal"))
+    return tuple(found)
+
+
+def _load_reason(candidate: Candidate) -> Reason:
+    recommendation = candidate.recommendation
+    if recommendation is None or not recommendation.sessions:
+        return reason("no_history")
+    if recommendation.target is None:
+        return reason(
+            "no_target_yet",
+            action=recommendation.action.value,
+            sessions=len(recommendation.sessions),
+        )
+    return reason(
+        "v03_target",
+        action=recommendation.action.value,
+        days_since=recommendation.days_since_last,
+    )
+
+
+def needs_own_load(candidate: Candidate) -> bool:
+    """No load can be given, so the user picks one that leaves the target RIR."""
+    return (
+        candidate.load_kg is None
+        and candidate.key.loading_convention != LoadingConvention.BODYWEIGHT
+    )
+
+
+def build_proposal(
+    inputs: PlanInputs,
+    *,
+    previous: Collection[str] = (),
+    rejections: Mapping[str, date] | None = None,
+    config: PlanConfig = DEFAULT_PLAN_CONFIG,
+) -> WorkoutProposal:
+    """Choose, order and explain. ``previous`` holds the exercises of the last proposal."""
+    previous = frozenset(previous)
+    problem = selection_problem(inputs, config, previous=previous, rejections=rejections)
+    chosen = select(problem)
+    wide = selection_problem(inputs, config, previous=previous, rejections=rejections, outside=True)
+    position = {item.exercise_id: index for index, item in enumerate(wide.candidates)}
+    in_wide = [position[problem.candidates[index].exercise_id] for index in chosen]
+
+    def order(index: int) -> tuple[bool, float, str]:
+        item = wide.candidates[index]
+        compound = item.exercise.mechanics == Mechanics.COMPOUND
+        return not compound, -round(wide.value([index]), 9), item.exercise_id
+
+    items = tuple(
+        ProposalItem(
+            candidate=wide.candidates[index],
+            reasons=_reasons(wide.candidates[index], inputs.states, previous),
+            substitutes=find_substitutes(wide, in_wide, index, config),
+        )
+        for index in sorted(in_wide, key=order)
+    )
+    return WorkoutProposal(
+        as_of=inputs.as_of,
+        version=config.version,
+        size=inputs.size,
+        items=items,
+        states=inputs.states,
+        notes=_notes(inputs, items),
+        value=problem.value(chosen),
+        gym_id=inputs.gym.gym_id if inputs.gym else None,
+    )
+
+
+def _notes(inputs: PlanInputs, items: Sequence[ProposalItem]) -> tuple[Reason, ...]:
+    found = []
+    if len(items) < inputs.size.exercises:
+        found.append(reason("fewer_exercises", exercises=len(items), wanted=inputs.size.exercises))
+    if inputs.size.workouts == 0:
+        found.append(reason("default_size"))
+    for why in Blocked:
+        blocked = sum(item.blocked == why and item.eligible for item in inputs.candidates)
+        if blocked:
+            found.append(reason(f"left_out_{why.value}", exercises=blocked))
+    if any(not item.substitutes for item in items):
+        found.append(reason("no_substitute", exercises=sum(not item.substitutes for item in items)))
+    return tuple(found)
+
+
+def propose_workout(
+    observations: Iterable[SetObservation],
+    catalog: Iterable[CatalogExercise],
+    *,
+    as_of: date,
+    size: WorkoutSize | None = None,
+    gym: Gym | None = None,
+    previous: Collection[str] = (),
+    rejections: Mapping[str, date] | None = None,
+    devices: Mapping[str, DeviceProfile] | None = None,
+    user_ranges: Mapping[str, tuple[int, int]] | None = None,
+    previous_ranges: Mapping[ComparisonKey, tuple[int, int]] | None = None,
+    body_mass: BodyMassSeries = NO_BODY_MASS,
+    config: PlanConfig = DEFAULT_PLAN_CONFIG,
+    progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
+    strength: ModelConfig = DEFAULT_MODEL,
+) -> WorkoutProposal:
+    """The proposal for a workout on ``as_of``, from the history up to that date."""
+    inputs = prepare(
+        observations,
+        catalog,
+        as_of=as_of,
+        size=size,
+        gym=gym,
+        devices=devices,
+        user_ranges=user_ranges,
+        previous_ranges=previous_ranges,
+        body_mass=body_mass,
+        config=config,
+        progression=progression,
+        strength=strength,
+    )
+    return build_proposal(inputs, previous=previous, rejections=rejections, config=config)
+
+
+# Stability (S2).
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProposalBasis:
+    """What a saved proposal was made from. It is reused while this does not change."""
+
+    workout_ids: tuple[str, ...]
+    last_workout_on: date | None
+    median_gap_days: float | None
+    gym_id: str | None
+    exercises: int
+    sets: int
+    config_hash: str
+
+
+def proposal_basis(inputs: PlanInputs, config: PlanConfig = DEFAULT_PLAN_CONFIG) -> ProposalBasis:
+    return ProposalBasis(
+        workout_ids=tuple(sorted({item.workout_id for item in inputs.counted})),
+        last_workout_on=max((item.performed_on for item in inputs.counted), default=None),
+        median_gap_days=inputs.size.median_gap_days,
+        gym_id=inputs.gym.gym_id if inputs.gym else None,
+        exercises=inputs.size.exercises,
+        sets=inputs.size.sets,
+        config_hash=config.payload_hash(),
+    )
+
+
+class Regeneration(StrEnum):
+    WORKOUTS_CHANGED = "workouts_changed"
+    GYM_CHANGED = "gym_changed"
+    SIZE_CHANGED = "size_changed"
+    RULES_CHANGED = "rules_changed"
+    BREAK_PASSED = "break_passed"
+
+
+def regeneration_reasons(
+    saved: ProposalBasis,
+    current: ProposalBasis,
+    *,
+    generated_for: date,
+    today: date,
+    config: PlanConfig = DEFAULT_PLAN_CONFIG,
+) -> tuple[Regeneration, ...]:
+    """Why a saved proposal must be made again; empty when it is reused (decision 6)."""
+    found = []
+    if saved.workout_ids != current.workout_ids:
+        found.append(Regeneration.WORKOUTS_CHANGED)
+    if saved.gym_id != current.gym_id:
+        found.append(Regeneration.GYM_CHANGED)
+    if (saved.exercises, saved.sets) != (current.exercises, current.sets):
+        found.append(Regeneration.SIZE_CHANGED)
+    if saved.config_hash != current.config_hash:
+        found.append(Regeneration.RULES_CHANGED)
+    last = saved.last_workout_on
+    if last is not None:
+        limit = max(config.break_days, config.break_factor * (saved.median_gap_days or 0))
+        if (generated_for - last).days <= limit < (today - last).days:
+            found.append(Regeneration.BREAK_PASSED)
+    return tuple(found)
+
+
+class Change(StrEnum):
+    KEPT = "kept"
+    ADDED = "added"
+    REMOVED = "removed"
+
+
+@dataclass(frozen=True, slots=True)
+class ItemChange:
+    exercise_id: str
+    change: Change
+    # Why an exercise is gone: trained, blocked, unavailable or replaced. None otherwise.
+    why: str | None = None
+
+
+def compare_proposals(
+    previous: Sequence[str], proposal: WorkoutProposal, inputs: PlanInputs, *, since: date
+) -> tuple[ItemChange, ...]:
+    """Differences to the previous proposal's exercises, which was made for ``since``."""
+    now = proposal.exercise_ids
+    by_id = {item.exercise_id: item for item in inputs.candidates}
+    trained = {item.key.exercise_id for item in inputs.counted if item.performed_on >= since}
+    changes = [ItemChange(item, Change.KEPT if item in previous else Change.ADDED) for item in now]
+    for item in previous:
+        if item in now:
+            continue
+        candidate = by_id.get(item)
+        if candidate is None or candidate.source == Source.OUTSIDE:
+            why = "unavailable"
+        elif candidate.blocked is not None:
+            why = candidate.blocked.value
+        else:
+            why = "trained" if item in trained else "replaced"
+        changes.append(ItemChange(item, Change.REMOVED, why))
+    return tuple(changes)

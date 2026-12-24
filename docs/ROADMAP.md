@@ -12,7 +12,9 @@
 | V0.3.1 · Quick entry, notebook import and convenience | One pure notebook-notation parser with reported ambiguities and a user guide whose every example is a test (DECISIONS 054–055). Quick entry of one exercise's sets in the workout editor with a preview. A notebook import of pasted workouts from Training history: dates with a context year, gyms, supersets, drop sets, skipped lines, names matched to the catalog and confirmed, owner-scoped personal aliases (migration `0004_v031`, DECISIONS 056), equipment and convention chosen in the preview, duplicates, and one transaction (DECISIONS 057). A one-command start script, and personal repetition ranges set in the working database through the API. | Parser, guide, API and migration tests, owner scoping with two owners, a rollback on a failed write, Vitest, and Playwright for both features on desktop and mobile |
 | After V0.3 · User guide | `docs/USER_GUIDE.md` in English, task-oriented, covering the first run (installation, database, starter catalog), entering workouts and importing them from CSV, backups (the backup script, the weekly task and restoring a copy), analytics (records, strength chart, muscle volume, muscle map and period comparison) and the V0.3 recommendations, with the exercise library and body measurements where these tasks need them. Screenshots are taken from the synthetic demo data (`npm run screenshots`). A Polish version is kept outside the repository. Depends on V0.3, so that it covers recommendations. | Every documented step checked against the running application, screenshots only from demo data, links and image paths valid |
 | V0.4 · Goal Forecasting | Delivered as 0.4.0a1 with rules `ast-forecast-v1` (DECISIONS 059–065): goals of one comparison group (load for repetitions, repetitions at a load) reached only by logged sets, with the best measured result beside the level; measurability with reasons and a live check; a no-change and a trend forecast, the trend shown only where an evidence gate per horizon passes on the owner's walk-forward history, with past forecast error; a note and its range when the target is outside the current repetition range; stagnation with a noise limit, also in Next session; a descriptive schedule and plan effectiveness; saved forecasts (migration `0005_v04`). No probability is shown. | Walk-forward equality with the research replay, leakage tests, stagnation and measurability scenarios, owner scoping with two owners, migration round trip, a 10,000-set performance check, Vitest copy scan, and Playwright on desktop and mobile |
-| V0.5 · Intelligent Training Planning | Estimated fatigue, readiness, deload, exercise substitution, adaptive plan optimization and profiles, with muscle map thresholds that depend on the training profile | Documented sensitivity, plausible stability across sessions and verified constraint satisfaction |
+| V0.5a · Next workout | A proposal of the next workout from the recent history, stable between sessions, with substitutes ([plan](plans/V0.5.md)) | Documented sensitivity, plausible stability across sessions and verified constraint satisfaction |
+| V0.5b · Training profiles | Hybrid, Strength, Hypertrophy and Maintenance as versioned parameter sets, with muscle map thresholds that depend on the profile | The same, per profile |
+| V0.5, deferred until there is data | Recent load, readiness and deload suggestions (DECISIONS 068) | Recorded RIR, readiness entries and saved goals to assess it on |
 | V0.6 · Application Polish and PWA | Installable online PWA, security, separate user profiles with authentication, an owner-scoped API in which each user sees only their own data (DECISIONS 039), administration, backups, deployment and broader E2E. Open decisions to settle first: a shared or private exercise catalog, the administrative queue for provisional exercises, and roles (PROJECT_SPEC "Multiple users (V0.6)"). | Auth/ownership tests with at least two users on every personal-data endpoint, analytics, dashboard and CSV export and import; restore tests, deployment review and cross-device verification |
 | V1.0 · Personalized Training System | Regularized personal models, model comparison (including the Epley n = 1 convention kept in `ast-strength-v1`, DECISIONS 029), advanced analytics and separate optional LLM integration | Walk-forward validation against simpler baselines and documented applicability and failure modes |
 
@@ -35,7 +37,7 @@
 
 - Mode B: targets within a training plan, and automatic exercise selection or substitution.
 - Updates between sets during a session (the targets are reviewed before training, DECISIONS 011).
-- A fatigue model and deloads (V0.5), and training profiles.
+- A fatigue model and deloads (V0.5, deferred until there is data), and training profiles (V0.5b).
 - Any LLM integration (V1.0, optional).
 - Saved targets and repetition ranges in CSV export and import.
 - Default repetition ranges for more exercises: bench press, back squat and deadlift default to 5–8 and every other exercise to 8–10 (DECISIONS 053). A personal range covers the rest.
@@ -43,7 +45,7 @@
 ## Out of scope after V0.2c
 
 - A "hard sets" mode of the muscle map that counts only sets with RIR ≤ 4. It needs its own rule for sets without a recorded RIR, which must not be dropped silently or read as 0 (DECISIONS 044).
-- Map thresholds that depend on the training profile (V0.5), and map settings in the interface (V0.6, with profiles).
+- Map thresholds that depend on the training profile (V0.5b), and map settings in the interface (V0.6, with profiles).
 - Obliques in the muscle vocabulary: a migration and a review of the catalog's assignments.
 - A current-strength estimate and trends (session medians, quality-weighted summaries, EWMA): they need a comparison on chronological data first (METHODOLOGY "Deferred").
 - Estimated stimulus, muscle balance and fatigue (V0.5). Recommendations followed in V0.3.
@@ -52,4 +54,6 @@
 
 ## Next step
 
-V0.4 (0.4.0a1) is merged into `main` and pushed (2026-12-24), with the fixes of its independent review (DECISIONS 066), and the working database is migrated to `0005_v04`. The user took the decisions of the V0.5 draft ([plans/V0.5-draft.md](https://github.com/jamurica/adaptive-strength-tracker/blob/docs/v0.5-plan-draft/docs/plans/V0.5-draft.md)) on 2026-12-24 with changes: V0.5a is the next workout proposal with substitutes, V0.5b the training profiles, and recent load, readiness and deloads wait for data. The accepted plan is written on `feat/v0.5a-next-workout`.
+V0.4 (0.4.0a1) is merged into `main` and pushed (2026-12-24), with the fixes of its independent review (DECISIONS 066), and the working database is migrated to `0005_v04`. The user took the decisions of the V0.5 draft ([plans/V0.5-draft.md](https://github.com/jamurica/adaptive-strength-tracker/blob/docs/v0.5-plan-draft/docs/plans/V0.5-draft.md)) on 2026-12-24 with changes: V0.5a is the next workout proposal with substitutes, V0.5b the training profiles, and recent load, readiness and deloads wait for data. The accepted plan is [plans/V0.5.md](plans/V0.5.md).
+
+Checkpoint 1 of V0.5a, the pure rules `ast-plan-v1` and their replay, is done on `feat/v0.5a-next-workout`. The migration, the API and the interface start after the user accepts the proposed workouts and the region weights.
