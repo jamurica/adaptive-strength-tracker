@@ -2154,7 +2154,7 @@ The user gave an unattended five-stage instruction (0, A, B, C, D, then a final 
 | --- | --- | --- |
 | 0 · Record the review findings in HANDOFF.md with code locations | **Done** | `dfadda0` |
 | A · Implement the fixes, tests, docs, replay, screenshots, full verification, repeat the acceptance test on a fresh copy of the user's database | **Done** (resumed 2026-12-24; repeat of the acceptance test below) | `e015c97` backend, `edcd625` frontend, `d3b59bd` perf, `958b0d3` docs and replay section, `8a90ef4` replay regenerated, `d90da3d` screenshots and copy, then this handoff |
-| B · Merge, push, CI; back up and migrate the working database; delete the scratch copies | **Not started** | – |
+| B · Merge, push, CI; back up and migrate the working database; delete the scratch copies | **Done** (2026-12-24) | `main` = `origin/main` = `7c9060b`, then this record |
 | C · Polish user guide in `.ast-local/USER_GUIDE.pl.md` | **Not started** | – |
 | D · Draft plan for V0.5 on `docs/v0.5-plan-draft` | **Not started** | – |
 
@@ -2206,6 +2206,16 @@ On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to
 9. **Copy:** `gate_not_passed` and the forecasts intro name both reference models; the fastest pace line names its windows and dates; "Not stalled" texts say which condition holds.
 10. **The 2% noise floor turns one low-confidence group of the user's history from "not stalled" to "stalled"** (level change below 2% in 4 weeks, no new best in 9 sessions). Accepted rule, not tuned; the user may prefer a lower floor.
 11. **Branch history rewritten before the first push** (2026-12-24): a few figures from the user's data (one estimated level, day counts, a spread) and the list of the user's acceptance-test goals had been written into HANDOFF.md and a Vitest case in commits `60eee9f`…`ceb1547`, none of them pushed. They were replaced by synthetic values or a pointer to `.ast-local` in every one of those commits with `git filter-branch --tree-filter` (the diff to the original is those 7 lines only). The rewritten commits are `dfadda0`…`5b14660`. The original is kept only locally as branch `backup/v0.4-before-scrub` (and `refs/original/`), never to be pushed; delete it once the user agrees.
+
+### Stage B · 2026-12-24 · VERIFIED
+
+1. `git merge --ff-only feat/v0.4-goal-forecasting` on `main` (`c256a34` → `7c9060b`), `git push origin main`. CI "Verify" run 17 for `7c9060bf…` (push to `main`, 09:40:40–09:44:31 UTC): **success**, read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`; `gh` is not installed). The local branch `feat/v0.4-goal-forecasting` was deleted (it was never on origin). `backup/v0.4-before-scrub` stays local only (decision 11).
+2. Working database, with no server listening on 8000, 5173 or 8799 and `AST_DATABASE_URL` unset:
+   - before: `0004_v031`, `integrity_check` ok, `foreign_key_check` empty, 35 workouts;
+   - `scripts/backup_db.py --to G:\backup_repo\ast --keep 8` wrote `ast-backup-20261224-105005.sqlite3` (585,728 bytes, integrity ok) and deleted the oldest copy, so 8 remain; the copy opened read-only shows `0004_v031`, 35 workouts, no foreign-key violation;
+   - `alembic upgrade head` → `0005_v04 (head)`;
+   - after: `0005_v04`, `integrity_check` ok, `foreign_key_check` empty; the row count of every existing table is unchanged (35 workouts); `goals` and `goal_forecast_snapshots` exist and are empty. No goal was created.
+3. The scratchpad folder `review-v04` with the review's copies of the user's database (four copies and the rerun copy) was deleted. The other databases under `.ast-local` are synthetic test databases of earlier sessions, Git-ignored and left alone.
 
 ### Full instructions for the unfinished stages (translated from the user's message of 2026-12-23)
 
