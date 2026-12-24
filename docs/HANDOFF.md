@@ -4,9 +4,9 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Current state · 2026-12-24
 
-- **Release:** V0.5a (0.5.0a1, the next workout) is on `main` and `origin/main`, reviewed and fixed (DECISIONS 068–071). The plan is [plans/V0.5.md](plans/V0.5.md).
+- **Release:** 0.5.0a2 on `main`: V0.5a (the next workout) with rules `ast-plan-v2`, the user's three decisions (DECISIONS 068–072). The plan is [plans/V0.5.md](plans/V0.5.md). No migration since 0.5.0a1.
 - **Next release:** V0.5b, the training profiles ([plans/V0.5.md](plans/V0.5.md)). Not started; begin only at the user's request.
-- **CI:** "Verify" run 22 for `7bdc159` on `main` succeeded (2026-12-24).
+- **CI:** "Verify" run 22 for `7bdc159` on `main` succeeded (2026-12-24). The run for 0.5.0a2 starts with the push of this file; its result is recorded in the handoff on `docs/v0.6-plan-draft`.
 - **Working database** `.ast-local/ast.sqlite3`: at `0006_v05a` with 57 catalog exercises, no goals and no saved proposal (2026-12-24, after a checked backup). Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the draft; not merged).
 - **Housekeeping, 2026-12-24 (user request):**
@@ -20,11 +20,21 @@ The current state only. Finished stages, with their commands, findings and resul
 
 | Stage | Content | State |
 | --- | --- | --- |
-| A | Build the user's three decisions listed under "Open decisions": (1) the place "legs or glutes" needs quadriceps, hamstrings or glutes, and calves compete only for a free place; (2) a rejected exercise without an alternative in the history opens the basic exercises, then the rest of the catalog, with the gym's equipment respected; (3) only a workout dated on or after the day a proposal was saved can be its outcome, with tests of a late entry and of an older proposal. The configuration changes, so new rules `ast-plan-v2` and version 0.5.0a2. Demo replay, documentation, full verification with the whole Playwright. Then fast-forward `main`, push, delete the branch, check CI. No merge if a migration were needed | In progress |
+| A | Build the user's three decisions listed under "Open decisions": (1) the place "legs or glutes" needs quadriceps, hamstrings or glutes, and calves compete only for a free place; (2) a rejected exercise without an alternative in the history opens the basic exercises, then the rest of the catalog, with the gym's equipment respected; (3) only a workout dated on or after the day a proposal was saved can be its outcome, with tests of a late entry and of an older proposal. The configuration changes, so new rules `ast-plan-v2` and version 0.5.0a2. Demo replay, documentation, full verification with the whole Playwright. Then fast-forward `main`, push, delete the branch, check CI. No merge if a migration were needed | Done, `835a03a` and the commit with this file. Results below |
 | B | Bring the private Polish user guide in `.ast-local/` up to the current USER_GUIDE.md. No commit | Not started |
 | C | V0.6 draft without implementation on `docs/v0.6-plan-draft` (`docs/plans/V0.6-draft.md`), V0.5b moved after V0.6 in the roadmap. Push the branch, no merge | Not started |
 
 The working database is not opened for writing in any stage.
+
+### Stage A: results (2026-12-24), VERIFIED
+
+- **Built:** `ast-plan-v2` with a new configuration hash, version 0.5.0a2, DECISIONS 072 with the exact semantics. The day of saving comes from the existing `created_at`, so no migration is needed. Rejections are now part of the inputs of the rules (`prepare(rejections=…)`).
+- **Checks:** 973 pytest in eight parallel groups; Ruff check and format; `pip check`; Alembic upgrade, check, downgrade to `0005_v04` and upgrade on a scratch database; seed 57, then 0; ESLint, `tsc`, 102 Vitest, build; whole Playwright in four parallel groups 43 passed, 1 skipped (hovering on a phone, as before); `next-workout`, `progression` and `goals` with `--repeat-each=3` 48 passed.
+- **The tests find the old behaviour:** five copies of the code, each with one old or wrong rule (place for legs, no alternatives after a rejection, no day of saving, no last known workout, alternatives without equipment), fail 17, 8, 4, 1 and 9 tests.
+- **Measured** on 60 random synthetic histories: a rejected exercise returns at once in 2% of the cases (15% before), and in 5% at a gym with free weights (22% before).
+- **Demo replay** generated again: 59 proposals, 0 broken limits, 0% gap. Three screenshots of Next workout taken again and viewed.
+- **A private copy of the user's database:** the next four workouts are the same under v1 and v2, 0 broken limits. The copy is deleted; the working database has the same SHA-256 as before.
+- **Consequence for the user to know:** a workout of 4 or fewer exercises has no calf raise unless another place is empty, as with abdominals.
 
 ## Environment
 
@@ -47,10 +57,6 @@ The working database is not opened for writing in any stage.
 
 ## Open decisions
 
-- **V0.5a, decision pending user review** (not built):
-  1. **Late entry.** A forgotten workout that is entered later, but dated between the last known workout and the proposal, becomes the outcome of that proposal (DECISIONS 070: the first new workout on or after the last known one). Alternative: count only workouts dated on or after the day the proposal was saved, or its date when earlier. A workout done a day before the proposed date of an older proposal would then no longer count.
-  2. **Calves in the place for legs.** A calf raise alone can fill "legs or glutes". Since the dumbbell calf raise is basic, this also happens to an owner who logs a leg press and Romanian deadlifts but no calf work: calves have the largest need, so the calf raise takes the place. In random histories it is the only leg exercise in 15 instead of 8 cases with 3 exercises, and in 7 instead of 5 with 5. The user's own 4 workouts are not affected. Option: the place needs quadriceps, hamstrings or glutes, and calves compete for the free place.
-  3. **Rejection without an alternative.** A rejected exercise can be proposed again at once: in 60 random histories 15% of the rejected ones without a gym and 22% at a gym with barbells, dumbbells and body weight, nearly always because no other exercise is eligible for the region (2% when one is). Then only its substitutes help. Option: a rejection opens the basic exercises and then the catalog, as the variety rule does.
 - **Two notes from the V0.4 final control, for the user:**
   - the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording;
   - the path of the backup folder appears in backup commands since V0.3.1.
@@ -59,4 +65,4 @@ The working database is not opened for writing in any stage.
 
 ## Next executable step
 
-The user decides the three points of V0.5a under "Open decisions". Then V0.5b, at the user's request.
+Stages B and C above. Then the user decides the points of the V0.6 draft on `docs/v0.6-plan-draft`.
