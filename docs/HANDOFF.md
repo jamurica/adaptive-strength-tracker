@@ -2154,11 +2154,11 @@ The user gave an unattended five-stage instruction (0, A, B, C, D, then a final 
 | --- | --- | --- |
 | 0 · Record the review findings in HANDOFF.md with code locations | **Done** | `dfadda0` |
 | A · Implement the fixes, tests, docs, replay, screenshots, full verification, repeat the acceptance test on a fresh copy of the user's database | **Done** (resumed 2026-12-24; repeat of the acceptance test below) | `e015c97` backend, `edcd625` frontend, `d3b59bd` perf, `958b0d3` docs and replay section, `8a90ef4` replay regenerated, `d90da3d` screenshots and copy, then this handoff |
-| B · Merge, push, CI; back up and migrate the working database; delete the scratch copies | **Done** (2026-12-24) | `main` = `origin/main` = `7c9060b`, then this record |
-| C · Polish user guide in `.ast-local/USER_GUIDE.pl.md` | **Not started** | – |
-| D · Draft plan for V0.5 on `docs/v0.5-plan-draft` | **Not started** | – |
+| B · Merge, push, CI; back up and migrate the working database; delete the scratch copies | **Done** (2026-12-24) | `main` = `origin/main` = `7c9060b`, record `65f18f9` |
+| C · Polish user guide in `.ast-local/USER_GUIDE.pl.md` | **Done** (2026-12-24) | none by design: the file is Git-ignored |
+| D · Draft plan for V0.5 on `docs/v0.5-plan-draft` | **Done** (2026-12-24) | `5ea1863` on `docs/v0.5-plan-draft`, pushed, not merged |
 
-**State on 2026-12-24:**
+**State at the pause on 2026-12-24** (historical; the current state is under "Stages C and D" below):
 - `main` and `origin/main` at `c256a34`. `feat/v0.4-goal-forecasting` is 17+ commits ahead, **not merged, not pushed**. `docs/v0.4-plan-draft` exists locally (pushed earlier, not merged).
 - The user's working database `.ast-local/ast.sqlite3` is **unchanged at migration `0004_v031`**: SHA-256 equal to the value recorded before the review, size and mtime unchanged (2026-12-22). No goals in it.
 - Scratch copies of the user's database (made with `scripts/backup_db.py`, outside the repository) are in this session's scratchpad folder `review-v04`, including `review-v04/rerun/copy.sqlite3`, migrated to `0005_v04` for the repeat of the acceptance test. They contain personal data; stage B deletes them. No server or background job is running.
@@ -2216,6 +2216,21 @@ On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to
    - `alembic upgrade head` → `0005_v04 (head)`;
    - after: `0005_v04`, `integrity_check` ok, `foreign_key_check` empty; the row count of every existing table is unchanged (35 workouts); `goals` and `goal_forecast_snapshots` exist and are empty. No goal was created.
 3. The scratchpad folder `review-v04` with the review's copies of the user's database (four copies and the rerun copy) was deleted. The other databases under `.ast-local` are synthetic test databases of earlier sessions, Git-ignored and left alone.
+
+### Stages C and D · 2026-12-24
+
+- **C:** `.ast-local/USER_GUIDE.pl.md` written, a Polish translation of `docs/USER_GUIDE.md` (the same 38 headings, including the goals section) with button and field names in English, as in the app. Image links point to `../docs/images/`. The file is Git-ignored (`.gitignore` `.ast-local/`) and not committed, as instructed.
+- **D:** `docs/plans/V0.5-draft.md` on branch `docs/v0.5-plan-draft` (`5ea1863`, from `main` at `65f18f9`), pushed to origin, **not merged**. It covers:
+  - six stages, starting with a next-workout proposal;
+  - relative regional balance against the owner's set budget;
+  - a greedy heuristic with a swap pass, checked against exact enumeration, with no OR-Tools or scipy;
+  - a deload suggestion only from two of four signal families;
+  - stability and decision rules, and the migration `0006_v05` as a proposal;
+  - ten decisions for the user, each with a recommendation.
+
+**State after stage D:** `main` = `origin/main`; the branches on origin are `main`, `docs/v0.4-plan-draft` and `docs/v0.5-plan-draft`. The working database is at `0005_v04`, with no goals.
+
+**Next executable step:** wait for the user's review of the pending decisions 1–11 above and of the V0.5 draft's decisions (plan section 10). Do not start V0.5 before the user accepts the plan. Once the user agrees (decision 11), delete the local branch `backup/v0.4-before-scrub` and `refs/original/`.
 
 ### Full instructions for the unfinished stages (translated from the user's message of 2026-12-23)
 
