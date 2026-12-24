@@ -1001,7 +1001,7 @@ export const messages = {
       loading: 'Goal',
       summary: 'Where it stands',
       forecasts: 'Forecasts',
-      forecastsIntro: 'Two simple forecasts from your own history, not predictions of success: the first assumes no change, the second that the pace of the last 12 weeks continues, and is shown only where such forecasts beat assuming no change in your past data.',
+      forecastsIntro: 'Two simple forecasts from your own history, not predictions of success: the first assumes no change, the second that the pace of the last 12 weeks continues, and is shown only where such forecasts were clearly more accurate in your past data than both the last session and the median of the last 3 sessions.',
       gates: 'Evidence from your history',
       gatesIntro: (forecasts: number, groups: number, perGroup: number, dates: number, skill: string, window: number) =>
         `The pace forecast is shown at a horizon only with at least ${forecasts} past forecasts from at least ${groups} groups with ${perGroup} or more each, ${dates} different target dates, and an average error at least ${skill} below both the last session and the median of the last 3 sessions. A horizon of N days covers dates N to N + ${window} days after the last session.`,

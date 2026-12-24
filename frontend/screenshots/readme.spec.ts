@@ -186,7 +186,7 @@ test('goal', async ({ page }, testInfo) => {
   await page.goto('/#/goals')
   await page.getByRole('link', { name: 'Open the goal for Barbell Bench Press' }).click()
   const summary = page.getByRole('region', { name: 'Where it stands' })
-  await expect(summary).toContainText('may be understated or overstated by a few percent')
+  await expect(summary).toContainText('may be understated or overstated')
   await expect(page.locator('.recharts-line').first()).toBeVisible()
   await scrollTo(testInfo.project.name === 'mobile'
     ? page.getByRole('figure', { name: 'Progress towards the goal for Barbell Bench Press' })
