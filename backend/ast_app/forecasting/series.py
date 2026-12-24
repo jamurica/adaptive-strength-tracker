@@ -189,21 +189,21 @@ def current_range(
     reference = statistics.median_low(value for value in recent if value is not None)
     low, high = reference - config.rep_tolerance, reference + config.rep_tolerance
 
-    def side(point: Point) -> int:
-        reps = point.repetitions or 0
-        return -1 if reps < low else 1 if reps > high else 0
-
-    kept = tuple(point for point in points if side(point) == 0)
-    outside = [index for index, point in enumerate(points) if side(point) != 0]
+    sides = [
+        -1 if (reps := point.repetitions or 0) < low else 1 if reps > high else 0
+        for point in points
+    ]
+    kept = tuple(point for point, side in zip(points, sides, strict=True) if side == 0)
+    outside = [index for index, side in enumerate(sides) if side != 0]
     changed_on = previous = None
     if outside:
         last_out = outside[-1]
         later = points[last_out + 1 :]
         run: list[Point] = []
-        for point in reversed(points[: last_out + 1]):
-            if side(point) != side(points[last_out]):
+        for index in range(last_out, -1, -1):
+            if sides[index] != sides[last_out]:
                 break
-            run.append(point)
+            run.append(points[index])
         if later and len(run) >= 2:
             changed_on = later[0].performed_on
             repetitions = [p.repetitions for p in run[: config.rep_reference_points]]
