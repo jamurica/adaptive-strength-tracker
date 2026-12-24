@@ -37,9 +37,6 @@ from ast_app.analytics.progression import Action, Reason
 from ast_app.analytics.volume import volume_exclusion
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.domain import (
-    EquipmentType,
-    Execution,
-    ExerciseStatus,
     LoadingConvention,
     Mechanics,
     MuscleRole,
@@ -47,8 +44,8 @@ from ast_app.domain import (
     SetType,
 )
 from ast_app.identity import current_user_id
-from ast_app.models import Exercise
-from ast_app.observation_store import load_muscle_assignments
+from ast_app.next_workout import load_plan_catalog
+from ast_app.observation_store import exercise_names
 from ast_app.planning import (
     DEFAULT_PLAN_CONFIG,
     Candidate,
@@ -64,7 +61,6 @@ from ast_app.planning import (
     selection_problem,
 )
 from ast_app.planning import select as choose
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 
@@ -1067,21 +1063,8 @@ def render_own(
 
 
 def load_catalog(session: Session) -> tuple[tuple[CatalogExercise, ...], dict[str, str]]:
-    assignments = load_muscle_assignments(session)
-    rows = session.scalars(select(Exercise).where(Exercise.status == ExerciseStatus.ACTIVE)).all()
-    catalog = tuple(
-        CatalogExercise(
-            exercise_id=row.id,
-            movement_pattern=row.movement_pattern or None,
-            equipment_type=EquipmentType(row.equipment_type),
-            mechanics=Mechanics(row.mechanics),
-            execution=Execution(row.execution),
-            loading_convention=LoadingConvention(row.loading_convention),
-            muscles=assignments.get(row.id, ()),
-        )
-        for row in rows
-    )
-    return catalog, {row.id: row.canonical_name for row in rows}
+    catalog = load_plan_catalog(session)
+    return catalog, exercise_names(session, (entry.exercise_id for entry in catalog))
 
 
 def load_history(source: Path, *, user_id: str, settings: Settings) -> History:

@@ -5,8 +5,9 @@ replay can vary weights and terms without computing every V0.3 target again. The
 the date of the proposed workout.
 """
 
+import hashlib
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import astuple, dataclass, replace
 from datetime import date
 from enum import StrEnum
 
@@ -292,7 +293,63 @@ def build_proposal(
         compound = item.exercise.mechanics == Mechanics.COMPOUND
         return not compound, -round(wide.value([index]), 9), item.exercise_id
 
-    ordered = sorted(in_wide, key=order)
+    return _compose(
+        inputs,
+        problem,
+        wide,
+        sorted(in_wide, key=order),
+        value=problem.value(chosen),
+        previous=previous,
+        config=config,
+    )
+
+
+def swap_exercise(
+    inputs: PlanInputs,
+    exercise_ids: Sequence[str],
+    position: int,
+    new: str,
+    *,
+    previous: Collection[str] = (),
+    rejections: Mapping[str, date] | None = None,
+    config: PlanConfig = DEFAULT_PLAN_CONFIG,
+) -> WorkoutProposal | None:
+    """The workout with one exercise exchanged, in the same order, with new substitutes for all.
+
+    None when the new exercise is not available, breaks a limit or leaves a place empty that the
+    workout filled.
+    """
+    previous = frozenset(previous)
+    problem = selection_problem(inputs, config, previous=previous, rejections=rejections)
+    wide = selection_problem(inputs, config, previous=previous, rejections=rejections, outside=True)
+    index_of = {item.exercise_id: index for index, item in enumerate(wide.candidates)}
+    if new not in index_of or any(item not in index_of for item in exercise_ids):
+        return None
+    before = [index_of[item] for item in exercise_ids]
+    wide = replace(wide, required=problem.required)
+    open_before = wide.open_places(before)
+    wide = replace(wide, required=tuple(p for p in wide.required if p not in open_before))
+    after = [*before[:position], index_of[new], *before[position + 1 :]]
+    if not wide.fits([*before[:position], *before[position + 1 :]], index_of[new]):
+        return None
+    if wide.open_places(after):
+        return None
+    return _compose(
+        inputs, problem, wide, after, value=wide.value(after), previous=previous, config=config
+    )
+
+
+def _compose(
+    inputs: PlanInputs,
+    problem: Problem,
+    wide: Problem,
+    ordered: Sequence[int],
+    *,
+    value: float,
+    previous: Collection[str],
+    config: PlanConfig,
+) -> WorkoutProposal:
+    """Places, reasons and substitutes for a chosen workout in its final order."""
     places: dict[int, str] = {}
     for need in wide.required:
         filler = next(
@@ -313,7 +370,7 @@ def build_proposal(
                 as_of=inputs.as_of,
                 rotation=places.get(index) in rotating,
             ),
-            substitutes=find_substitutes(wide, in_wide, index, config),
+            substitutes=find_substitutes(wide, ordered, index, config),
         )
         for index in ordered
     )
@@ -324,7 +381,7 @@ def build_proposal(
         items=items,
         states=inputs.states,
         notes=_notes(inputs, items, problem, config),
-        value=problem.value(chosen),
+        value=value,
         gym_id=inputs.gym.gym_id if inputs.gym else None,
     )
 
@@ -419,6 +476,8 @@ class ProposalBasis:
     exercises: int
     sets: int
     config_hash: str
+    # Every counted set, so an edit of an old workout also makes a new proposal.
+    history_hash: str
 
 
 def proposal_basis(inputs: PlanInputs, config: PlanConfig = DEFAULT_PLAN_CONFIG) -> ProposalBasis:
@@ -430,7 +489,30 @@ def proposal_basis(inputs: PlanInputs, config: PlanConfig = DEFAULT_PLAN_CONFIG)
         exercises=inputs.size.exercises,
         sets=inputs.size.sets,
         config_hash=config.payload_hash(),
+        history_hash=_history_hash(inputs.counted),
     )
+
+
+def _history_hash(counted: Iterable[SetObservation]) -> str:
+    rows = sorted(
+        "|".join(
+            str(value)
+            for value in (
+                item.set_id,
+                item.workout_id,
+                item.performed_on,
+                *astuple(item.key),
+                item.set_type,
+                item.status,
+                item.weight_kg,
+                item.repetitions,
+                item.rir,
+                item.discomfort,
+            )
+        )
+        for item in counted
+    )
+    return hashlib.sha256("\n".join(rows).encode("utf-8")).hexdigest()
 
 
 class Regeneration(StrEnum):
@@ -451,7 +533,7 @@ def regeneration_reasons(
 ) -> tuple[Regeneration, ...]:
     """Why a saved proposal must be made again; empty when it is reused (decision 6)."""
     found = []
-    if saved.workout_ids != current.workout_ids:
+    if (saved.workout_ids, saved.history_hash) != (current.workout_ids, current.history_hash):
         found.append(Regeneration.WORKOUTS_CHANGED)
     if saved.gym_id != current.gym_id:
         found.append(Regeneration.GYM_CHANGED)

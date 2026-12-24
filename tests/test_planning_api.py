@@ -1,0 +1,479 @@
+"""The next workout through the API: live and saved proposals, decisions, outcomes and gyms.
+
+Synthetic history only. The two workouts alternate every third day, so nothing is repeated.
+"""
+
+from collections.abc import Callable
+from datetime import date, timedelta
+
+import pytest
+from ast_app import next_workout
+from ast_app.config import Settings
+from ast_app.database import make_engine
+from ast_app.models import ModelVersion, PlanProposal, PlanProposalItem
+from ast_app.planning import DEFAULT_PLAN_CONFIG
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+API = "/api/v1"
+NEXT = "/planning/next-workout"
+SAVED = "/planning/proposals"
+DAY = date(2026, 11, 30)
+UPPER_A = {
+    "Leg Press": (100, 10),
+    "Barbell Bench Press": (80, 6),
+    "Seated Cable Row": (50, 10),
+    "Dumbbell Biceps Curl": (12, 10),
+}
+UPPER_B = {
+    "Barbell Romanian Deadlift": (80, 10),
+    "Incline Dumbbell Press": (26, 10),
+    "Lat Pulldown": (60, 10),
+    "Cable Triceps Pushdown": (25, 10),
+}
+
+
+@pytest.fixture
+def catalog(client: TestClient, run_seed: Callable[[], int]) -> dict[str, dict]:
+    assert run_seed() == 57
+    found = client.get(f"{API}/exercises", params={"limit": 200}).json()
+    return {item["canonical_name"]: item for item in found}
+
+
+def log(
+    client: TestClient,
+    catalog: dict[str, dict],
+    day: date,
+    entries: dict[str, tuple[float | None, int]],
+    *,
+    equipment: dict[str, str] | None = None,
+    set_type: str = "working",
+) -> dict:
+    response = client.post(
+        f"{API}/workouts",
+        json={
+            "title": f"Synthetic {day.isoformat()}",
+            "performed_on": day.isoformat(),
+            "status": "completed",
+            "exercises": [
+                {
+                    "exercise_id": catalog[name]["id"],
+                    "equipment_id": (equipment or {}).get(name),
+                    "loading_convention": catalog[name]["loading_convention"],
+                    "execution": catalog[name]["execution"],
+                    "sets": [
+                        {
+                            "set_type": set_type,
+                            "status": "completed",
+                            "weight_kg": weight,
+                            "repetitions": reps,
+                        }
+                    ]
+                    * 3,
+                }
+                for name, (weight, reps) in entries.items()
+            ],
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+@pytest.fixture
+def history(client: TestClient, catalog: dict[str, dict]) -> list[dict]:
+    """Ten workouts, the last one three days before DAY."""
+    return [
+        log(client, catalog, DAY - timedelta(days=3 * n), (UPPER_A, UPPER_B)[n % 2])
+        for n in range(10, 0, -1)
+    ]
+
+
+def get(client: TestClient, path: str, **params: object) -> dict | list:
+    response = client.get(f"{API}{path}", params=params)
+    assert response.status_code == 200, (path, response.text)
+    return response.json()
+
+
+def post(client: TestClient, path: str, payload: dict | None = None, status: int = 200) -> dict:
+    response = client.post(f"{API}{path}", json=payload)
+    assert response.status_code == status, (path, response.text)
+    return response.json()
+
+
+def upcoming(client: TestClient, **params: object) -> dict:
+    return get(client, NEXT, **({"as_of": DAY.isoformat()} | params))
+
+
+def save(client: TestClient, day: date = DAY, **payload: object) -> dict:
+    return post(client, SAVED, {"as_of": day.isoformat(), **payload}, 201)
+
+
+def names(proposal: dict) -> list[str]:
+    return [item["group"]["exercise_name"] for item in proposal["items"]]
+
+
+def ids(proposal: dict) -> list[str]:
+    return [item["group"]["exercise_id"] for item in proposal["items"]]
+
+
+def count(settings: Settings, model: type) -> int:
+    engine = make_engine(settings)
+    try:
+        with Session(engine) as session:
+            return session.scalar(select(func.count()).select_from(model))
+    finally:
+        engine.dispose()
+
+
+def test_a_live_proposal_fills_the_skeleton_and_writes_nothing(
+    client: TestClient, settings: Settings, history: list[dict]
+) -> None:
+    result = upcoming(client, exercises=5)
+    proposal = result["proposal"]
+    assert (proposal["id"], proposal["status"], proposal["outcome"]) == (None, None, None)
+    assert (proposal["as_of"], proposal["version"]) == ("2026-11-30", "ast-plan-v1")
+    assert (result["regenerated"], result["changes"]) == ([], [])
+    assert proposal["size"] == {
+        "exercises": 5,
+        "sets": 3,
+        "sessions_per_week": 2.3,
+        "workouts": 8,
+        "exercises_chosen": True,
+        "sets_chosen": False,
+    }
+    assert sorted(item["place"] for item in proposal["items"]) == [
+        "arms_shoulders",
+        "back",
+        "chest",
+        "free",
+        "legs_glutes",
+    ]
+    for item in proposal["items"]:
+        assert item["reasons"] and len(item["substitutes"]) <= 2
+        # A load comes from the history of the same exercise or not at all.
+        known = item["group"]["exercise_name"] in UPPER_A | UPPER_B
+        assert known == (item["load_kg"] is not None)
+    regions = {item["slug"]: item for item in proposal["regions"]}
+    assert len(regions) == 15 and regions["chest"]["planned_sets"] == 3
+    assert regions["chest"]["weekly_sets"] > 0 < regions["chest"]["weekly_target"]
+    assert count(settings, PlanProposal) == count(settings, ModelVersion) == 0
+
+
+def test_the_target_equals_next_session(client: TestClient, history: list[dict]) -> None:
+    groups = get(client, "/progression/next-session", as_of=DAY.isoformat())["groups"]
+    targets = {item["group"]["exercise_id"]: item["target"] for item in groups}
+    checked = 0
+    for item in upcoming(client)["proposal"]["items"]:
+        target = targets.get(item["group"]["exercise_id"])
+        if target:
+            checked += 1
+            assert {key: item[key] for key in target} == target
+    assert checked >= 2
+
+
+def test_without_any_history_the_default_size_and_basic_exercises_are_used(
+    client: TestClient, catalog: dict[str, dict]
+) -> None:
+    proposal = get(client, NEXT)["proposal"]
+    assert proposal["as_of"] == date.today().isoformat()
+    assert len(proposal["items"]) == 5 and proposal["size"]["workouts"] == 0
+    assert all(item["load_kg"] is None for item in proposal["items"])
+    assert "default_size" in {note["code"] for note in proposal["notes"]}
+
+
+def test_a_day_with_a_workout_moves_the_default_date_on(
+    client: TestClient, catalog: dict[str, dict]
+) -> None:
+    today = date.today()
+    for days in (6, 3, 0):
+        log(client, catalog, today - timedelta(days=days), UPPER_A)
+    assert get(client, NEXT)["proposal"]["as_of"] == (today + timedelta(days=3)).isoformat()
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"exercises": 0}, {"exercises": 11}, {"sets": 0}, {"sets": 7}, {"gym": "x"}, {"as_of": "x"}],
+)
+def test_invalid_choices_are_refused(client: TestClient, params: dict) -> None:
+    assert client.get(f"{API}{NEXT}", params=params).status_code == 422
+
+
+def test_a_saved_proposal_is_shown_again_with_its_size(
+    client: TestClient, settings: Settings, history: list[dict]
+) -> None:
+    live = upcoming(client, exercises=6)["proposal"]
+    saved = save(client, exercises=6, expected=ids(live))
+    assert (saved["status"], saved["decided_at"]) == ("proposed", None)
+    for key in ("as_of", "version", "gym", "size", "notes", "regions"):
+        assert saved[key] == live[key], key
+    unsaved = {"id": None}
+    assert [item | unsaved for item in saved["items"]] == live["items"]
+    # A visit without choices, today or on the same date, returns the same record.
+    for result in (get(client, NEXT), upcoming(client)):
+        assert (result["proposal"]["id"], result["regenerated"]) == (saved["id"], [])
+        assert result["proposal"] == saved
+    assert get(client, f"{SAVED}/{saved['id']}") == saved
+    assert count(settings, ModelVersion) == 1
+
+
+def test_a_proposal_is_made_again_for_a_new_size_date_or_edited_workout(
+    client: TestClient, history: list[dict]
+) -> None:
+    saved = save(client)
+    result = upcoming(client, exercises=6)
+    assert result["proposal"]["id"] is None and result["regenerated"] == ["size_changed"]
+    kept = {item["exercise_name"] for item in result["changes"] if item["change"] == "kept"}
+    assert kept == set(names(saved)) & set(names(result["proposal"]))
+    later = (DAY + timedelta(days=1)).isoformat()
+    assert get(client, NEXT, as_of=later)["regenerated"] == ["date_changed"]
+    # An edit of an old workout changes the history, although no workout is new.
+    old = get(client, f"/workouts/{history[-1]['id']}")
+    old["exercises"][0]["sets"][0]["repetitions"] = 12
+    for key in ("id", "created_at", "updated_at"):
+        old.pop(key, None)
+    payload = {
+        key: old[key] for key in ("title", "performed_on", "status", "notes", "revision")
+    } | {
+        "exercises": [
+            {
+                "id": entry["id"],
+                "exercise_id": entry["exercise_id"],
+                "loading_convention": entry["loading_convention"],
+                "execution": entry["execution"],
+                "sets": [
+                    {
+                        name: value
+                        for name, value in item.items()
+                        if name in {"id", "set_type", "status", "weight_kg", "repetitions", "rir"}
+                    }
+                    for item in entry["sets"]
+                ],
+            }
+            for entry in old["exercises"]
+        ]
+    }
+    response = client.put(f"{API}/workouts/{history[-1]['id']}", json=payload)
+    assert response.status_code == 200, response.text
+    assert upcoming(client)["regenerated"] == ["workouts_changed"]
+    item = saved["items"][0]
+    swap = {
+        "item_id": item["id"],
+        "exercise_id": item["substitutes"][0]["group"]["exercise_id"],
+    }
+    assert "Make a new one" in post(client, f"{SAVED}/{saved['id']}/swap", swap, 409)["detail"]
+
+
+def test_a_changed_result_or_a_later_workout_refuses_the_save(
+    client: TestClient, settings: Settings, history: list[dict]
+) -> None:
+    expected = ids(upcoming(client)["proposal"])
+    body = {"as_of": DAY.isoformat(), "expected": expected[::-1]}
+    assert "changed meanwhile" in post(client, SAVED, body, 409)["detail"]
+    early = {"as_of": (DAY - timedelta(days=5)).isoformat()}
+    assert "already logged on 2026-11-27" in post(client, SAVED, early, 422)["detail"]
+    assert count(settings, PlanProposal) == 0
+
+
+def test_a_new_save_replaces_a_proposal_that_was_not_trained(
+    client: TestClient, history: list[dict]
+) -> None:
+    first, second = save(client), save(client, exercises=6, accept=True)
+    assert second["status"] == "accepted" and second["decided_at"]
+    listed = get(client, SAVED)
+    assert [(item["id"], item["status"]) for item in listed] == [
+        (second["id"], "accepted"),
+        (first["id"], "superseded"),
+    ]
+    assert (
+        "replaced by a later one"
+        in post(client, f"{SAVED}/{first['id']}/accept", status=409)["detail"]
+    )
+
+
+def test_accepting_twice_changes_nothing(client: TestClient, history: list[dict]) -> None:
+    saved = save(client)
+    accepted = post(client, f"{SAVED}/{saved['id']}/accept")
+    assert accepted["status"] == "accepted" and accepted["decided_at"]
+    assert post(client, f"{SAVED}/{saved['id']}/accept") == accepted
+
+
+def test_a_swap_keeps_the_rest_and_can_be_taken_back(
+    client: TestClient, settings: Settings, history: list[dict]
+) -> None:
+    saved = save(client, exercises=5)
+    path = f"{SAVED}/{saved['id']}/swap"
+    index = next(i for i, item in enumerate(saved["items"]) if item["place"] == "chest")
+    chest = saved["items"][index]
+    offered = chest["substitutes"][0]
+    changed = post(
+        client, path, {"item_id": chest["id"], "exercise_id": offered["group"]["exercise_id"]}
+    )
+    assert changed["status"] == "modified"
+    now = changed["items"][index]
+    assert now["place"] == "chest" and now["id"] != chest["id"]
+    # The substitute brings its own target, never the load of the exercise it replaces.
+    for key in ("group", "sets", "rep_low", "rep_high", "target_reps", "load_kg"):
+        assert now[key] == offered[key], key
+    assert [item["exercise_name"] for item in now["replaced"]] == [chest["group"]["exercise_name"]]
+    others = [i for i in range(5) if i != index]
+    assert [names(changed)[i] for i in others] == [names(saved)[i] for i in others]
+    offered_now = {
+        found["group"]["exercise_id"] for item in changed["items"] for found in item["substitutes"]
+    }
+    assert offered_now.isdisjoint(ids(changed))
+
+    back = post(client, path, {"item_id": now["id"], "exercise_id": chest["group"]["exercise_id"]})
+    assert names(back) == names(saved)
+    assert back["items"][index]["load_kg"] == chest["load_kg"]
+    assert count(settings, PlanProposalItem) == 7
+    assert upcoming(client)["proposal"] == back
+
+    curl = {"item_id": back["items"][index]["id"], "exercise_id": ids(saved)[others[0]]}
+    assert "offered substitutes" in post(client, path, curl, 422)["detail"]
+    gone = {"item_id": chest["id"], "exercise_id": offered["group"]["exercise_id"]}
+    assert post(client, path, gone, 404)["detail"] == "Exercise not found in this proposal."
+
+
+def test_a_rejection_with_exercises_to_avoid_changes_the_next_proposal(
+    client: TestClient, history: list[dict]
+) -> None:
+    saved = save(client, exercises=5)
+    chest = next(item for item in saved["items"] if item["place"] == "chest")
+    path = f"{SAVED}/{saved['id']}/reject"
+    foreign = {"avoid": ["00000000-0000-4000-8000-00000000aaaa"]}
+    assert "Only exercises of this proposal" in post(client, path, foreign, 422)["detail"]
+    body = {"reason": "  The bench is always taken  ", "avoid": [chest["group"]["exercise_id"]]}
+    rejected = post(client, path, body)
+    assert (rejected["status"], rejected["decision_reason"], rejected["outcome"]) == (
+        "rejected",
+        "The bench is always taken",
+        None,
+    )
+    assert [item["place"] for item in rejected["items"] if item["avoided"]] == ["chest"]
+    result = upcoming(client, exercises=5)
+    assert result["proposal"]["id"] is None and result["regenerated"] == []
+    assert chest["group"]["exercise_name"] not in names(result["proposal"])
+    post(client, path, {}, 409)
+
+
+def test_the_first_workout_after_a_proposal_gives_its_outcome(
+    client: TestClient, catalog: dict[str, dict], history: list[dict]
+) -> None:
+    saved = save(client, exercises=5, accept=True)
+    items = {item["place"]: item for item in saved["items"]}
+    # Entered later for an earlier date: the proposal keeps waiting.
+    log(client, catalog, DAY - timedelta(days=40), {"Barbell Bench Press": (70, 6)})
+    assert get(client, f"{SAVED}/{saved['id']}")["outcome"] is None
+    # Two as planned, the chest exercise by its substitute, one more that nobody planned.
+    substitute = items["chest"]["substitutes"][0]["group"]["exercise_name"]
+    done = {
+        items["legs_glutes"]["group"]["exercise_name"]: (100, 10),
+        items["back"]["group"]["exercise_name"]: (50, 10),
+        substitute: (20, 10),
+        "Dumbbell Shrug": (20, 10),
+    }
+    # A day earlier than proposed is still the workout after the proposal.
+    workout = log(client, catalog, DAY - timedelta(days=1), done)
+    shown = get(client, f"{SAVED}/{saved['id']}")
+    outcome = shown["outcome"]
+    assert (outcome["workout_id"], outcome["workout_title"]) == (workout["id"], workout["title"])
+    assert (outcome["trained"], outcome["substituted"], outcome["not_trained"]) == (2, 1, 2)
+    assert outcome["added"] == ["Dumbbell Shrug"]
+    found = {item["place"]: (item["outcome"], item["trained_instead"]) for item in shown["items"]}
+    assert found["legs_glutes"] == ("trained", None)
+    assert found["chest"] == ("substituted", substitute)
+    assert found["arms_shoulders"] == ("not_trained", None)
+    # It is history now: nothing can be decided, and a new proposal explains what changed.
+    for action, body in (("accept", None), ("reject", {})):
+        detail = post(client, f"{SAVED}/{saved['id']}/{action}", body, 409)["detail"]
+        assert detail == "A workout already followed this proposal."
+    result = get(client, NEXT, as_of=(DAY + timedelta(days=2)).isoformat())
+    assert result["proposal"]["id"] is None
+    assert "workouts_changed" in result["regenerated"]
+    gone = {item["exercise_name"]: item["why"] for item in result["changes"] if item["why"]}
+    assert set(gone.values()) <= {"trained", "replaced", "trained_recently", "repeated"}
+    # A new save keeps the trained one as it is.
+    save(client, DAY + timedelta(days=2))
+    assert [item["status"] for item in get(client, SAVED)] == ["proposed", "accepted"]
+    # Without the workout, the proposal waits again.
+    assert client.delete(f"{API}/workouts/{workout['id']}").status_code == 204
+    assert get(client, f"{SAVED}/{saved['id']}")["outcome"] is None
+
+
+def test_a_gym_limits_the_exercises_to_its_equipment(
+    client: TestClient, catalog: dict[str, dict], history: list[dict]
+) -> None:
+    press = post(
+        client,
+        "/equipment",
+        {
+            "name": "Synthetic press",
+            "gym_name": "Synthetic gym",
+            "equipment_type": "machine",
+            "loading_convention": "total",
+            "execution": "bilateral",
+        },
+        201,
+    )
+    log(
+        client,
+        catalog,
+        DAY - timedelta(days=40),
+        {"Leg Press": (90, 10)},
+        equipment={"Leg Press": press["id"]},
+    )
+    [gym] = get(client, "/planning/gyms")
+    assert (gym["name"], gym["assumed"], gym["devices"]) == ("Synthetic gym", True, 1)
+    assert gym["equipment_types"] == ["barbell", "dumbbell", "bodyweight"]
+    proposal = upcoming(client, gym=gym["id"])["proposal"]
+    assert proposal["gym"] == {"id": gym["id"], "name": "Synthetic gym"}
+    types = {item["id"]: item["equipment_type"] for item in catalog.values()}
+    for item in proposal["items"]:
+        group = item["group"]
+        here = group["equipment_id"] == press["id"]
+        assert here or types[group["exercise_id"]] in gym["equipment_types"]
+
+    saved = save(client, gym_id=gym["id"])
+    assert upcoming(client)["proposal"]["id"] == saved["id"]
+    assert upcoming(client, gym="any")["regenerated"] == ["gym_changed"]
+    path = f"{API}/planning/gyms/{gym['id']}/equipment-types"
+    changed = client.put(path, json={"equipment_types": ["dumbbell", "cable", "dumbbell"]})
+    assert changed.status_code == 200, changed.text
+    assert (changed.json()["equipment_types"], changed.json()["assumed"]) == (
+        ["dumbbell", "cable"],
+        False,
+    )
+    assert client.put(path, json={"equipment_types": []}).status_code == 422
+    # Another list of the same gym makes a new proposal, without barbell exercises.
+    result = upcoming(client)
+    assert result["regenerated"] == ["gym_changed"]
+    offered = {types[i] for i in ids(result["proposal"])}
+    assert offered <= {"dumbbell", "cable", "machine"}
+
+
+def test_a_merge_moves_the_exercises_of_saved_proposals(
+    client: TestClient, catalog: dict[str, dict], history: list[dict]
+) -> None:
+    saved = save(client)
+    [source] = [item for item in saved["items"] if item["place"] == "chest"]
+    target = catalog["Smith Machine Bench Press"]
+    post(
+        client,
+        f"/exercises/{source['group']['exercise_id']}/merge",
+        {"target_id": target["id"]},
+    )
+    shown = get(client, f"{SAVED}/{saved['id']}")
+    assert target["id"] in ids(shown) and source["group"]["exercise_id"] not in ids(shown)
+
+
+def test_a_changed_rules_configuration_under_the_same_version_is_refused(
+    client: TestClient, history: list[dict], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    save(client)
+    from dataclasses import replace
+
+    monkeypatch.setattr(next_workout, "CONFIG", replace(DEFAULT_PLAN_CONFIG, falloff=1.5))
+    assert "rules_changed" in upcoming(client)["regenerated"]
+    body = {"as_of": DAY.isoformat()}
+    assert "changed without a new version" in post(client, SAVED, body, 409)["detail"]

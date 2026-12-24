@@ -105,6 +105,19 @@ class GoalRecordStatus(StrEnum):
     ABANDONED = "abandoned"
 
 
+class ProposalStatus(StrEnum):
+    """A saved next-workout proposal (V0.5a). MODIFIED is accepted with swapped exercises.
+
+    Whether it was trained is computed on request, never stored.
+    """
+
+    PROPOSED = "proposed"
+    ACCEPTED = "accepted"
+    MODIFIED = "modified"
+    REJECTED = "rejected"
+    SUPERSEDED = "superseded"
+
+
 # Heuristic volume-accounting coefficients, not EMG or hypertrophy measurements.
 DEFAULT_MUSCLE_WEIGHTS = {MuscleRole.PRIMARY: 1.0, MuscleRole.SECONDARY: 0.5}
 

@@ -69,6 +69,7 @@ from ast_app.observation_store import (
     load_observations,
     workout_titles,
 )
+from ast_app.planning import PlanConfig
 from ast_app.schemas import APIModel
 from ast_app.strength import get_settings, optional_kg, rounded, strength_model
 from ast_app.training import NamedGroupRead, named_key_read
@@ -708,9 +709,9 @@ def get_next_session(
 
 def model_version(
     session: Session,
-    config: ProgressionConfig | ForecastConfig,
+    config: ProgressionConfig | ForecastConfig | PlanConfig,
     *,
-    kind: Literal["progression", "forecast"] = "progression",
+    kind: Literal["progression", "forecast", "planning"] = "progression",
 ) -> ModelVersion:
     """The stored rules version, created on first use. A changed configuration is refused."""
     digest = config.payload_hash()

@@ -229,6 +229,9 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
         ("/progression/next-session", {"as_of": AS_OF}),
         ("/goals", {"as_of": AS_OF}),
         ("/analytics/stagnation", {"as_of": AS_OF}),
+        ("/planning/next-workout", {"as_of": AS_OF}),
+        ("/planning/proposals", {}),
+        ("/planning/gyms", {}),
         (WORKOUT_CSV, {}),
         (BODY_CSV, {}),
     ]
@@ -285,7 +288,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 46
+    assert len(scoped) == 55
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -309,10 +312,10 @@ def test_a_second_owner_changes_no_response_of_the_first(
     # The second owner's data is really there, for the second owner only.
     foreign = snapshot(other_client, reads)
     assert second.workout["id"] in foreign["/workouts {}"]
-    # Neither owner has goals here, so both lists are empty; the goals test covers them.
-    assert all(
-        foreign[key] != text for key, text in before.items() if not key.startswith("/goals ")
-    )
+    # Neither owner has goals or saved proposals here, so these lists are empty; their own tests
+    # cover them.
+    empty = ("/goals ", "/planning/proposals ")
+    assert all(foreign[key] != text for key, text in before.items() if not key.startswith(empty))
 
 
 def test_no_list_analytics_dashboard_or_export_reveals_foreign_data(
@@ -540,6 +543,61 @@ def test_goals_and_saved_forecasts_stay_with_their_owner(
     [stored] = foreign.get("/goals")
     assert (stored["id"], stored["status"], stored["revision"]) == (goal["id"], "active", 1)
     assert [item["id"] for item in foreign.get(snapshot_path)] == [saved["id"]]
+
+
+def test_workout_proposals_and_gyms_stay_with_their_owner(owners: tuple[Owner, Owner]) -> None:
+    viewer, foreign = owners
+    [gym] = foreign.get("/planning/gyms")
+    types_path = f"{API}/planning/gyms/{gym['id']}/equipment-types"
+    types = {"equipment_types": ["cable", "bodyweight"]}
+    assert foreign.client.put(types_path, json=types).status_code == 200
+    saved = created(
+        foreign.client,
+        "/planning/proposals",
+        {"as_of": AS_OF, "gym_id": foreign.equipment["gym_id"]},
+    )
+    first = saved["items"][0]
+
+    # The viewer's own proposal reads the viewer's history and replaces nothing of the other owner.
+    assert viewer.get("/planning/proposals") == []
+    assert viewer.get("/planning/next-workout", as_of=AS_OF)["regenerated"] == []
+    own = created(viewer.client, "/planning/proposals", {"as_of": AS_OF})
+    assert [item["id"] for item in viewer.get("/planning/proposals")] == [own["id"]]
+    [own_gym] = viewer.get("/planning/gyms")
+    assert (own_gym["id"], own_gym["assumed"]) == (viewer.equipment["gym_id"], True)
+    private = {*foreign.private_values(), saved["id"], *(item["id"] for item in saved["items"])}
+    for path in ("next-workout", "proposals", f"proposals/{own['id']}", "gyms"):
+        text = viewer.client.get(f"{API}/planning/{path}").text
+        assert not {value for value in private if value in text}, path
+
+    def attempts(proposal_id: str, item_id: str, gym_id: str) -> list[tuple[int, dict]]:
+        path = f"{API}/planning/proposals/{proposal_id}"
+        swap = {
+            "item_id": item_id,
+            "exercise_id": first["substitutes"][0]["group"]["exercise_id"],
+        }
+        responses = [
+            viewer.client.get(path),
+            viewer.client.post(f"{path}/accept"),
+            viewer.client.post(f"{path}/reject", json={"avoid": []}),
+            viewer.client.post(f"{path}/swap", json=swap),
+            viewer.client.get(f"{API}/planning/next-workout", params={"gym": gym_id}),
+            viewer.client.post(f"{API}/planning/proposals", json={"gym_id": gym_id}),
+            viewer.client.put(
+                f"{API}/planning/gyms/{gym_id}/equipment-types",
+                json={"equipment_types": ["barbell"]},
+            ),
+            # An item of another proposal is not found through the viewer's own one.
+            viewer.client.post(f"{API}/planning/proposals/{own['id']}/swap", json=swap),
+        ]
+        return [(item.status_code, item.json()) for item in responses]
+
+    found = attempts(saved["id"], first["id"], gym["id"])
+    assert [status for status, _body in found] == [404] * 8
+    assert found == attempts(str(uuid4()), str(uuid4()), str(uuid4()))
+    assert foreign.get(f"/planning/proposals/{saved['id']}") == saved
+    [stored] = foreign.get("/planning/gyms")
+    assert stored["equipment_types"] == ["cable", "bodyweight"]
 
 
 def notebook_text(owner: Owner) -> str:

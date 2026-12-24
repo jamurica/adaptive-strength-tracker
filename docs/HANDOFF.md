@@ -16,14 +16,33 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage · V0.5a, revised rules, then migration, API and interface (2026-12-24)
 
-User request: accept the region weights, change the rules (workout skeleton, variety, abdominals range, calf exercise), then build migration `0006_v05a`, the API and the interface, with version 0.5.0a1. No merge and no push. Stop only if the skeleton or the repeat limit cannot be met.
+The user resumed the stage on 2026-12-24 after an interrupted session. No merge and no push. Commit and update this file after each checkpoint. Stop only if the skeleton or the repeat limit cannot be met.
 
-- **Stage 1, rules:** done, VERIFIED. Skeleton, turns, variety, `ast-progression-v2`, one calf exercise (DECISIONS 069, plan section 3.5).
-  - 907 pytest in five parallel groups, Ruff check and format.
-  - Demo replay: 59 proposals, 0 broken limits, 0% gap to the optimum. Sensitivity: 9% of the proposals change.
-  - Four workouts on a copy of the user's database: every place filled, 0 broken limits, direct work biceps 2, triceps 1, shoulders 1. Report `.ast-local/next-workouts.md`; the working database is unchanged (same SHA-256).
-  - The local branch `docs/v0.4-plan-draft` (`1385f67`, an ancestor of `main`) is deleted at the user's request.
-- **Stage 2, migration, API and interface:** not started.
+### Requirements and state
+
+State found when the work was resumed: stage 1 committed in `2e626f2`; the backend of stage 2 written, tested and not committed; the interface not started.
+
+| # | Requirement | State |
+| --- | --- | --- |
+| 1.1 | Skeleton in the configuration. With 5: 1 legs or glutes, 1 chest, 1 back, 1 direct for biceps, triceps or shoulders (the one trained the longest ago), 1 by the largest need. From 6 a second place for arms or shoulders; with 4 or fewer, drop places from the end. At most 2 for legs and glutes. An impossible place goes to the largest need, with the reason | Done, `2e626f2` |
+| 1.2 | The same exercise in at most 2 of 3 consecutive workouts when an alternative exists; the user's own exercises preferred | Done, `2e626f2` |
+| 1.3 | Captain's Chair Leg Raise and Hanging Knee Raise 12–20 as `ast-progression-v2`; saved v1 targets stay readable | Done, `2e626f2` |
+| 1.4 | Dumbbell Standing Calf Raise in the catalog (per hand, calves) | Done, `2e626f2` |
+| 1.5 | Optimum and tests under the new limits; demo replay, sensitivity, 4 workouts on a copy of the user's database (`.ast-local/next-workouts.md`) | Done, `2e626f2` |
+| 2.1 | Migration `0006_v05a` | Done, checkpoint 2 |
+| 2.2 | API: optional gym, exercises and sets, reasons, substitutes, accept, change, reject, save, outcome; owner scoping with tests | Done, checkpoint 2 |
+| 2.3 | Next workout page with all of 2.2 and a print view | Not started |
+| 2.4 | The difference between Next workout (what to train) and Next session (targets per exercise) explained in the interface and in USER_GUIDE. If two pages confuse, propose a merge here, do not build it | Not started |
+| 2.5 | Vitest and Playwright on desktop and mobile; demo screenshots, viewed | Not started |
+| 2.6 | Documentation and version 0.5.0a1 | Not started |
+| 3 | Full verification: whole Playwright, new tests with `--repeat-each=3` | Not started |
+| 4 | Delete the local branch `docs/v0.4-plan-draft` | Done (`1385f67` was an ancestor of `main`) |
+| 5 | Final report with the 4 workouts, test results, decisions for the user, and a review checklist in this file | Not started |
+
+### Results
+
+- **Stage 1:** demo replay 59 proposals, 0 broken limits, 0% gap to the optimum; ±20% on a value changes 9% of the proposals. Four workouts on a copy of the user's database: every place filled, 0 broken limits, direct work biceps 2, triceps 1, shoulders 1. The working database is unchanged (same SHA-256).
+- **Checkpoint 2:** `ast_app/next_workout.py` with 9 owner-scoped endpoints, `planning/outcomes.py`, `swap_exercise` (DECISIONS 070). 939 pytest in five parallel groups, Ruff check and format. In the parallel run the known timing test below failed at 1.23 s; it passed alone.
 
 ## Environment
 
@@ -38,7 +57,7 @@ User request: accept the region weights, change the rules (workout skeleton, var
 
 ## Open issues
 
-- **Timing test:** `test_the_forecast_answers_within_a_second_on_10000_sets` took 0.65–0.75 s against its limit of 1 s and failed once on a busy machine. If it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
+- **Timing test:** `test_the_forecast_answers_within_a_second_on_10000_sets` took 0.65–0.75 s against its limit of 1 s and failed twice on a busy machine (1.23 s on 2026-12-24, during five parallel pytest runs; it passed alone). If it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
@@ -58,4 +77,4 @@ User request: accept the region weights, change the rules (workout skeleton, var
 
 ## Next executable step
 
-Stage 2 of V0.5a (plan sections 4–6): migration `0006_v05a` with models, then the owner-scoped API with tests, then the Next workout page.
+Build the Next workout page (plan section 5) with Vitest and Playwright, then checkpoint 4.

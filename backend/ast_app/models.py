@@ -34,6 +34,7 @@ from ast_app.domain import (
     MuscleGroup,
     MuscleRole,
     MuscleView,
+    ProposalStatus,
     RecommendationStatus,
     RequestStatus,
     SetStatus,
@@ -475,7 +476,9 @@ class ModelVersion(CreatedAt, Base):
 
     __tablename__ = "model_versions"
     __table_args__ = (
-        CheckConstraint("kind IN ('progression', 'forecast')", name="ck_model_versions_kind"),
+        CheckConstraint(
+            "kind IN ('progression', 'forecast', 'planning')", name="ck_model_versions_kind"
+        ),
     )
 
     id: Mapped[Identifier]
@@ -674,3 +677,108 @@ class GoalForecastSnapshot(CreatedAt, Base):
 
     goal: Mapped[Goal] = relationship(back_populates="snapshots")
     model_version: Mapped[ModelVersion] = relationship(lazy="joined")
+
+
+class GymEquipmentType(Base):
+    """An equipment type the owner says a gym has, for proposals of the next workout (V0.5a)."""
+
+    __tablename__ = "gym_equipment_types"
+    __table_args__ = (
+        choice_constraint("equipment_type", EquipmentType, name="ck_gym_equipment_types_type"),
+    )
+
+    gym_id: Mapped[str] = mapped_column(ForeignKey("gyms.id", ondelete="CASCADE"), primary_key=True)
+    equipment_type: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+
+
+class PlanProposal(CreatedAt, Base):
+    """A saved proposal of the next workout (V0.5a, DECISIONS 070).
+
+    ``inputs`` holds what it was made from: the basis that decides whether it is reused, the request
+    and the state of every region. The items keep their targets as they were shown.
+    """
+
+    __tablename__ = "plan_proposals"
+    __table_args__ = (
+        Index("ix_plan_proposals_owner", "user_id", "created_at"),
+        choice_constraint("status", ProposalStatus, name="ck_plan_proposals_status"),
+        CheckConstraint("exercises >= 1 AND sets >= 1", name="ck_plan_proposals_size"),
+    )
+
+    id: Mapped[Identifier]
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    gym_id: Mapped[str | None] = mapped_column(ForeignKey("gyms.id"))
+    model_version_id: Mapped[str] = mapped_column(ForeignKey("model_versions.id"))
+    # The date of the proposed workout.
+    generated_on: Mapped[date]
+    status: Mapped[Choice]
+    exercises: Mapped[int]
+    sets: Mapped[int]
+    inputs: Mapped[dict] = mapped_column(JSON)
+    # Notes about the whole workout: [{"code": str, "params": {...}}]
+    explanation: Mapped[list[dict]] = mapped_column(JSON)
+    decision_reason: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+    model_version: Mapped[ModelVersion] = relationship(lazy="joined")
+    gym: Mapped[Gym | None] = relationship(lazy="joined")
+    items: Mapped[list[PlanProposalItem]] = relationship(
+        back_populates="proposal",
+        cascade="all, delete-orphan",
+        order_by="[PlanProposalItem.position, PlanProposalItem.version]",
+        passive_deletes=True,
+    )
+
+
+class PlanProposalItem(Base):
+    """One exercise of a proposal. Reached only through an owned proposal.
+
+    A swap adds a row with the next ``version`` at the same position and keeps the earlier one, so
+    the last version of each position is the workout.
+    """
+
+    __tablename__ = "plan_proposal_items"
+    __table_args__ = (
+        UniqueConstraint(
+            "proposal_id", "position", "version", name="uq_plan_proposal_items_version"
+        ),
+        choice_constraint(
+            "loading_convention", LoadingConvention, name="ck_plan_proposal_items_convention"
+        ),
+        choice_constraint("execution", Execution, name="ck_plan_proposal_items_execution"),
+        CheckConstraint("position >= 0 AND version >= 0", name="ck_plan_proposal_items_position"),
+        CheckConstraint("sets >= 1", name="ck_plan_proposal_items_sets"),
+        CheckConstraint(
+            REP_RANGE_CHECK.format(low="rep_min", high="rep_max"),
+            name="ck_plan_proposal_items_rep_range",
+        ),
+        CheckConstraint("load_kg >= 0", name="ck_plan_proposal_items_load"),
+        CheckConstraint(TARGET_RIR_CHECK, name="ck_plan_proposal_items_target_rir"),
+    )
+
+    id: Mapped[Identifier]
+    proposal_id: Mapped[str] = mapped_column(ForeignKey("plan_proposals.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    version: Mapped[int] = mapped_column(default=0)
+    # The place of the skeleton it fills, or "free".
+    place: Mapped[Choice]
+    exercise_id: Mapped[str] = mapped_column(ForeignKey("exercises.id"), index=True)
+    equipment_id: Mapped[str | None] = mapped_column(ForeignKey("equipment.id"), index=True)
+    loading_convention: Mapped[Choice]
+    execution: Mapped[Choice]
+    sets: Mapped[int]
+    rep_min: Mapped[int]
+    rep_max: Mapped[int]
+    # Null without a V0.3 target; the load is also null for bodyweight.
+    target_reps: Mapped[int | None]
+    load_kg: Mapped[float | None]
+    target_rir: Mapped[float]
+    # The V0.3 action, the warm-ups and whether the owner must choose the load.
+    details: Mapped[dict] = mapped_column(JSON)
+    reasons: Mapped[list[dict]] = mapped_column(JSON)
+    substitutes: Mapped[list[dict]] = mapped_column(JSON)
+    # The owner asked to avoid it when rejecting the proposal; the penalty fades over 28 days.
+    avoided: Mapped[bool] = mapped_column(default=False)
+
+    proposal: Mapped[PlanProposal] = relationship(back_populates="items")

@@ -44,8 +44,18 @@ NEW_TABLES = {
 }
 
 
-# Tables and indexes of 0005, which compare_metadata reports below head.
+# Tables and indexes of 0005 and 0006, which compare_metadata reports below head.
+V05A_TABLES = (
+    "gym_equipment_types",
+    "ix_gym_equipment_types_user_id",
+    "plan_proposals",
+    "ix_plan_proposals_owner",
+    "plan_proposal_items",
+    "ix_plan_proposal_items_exercise_id",
+    "ix_plan_proposal_items_equipment_id",
+)
 LATER_TABLES = (
+    *V05A_TABLES,
     "goals",
     "ix_goals_owner",
     "ix_goals_exercise_id",
@@ -170,8 +180,8 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v02(
     } <= tables["recommendations"]
     assert "uq_progression_rep_ranges_owner" in tables["progression_rep_ranges"]
     with engine.connect() as connection:
-        # The models match head, which test_migration_0005 compares; here only the tables of
-        # 0004 and 0005 differ.
+        # The models match head, which test_migration_0006 compares; here only the tables of
+        # 0004 and later differ.
         differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
         assert {item[1].name for item in differences} == {
             "user_exercise_aliases",

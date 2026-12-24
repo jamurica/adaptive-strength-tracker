@@ -14,6 +14,7 @@ from ast_app.models import (
     ExerciseMuscle,
     ExerciseRequest,
     Goal,
+    PlanProposalItem,
     ProgressionRepRange,
     Recommendation,
     UserExerciseAlias,
@@ -328,6 +329,12 @@ def merge_exercise(
         update(Goal)
         .where(Goal.exercise_id == source.id)
         .values(exercise_id=target.id, revision=Goal.revision + 1, updated_at=utc_now())
+    )
+    # So do the exercises of saved workout proposals; their substitutes keep the source ID.
+    session.execute(
+        update(PlanProposalItem)
+        .where(PlanProposalItem.exercise_id == source.id)
+        .values(exercise_id=target.id)
     )
     # Personal aliases follow the exercise; each stays with its owner and keeps its name.
     session.execute(

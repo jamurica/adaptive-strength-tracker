@@ -21,6 +21,12 @@ from ast_app.planning.config import (
     PlanConfig,
     starter_id,
 )
+from ast_app.planning.outcomes import (
+    ItemOutcome,
+    PlannedExercise,
+    WorkoutOutcome,
+    workout_outcome,
+)
 from ast_app.planning.proposal import (
     Change,
     ItemChange,
@@ -38,8 +44,15 @@ from ast_app.planning.proposal import (
     regeneration_reasons,
     reweighted,
     selection_problem,
+    swap_exercise,
 )
-from ast_app.planning.regions import RegionMap, RegionState, WorkoutSize, typical_size
+from ast_app.planning.regions import (
+    RegionMap,
+    RegionState,
+    WorkoutSize,
+    counted_sets,
+    typical_size,
+)
 from ast_app.planning.selection import Problem, Requirement, resolve_places, select
 from ast_app.planning.substitutes import Substitute, muscle_similarity
 
@@ -53,7 +66,9 @@ __all__ = [
     "Change",
     "Gym",
     "ItemChange",
+    "ItemOutcome",
     "Place",
+    "PlannedExercise",
     "PlanConfig",
     "PlanInputs",
     "Problem",
@@ -65,10 +80,12 @@ __all__ = [
     "Requirement",
     "Source",
     "Substitute",
+    "WorkoutOutcome",
     "WorkoutProposal",
     "WorkoutSize",
     "build_proposal",
     "compare_proposals",
+    "counted_sets",
     "muscle_similarity",
     "needs_own_load",
     "prepare",
@@ -80,5 +97,7 @@ __all__ = [
     "select",
     "selection_problem",
     "starter_id",
+    "swap_exercise",
     "typical_size",
+    "workout_outcome",
 ]

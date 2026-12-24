@@ -91,7 +91,7 @@ def test_upgrade_adds_an_empty_table_and_downgrade_restores_v03(
         "index:ix_user_exercise_aliases_exercise_id",
     } <= tables[TABLE]
     with engine.connect() as connection:
-        # The models match head, which test_migration_0005 compares; here only 0005 differs.
+        # The models match head, which test_migration_0006 compares; here only later ones differ.
         differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
         assert {item[1].name for item in differences} == set(LATER_TABLES)
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []

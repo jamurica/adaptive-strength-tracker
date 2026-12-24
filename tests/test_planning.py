@@ -36,8 +36,10 @@ from ast_app.planning import (
     CatalogExercise,
     Change,
     Gym,
+    ItemOutcome,
     Place,
     PlanConfig,
+    PlannedExercise,
     Problem,
     Regeneration,
     RegionMap,
@@ -55,7 +57,9 @@ from ast_app.planning import (
     select,
     selection_problem,
     starter_id,
+    swap_exercise,
     typical_size,
+    workout_outcome,
 )
 from ast_app.planning.regions import counted_sets
 
@@ -797,6 +801,11 @@ def test_a_saved_proposal_is_made_again_only_for_a_listed_reason() -> None:
     assert regeneration_reasons(basis, logged, generated_for=DAY, today=later) == (
         Regeneration.WORKOUTS_CHANGED,
     )
+    # An edited repetition of an old set counts, the order of reading does not.
+    edited = [replace(history[0], repetitions=12), *history[1:]]
+    for changed, expected in ((edited, (Regeneration.WORKOUTS_CHANGED,)), (history[::-1], ())):
+        found = proposal_basis(prepare(changed, CATALOG, as_of=DAY))
+        assert regeneration_reasons(basis, found, generated_for=DAY, today=DAY) == expected
     assert reasons(gym_id="gym") == (Regeneration.GYM_CHANGED,)
     assert reasons(sets=4) == (Regeneration.SIZE_CHANGED,)
     changed = replace(CONFIG, falloff=1.5).payload_hash()
@@ -842,6 +851,119 @@ def test_changes_against_the_previous_proposal_have_reasons() -> None:
     kept = {slug for slug, item in changes.items() if item.change == Change.KEPT}
     assert kept == set(slugs(before)) & set(slugs(after))
     assert {i for i, item in changes.items() if item.change != Change.REMOVED} == set(slugs(after))
+
+
+# A swap and the outcome of a proposal.
+
+
+def test_every_offered_substitute_can_be_swapped_in_and_out(tools: ModuleType) -> None:
+    swaps = 0
+    for seed in range(20):
+        history, day = random_history(seed)
+        inputs = prepare(history, CATALOG, as_of=day)
+        proposal = build_proposal(inputs)
+        for position, item in enumerate(proposal.items):
+            for offered in item.substitutes:
+                new = offered.candidate.exercise_id
+                result = swap_exercise(inputs, proposal.exercise_ids, position, new)
+                assert result is not None, (seed, SLUGS[item.exercise_id], SLUGS[new])
+                expected = list(proposal.exercise_ids)
+                expected[position] = new
+                assert list(result.exercise_ids) == expected
+                assert result.items[position].candidate == offered.candidate
+                assert Counter(places(result)) == Counter(places(proposal))
+                # The source rules limit the automatic choice only: the owner may pick a substitute
+                # from the rest of the catalog. Every other limit holds.
+                source_rules = (
+                    f"{new} is neither in the history nor a basic exercise",
+                    f"{new} replaces a compound exercise of the history",
+                )
+                found = [
+                    text
+                    for text in tools.violations(result, history, CATALOG)
+                    if text not in source_rules
+                ]
+                assert found == [], (seed, SLUGS[new])
+                back = swap_exercise(inputs, result.exercise_ids, position, item.exercise_id)
+                assert back is not None and back.exercise_ids == proposal.exercise_ids
+                swaps += 1
+    assert swaps > 60
+
+
+def test_a_swap_that_breaks_the_workout_is_refused() -> None:
+    inputs = prepare(full_history(), CATALOG, as_of=DAY)
+    proposal = build_proposal(inputs)
+    chosen = proposal.exercise_ids
+    chest = next(i for i, item in enumerate(proposal.items) if item.place == "chest")
+    for new in ("unknown", starter_id("leg-extension"), chosen[chest - 1]):
+        assert swap_exercise(inputs, chosen, chest, new) is None
+
+
+def planned_bench() -> list[PlannedExercise]:
+    return [
+        PlannedExercise(
+            starter_id("barbell-bench-press"), (starter_id("smith-machine-bench-press"),)
+        ),
+        PlannedExercise(starter_id("lat-pulldown")),
+        PlannedExercise(starter_id("leg-press")),
+    ]
+
+
+def outcome_of(after: list[SetObservation], last: date | None = DAY) -> object:
+    known = workout(DAY, UPPER)
+    return workout_outcome(
+        planned_bench(),
+        [*known, *after],
+        known_workouts={known[0].workout_id},
+        last_known=last,
+        main_regions={
+            starter_id("incline-dumbbell-press"): "chest",
+            starter_id("barbell-bench-press"): "chest",
+            starter_id("lat-pulldown"): "upper-back",
+            starter_id("seated-cable-row"): "upper-back",
+        },
+    )
+
+
+def test_the_outcome_compares_the_first_new_workout() -> None:
+    three = [10] * 3
+    first = workout(
+        DAY + timedelta(days=2),
+        {
+            "incline-dumbbell-press": ("20", three),
+            "smith-machine-bench-press": ("40", three),
+            "seated-cable-row": ("50", three),
+            "leg-press": ("100", three),
+        },
+    )
+    second = workout(DAY + timedelta(days=4), {"lat-pulldown": ("60", three)})
+    result = outcome_of([*second, *first])
+    assert result is not None and result.performed_on == DAY + timedelta(days=2)
+    found = [
+        (item.outcome, item.trained_instead and SLUGS[item.trained_instead])
+        for item in result.items
+    ]
+    # The listed substitute wins over another exercise for the same region.
+    assert found == [
+        (ItemOutcome.SUBSTITUTED, "smith-machine-bench-press"),
+        (ItemOutcome.SUBSTITUTED, "seated-cable-row"),
+        (ItemOutcome.TRAINED, None),
+    ]
+    assert [SLUGS[item] for item in result.added] == ["incline-dumbbell-press"]
+
+
+def test_one_exercise_stands_in_for_one_planned_exercise_only() -> None:
+    result = outcome_of(workout(DAY + timedelta(days=1), {"dumbbell-shrug": ("20", [10])}))
+    assert result is not None
+    assert {item.outcome for item in result.items} == {ItemOutcome.NOT_TRAINED}
+    assert [SLUGS[item] for item in result.added] == ["dumbbell-shrug"]
+
+
+def test_a_workout_entered_later_for_an_earlier_date_is_no_outcome() -> None:
+    assert outcome_of([]) is None
+    old = workout(DAY - timedelta(days=1), {"leg-press": ("100", [10])})
+    assert outcome_of(old) is None
+    assert outcome_of(old, last=None) is not None
 
 
 # Determinism, limits and the gap on random histories.
