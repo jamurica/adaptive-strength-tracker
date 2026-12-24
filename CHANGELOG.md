@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### 0.6.0a2 · Backup in a second place (V0.6b) · 2026-12-24
+
+- Added `scripts/offsite_backup.py`: checked copies of the database in another folder (a second disk or a folder synchronized with a cloud), in storage compatible with S3, or in both ([plan](docs/plans/V0.6.md), section 16, DECISIONS 077).
+- `copy` reads the new copy back and checks it before it deletes those older than 30 days, so the last good copy always stays. A failure ends with a message, exit code 1 and, for a scheduled task, a window.
+- `restore` writes the newest copy to a new file and checks integrity, foreign keys, the schema version, the rows of every table and the age of the newest entry. The working database is only read.
+- The user guide has the steps and the commands for Task Scheduler. `backup_db.py` and tasks that use it are unchanged. No migration and no new dependency.
+
 ### 0.6.0a1 · Workout screen (V0.6a) · 2026-12-24
 
 - Added **Train**: logging one set at a time on a phone-sized screen, from an accepted proposal, the last workout or an empty one, with targets, last results, load buttons that follow the equipment, substitutes and a check before finishing ([plan](docs/plans/V0.6.md), sections 9 and 14, DECISIONS 074).

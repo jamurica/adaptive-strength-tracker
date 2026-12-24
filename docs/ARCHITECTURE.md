@@ -60,6 +60,11 @@ Hosted mode (V0.6c, plans/V0.6.md section 15, DECISIONS 075) is prepared but can
 - `serve.py` (`python -m ast_app.serve`) starts the server with readable refusals. `scripts/start.ps1` does not use it.
 - `tests/serve_hosted.py` with `frontend/e2e/hosted.spec.ts` opens the built page in a browser that enforces the content policy. A new inline script or style, or a foreign address, fails that test.
 
+Copies in a second place (V0.6b, plans/V0.6.md section 16, DECISIONS 077) are made by a script and not by the server:
+- `scripts/offsite_backup.py` has the commands `copy`, `restore` and `list`. It takes a consistent copy with `backup_db.py`, stores it in a `Place`, reads it back and runs `check_copy`, the same check as for a restore. `prune` runs only after that.
+- A `Place` is a folder (`FolderPlace`) or a bucket (`S3Place`). `scripts/s3_store.py` signs the four kinds of requests to the storage with the standard library.
+- `tests/test_offsite_backup.py` runs every behavior on both. Its stand-in for the storage checks each signature.
+
 ## API contract
 
 All paths below are under `/api/v1`. Identifiers are UUID strings. Optional values are nullable unless marked otherwise. Object validation rejects unsupported fields. Dates represent the user's local training calendar and use ISO `YYYY-MM-DD`. Instants use ISO 8601 UTC. Server errors use FastAPI's `detail` string or validation-error array. The server uses 404 for missing resources, 409 for conflicting identities or stale writes, 422 for invalid payloads and retryable 503 for SQLite write contention. Health reports process liveness.

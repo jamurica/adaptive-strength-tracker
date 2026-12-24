@@ -500,7 +500,84 @@ Your whole history, catalog edits, equipment, measurements and saved targets are
 
 To back up every Sunday at 20:00 with Windows Task Scheduler, follow [Weekly backup with Windows Task Scheduler](../README.md#weekly-backup-with-windows-task-scheduler) in the README. It also shows how to check, run and remove the task.
 
+### Keep a copy in a second place
+
+A backup on the same disk does not help when the disk fails. `scripts\offsite_backup.py` keeps checked copies in another place: a folder, storage compatible with S3, or both. It is separate from the weekly backup above, which can stay as it is.
+
+**The simple way: a folder**
+
+1. Create a folder on another disk, or inside a folder that OneDrive, Google Drive or a similar program synchronizes. The script never creates it, so that a disk that is not connected is noticed.
+2. Open `.env` at the repository root in a text editor (copy `.env.example` to `.env` if there is none) and add one line with your folder, without quotation marks:
+
+   ```text
+   AST_BACKUP_FOLDER=E:\AST copies
+   ```
+
+3. Make the first copy, in PowerShell at the repository root:
+
+   ```powershell
+   .\.venv\Scripts\python.exe scripts\offsite_backup.py copy
+   ```
+
+   It says "Stored … read back and checked". With a cloud folder, check once on the provider's page or on your phone that the file arrived.
+
+**Storage compatible with S3**
+
+You need an account at a company such as Cloudflare (R2) or Backblaze (B2). Read its price and free limit first; a copy of AST has a few megabytes at most.
+
+1. Create a **private** bucket.
+2. Create a key that may read, write, list and delete objects in this bucket only.
+3. Add to `.env`, with the values the company shows:
+
+   ```text
+   AST_BACKUP_S3_ENDPOINT=https://address-without-the-bucket
+   AST_BACKUP_S3_BUCKET=name-of-the-bucket
+   AST_BACKUP_S3_KEY_ID=identifier-of-the-key
+   AST_BACKUP_S3_SECRET=secret-of-the-key
+   ```
+
+   Some companies also need `AST_BACKUP_S3_REGION`, for example `eu-central-003`. For R2 leave it out.
+4. Run `copy` as above. A wrong key, bucket or address is named in the message.
+
+`.env` is ignored by Git. The secret is readable in it, so do not send the file to anybody. The copies are not encrypted: whoever can open the folder or the bucket can read your training history.
+
+**What `copy` does with old copies:** it deletes its own copies older than 30 days, and only after the new one was read back and found good. The last good copy is therefore never deleted. It deletes nothing, and says so, when an earlier copy holds more than twice as many workouts as the new one.
+
+### Copy to the second place automatically
+
+Paste this in PowerShell at the repository root. It adds a new task and changes no other one. It runs every Sunday at 20:30, or as soon as possible after a missed start:
+
+```powershell
+$repo = (Get-Location).Path
+$action = New-ScheduledTaskAction -Execute "$repo\.venv\Scripts\pythonw.exe" `
+  -Argument 'scripts\offsite_backup.py copy --window' -WorkingDirectory $repo
+$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 20:30
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 12)
+Register-ScheduledTask -TaskName 'AST copy in a second place' -Action $action -Trigger $trigger -Settings $settings
+```
+
+- For a copy every day, use `New-ScheduledTaskTrigger -Daily -At 20:30` in the third step.
+- **Try it:** `Start-ScheduledTask -TaskName 'AST copy in a second place'`, then `.\.venv\Scripts\python.exe scripts\offsite_backup.py list` shows the new copy.
+- **When it fails,** a window says why. `(Get-ScheduledTaskInfo -TaskName 'AST copy in a second place').LastTaskResult` is 0 after a success.
+- **Remove it:** `Unregister-ScheduledTask -TaskName 'AST copy in a second place' -Confirm:$false`. The copies stay.
+
+### Check that a copy can be restored
+
+Once a month, or when you want to be sure:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\offsite_backup.py restore
+```
+
+It writes the newest copy to a new file in `.ast-local` and checks it: integrity, foreign keys, schema version, the rows of every table next to those of your database, and the age of the newest entry. Your database is only read. The last line says **The copy is good**; anything else is explained. Delete the restored file afterwards.
+
+- With both places set, add `--only folder` or `--only s3`.
+- `--copy NAME` takes an older copy from `list`, and `--output` names another file.
+- "The newest copy is old" means that copying has stopped, although the file itself is good.
+
 ### Restore a backup
+
+A copy from the second place is first written to a file with `restore`, as above. Then:
 
 1. Stop the tracker (Ctrl+C in the window of `start.ps1`).
 2. Rename the current `.ast-local\ast.sqlite3`, for example to `ast-before-restore.sqlite3`, so that nothing is lost.

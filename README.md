@@ -157,6 +157,8 @@ The migration moves the free-text muscle labels of V0.1 into the new muscle voca
 
 The script backs up the database of your settings (`AST_DATABASE_URL`, `.env` or `.ast-local/ast.sqlite3`), and `--database` names another file. To restore, stop the API, rename the current `.ast-local\ast.sqlite3` and copy a backup in its place under that name.
 
+**Also keep a copy in a second place.** `scripts/offsite_backup.py` keeps checked copies in another folder (a second disk or a folder synchronized with a cloud) or in storage compatible with S3, deletes those older than 30 days but never the last good one, and restores the newest one to a new file with a full check. The [user guide](docs/USER_GUIDE.md#keep-a-copy-in-a-second-place) has the steps and the commands for Task Scheduler.
+
 #### Weekly backup with Windows Task Scheduler
 
 This task runs the script every Sunday at 20:00, or as soon as possible after a missed start, without a console window. Run it in PowerShell at the repository root, with your folder after `--to`:
