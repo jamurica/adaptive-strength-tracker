@@ -2232,6 +2232,23 @@ On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to
 
 **Next executable step:** wait for the user's review of the pending decisions 1–11 above and of the V0.5 draft's decisions (plan section 10). Do not start V0.5 before the user accepts the plan. Once the user agrees (decision 11), delete the local branch `backup/v0.4-before-scrub` and `refs/original/`.
 
+### Final control · 2026-12-24 · VERIFIED
+
+Checks run at `16ca224` (with the two test edits below):
+- **Backend:** `pytest` 823 passed (120 s), including the timing test; Ruff check "All checks passed!", format "118 files already formatted"; `pip check` "No broken requirements found".
+- **Migrations:** Alembic on a temporary database (`AST_DATABASE_URL` pointed at the scratchpad): `upgrade head`, `check` ("No new upgrade operations detected"), `downgrade 0004_v031`, `downgrade base`, `upgrade head` = `0005_v04 (head)`.
+- **Frontend:** ESLint and `tsc --noEmit` clean; Vitest 82 passed; build passed (main chunk 351.31 kB); whole Playwright suite in installed Chrome: 35 passed, 1 skipped (the known mobile hover test); `e2e/goals.spec.ts` rerun after the edit, 4 passed.
+- **Start script:** `scripts/start.ps1 -Check` exits 0 ("Check passed: both servers answered", both servers stopped). Nothing is listening on 8000, 5173 or 8799 afterwards.
+- **CI:** "Verify" run 18 for `65f18f9`: success. Run 19 for `16ca224` started.
+- **Working database:** read-only, `0005_v04`, `integrity_check` ok, `foreign_key_check` empty, 35 workouts, 496 sets, no goals. The pre-migration backup `ast-backup-20261224-105005.sqlite3` opens at `0004_v031` with 35 workouts.
+- **Branches:** `docs/v0.5-plan-draft` is on origin and not merged into `origin/main`.
+- **Private data:** the pushed branches were searched for the figures and goal list removed in decision 11. None remain.
+  - A Vitest case had used 98 days from the last session, a number that also occurs in the user's private results (its other values were synthetic). It now uses 90.
+  - Two items for the user's review:
+    - the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and plan V0.4 is the user's own wording of their rule, and was on `main` before this session;
+    - the backup folder path in the backup commands has been in the repository since V0.3.1.
+- **Review item without a dedicated test (P3-9):** the form preview's "estimated 1RM (median of the last 3 sessions)" now has an assertion in `e2e/goals.spec.ts` for the preview and the goal list.
+
 ### Full instructions for the unfinished stages (translated from the user's message of 2026-12-23)
 
 General rules: work without supervision; do not wait for decisions, choose the safest variant and record it in HANDOFF.md as "decision pending user review"; commit after each stage; the repository stays in English and holds none of the user's private data; if a limit approaches, stop after a stage and describe the next step.

@@ -101,6 +101,9 @@ test('a goal is created with a live check, forecast, saved and removed', async (
   await expect(check).toContainText('1 rep is outside your current range of 6–10 reps.')
   await expect(check).toContainText('may be understated or overstated')
   await expect(check).toContainText(`Best set that counts: 87 kg × 8 on ${monthDay(reference)}`)
+  // The preview and the list name the basis of the level, as the goal page does (review P3-9).
+  await expect(check).toContainText('Current level: ')
+  await expect(check).toContainText('estimated 1RM (median of the last 3 sessions)')
   await expectNoHorizontalOverflow(page)
   await form.getByRole('button', { name: 'Save goal' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Goal saved.' })).toBeVisible()
@@ -108,6 +111,7 @@ test('a goal is created with a live check, forecast, saved and removed', async (
   const row = page.getByRole('region', { name: 'Your goals' }).getByRole('listitem').filter({ hasText: barName })
   await expect(row).toContainText('110 kg × 1 rep')
   await expect(row).toContainText(`by ${monthDay(deadline)}`)
+  await expect(row).toContainText('estimated 1RM (median of the last 3 sessions)')
   await row.getByRole('link', { name: 'Open the goal for Barbell Bench Press' }).click()
 
   await expect(page.getByRole('heading', { name: 'Goal · Barbell Bench Press', level: 1 })).toBeVisible()

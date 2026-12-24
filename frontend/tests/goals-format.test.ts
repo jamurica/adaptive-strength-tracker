@@ -104,8 +104,8 @@ describe('reasons and notes', () => {
     expect(forecastReasonText(reason('gate_not_passed', { horizon: 28 })))
       .toBe('At 28 days, past pace forecasts were not clearly more accurate than the last session and the median of the last 3 sessions.')
     // Counted from the last session, not from the reference date (review P3-3).
-    expect(forecastReasonText(reason('beyond_longest_horizon', { longest_days: 63, last_on: '2026-11-16', days_from_last: 98 })))
-      .toBe('98 days after your last session on Nov 16, 2026, more than the 63 days your history spans, so too far ahead to forecast.')
+    expect(forecastReasonText(reason('beyond_longest_horizon', { longest_days: 63, last_on: '2026-11-16', days_from_last: 90 })))
+      .toBe('90 days after your last session on Nov 16, 2026, more than the 63 days your history spans, so too far ahead to forecast.')
     expect(forecastReasonText(reason('single_session', { last_on: '2026-11-16' })))
       .toBe('Only one session so far (Nov 16, 2026); a forecast needs sessions spread over time.')
     expect(forecastReasonText(reason('trend_not_validated'))).toContain('Repetition goals')
