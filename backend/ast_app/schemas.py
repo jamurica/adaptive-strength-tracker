@@ -303,8 +303,16 @@ class WorkoutInput(APIModel):
         return self
 
 
+class WorkoutCreate(WorkoutInput):
+    """A new workout. With ``id``, the client chose the identities, also of exercises and sets."""
+
+    id: UUID | None = None
+
+
 class WorkoutUpdate(WorkoutInput):
     revision: Revision
+    # Identities that the workout does not have yet become new exercises and sets.
+    new_ids: StrictBool = False
 
 
 class WorkoutCopyInput(APIModel):

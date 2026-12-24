@@ -2,6 +2,16 @@ import { messages } from './messages'
 
 const apiPrefix = '/api/v1'
 
+/** A refusal of the server. Any other error of a request means that there was no answer. */
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
 function getErrorMessage(body: unknown): string {
   if (!body || typeof body !== 'object' || !('detail' in body)) return messages.requestError
   if (typeof body.detail === 'string') return body.detail
@@ -26,7 +36,7 @@ async function send<T>(path: string, options?: RequestInit): Promise<T> {
   }
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null)
-    throw new Error(getErrorMessage(body))
+    throw new ApiError(getErrorMessage(body), response.status)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>

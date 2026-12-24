@@ -27,6 +27,7 @@ from ast_app.schemas import (
     ExerciseDiscomfort,
     WeeklyActivity,
     WorkoutCopyInput,
+    WorkoutCreate,
     WorkoutExerciseInput,
     WorkoutInput,
     WorkoutRead,
@@ -128,14 +129,15 @@ def take_child_id(
     *,
     claimed: set[str],
     current: dict[str, WorkoutExercise] | dict[str, WorkoutSet],
-    preserve_child_ids: bool,
+    refused: set[str] | None,
 ) -> str | None:
+    """The identity to use. ``refused`` holds those that are not free; None allows no new ones."""
     if value is None:
         return None
     child_id = str(value)
     if child_id in claimed:
         raise HTTPException(422, "Each workout exercise or set identity can appear only once.")
-    if child_id not in current and not preserve_child_ids:
+    if child_id not in current and (refused is None or child_id in refused):
         raise HTTPException(
             422, "A workout exercise or set identity does not belong to this entry."
         )
@@ -148,7 +150,7 @@ def apply_sets(
     payload: list[WorkoutSetInput],
     *,
     claimed: set[str],
-    preserve_child_ids: bool,
+    refused: set[str] | None,
 ) -> None:
     current = {item.id: item for item in entry.sets}
     ordered = []
@@ -157,7 +159,7 @@ def apply_sets(
             item.id,
             claimed=claimed,
             current=current,
-            preserve_child_ids=preserve_child_ids,
+            refused=refused,
         )
         workout_set = current.get(item_id) if item_id is not None else None
         if workout_set is None:
@@ -177,6 +179,10 @@ def apply_exercises(
     preserve_child_ids: bool,
 ) -> None:
     current = {entry.id: entry for entry in workout.exercises}
+    # A new identity may not be one that this workout already uses for something else.
+    refused = None
+    if preserve_child_ids:
+        refused = {item.id for entry in workout.exercises for item in (entry, *entry.sets)}
     claimed_entries: set[str] = set()
     claimed_sets: set[str] = set()
     ordered = []
@@ -186,7 +192,7 @@ def apply_exercises(
             item.id,
             claimed=claimed_entries,
             current=current,
-            preserve_child_ids=preserve_child_ids,
+            refused=refused,
         )
         entry = current.get(entry_id) if entry_id is not None else None
         if entry is None:
@@ -216,7 +222,7 @@ def apply_exercises(
         entry.execution = item.execution
         entry.notes = item.notes
         entry.discomfort = item.discomfort
-        apply_sets(entry, item.sets, claimed=claimed_sets, preserve_child_ids=preserve_child_ids)
+        apply_sets(entry, item.sets, claimed=claimed_sets, refused=refused)
         ordered.append(entry)
     workout.exercises = ordered
 
@@ -280,9 +286,19 @@ def list_workouts(session: DatabaseSession, user_id: CurrentUserId) -> list[Work
 
 @router.post("/workouts", status_code=201)
 def post_workout(
-    payload: WorkoutInput, session: DatabaseSession, user_id: CurrentUserId
+    payload: WorkoutCreate, session: DatabaseSession, user_id: CurrentUserId
 ) -> WorkoutRead:
-    workout = create_workout(session, payload, user_id=user_id)
+    """Create a workout. A client that may repeat the request chooses the identities itself.
+
+    An identity in use, whoever owns it, violates a primary key and gives the general 409.
+    """
+    workout = create_workout(
+        session,
+        payload,
+        user_id=user_id,
+        workout_id=payload.id,
+        preserve_child_ids=payload.id is not None,
+    )
     result = workout_response(workout)
     session.commit()
     return result
@@ -302,7 +318,7 @@ def put_workout(
         raise HTTPException(409, "The workout changed. Reload it and try again.")
     reserve_positions(session, workout, payload)
     workout.updated_at = utc_now()
-    apply_workout(session, workout, payload)
+    apply_workout(session, workout, payload, preserve_child_ids=payload.new_ids)
     session.flush()
     result = workout_response(workout)
     session.commit()

@@ -1,0 +1,164 @@
+import { useSyncExternalStore } from 'react'
+import { contentKey } from './workout-log'
+import type { DeviceWorkout } from './workout-log'
+import type { Exercise } from './types'
+
+const prefix = 'ast.workout.v1.'
+const catalogKey = 'ast.catalog.v1'
+
+export type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
+
+/** What is needed to add an exercise without a connection: the shared catalog, no personal data. */
+export type CatalogEntry = Pick<
+  Exercise, 'id' | 'canonical_name' | 'aliases' | 'status' | 'equipment_type' | 'loading_convention' | 'execution'
+>
+
+/**
+ * Workouts in progress, one entry each. Writing is synchronous, so a tab closed right after a set is
+ * saved has the set. Every change is applied to the stored entry, not to the copy a tab shows, so two
+ * tabs add to the same workout.
+ */
+export class WorkoutStore {
+  private readonly storage: () => DeviceStorage
+  private readonly now: () => string
+  private readonly listeners = new Set<() => void>()
+  private readonly parsed = new Map<string, { raw: string; doc: DeviceWorkout | null }>()
+  /** Entries that the browser refused to store. They live only as long as the page. */
+  private readonly unstored = new Map<string, string>()
+  private list: DeviceWorkout[] = []
+
+  constructor(storage: () => DeviceStorage, now: () => string = () => new Date().toISOString()) {
+    this.storage = storage
+    this.now = now
+  }
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => { this.listeners.delete(listener) }
+  }
+
+  /** Something may have changed outside this page. */
+  notify = () => { for (const listener of [...this.listeners]) listener() }
+
+  isStored = (id: string): boolean => !this.unstored.has(id)
+
+  private raw(id: string): string | null {
+    const kept = this.unstored.get(id)
+    if (kept !== undefined) return kept
+    try {
+      return this.storage().getItem(prefix + id)
+    } catch {
+      return null
+    }
+  }
+
+  get = (id: string): DeviceWorkout | null => {
+    const raw = this.raw(id)
+    if (raw === null) {
+      this.parsed.delete(id)
+      return null
+    }
+    const known = this.parsed.get(id)
+    if (known?.raw === raw) return known.doc
+    let doc: DeviceWorkout | null = null
+    try {
+      const value = JSON.parse(raw) as DeviceWorkout
+      if (value.version === 1 && value.id === id && Array.isArray(value.content.exercises)) doc = value
+    } catch {
+      // An unreadable entry is left alone: it may still be read by hand.
+    }
+    this.parsed.set(id, { raw, doc })
+    return doc
+  }
+
+  /** Every workout on the device, the last changed first. The same array while nothing changed. */
+  all = (): DeviceWorkout[] => {
+    const ids = new Set(this.unstored.keys())
+    try {
+      const storage = this.storage()
+      for (let index = 0; index < storage.length; index += 1) {
+        const key = storage.key(index)
+        if (key?.startsWith(prefix)) ids.add(key.slice(prefix.length))
+      }
+    } catch {
+      // Storage is blocked; only the entries of this page exist.
+    }
+    const found = [...ids].map(this.get).filter((doc) => doc !== null)
+      .sort((a, b) => b.saved_at.localeCompare(a.saved_at) || a.id.localeCompare(b.id))
+    if (found.length !== this.list.length || found.some((doc, index) => doc !== this.list[index])) this.list = found
+    return this.list
+  }
+
+  put(doc: DeviceWorkout) {
+    const raw = JSON.stringify(doc)
+    this.parsed.set(doc.id, { raw, doc })
+    try {
+      this.storage().setItem(prefix + doc.id, raw)
+      this.unstored.delete(doc.id)
+    } catch {
+      this.unstored.set(doc.id, raw)
+    }
+    this.notify()
+  }
+
+  /** Applies a change to the stored workout. Null removes it; the same object changes nothing. */
+  update = (id: string, change: (doc: DeviceWorkout) => DeviceWorkout | null) => {
+    const doc = this.get(id)
+    if (!doc) return
+    const next = change(doc)
+    if (next === doc) return
+    if (next === null) this.remove(id)
+    else this.put(contentKey(next.content) === contentKey(doc.content) ? next : { ...next, saved_at: this.now() })
+  }
+
+  remove = (id: string) => {
+    this.unstored.delete(id)
+    this.parsed.delete(id)
+    try {
+      this.storage().removeItem(prefix + id)
+    } catch {
+      // Nothing was stored.
+    }
+    this.notify()
+  }
+
+  keepCatalog(exercises: Exercise[]) {
+    const slim: CatalogEntry[] = exercises.map((item) => ({
+      id: item.id, canonical_name: item.canonical_name, aliases: item.aliases, status: item.status,
+      equipment_type: item.equipment_type, loading_convention: item.loading_convention, execution: item.execution,
+    }))
+    try {
+      this.storage().setItem(catalogKey, JSON.stringify(slim))
+    } catch {
+      // Without it, adding an exercise needs a connection.
+    }
+  }
+
+  catalog(): CatalogEntry[] {
+    try {
+      const value: unknown = JSON.parse(this.storage().getItem(catalogKey) ?? '[]')
+      return Array.isArray(value) ? value as CatalogEntry[] : []
+    } catch {
+      return []
+    }
+  }
+
+  /** Follows changes made by other tabs. */
+  watch(target: Window) {
+    const changed = (event: StorageEvent) => {
+      if (event.key === null || event.key.startsWith(prefix)) this.notify()
+    }
+    target.addEventListener('storage', changed)
+    return () => target.removeEventListener('storage', changed)
+  }
+}
+
+export const workoutStore = new WorkoutStore(() => window.localStorage)
+
+export function useDeviceWorkouts(): DeviceWorkout[] {
+  return useSyncExternalStore(workoutStore.subscribe, workoutStore.all)
+}
+
+export function useDeviceWorkout(id: string): DeviceWorkout | null {
+  return useSyncExternalStore(workoutStore.subscribe, () => workoutStore.get(id))
+}
