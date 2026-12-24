@@ -2152,8 +2152,8 @@ The user gave an unattended five-stage instruction (0, A, B, C, D, then a final 
 
 | Stage | Status | Commits |
 | --- | --- | --- |
-| 0 · Record the review findings in HANDOFF.md with code locations | **Done** | `60eee9f` |
-| A · Implement the fixes, tests, docs, replay, screenshots, full verification, repeat the acceptance test on a fresh copy of the user's database | **Done** (resumed 2026-12-24; repeat of the acceptance test below) | `ca548a3` backend, `5de9552` frontend, `eda573d` perf, `a060567` docs and replay section, `b8d5f2d` replay regenerated, `6ab42c2` screenshots and copy, then this handoff |
+| 0 · Record the review findings in HANDOFF.md with code locations | **Done** | `dfadda0` |
+| A · Implement the fixes, tests, docs, replay, screenshots, full verification, repeat the acceptance test on a fresh copy of the user's database | **Done** (resumed 2026-12-24; repeat of the acceptance test below) | `e015c97` backend, `edcd625` frontend, `d3b59bd` perf, `958b0d3` docs and replay section, `8a90ef4` replay regenerated, `d90da3d` screenshots and copy, then this handoff |
 | B · Merge, push, CI; back up and migrate the working database; delete the scratch copies | **Not started** | – |
 | C · Polish user guide in `.ast-local/USER_GUIDE.pl.md` | **Not started** | – |
 | D · Draft plan for V0.5 on `docs/v0.5-plan-draft` | **Not started** | – |
@@ -2163,17 +2163,17 @@ The user gave an unattended five-stage instruction (0, A, B, C, D, then a final 
 - The user's working database `.ast-local/ast.sqlite3` is **unchanged at migration `0004_v031`**: SHA-256 equal to the value recorded before the review, size and mtime unchanged (2026-12-22). No goals in it.
 - Scratch copies of the user's database (made with `scripts/backup_db.py`, outside the repository) are in this session's scratchpad folder `review-v04`, including `review-v04/rerun/copy.sqlite3`, migrated to `0005_v04` for the repeat of the acceptance test. They contain personal data; stage B deletes them. No server or background job is running.
 
-**Verification of stage A, VERIFIED on 2026-12-24** (after commit `6ab42c2`; nothing changed in code since):
+**Verification of stage A, VERIFIED on 2026-12-24** (after commit `d90da3d`; nothing changed in code since):
 - `pytest`: 823 passed (110 in `test_forecasting.py`, 27 in `test_goals_api.py`). Ruff check and format clean; `pip check` clean.
 - Alembic on a scratch database: `upgrade head`, `check` ("No new upgrade operations detected"), `downgrade 0004_v031`, `upgrade head`, `current` = `0005_v04 (head)`.
 - `tsc --noEmit` and ESLint clean; Vitest 82 passed; `npm run build` passed, main chunk 351.31 kB (was 349.82 kB; size accepted by the user).
 - Whole Playwright suite (installed Chrome): 35 passed, 1 skipped (the known hover test on mobile). `npm run screenshots`: 29 passed; `goal-desktop.png` and `goal-mobile.png` retaken.
-- Research replay regenerated at a clean commit (`b8d5f2d`); `tests/test_forecast_replay.py` and `tests/test_seed_demo.py` pass.
+- Research replay regenerated at a clean commit (`8a90ef4`); `tests/test_forecast_replay.py` and `tests/test_seed_demo.py` pass.
 - The final check runs at the pause are recorded below under "Checks at the pause".
 
 **What the fixes changed on the demo** (not tuned, as the user asked): the trend now passes the gate only at 84 days in the normal class (skill +0.12 against naive, +0.11 against the median of 3). At 14 days it is +0.10 against naive but −0.16 against the median of 3, so it is no longer shown there. The low-confidence class has evidence at 14 and 28 days and does not pass. Details in plan section 14.8 and `research/forecast-replay.md`, "Product gates".
 
-**Timing:** `test_the_forecast_answers_within_a_second_on_10000_sets` measured 0.65–0.75 s (limit 1 s) and failed once at about 1 s while the machine was busy right after a Playwright run; three reruns passed. The gates take about 0.4 s of it, the rest is loading. `current_range` was made a single pass (`eda573d`). Watch this test; if it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
+**Timing:** `test_the_forecast_answers_within_a_second_on_10000_sets` measured 0.65–0.75 s (limit 1 s) and failed once at about 1 s while the machine was busy right after a Playwright run; three reruns passed. The gates take about 0.4 s of it, the rest is loading. `current_range` was made a single pass (`d3b59bd`). Watch this test; if it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
 
 **Checks at the pause, VERIFIED on 2026-12-24:** `pytest` 823 passed; Ruff check "All checks passed!", format "118 files already formatted"; `tsc --noEmit` exit 0; Vitest 82 passed. No failures to record. Working database SHA-256 unchanged.
 
@@ -2181,7 +2181,7 @@ The user gave an unattended five-stage instruction (0, A, B, C, D, then a final 
 
 Resumed session. First the recorded state was checked: branch, `main` = `origin/main` = `c256a34`, origin branches `main` and `docs/v0.4-plan-draft`, working database read-only at `0004_v031` with `integrity_check` ok, `foreign_key_check` empty, 35 workouts and an unchanged SHA-256; 823 pytest and Ruff passed. No discrepancy.
 
-On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to `0005_v04`, API on loopback, stopped afterwards; code `dfc72b3`; reference date 2026-12-23 as in the review), the same five goals were created and compared with the review's private results. Personal figures are only in `.ast-local/review-v04-rerun-20261224.md`. Summary without them:
+On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to `0005_v04`, API on loopback, stopped afterwards; code `00c1584`; reference date 2026-12-23 as in the review), the same five goals were created and compared with the review's private results. Personal figures are only in `.ast-local/review-v04-rerun-20261224.md`. Summary without them:
 - Measurability, levels, best measured results, required paces and states of the five goals are unchanged.
 - **P2-2:** the two spurious `rep_range_changed` groups are gone (now `few_sessions`); no group has `rep_range_changed`.
 - **P2-1:** the forecasts at 4, 8 and 12 weeks are judged at 28, 56 and 84 days (they were judged one horizon longer).
@@ -2202,6 +2202,8 @@ On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to
 7. **Origins only where the origin's own point is in its current range**, and `min_history_points` (4) counts current-range points.
 8. **The decisive band (with the 2% floor) is also the band shown** in the "declining" and "level rise" texts; `inconsistent_history` uses the raw band.
 9. **Copy:** `gate_not_passed` and the forecasts intro name both reference models; the fastest pace line names its windows and dates; "Not stalled" texts say which condition holds.
+10. **The 2% noise floor turns one low-confidence group of the user's history from "not stalled" to "stalled"** (level change below 2% in 4 weeks, no new best in 9 sessions). Accepted rule, not tuned; the user may prefer a lower floor.
+11. **Branch history rewritten before the first push** (2026-12-24): a few figures from the user's data (one estimated level, day counts, a spread) and the list of the user's acceptance-test goals had been written into HANDOFF.md and a Vitest case in commits `60eee9f`…`ceb1547`, none of them pushed. They were replaced by synthetic values or a pointer to `.ast-local` in every one of those commits with `git filter-branch --tree-filter` (the diff to the original is those 7 lines only). The rewritten commits are `dfadda0`…`5b14660`. The original is kept only locally as branch `backup/v0.4-before-scrub` (and `refs/original/`), never to be pushed; delete it once the user agrees.
 
 ### Full instructions for the unfinished stages (translated from the user's message of 2026-12-23)
 

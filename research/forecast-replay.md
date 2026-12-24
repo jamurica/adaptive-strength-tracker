@@ -12,7 +12,7 @@ The demo history is synthetic and periodized (research/demo-data.md), and its lo
 | seed | 20261216 |
 | end date | 2026-12-16 |
 | strength model | ast-strength-v1 |
-| base commit (HEAD) | a060567 |
+| base commit (HEAD) | 958b0d3 |
 
 ## Configuration
 
