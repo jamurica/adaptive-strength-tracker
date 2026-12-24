@@ -1,4 +1,4 @@
-import { CalendarDays, ChartColumn, ClipboardList, Dumbbell, Flag, LayoutDashboard, LibraryBig, Ruler, Settings2, Weight, X } from 'lucide-react'
+import { CalendarDays, ChartColumn, ClipboardList, Dumbbell, Flag, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, Weight, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BodyMeasurementsPage } from './body'
 import { Administration, ExerciseLibrary } from './catalog'
@@ -24,6 +24,8 @@ const NextSessionPage = lazy(() => import('./next-session').then((module) => ({ 
 const ProgressionHistoryPage = lazy(
   () => import('./progression-history').then((module) => ({ default: module.ProgressionHistoryPage })),
 )
+// The next workout (V0.5a) loads on demand and uses no chart library.
+const NextWorkoutPage = lazy(() => import('./next-workout').then((module) => ({ default: module.NextWorkoutPage })))
 // Goals (V0.4) load on demand; the goal page brings Recharts with it.
 const GoalsPage = lazy(() => import('./goals').then((module) => ({ default: module.GoalsPage })))
 const GoalPage = lazy(() => import('./goal').then((module) => ({ default: module.GoalPage })))
@@ -35,6 +37,7 @@ const NotebookImportPage = lazy(
 const navigation = [
   { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
   { href: links.history, label: messages.history, icon: CalendarDays, section: '#/history/' },
+  { href: links.nextWorkout, label: messages.planning.title, icon: ListChecks },
   { href: links.progression, label: messages.progression.title, icon: ClipboardList, section: '#/progression/' },
   { href: links.goals, label: messages.goals.title, icon: Flag, section: '#/goals/' },
   { href: links.library, label: messages.library, icon: LibraryBig },
@@ -82,6 +85,7 @@ export function App() {
   else if (route === links.analyticsVolume) page = <MuscleVolumePage />
   else if (route === links.analyticsMap) page = <MuscleMapPage />
   else if (route === links.analyticsCompare) page = <PeriodComparisonPage />
+  else if (route === links.nextWorkout) page = <NextWorkoutPage notify={setNotice} />
   else if (route === links.progression) page = <NextSessionPage notify={setNotice} />
   else if (route === links.progressionHistory) page = <ProgressionHistoryPage />
   else if (route === links.goals) page = <GoalsPage notify={setNotice} />

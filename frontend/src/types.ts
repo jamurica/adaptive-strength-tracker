@@ -1119,3 +1119,107 @@ export interface ForecastSnapshot {
   version: string
   snapshot: GoalForecast & { config_hash: string }
 }
+
+// V0.5a next workout (rules ast-plan-v1): what to train. The targets come from V0.3.
+
+export type PlanPlace = 'legs_glutes' | 'chest' | 'back' | 'arms_shoulders' | 'free'
+export type ProposalStatus = 'proposed' | 'accepted' | 'modified' | 'rejected' | 'superseded'
+export type PlanItemOutcome = 'trained' | 'substituted' | 'not_trained'
+export type RegenerationReason =
+  | 'workouts_changed' | 'gym_changed' | 'size_changed' | 'rules_changed' | 'break_passed' | 'date_changed'
+
+/** `load_kg` is null for body weight, or with `needs_own_load` when no load can be given. */
+export interface PlannedExercise {
+  group: NamedComparisonGroup
+  sets: number
+  rep_low: number
+  rep_high: number
+  target_reps: number | null
+  target_rir: number
+  load_kg: number | null
+  needs_own_load: boolean
+  warm_ups: WarmUp[]
+}
+
+export interface PlanSubstitute extends PlannedExercise {
+  other_equipment: boolean
+}
+
+export interface PlanItem extends PlannedExercise {
+  id: string | null
+  place: PlanPlace
+  reasons: ProgressionReason[]
+  substitutes: PlanSubstitute[]
+  replaced: NamedComparisonGroup[]
+  avoided: boolean
+  outcome: PlanItemOutcome | null
+  trained_instead: string | null
+}
+
+export interface RegionBalance {
+  slug: BodyRegion
+  weight: number
+  weekly_target: number
+  weekly_sets: number
+  days_since: number | null
+  planned_sets: number
+}
+
+export interface PlanSize {
+  exercises: number
+  sets: number
+  sessions_per_week: number
+  /** Workouts behind the medians; 0 when the defaults apply. */
+  workouts: number
+  exercises_chosen: boolean
+  sets_chosen: boolean
+}
+
+export interface PlanOutcome {
+  workout_id: string
+  workout_title: string | null
+  performed_on: string
+  trained: number
+  substituted: number
+  not_trained: number
+  added: string[]
+}
+
+/** `id` and `status` are null for a live proposal that is not saved. */
+export interface WorkoutProposal {
+  id: string | null
+  status: ProposalStatus | null
+  as_of: string
+  version: string
+  gym: { id: string; name: string } | null
+  size: PlanSize
+  items: PlanItem[]
+  notes: ProgressionReason[]
+  regions: RegionBalance[]
+  decision_reason: string | null
+  created_at: string | null
+  decided_at: string | null
+  outcome: PlanOutcome | null
+}
+
+export interface PlanChange {
+  exercise_id: string
+  exercise_name: string
+  change: 'kept' | 'added' | 'removed'
+  why: string | null
+}
+
+export interface NextWorkoutData {
+  proposal: WorkoutProposal
+  regenerated: RegenerationReason[]
+  changes: PlanChange[]
+}
+
+export interface PlanGym {
+  id: string
+  name: string
+  equipment_types: EquipmentType[]
+  /** No list saved yet: barbell, dumbbell and body weight are assumed. */
+  assumed: boolean
+  devices: number
+}

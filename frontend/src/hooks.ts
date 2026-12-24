@@ -32,6 +32,8 @@ export function useResource<T>(path: string | null, delay = 0) {
   const current = result?.path === path && result.revision === revision ? result : null
   return {
     data: current?.data ?? null,
+    /** The last result, also while a newer one is pending, so a page can keep its content and focus. */
+    latest: path === null ? null : result?.data ?? null,
     error: current?.error ?? null,
     pending: path !== null && current === null,
     refresh: () => setRevision((value) => value + 1),

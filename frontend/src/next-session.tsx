@@ -185,7 +185,9 @@ export function NextSessionPage({ notify }: { notify: (text: string) => void }) 
             <Printer size={18} aria-hidden="true" />{copy.print}
           </button>
         </PageHeader>
-        <p className="muted page-intro">{copy.intro}</p>
+        <p className="muted page-intro">
+          {copy.intro} {copy.whatToTrain} <a className="text-link" href={links.nextWorkout}>{copy.nextWorkoutLink}</a>
+        </p>
         <div className="panel history-controls">
           <label>{copy.asOf}
             <input type="date" required value={asOf} onChange={(event) => setAsOf(event.currentTarget.value)} />

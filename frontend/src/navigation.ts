@@ -10,6 +10,7 @@ export const links = {
   analyticsVolume: '#/analytics/volume',
   analyticsCompare: '#/analytics/compare',
   analyticsMap: '#/analytics/map',
+  nextWorkout: '#/next-workout',
   progression: '#/progression',
   progressionHistory: '#/progression/history',
   goals: '#/goals',

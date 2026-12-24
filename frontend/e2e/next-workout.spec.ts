@@ -1,0 +1,224 @@
+import { expect, test } from '@playwright/test'
+import type { APIRequestContext, Page, TestInfo } from '@playwright/test'
+import { runLabel, runSlot } from './isolation'
+
+const API = '/api/v1'
+
+interface CatalogEntry { id: string; canonical_name: string; loading_convention: string; execution: string }
+type Entries = Record<string, [number, number]>
+
+const dayA: Entries = {
+  'Leg Press': [100, 10], 'Barbell Bench Press': [80, 6], 'Seated Cable Row': [50, 10], 'Dumbbell Biceps Curl': [12, 10],
+}
+const dayB: Entries = {
+  'Barbell Romanian Deadlift': [80, 10], 'Incline Dumbbell Press': [26, 10], 'Lat Pulldown': [60, 10],
+  'Cable Triceps Pushdown': [25, 10],
+}
+
+/**
+ * A proposal reads the owner's whole log, and saving one needs a date after every logged workout. So
+ * each execution trains in its own year from 2800, later than every other test, and deletes its
+ * workouts at the end. Saved proposals stay: another execution can find one and replaces it.
+ */
+function dates(testInfo: TestInfo, month: number) {
+  const year = 2800 + runSlot(testInfo)
+  return (day: number) => `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
+const shownDate = (key: string) => {
+  const [year, month, day] = key.split('-').map(Number)
+  const date = new Date(2000, month - 1, day)
+  date.setFullYear(year)
+  return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(date)
+}
+
+class Log {
+  private readonly created: string[] = []
+  private readonly request: APIRequestContext
+  private readonly catalog: Map<string, CatalogEntry>
+
+  private constructor(request: APIRequestContext, catalog: Map<string, CatalogEntry>) {
+    this.request = request
+    this.catalog = catalog
+  }
+
+  static async open(request: APIRequestContext) {
+    const items = await (await request.get(`${API}/exercises`, { params: { limit: 200 } })).json() as CatalogEntry[]
+    return new Log(request, new Map(items.map((item) => [item.canonical_name, item])))
+  }
+
+  async add(title: string, day: string, entries: Entries, equipment: Record<string, string> = {}) {
+    const response = await this.request.post(`${API}/workouts`, {
+      data: {
+        title,
+        performed_on: day,
+        status: 'completed',
+        exercises: Object.entries(entries).map(([name, [weight, repetitions]]) => {
+          const exercise = this.catalog.get(name)!
+          const bodyweight = exercise.loading_convention === 'bodyweight'
+          return {
+            exercise_id: exercise.id,
+            equipment_id: equipment[name] ?? null,
+            loading_convention: exercise.loading_convention,
+            execution: exercise.execution,
+            sets: Array.from({ length: 3 }, () => (
+              { set_type: 'working', status: 'completed', weight_kg: bodyweight ? null : weight, repetitions }
+            )),
+          }
+        }),
+      },
+    })
+    expect(response.status(), await response.text()).toBe(201)
+    this.created.push((await response.json() as { id: string }).id)
+  }
+
+  async clean() {
+    for (const id of this.created) await this.request.delete(`${API}/workouts/${id}`)
+  }
+}
+
+async function openPage(page: Page, day: string, exercises: string) {
+  await page.goto('/#/')
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Next workout' }).click()
+  await expect(page.getByRole('heading', { name: 'Next workout', level: 1 })).toBeVisible()
+  await page.getByLabel('Workout date').fill(day)
+  await expect(page.getByRole('heading', { name: `Workout for ${shownDate(day)}`, level: 2 })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Exercises', exact: true }).selectOption(exercises)
+  await expect(page.getByRole('region', { name: 'Proposed exercises' })).toHaveAttribute('aria-busy', 'false')
+}
+
+async function expectNoHorizontalOverflow(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(page.viewportSize()!.width)
+}
+
+test('a proposal is changed, accepted, printed and compared with the workout', async ({ page }, testInfo) => {
+  const day = dates(testInfo, 3)
+  const label = runLabel(testInfo)
+  const log = await Log.open(page.request)
+  try {
+    for (const [date, entries] of [[2, dayA], [5, dayB], [8, dayA], [11, dayB]] as const) {
+      await log.add(`Synthetic plan day ${date} (${label})`, day(date), entries)
+    }
+    await openPage(page, day(14), '5')
+
+    // The two pages explain each other.
+    await expect(page.getByText('What to train next: a short list of exercises')).toContainText('without choosing among them')
+    await page.getByRole('link', { name: 'Open Next session' }).click()
+    await expect(page.getByRole('heading', { name: 'Next session', level: 1 })).toBeVisible()
+    await page.getByRole('link', { name: 'See Next workout for a proposal of exercises.' }).click()
+    await page.getByLabel('Workout date').fill(day(14))
+    await page.getByRole('combobox', { name: 'Exercises', exact: true }).selectOption('5')
+
+    const list = page.getByRole('region', { name: 'Proposed exercises' })
+    const items = list.locator('.plan-item')
+    await expect(items).toHaveCount(5)
+    await expect(list.locator('.plan-place')).toHaveCount(5)
+    for (const place of ['Legs or glutes', 'Chest', 'Back', 'Arms or shoulders', 'Largest need']) {
+      await expect(list.getByText(place, { exact: true })).toHaveCount(1)
+    }
+    await expect(list).toContainText('Not saved')
+    const chest = items.filter({ has: page.getByText('Chest', { exact: true }) })
+    const proposed = (await chest.getByRole('heading', { level: 3 }).getByRole('link').textContent())!
+    await expect(chest).toContainText(/sets × \d+–\d+ reps/)
+    await expect(chest).toContainText(/Chest: [\d.]+ sets a week/)
+    await expectNoHorizontalOverflow(page)
+
+    // Opening the page stored nothing; a swap stores and accepts the workout with that change.
+    const use = chest.getByRole('button', { name: /^Use .+ instead of / }).first()
+    const substitute = (await use.getAttribute('aria-label'))!.replace(/^Use (.+) instead of .+$/, '$1')
+    await use.click()
+    await expect(chest.getByRole('link', { name: substitute })).toBeVisible()
+    await expect(chest).toContainText(`Swapped in for ${proposed}.`)
+    await expect(list).toContainText('Accepted with changes')
+    await expect(items).toHaveCount(5)
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: `Workout for ${shownDate(day(14))}`, level: 2 })).toBeVisible()
+    await expect(chest.getByRole('link', { name: substitute })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Exercises', exact: true })).toHaveValue('5')
+
+    await page.emulateMedia({ media: 'print' })
+    const sheet = page.locator('.print-sheet')
+    await expect(sheet.getByRole('heading', { level: 1 })).toHaveText(`Next workout · ${shownDate(day(14))}`)
+    await expect(sheet.getByRole('columnheader')).toHaveText(['Exercise', 'Warm-up', 'Target', 'Substitutes', 'Done'])
+    await expect(sheet.getByRole('row')).toHaveCount(6)
+    await expect(sheet.getByRole('row').filter({ hasText: `. ${substitute}` })).toContainText(/reps/)
+    await expect(page.getByRole('button', { name: 'Print' })).toBeHidden()
+    await page.emulateMedia({ media: 'screen' })
+
+    // The next logged workout is the outcome: the chest exercise as accepted, plus one of its own.
+    const title = `Synthetic plan outcome (${label})`
+    await log.add(title, day(14), { [substitute]: [30, 8], 'Dumbbell Shrug': [20, 10] })
+    await page.reload()
+    const history = page.getByRole('region', { name: 'Saved proposals' })
+    const done = history.getByRole('listitem', { name: `Proposal for ${shownDate(day(14))}` })
+    await expect(done).toContainText(`${shownDate(day(14))} · ${title}: 1 trained`)
+    await expect(done).toContainText('Also trained: Dumbbell Shrug.')
+    await expect(done).toContainText(`${substitute} – Trained`)
+    await expect(page.getByRole('region', { name: 'Why this is a new proposal' })).toContainText('Your logged workouts changed.')
+    await expectNoHorizontalOverflow(page)
+    await done.getByRole('link', { name: 'Open the workout' }).click()
+    await expect(page.getByLabel('Workout name', { exact: true })).toHaveValue(title)
+  } finally {
+    await log.clean()
+  }
+})
+
+test('a gym limits the exercises and a rejection gives another proposal', async ({ page }, testInfo) => {
+  const day = dates(testInfo, 9)
+  const label = runLabel(testInfo)
+  const gymName = `Synthetic plan gym (${label})`
+  const log = await Log.open(page.request)
+  const created = await page.request.post(`${API}/equipment`, {
+    data: {
+      name: `Synthetic plan bar (${label})`, gym_name: gymName, equipment_type: 'barbell', loading_convention: 'total',
+      execution: 'bilateral',
+    },
+  })
+  expect(created.status(), await created.text()).toBe(201)
+  try {
+    for (const [date, entries] of [[2, dayA], [5, dayB], [8, dayA], [11, dayB]] as const) {
+      await log.add(`Synthetic gym day ${date} (${label})`, day(date), entries)
+    }
+    await openPage(page, day(14), '5')
+    const list = page.getByRole('region', { name: 'Proposed exercises' })
+    await page.getByRole('combobox', { name: 'Gym', exact: true }).selectOption({ label: gymName })
+    await expect(list.getByRole('heading', { level: 2 })).toHaveText(`Workout for ${shownDate(day(14))} · ${gymName}`)
+    const equipment = page.getByRole('form', { name: `Equipment at ${gymName}` })
+    await expect(equipment).toContainText('No list saved yet')
+    await expect(equipment).toContainText('1 registered device at this gym is always included.')
+    await expect(equipment.getByRole('checkbox', { name: 'Barbell' })).toBeChecked()
+    await equipment.getByRole('checkbox', { name: 'Barbell' }).uncheck()
+    await equipment.getByRole('checkbox', { name: 'Cable' }).check()
+    await equipment.getByRole('button', { name: 'Save equipment' }).click()
+    await expect(page.getByRole('status').filter({ hasText: `Equipment saved for ${gymName}.` })).toBeVisible()
+    await expect(list).toHaveAttribute('aria-busy', 'false')
+    // The size chosen before the gym stays.
+    await expect(page.getByRole('combobox', { name: 'Exercises', exact: true })).toHaveValue('5')
+    await expect(list.getByRole('link', { name: 'Leg Press', exact: true })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Save for later' }).click()
+    await expect(list).toContainText('Saved, not decided')
+    await page.getByRole('button', { name: 'Accept', exact: true }).click()
+    await expect(list.locator('.action-badge')).toHaveText('Accepted')
+
+    const chest = list.locator('.plan-item').filter({ has: page.getByText('Chest', { exact: true }) })
+    const refused = (await chest.getByRole('heading', { level: 3 }).getByRole('link').textContent())!
+    await page.getByRole('button', { name: 'Reject…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Reject this workout' })
+    await dialog.getByRole('checkbox', { name: refused, exact: true }).check()
+    await dialog.getByLabel('Reason (optional)').fill(`Synthetic reason (${label})`)
+    await dialog.getByRole('button', { name: 'Reject workout' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(list).toContainText('Not saved')
+    await expect(list.getByRole('heading', { level: 3 }).getByRole('link', { name: refused, exact: true })).toHaveCount(0)
+    const rejected = page.getByRole('region', { name: 'Saved proposals' }).getByRole('listitem')
+      .filter({ hasText: `Synthetic reason (${label})` }).first()
+    await expect(rejected).toContainText('Rejected')
+    await expect(rejected).toContainText(`${refused} – proposed less often`)
+    await expectNoHorizontalOverflow(page)
+  } finally {
+    await log.clean()
+  }
+})

@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest'
+import { messages } from '../src/messages'
+import {
+  changeLines, itemOutcomeText, nextWorkoutPath, noChoice, planNoteText, plannedAim, plannedLine, planOutcomeText,
+  planReasonText, saveInput, withChoice,
+} from '../src/planning-format'
+import type { PlanItem, WorkoutProposal } from '../src/types'
+
+const item: PlanItem = {
+  id: null,
+  group: {
+    exercise_id: 'bench', exercise_name: 'Barbell Bench Press', equipment_id: null, equipment_name: null,
+    loading_convention: 'total', execution: 'bilateral', load_basis: 'recorded',
+  },
+  place: 'chest',
+  sets: 3, rep_low: 5, rep_high: 8, target_reps: 6, target_rir: 2, load_kg: 82.5, needs_own_load: false, warm_ups: [],
+  reasons: [], substitutes: [], replaced: [], avoided: false, outcome: null, trained_instead: null,
+}
+const proposal: WorkoutProposal = {
+  id: null, status: null, as_of: '2026-12-24', version: 'ast-plan-v1', gym: null,
+  size: { exercises: 6, sets: 3, sessions_per_week: 2.5, workouts: 8, exercises_chosen: true, sets_chosen: false },
+  items: [item], notes: [], regions: [], decision_reason: null, created_at: null, decided_at: null, outcome: null,
+}
+const reason = (code: string, params: Record<string, string | number | null> = {}) => ({ code, params })
+
+describe('choices', () => {
+  it('asks the server for its defaults until something is chosen', () => {
+    expect(nextWorkoutPath(noChoice)).toBe('/planning/next-workout')
+    expect(nextWorkoutPath({ asOf: '2026-12-24', gym: 'any', exercises: 5, sets: 3 }))
+      .toBe('/planning/next-workout?as_of=2026-12-24&gym=any&exercises=5&sets=3')
+  })
+
+  it('keeps the shown gym and size when one of them changes', () => {
+    expect(withChoice(noChoice, proposal, { sets: 4 })).toEqual({ asOf: null, gym: 'any', exercises: 6, sets: 4 })
+    const atGym = { ...proposal, gym: { id: 'g', name: 'Synthetic gym' } }
+    expect(withChoice(noChoice, atGym, { exercises: null })).toEqual({ asOf: null, gym: 'g', exercises: null, sets: null })
+  })
+
+  it('leaves the gym and size to the waiting proposal when only the date changes', () => {
+    expect(withChoice(noChoice, proposal, { asOf: '2026-12-26' })).toEqual({ ...noChoice, asOf: '2026-12-26' })
+  })
+
+  it('saves what the page shows', () => {
+    expect(saveInput(proposal, true)).toEqual({
+      as_of: '2026-12-24', gym_id: null, exercises: 6, sets: null, expected: ['bench'], accept: true,
+    })
+  })
+})
+
+describe('targets', () => {
+  it('shows the load of the convention and the aim', () => {
+    expect(plannedLine(item)).toBe('3 sets × 5–8 reps · 82.5 kg')
+    expect(plannedAim(item)).toBe('Aim 6 reps per set · RIR 2')
+  })
+
+  it('never shows a missing load as body weight', () => {
+    const started = { ...item, load_kg: null, needs_own_load: true, target_reps: null, target_rir: 3 }
+    expect(plannedLine(started)).toBe('3 sets × 5–8 reps · no load given: choose one that leaves RIR 3')
+    expect(plannedAim(started)).toBeNull()
+    const bodyweight = { ...item, load_kg: null, group: { ...item.group, loading_convention: 'bodyweight' as const } }
+    expect(plannedLine(bodyweight)).toBe('3 sets × 5–8 reps · bodyweight')
+  })
+})
+
+describe('explanations', () => {
+  it.each([
+    [reason('direct_rotation', { region: 'triceps', days_since: 9 }), 'Turn of the triceps: last direct work 9 days ago, the longest among arms and shoulders.'],
+    [reason('direct_rotation', { region: 'biceps', days_since: null }), 'Turn of the biceps: no direct work logged yet.'],
+    [reason('region_untrained', { region: 'quadriceps', days_since: 35 }), 'Quadriceps: last trained 35 days ago.'],
+    [reason('careful_start', { sets: 2, target_rir: 3 }), 'A careful start: 2 sets at RIR 3.'],
+    [reason('below_target', { region: 'upper_back', weekly_sets: 2.25, weekly_target: 6.1 }), 'Upper back: 2.3 sets a week, below its share of 6.1.'],
+    [reason('v03_target', { action: 'increase_load' }), 'Target from your last sessions: add load.'],
+    [reason('no_target_yet', { action: 'insufficient_data', sessions: 1 }), '1 session logged so far, so there is no load target yet.'],
+    [reason('new_code'), 'Rule new_code.'],
+  ])('explains %o', (value, expected) => {
+    expect(planReasonText(value)).toBe(expected)
+  })
+
+  it('says why a place is empty and what was left out', () => {
+    expect(planNoteText(reason('place_unfilled', { place: 'back', why: 'trained_recently' })))
+      .toBe('No exercise for “Back” (trained the day before or that day), so the place went to the largest need.')
+    expect(planNoteText(reason('fewer_exercises', { exercises: 4, wanted: 5 })))
+      .toBe('Only 4 of 5 exercises fit the limits of one workout.')
+    expect(planNoteText(reason('left_out_repeated', { exercises: 1 })))
+      .toBe('1 exercise left out for variety after two workouts in a row.')
+  })
+
+  it('lists added and removed exercises only', () => {
+    const change = { exercise_id: 'x', exercise_name: 'Leg Press' }
+    expect(changeLines([])).toEqual([])
+    expect(changeLines([{ ...change, change: 'kept', why: null }])).toEqual([messages.planning.regenerated.same])
+    expect(changeLines([
+      { ...change, change: 'added', why: null },
+      { ...change, exercise_name: 'Lat Pulldown', change: 'removed', why: 'repeated' },
+    ])).toEqual(['New: Leg Press.', 'Gone: Lat Pulldown (in both of your last two workouts).'])
+  })
+})
+
+it('describes the workout that followed a proposal', () => {
+  const outcome = {
+    workout_id: 'w', workout_title: 'Upper A', performed_on: '2026-12-24', trained: 3, substituted: 1, not_trained: 1,
+    added: ['Pull-Up'],
+  }
+  expect(planOutcomeText(outcome))
+    .toBe('Dec 24, 2026 · Upper A: 3 trained, 1 substituted, 1 not trained. Also trained: Pull-Up.')
+  expect(itemOutcomeText(item)).toBeNull()
+  expect(itemOutcomeText({ ...item, outcome: 'substituted', trained_instead: 'Push-Up' })).toBe('Substituted: Push-Up')
+})

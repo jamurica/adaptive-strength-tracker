@@ -422,6 +422,23 @@ select {
 .decision-cell { display: grid; gap: .375rem; }
 .print-sheet { display: none; }
 
+/* Next workout (V0.5a). */
+.next-workout > .panel { margin-bottom: 1rem; }
+.plan-controls > .hint { flex: 1 1 100%; max-width: 52rem; }
+.plan-gym { padding: .875rem; }
+.plan-gym summary { width: fit-content; cursor: pointer; color: var(--accent-strong); font-weight: 650; }
+.plan-gym form { display: grid; gap: .75rem; padding-top: .75rem; }
+.plan-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: .25rem .75rem; max-width: 45rem; }
+.plan-types .checkbox { min-height: 2.25rem; }
+.plan-reasons { list-style: disc; padding-left: 1.25rem; display: grid; gap: .25rem; }
+.plan-item .plan-reasons { list-style: none; padding-left: 0; font-size: .9375rem; color: #d9e2d6; }
+.plan-place { font-size: .8125rem; font-weight: 650; color: var(--muted); }
+.plan-substitutes { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.plan-substitutes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; }
+.plan-substitutes .plan-line { display: block; font-size: .875rem; color: var(--muted); }
+.plan-swapped { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.plan-changes h3 { font-size: .9375rem; }
+
 /* Notebook import (V0.3.1). */
 .notebook-panel { display: grid; gap: .75rem; padding: 1rem; }
 .notebook-panel > .hint { color: var(--muted); max-width: 52rem; }
@@ -481,7 +498,7 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
 }
 
-/* Printing the Next session page gives a plain table with a column to write in. */
+/* Printing Next session or Next workout gives a plain table with a column to write in. */
 @media print {
   :root { color-scheme: light; color: #000; background: #fff; }
   body { background: #fff; color: #000; }
