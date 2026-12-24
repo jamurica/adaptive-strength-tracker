@@ -2110,7 +2110,7 @@ Review `7b8d358..feat/v0.4-goal-forecasting` against [plans/V0.4.md](plans/V0.4.
     - `.\.venv\Scripts\python.exe -m alembic upgrade head` to `0005_v04`;
     - push.
 
-## V0.4 · independent review (checkpoint 6) · findings recorded, fixes in progress · 2026-12-23
+## V0.4 · independent review (checkpoint 6) · findings recorded and fixed; work paused · 2026-12-23/24
 
 A separate read-only session (Claude) reviewed `c256a34..3a966d5` against plan sections 13–14, METHODOLOGY "V0.4 goal forecasting" and DECISIONS 059–065, with an acceptance test on a copy of the user's database (copy made with `scripts/backup_db.py`, migrated up, down and up, API on loopback; working database opened read-only, hash unchanged). Personal figures are only in `.ast-local/review-v04-20261223.md`.
 
@@ -2146,9 +2146,77 @@ A separate read-only session (Claude) reviewed `c256a34..3a966d5` against plan s
 | P3-14 | No API test for a delete, or an edit lowering a load, reverting a reached goal; an assistance target at or above body mass gives no target value without a reason. | `tests/test_goals_api.py`, `forecasting/goals.py` `effective_target_load` | Tests; reason `assistance_above_body_mass`. |
 | P3-15 | DECISIONS 063 still says repetition goals are pending review. | `docs/DECISIONS.md` | Record the user's acceptance. |
 
+### Session paused by the user · 2026-12-24 · status of the stages
+
+The user gave an unattended five-stage instruction (0, A, B, C, D, then a final report) and paused the session on 2026-12-24 during stage A. Its full text, translated, is kept below so that a new session needs nothing else.
+
+| Stage | Status | Commits |
+| --- | --- | --- |
+| 0 · Record the review findings in HANDOFF.md with code locations | **Done** | `60eee9f` |
+| A · Implement the fixes, tests, docs, replay, screenshots, full verification, repeat the acceptance test on a fresh copy of the user's database | **Partial**: everything done and verified except the repeat of the acceptance test | `ca548a3` backend, `5de9552` frontend, `eda573d` perf, `a060567` docs and replay section, `b8d5f2d` replay regenerated, `6ab42c2` screenshots and copy, then this handoff |
+| B · Merge, push, CI; back up and migrate the working database; delete the scratch copies | **Not started** | – |
+| C · Polish user guide in `.ast-local/USER_GUIDE.pl.md` | **Not started** | – |
+| D · Draft plan for V0.5 on `docs/v0.5-plan-draft` | **Not started** | – |
+
+**State on 2026-12-24:**
+- `main` and `origin/main` at `c256a34`. `feat/v0.4-goal-forecasting` is 17+ commits ahead, **not merged, not pushed**. `docs/v0.4-plan-draft` exists locally (pushed earlier, not merged).
+- The user's working database `.ast-local/ast.sqlite3` is **unchanged at migration `0004_v031`**: SHA-256 equal to the value recorded before the review, size and mtime unchanged (2026-12-22). No goals in it.
+- Scratch copies of the user's database (made with `scripts/backup_db.py`, outside the repository) are in this session's scratchpad folder `review-v04`, including `review-v04/rerun/copy.sqlite3`, migrated to `0005_v04` for the repeat of the acceptance test. They contain personal data; stage B deletes them. No server or background job is running.
+
+**Verification of stage A, VERIFIED on 2026-12-24** (after commit `6ab42c2`; nothing changed in code since):
+- `pytest`: 823 passed (110 in `test_forecasting.py`, 27 in `test_goals_api.py`). Ruff check and format clean; `pip check` clean.
+- Alembic on a scratch database: `upgrade head`, `check` ("No new upgrade operations detected"), `downgrade 0004_v031`, `upgrade head`, `current` = `0005_v04 (head)`.
+- `tsc --noEmit` and ESLint clean; Vitest 82 passed; `npm run build` passed, main chunk 351.31 kB (was 349.82 kB; size accepted by the user).
+- Whole Playwright suite (installed Chrome): 35 passed, 1 skipped (the known hover test on mobile). `npm run screenshots`: 29 passed; `goal-desktop.png` and `goal-mobile.png` retaken.
+- Research replay regenerated at a clean commit (`b8d5f2d`); `tests/test_forecast_replay.py` and `tests/test_seed_demo.py` pass.
+- The final check runs at the pause are recorded below under "Checks at the pause".
+
+**What the fixes changed on the demo** (not tuned, as the user asked): the trend now passes the gate only at 84 days in the normal class (skill +0.12 against naive, +0.11 against the median of 3). At 14 days it is +0.10 against naive but −0.16 against the median of 3, so it is no longer shown there. The low-confidence class has evidence at 14 and 28 days and does not pass. Details in plan section 14.8 and `research/forecast-replay.md`, "Product gates".
+
+**Timing:** `test_the_forecast_answers_within_a_second_on_10000_sets` measured 0.65–0.75 s (limit 1 s) and failed once at about 1 s while the machine was busy right after a Playwright run; three reruns passed. The gates take about 0.4 s of it, the rest is loading. `current_range` was made a single pass (`eda573d`). Watch this test; if it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
+
+**Checks at the pause, VERIFIED on 2026-12-24:** `pytest` 823 passed; Ruff check "All checks passed!", format "118 files already formatted"; `tsc --noEmit` exit 0; Vitest 82 passed. No failures to record. Working database SHA-256 unchanged.
+
+### Decisions pending user review (made by the agent under "choose the safest variant")
+
+1. **Version name stays `ast-forecast-v1`**; only the configuration hash changed. V0.4 was never released, so no stored data uses the old hash. A local demo or test database that saved a forecast snapshot under the old hash refuses new snapshots with 409 until it is reseeded. Alternative: rename to `ast-forecast-v2`.
+2. **Change of repetition range (P2-2):** implemented as "a run of at least 2 consecutive points outside the range, on the same side, just before the current points", not the recorded "2 of the last 3 before the change and their median outside". It is simpler and gives the same result on every test case (single test day, single AMRAP, alternating 5/10, real 12 → 8).
+3. **Walk-forward target:** the first point of the origin's current range within [h, h + 7] days; points outside the range are skipped, not ended on.
+4. **`assistance_above_body_mass` is a blocking reason** (not measurable), because the target has no comparable load.
+5. **Fastest-pace thresholds:** 4 windows whose dates span at least 28 days (`fastest_min_windows`, `fastest_min_span_days`), as proposed in the finding.
+6. **Trend window anchored at the last current-range point** (P3-13), not at the reference date. With an old last session the page still fits the window that ends there; such a goal is already partly measurable through `no_recent_session`.
+7. **Origins only where the origin's own point is in its current range**, and `min_history_points` (4) counts current-range points.
+8. **The decisive band (with the 2% floor) is also the band shown** in the "declining" and "level rise" texts; `inconsistent_history` uses the raw band.
+9. **Copy:** `gate_not_passed` and the forecasts intro name both reference models; the fastest pace line names its windows and dates; "Not stalled" texts say which condition holds.
+
+### Full instructions for the unfinished stages (translated from the user's message of 2026-12-23)
+
+General rules: work without supervision; do not wait for decisions, choose the safest variant and record it in HANDOFF.md as "decision pending user review"; commit after each stage; the repository stays in English and holds none of the user's private data; if a limit approaches, stop after a stage and describe the next step.
+
+**Stage A, remaining part:** repeat part A of the review on a fresh copy of the user's database and compare with the review's results.
+- Part A of the review, as the user wrote it: no writes to the working database, results only in `.ast-local/`. Copy the database to a scratch folder with the backup script, migrate the copy to 0005 and run the API on it on loopback. Create the five goals the user listed (four exercises with chosen loads, repetitions and one deadline, plus one goal already reached), recorded in the private `.ast-local/review-v04-20261223.md`. For each goal show measurability and its reasons, the current level, the best measured result, the required pace, the sessions, the forecasts and stagnation. Count the groups that are stalled, declining or not assessed.
+- State: the copy exists and is migrated (`review-v04/rerun/copy.sqlite3` in the scratchpad), and the review's scripts are copied into `review-v04/rerun/` and adapted to the new fields (`api.py`, `create_goals.py`, `dump.py`, `stag.py`). No goal was created yet.
+- Compare with `.ast-local/review-v04-20261223.md` and write the result to `.ast-local/review-v04-rerun-<date>.md` (private, Git-ignored). Expected changes: the bench groups' spurious `rep_range_changed` disappear; gates are per class; the noise floor may change the stalled group whose band was 0.
+- Then record the comparison here without personal figures and commit.
+
+**Stage B** (only if all of stage A passes):
+1. Merge `feat/v0.4-goal-forecasting` into `main` by fast-forward, push `main`, delete the branch, check CI (workflow "Verify"). If CI fails, do not do point 2.
+2. Back up the user's working database with `scripts/backup_db.py --to G:\backup_repo\ast --keep 8` (integrity check), then `alembic upgrade head` to `0005_v04`. Check `integrity_check`, `foreign_key_check` and row counts before and after (35 workouts unless the user added some). Create no goals in it. No API or dev server may run on it meanwhile; `AST_DATABASE_URL` unset.
+3. Delete the `review-v04` folder from the session's scratchpad (it holds copies of the user's database). The folder is in this session's scratchpad; a new session will not have it. Then check for any other copies made during the review.
+
+**Stage C:** a Polish user guide in `.ast-local/USER_GUIDE.pl.md`, based on `docs/USER_GUIDE.md`, with a section on goals. Button names stay in English, as in the app. Do not commit.
+
+**Stage D:** a draft plan for V0.5 · Intelligent Training Planning, with no implementation, on a branch `docs/v0.5-plan-draft` from the current `main`: `docs/plans/V0.5-draft.md`.
+- Scope from ROADMAP and PROJECT_SPEC: estimated fatigue, deload suggestions from many signals, exercise substitutes, exercise selection and plan optimization, training profiles.
+- Assumptions: the user has no fixed plan and trains 2–3 times a week, usually one exercise per muscle group with 3 sets, at different gyms; the plan should help balance neglected muscle groups. Simplicity: split V0.5 into small stages, each useful on its own, starting with a proposal of the next workout; compare a simple heuristic with an optimizer and justify whether an extra dependency (for example OR-Tools) is needed. The plan stays stable between sessions and can be accepted, changed or rejected, with a justification. Heuristics are described as heuristics, with no medical claims and no injury probabilities.
+- End with at most 10 decisions for the user, each with a recommendation.
+- Push this branch to origin without merging.
+
+**Final report** (to the user, in Polish): results per stage, commit hashes, CI, the state of the user's database, decisions for review.
+
 ### Next executable step
 
-Stage A of the user's instructions: implement the table above on `feat/v0.4-goal-forecasting`, a commit per stage, then METHODOLOGY, DECISIONS, USER_GUIDE, the demo replay, screenshots, full verification including the whole Playwright suite, and a repeat of the acceptance test on a fresh copy of the user's database.
+Resume stage A: start the API on loopback against the migrated scratch copy (if the scratchpad was cleared, make a new copy with `scripts/backup_db.py --to <scratch folder>` and migrate the copy, never the working database), run the adapted scripts (create the five goals, dump the forecasts, the stagnation list), compare with the review's private results and record the outcome. Then stage B.
 
 ## Environment notes
 
