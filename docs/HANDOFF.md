@@ -5,9 +5,9 @@ The current state only. Finished stages, with their commands, findings and resul
 ## Current state · 2026-12-24
 
 - **Release:** V0.4 (0.4.0a1, goal forecasting) is on `main` and `origin/main`, reviewed and fixed (DECISIONS 059–067). The user accepted its 11 pending decisions on 2026-12-24.
-- **Next release:** V0.5a, the next workout proposal, on `feat/v0.5a-next-workout` (local only, not pushed). The plan with the user's decisions is [plans/V0.5.md](plans/V0.5.md) (DECISIONS 068). Checkpoint 1 is done; the user accepted its weights and asked for changes to the workouts; see "Active stage".
+- **Next release:** V0.5a, the next workout proposal, on `feat/v0.5a-next-workout` (local only, not pushed). The plan with the user's decisions is [plans/V0.5.md](plans/V0.5.md) (DECISIONS 068). Version 0.5.0a1 is implemented and waits for a review; see "Active stage".
 - **CI:** "Verify" run 21 for `5907e0c` on `main` succeeded (2026-12-24).
-- **Working database** `.ast-local/ast.sqlite3`: at `0005_v04`, no goals (observed 2026-12-24). Migrate it only at the user's request, after a backup.
+- **Working database** `.ast-local/ast.sqlite3`: at `0005_v04`, no goals (observed 2026-12-24). Migrate it only at the user's request, after a backup; V0.5a needs `0006_v05a` and one run of `python -m ast_app.seed`.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the draft; not merged).
 - **Housekeeping, 2026-12-24 (user request):**
   - `docs/v0.4-plan-draft` deleted on origin. Its tip `1385f67` is an ancestor of `main`. The local branch was deleted later the same day.
@@ -31,18 +31,43 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
 | 1.5 | Optimum and tests under the new limits; demo replay, sensitivity, 4 workouts on a copy of the user's database (`.ast-local/next-workouts.md`) | Done, `2e626f2` |
 | 2.1 | Migration `0006_v05a` | Done, checkpoint 2 |
 | 2.2 | API: optional gym, exercises and sets, reasons, substitutes, accept, change, reject, save, outcome; owner scoping with tests | Done, checkpoint 2 |
-| 2.3 | Next workout page with all of 2.2 and a print view | Not started |
-| 2.4 | The difference between Next workout (what to train) and Next session (targets per exercise) explained in the interface and in USER_GUIDE. If two pages confuse, propose a merge here, do not build it | Not started |
-| 2.5 | Vitest and Playwright on desktop and mobile; demo screenshots, viewed | Not started |
-| 2.6 | Documentation and version 0.5.0a1 | Not started |
-| 3 | Full verification: whole Playwright, new tests with `--repeat-each=3` | Not started |
+| 2.3 | Next workout page with all of 2.2 and a print view | Done, checkpoint 3 |
+| 2.4 | The difference between Next workout (what to train) and Next session (targets per exercise) explained in the interface and in USER_GUIDE. If two pages confuse, propose a merge here, do not build it | Done; the proposal is under "Open decisions" |
+| 2.5 | Vitest and Playwright on desktop and mobile; demo screenshots, viewed | Done, checkpoint 3 |
+| 2.6 | Documentation and version 0.5.0a1 | Done, checkpoint 4 |
+| 3 | Full verification: whole Playwright, new tests with `--repeat-each=3` | Done, results below |
 | 4 | Delete the local branch `docs/v0.4-plan-draft` | Done (`1385f67` was an ancestor of `main`) |
-| 5 | Final report with the 4 workouts, test results, decisions for the user, and a review checklist in this file | Not started |
+| 5 | Final report with the 4 workouts, test results, decisions for the user, and a review checklist in this file | Done |
 
 ### Results
 
 - **Stage 1:** demo replay 59 proposals, 0 broken limits, 0% gap to the optimum; ±20% on a value changes 9% of the proposals. Four workouts on a copy of the user's database: every place filled, 0 broken limits, direct work biceps 2, triceps 1, shoulders 1. The working database is unchanged (same SHA-256).
 - **Checkpoint 2:** `ast_app/next_workout.py` with 9 owner-scoped endpoints, `planning/outcomes.py`, `swap_exercise` (DECISIONS 070). 939 pytest in five parallel groups, all but the timing test under "Open issues" passed in the last run; Ruff check and format. (The message of `7de4fb4` and its version of this file said that test passed alone. It did not.)
+
+- **Checkpoints 3 and 4, full verification (2026-12-24), VERIFIED:**
+  - 939 pytest: 938 in five parallel groups and the timing test alone. Ruff check and format, `pip check`.
+  - Alembic upgrade, check, downgrade to `0005_v04` and upgrade on a scratch database; seed 57, then 0.
+  - ESLint, `tsc`, 99 Vitest, build.
+  - Whole Playwright in two parallel halves: 39 passed, 1 skipped (hovering on a phone, as before). `next-workout.spec.ts` with `--repeat-each=3`: 12 passed. After a last change of copy, `next-workout` and `progression` again: 8 passed.
+  - 32 screenshots from the demo taken again, because the navigation has a new entry; those of Next workout, Next session and the dashboard were viewed.
+  - A fresh copy of the user's database: upgrade, seed, a saved proposal, integrity and foreign keys. The API gives the same exercises, sets and loads as workout 1 of the private report. The copies are deleted and the working database has the same SHA-256.
+  - Found by viewing the pages: the text said that the targets of both pages are the same, but the number of sets can differ (plan 3.7). The texts now say so. The gym rule under "Open decisions" was found the same way.
+
+### Review checklist
+
+| Area | Check | Where |
+| --- | --- | --- |
+| Rules | Skeleton for 1–7 exercises, turns, reasons for an empty place | `planning/config.py`, `planning/selection.py`, `tests/test_planning.py` |
+| Rules | At most 2 in 3 workouts; own exercises before basic ones before the catalog | `planning/candidates.py` (`_repeated`, `_vary`) and the simulation test |
+| Rules | v1 targets stay readable and evaluated under `ast-progression-v2` | `tests/test_progression_api.py` |
+| Migration | Upgrade changes no row; downgrade restores 0005 and logs what it drops | `0006_v05a`, `tests/test_migration_0006.py` |
+| Ownership | Every query limited to the owner; foreign proposal, item and gym give the same 404 as an unknown one | `next_workout.py`, `tests/test_owner_scoping.py` |
+| API | A GET writes nothing; saving stores exactly what was shown; a decided or trained proposal is closed | `tests/test_planning_api.py` |
+| API | Reuse and regeneration, also after an edit of an old workout or of the gym's equipment | `reasons_to_replace`, DECISIONS 070 |
+| Outcome | First later workout; listed substitute before same region; nothing stored | `planning/outcomes.py` |
+| Interface | Accept, swap and back, reject with exercises to avoid, print; keyboard and narrow screen | `next-workout.tsx`, `e2e/next-workout.spec.ts` |
+| Copy | No load invented; the balance is not called a recommended volume; the two pages explain each other | `messages.planning`, USER_GUIDE section 13 |
+| Privacy | No private data in the repository; only synthetic history | diff against `main` |
 
 ## Environment
 
@@ -57,7 +82,7 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
 
 ## Open issues
 
-- **Timing test:** `test_the_forecast_answers_within_a_second_on_10000_sets` took 0.65–0.75 s against its limit of 1 s and fails while another program loads the processor. On 2026-12-24, with a game running, it took 1.04–1.28 s alone and failed four times. The same test on the code of `main`, run alternately under that load, took 0.92 and 1.01 s, against 0.95 and 1.15 s on the branch, and the branch changes nothing in the code it measures, so there is no sign of a regression. Repeat it on an idle machine. If it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
+- **Timing test:** `test_the_forecast_answers_within_a_second_on_10000_sets` took 0.65–0.75 s against its limit of 1 s and fails while another program loads the processor. On 2026-12-24, with a game running, it took 1.04–1.28 s alone and failed four times. The same test on the code of `main`, run alternately under that load, took 0.92 and 1.01 s, against 0.95 and 1.15 s on the branch, and the branch changes nothing in the code it measures, so there is no sign of a regression. Run alone after the game was closed, it passed. If it flakes again, profile `walk_forward` (the per-origin `e1rm_state`) before changing the limit.
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
@@ -66,6 +91,8 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
 
 ## Open decisions
 
+- **Two pages or one.** Next workout and Next session have nearly the same name and mostly the same targets, so they can be confused although both pages explain the difference. Proposal, not built: one navigation entry "Next workout" with two tabs, "Proposed workout" and "All targets" (today's Next session). Old links keep working, the API and the data do not change. A smaller alternative is to rename Next session to "Exercise targets".
+- **With a gym, exercises you never logged compete with your own.** Without a gym, a basic exercise is proposed only where the history has no compound one (plan 3.4). With a gym, every exercise for its equipment may be chosen; the demo with a gym proposes push-ups to somebody who bench presses. Recommendation: apply the rule without a gym here too, so new exercises stay substitutes. It changes `ast-plan-v1` only for proposals with a gym; the four workouts and the demo replay use none.
 - **V0.5a rules, consequences to confirm** (DECISIONS 069):
   - a workout of 4 or fewer exercises never contains direct abdominal work, because the free place is dropped first;
   - Dumbbell Standing Calf Raise is not on the list of basic exercises, so an owner without calf history is offered it only as a substitute.
@@ -77,4 +104,4 @@ State found when the work was resumed: stage 1 committed in `2e626f2`; the backe
 
 ## Next executable step
 
-Build the Next workout page (plan section 5) with Vitest and Playwright, then checkpoint 4.
+An independent read-only review of `main..feat/v0.5a-next-workout` with the checklist above, and the user's answers to the open decisions of V0.5a. After that, at the user's request: merge, back up and migrate the working database, seed the new exercise. V0.5b (training profiles) follows.

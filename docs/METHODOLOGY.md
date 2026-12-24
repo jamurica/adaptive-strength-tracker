@@ -505,6 +505,10 @@ A workout of n exercises uses the first n places, so one of 4 exercises has no f
 
 **Substitutes.** Up to 2 per exercise, by similar muscles. A substitute keeps the place filled and the limits and has its own V0.3 target or no load.
 
+**Stability.** A saved proposal is shown again until the logged sets, the gym or its equipment, the size, the rules or a chosen date change, or more than 28 days (or twice the usual gap, when longer) have passed since the last workout. A new one gives the reasons and the exercises that changed.
+
+**Decisions and outcome.** An exchange replaces one exercise by an offered substitute and keeps the others; it must still satisfy the limits. A rejection lowers the value only of the exercises the owner marks. The outcome compares the first new workout with the proposal: an exercise is trained, substituted (by a listed substitute, else by another exercise with the same main region) or not trained. It describes what happened and changes no rule.
+
 **Checks.** On the demo: 59 proposals, no broken limit according to an independent checker, no gap to the exact optimum ([report](../research/planning-replay.md)). This says that the rules do what they state, not that they train better than another plan.
 
 ## Planned muscle, fatigue and decisions

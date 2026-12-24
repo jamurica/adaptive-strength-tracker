@@ -2,9 +2,12 @@
 
 ## Unreleased
 
-### Next workout proposal (V0.5a, in progress)
+### 0.5.0a1 · Next workout (V0.5a) · 2026-12-24
 
-- Added the pure package `ast_app.planning` with the rules `ast-plan-v1` ([plan](docs/plans/V0.5.md), DECISIONS 068). It is not connected to the API or the interface yet.
+- Added **Next workout**: what to train next, as a short list of exercises with the V0.3 target, the reason and up to two substitutes for each. The gym, date, number of exercises and sets are optional. A proposal can be saved, accepted, changed by swapping an exercise, rejected with a reason, and printed. The workout that follows is compared with it.
+- Next workout (what to train) and Next session (targets per exercise) explain the difference and link to each other.
+- Migration `0006_v05a`: saved proposals with their items and the equipment types of a gym. API under `/api/v1/planning`, limited to the owner (DECISIONS 070).
+- Added the pure package `ast_app.planning` with the rules `ast-plan-v1` ([plan](docs/plans/V0.5.md), DECISIONS 068).
 - Workout skeleton, turns of biceps, triceps and shoulders, and a variety limit of 2 in 3 workouts (DECISIONS 069).
 - Progression rules `ast-progression-v2`: Captain's Chair Leg Raise and Hanging Knee Raise default to 12–20 repetitions. Targets saved under `ast-progression-v1` stay readable.
 - Starter catalog: Dumbbell Standing Calf Raise (57 exercises). Run `python -m ast_app.seed` to add it to an existing database.

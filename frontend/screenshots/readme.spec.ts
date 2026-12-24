@@ -151,6 +151,30 @@ test('period comparison', async ({ page }, testInfo) => {
   await capture(page, testInfo, 'period-comparison')
 })
 
+// The server's own date can be later than the demo, so the page gets a date two days after its last workout.
+async function openNextWorkout(page: Page) {
+  await page.goto('/#/next-workout')
+  await page.getByLabel('Workout date').fill('2026-12-18')
+  await expect(page.getByRole('heading', { name: 'Workout for Dec 18, 2026', level: 2 })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Proposed exercises' })).toHaveAttribute('aria-busy', 'false')
+  await page.getByLabel('Workout date').blur()
+}
+
+test('next workout', async ({ page }, testInfo) => {
+  await openNextWorkout(page)
+  await resize(page, testInfo, Math.min(3000, await page.evaluate(() => document.documentElement.scrollHeight)))
+  if (testInfo.project.name === 'mobile') await scrollTo(page.getByRole('region', { name: 'Proposed exercises' }))
+  await capture(page, testInfo, 'next-workout')
+})
+
+test('next workout print', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'The printed sheet does not depend on the screen size.')
+  await openNextWorkout(page)
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.print-sheet')).toBeVisible()
+  await capture(page, testInfo, 'next-workout-print')
+})
+
 test('next session', async ({ page }, testInfo) => {
   await resize(page, testInfo, 1500)
   await page.goto('/#/progression')

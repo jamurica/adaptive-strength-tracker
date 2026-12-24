@@ -1,6 +1,6 @@
 # User guide
 
-This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.4.0a1, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
+This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.5.0a1, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
 
 *Every screenshot shows synthetic demo data.* No value comes from a real person ([how the demo history is made](../research/demo-data.md)).
 
@@ -18,11 +18,12 @@ This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.4.0a1, f
 10. [Muscle volume](#10-muscle-volume)
 11. [The muscle map](#11-the-muscle-map)
 12. [Compare two periods](#12-compare-two-periods)
-13. [Plan the next session](#13-plan-the-next-session)
-14. [Set goals and follow their forecasts](#14-set-goals-and-follow-their-forecasts)
-15. [Move data with CSV files](#15-move-data-with-csv-files)
-16. [Back up and restore the database](#16-back-up-and-restore-the-database)
-17. [Try AST with demo data](#17-try-ast-with-demo-data)
+13. [Choose the next workout](#13-choose-the-next-workout)
+14. [Plan the next session](#14-plan-the-next-session)
+15. [Set goals and follow their forecasts](#15-set-goals-and-follow-their-forecasts)
+16. [Move data with CSV files](#16-move-data-with-csv-files)
+17. [Back up and restore the database](#17-back-up-and-restore-the-database)
+18. [Try AST with demo data](#18-try-ast-with-demo-data)
 
 ## 1. Install and start
 
@@ -51,13 +52,13 @@ The script starts the API and the frontend in one window, waits until both answe
 
 - If PowerShell refuses to run scripts, use `powershell -ExecutionPolicy Bypass -File scripts\start.ps1`. It changes no system setting.
 - `-ApiPort` and `-ClientPort` choose other ports (defaults 8000 and 5173), and `-NoBrowser` leaves the browser closed. `-Check` starts both servers, checks that the tracker answers, stops them and exits.
-- Before it starts, the script checks that the database exists and is at the newest migration. It never creates or migrates a database. If it reports a database that is not migrated, back it up ([section 16](#16-back-up-and-restore-the-database)) and run `.\.venv\Scripts\python.exe -m alembic upgrade head`.
+- Before it starts, the script checks that the database exists and is at the newest migration. It never creates or migrates a database. If it reports a database that is not migrated, back it up ([section 17](#17-back-up-and-restore-the-database)) and run `.\.venv\Scripts\python.exe -m alembic upgrade head`.
 
 The [README](../README.md#run-on-windows) also shows how to run the two servers in separate terminals and how to upgrade a database from an earlier version.
 
 ## 2. First run
 
-The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **History**, **Next session**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
+The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **History**, **Next workout**, **Next session**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
 
 The catalog already holds 57 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
 
@@ -81,7 +82,7 @@ Equipment records describe the bar, machine or dumbbells you use, so that result
    - **Total load**: the weight you enter is everything you lift, such as a barbell with its plates.
    - **Per hand** or **Per side**: the weight of one dumbbell, or of one side of a machine.
    - **Bodyweight only**, **Added load** (a weight belt) or **Assistance** (an assisted pull-up machine).
-4. Optionally enter the **Load increment (kg)**, the smallest step you can add, and the **Available loads (kg)** as comma-separated weights, for example `10, 12.5, 15` for a dumbbell rack. Next session targets use them to choose loads you can actually set ([section 13](#13-plan-the-next-session)).
+4. Optionally enter the **Load increment (kg)**, the smallest step you can add, and the **Available loads (kg)** as comma-separated weights, for example `10, 12.5, 15` for a dumbbell rack. Next session targets use them to choose loads you can actually set ([section 14](#14-plan-the-next-session)).
 5. Select **Save equipment**.
 
 [![Equipment page, synthetic demo data](images/equipment-desktop.png)](images/equipment-desktop.png)
@@ -101,7 +102,7 @@ The weight you log is always kept exactly as you entered it, with its convention
    - select **Add set** and fill in **Weight (kg)**, **Reps** and **RIR** (repetitions in reserve, in steps of 0.5; leave it blank when you did not estimate it), or
    - type them in **Quick entry**, as described below.
 6. Each set has a **Set type** (Working, Warm-up, Back-off, Drop, AMRAP or Failed attempt) and a **Set status** (Completed, Planned or Failed). **Set details** holds the muscular failure mark and a note.
-7. **Exercise discomfort (0–5)** is optional. Leave it blank when you did not record it, and enter 0 for none. A value of 2 or more holds that exercise's next target ([section 13](#13-plan-the-next-session)).
+7. **Exercise discomfort (0–5)** is optional. Leave it blank when you did not record it, and enter 0 for none. A value of 2 or more holds that exercise's next target ([section 14](#14-plan-the-next-session)).
 8. Select **Save draft** to finish later, or **Finish workout** to record it as complete. Only completed workouts count in records and analytics.
 
 [![Workout editor with quick entry, synthetic demo data](images/workout-editor-desktop.png)](images/workout-editor-desktop.png)
@@ -249,7 +250,54 @@ The **Period comparison** tab puts two periods side by side: period A is the ear
 - A best (best load or estimated 1RM) is compared only when each period has at least 2 sessions with that best; otherwise the cell says **Insufficient data**. **No data** means that a value could not be computed, for example without body mass.
 - The comparison is descriptive. It has no significance test, and a difference does not show its cause.
 
-## 13. Plan the next session
+## 13. Choose the next workout
+
+Two pages help you prepare, and they answer different questions:
+
+| Page | Question | What you get |
+| --- | --- | --- |
+| **Next workout** | *What* should I train? | One workout: a few exercises in order, with the reason and substitutes for each |
+| **Next session** ([section 14](#14-plan-the-next-session)) | *How much* should I do in an exercise? | A target of sets, repetitions and load for *every* exercise you train, without choosing among them |
+
+The loads and repetitions of Next workout come from Next session. Two things can differ: the number of sets follows the size of the workout, and an exercise for a region you have not trained for more than 28 days starts carefully, with 2 sets at RIR 3 and never more load than last time. If you already know what you will train, Next session is enough.
+
+[![Next workout, synthetic demo data](images/next-workout-desktop.png)](images/next-workout-desktop.png)
+
+### Read the proposal
+
+A workout of 5 exercises has one for legs or glutes, one for the chest, one for the back, one direct exercise for the biceps, triceps or shoulders (the one you trained the longest ago), and one for the region with the largest need. With 6 or more there is a second one for arms or shoulders. With 4 or fewer, the last places are dropped. Legs and glutes get at most 2 exercises.
+
+Each exercise shows:
+
+- its **target**: load and repetitions from Next session, sets from the size of the workout. When you have not logged the exercise often enough, there is no load, and you choose one that leaves the given RIR;
+- **Why** it is there, for example "Turn of the triceps: last direct work 9 days ago" or "Chest: 4.5 sets a week, below its share of 6.8";
+- up to two **substitutes** with their own targets. No load is carried over from one exercise to another.
+
+The same exercise comes at most twice in three workouts when you have an alternative. **Notes on this workout** says what was left out, for example after recorded discomfort, and why a place could not be filled. **Balance of the last 28 days** compares your sets per region with an even share of your own training. The share is not a recommended volume.
+
+### Choose the date, gym and size
+
+- **Workout date** is today, or your next usual training day when today's workout is already logged.
+- **Gym** is optional. Without one, the proposal uses your own exercises and basic ones with a barbell, dumbbells or body weight. With a gym, open **Equipment at …**, tick what the gym has and select **Save equipment**. Equipment you registered at that gym ([section 3](#3-register-your-equipment)) is always included.
+- **Exercises** and **Sets per exercise** follow your last 8 workouts unless you choose a number.
+
+### Accept, change or reject
+
+Looking at the page stores nothing. The proposal is saved when you decide:
+
+- **Accept** keeps the workout as it is. **Save for later** keeps it without a decision.
+- **Use instead** swaps one exercise for a substitute and accepts the workout with that change. The other exercises stay, and **Back to …** undoes the swap.
+- **Reject…** asks for an optional reason and proposes another workout. Tick an exercise there only if you want to see it less often for the next 28 days.
+
+A saved proposal stays the same until you log a workout, choose another date, gym or size, or take a long break. The new one then says why it is new and which exercises changed. **Print** gives a sheet with the targets, the substitutes and an empty **Done** column.
+
+### After the workout
+
+Log the workout as usual. The first workout after the proposal is compared with it under **Saved proposals**: which exercises you **trained**, which you **substituted** with a similar one, which were **not trained** and what you added. Nothing has to be marked by hand.
+
+## 14. Plan the next session
+
+This page gives targets. To choose which exercises to train, see [Next workout](#13-choose-the-next-workout).
 
 **Next session** suggests a target for every exercise you trained recently: sets, a repetition range, a load, the repetitions to aim for and a target RIR of 2, with warm-ups for heavy barbell lifts. Review it before training.
 
@@ -273,7 +321,7 @@ Targets are suggestions, not medical or coaching advice. Change them as you see 
 
 Select **Why this target** under a target for every reason, your last session and how often you usually train the exercise ("Usually every 7 days; last session 3 days ago.").
 
-When an exercise has stalled or is declining, its target also shows one line such as "Stagnation: No new best in 8 sessions since Nov 3, 2026; estimated 1RM 102–104 kg." It states what your logs show and does not change the target. [Section 14](#14-set-goals-and-follow-their-forecasts) explains when an exercise counts as stalled.
+When an exercise has stalled or is declining, its target also shows one line such as "Stagnation: No new best in 8 sessions since Nov 3, 2026; estimated 1RM 102–104 kg." It states what your logs show and does not change the target. [Section 15](#15-set-goals-and-follow-their-forecasts) explains when an exercise counts as stalled.
 
 ### Repetition ranges
 
@@ -296,7 +344,7 @@ Select **Print** for a sheet with one table per workout and an empty **Done** co
 
 Targets that you do not save are only computed and never stored.
 
-## 14. Set goals and follow their forecasts
+## 15. Set goals and follow their forecasts
 
 **Goals** keeps target sets, such as 115 kg × 1 on the bench press or 15 pull-ups. For each goal it shows the best set you logged, how far the goal is, your pace so far and two simple forecasts from your own history. It states facts from your logs and how wrong such forecasts were before. It never gives a chance of reaching a goal.
 
@@ -362,9 +410,9 @@ The stagnation state describes an exercise group over the last 8 weeks:
 - **Not assessed**, with the reason: fewer than 6 sessions in 8 weeks, a recent change of repetitions, a recent break, no recent session, no session 4 to 8 weeks ago to compare with, or sessions that vary by more than 10% from one to the next. With that much variation a stall cannot be told from noise.
 - Otherwise **Not stalled**, with what holds: a new best within the last 6 sessions, or a level that rose by more than the usual variation.
 
-## 15. Move data with CSV files
+## 16. Move data with CSV files
 
-CSV files move your history between AST databases, for example to a new computer. They are not a full backup, and goals are not in them: use [section 16](#16-back-up-and-restore-the-database) for that.
+CSV files move your history between AST databases, for example to a new computer. They are not a full backup, and goals are not in them: use [section 17](#17-back-up-and-restore-the-database) for that.
 
 ### Workouts
 
@@ -378,7 +426,7 @@ Body measurements have their own file: **Body measurements** → **Export CSV** 
 
 Keep exports private: they contain your training data. If you open one in a spreadsheet, keep the header, the row order and the IDs.
 
-## 16. Back up and restore the database
+## 17. Back up and restore the database
 
 Your whole history, catalog edits, equipment, measurements and saved targets are in one file, `.ast-local\ast.sqlite3`. Back it up regularly.
 
@@ -404,7 +452,7 @@ To back up every Sunday at 20:00 with Windows Task Scheduler, follow [Weekly bac
 3. Copy the backup into `.ast-local` and name it `ast.sqlite3`.
 4. Start the tracker again. If the backup comes from an earlier version, `start.ps1` asks you to migrate it first ([section 1](#1-install-and-start)).
 
-## 17. Try AST with demo data
+## 18. Try AST with demo data
 
 To look around without entering anything, create a separate database with about five months of synthetic training and start the tracker with it:
 

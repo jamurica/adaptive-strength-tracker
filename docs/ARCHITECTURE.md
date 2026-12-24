@@ -21,14 +21,17 @@ The notebook notation (V0.3.1, DECISIONS 054–058) has one parser for both of i
 - `scripts/backfill_personal_aliases.py` stores personal aliases from the owner's workout history once (DECISIONS 058): a dry run by default, one transaction with `--apply`, owner-scoped reads and writes.
   - Issue texts are rendered by code from `messages.ts`.
 
-The next workout proposal (V0.5a, rules `ast-plan-v1`, [plans/V0.5.md](plans/V0.5.md)) exists as a pure package only; it has no table, endpoint or page yet:
+The next workout proposal (V0.5a, rules `ast-plan-v1`, [plans/V0.5.md](plans/V0.5.md), DECISIONS 068–070):
 - `planning/` depends only on the standard library, `ast_app.domain` and `ast_app.analytics`, which a test enforces.
   - `config.py`: `PlanConfig` with the region weights, the limits per area, the basic exercises and the payload hash.
   - `regions.py`: the size of a workout, the credits of a set per region and the need of each region.
   - `candidates.py`: which exercises may be proposed, with their V0.3 target, and which are held back.
   - `selection.py`: the objective, the limits, and the greedy choice with a swap pass.
   - `substitutes.py`: similar exercises that fit the limits.
-  - `proposal.py`: the proposal with reasons and notes, its basis, and the comparison with the previous one.
+  - `proposal.py`: the proposal with reasons and notes, the exchange of one exercise, its basis, and the comparison with the previous one.
+  - `outcomes.py`: the workout that followed a proposal, compared exercise by exercise.
+- `next_workout.py` (the router) is owner-scoped. Its `Planner` reads the owner's history once per request. A GET computes and writes nothing; saving, a decision and a gym's equipment types are the only writes. It rounds values and converts results to stored JSON and responses.
+- In the browser, the lazy `next-workout.tsx` (`#/next-workout`) shows the live or saved proposal, its decisions, the balance, saved proposals and the print sheet. `planning-format.ts` holds its choices and texts. The page keeps `latest`, the last result, while a new one is read. A decision on an unsaved proposal first stores exactly what the page shows (`expected`).
 - `research/planning_replay.py` holds the exact optimum and an independent checker of the limits. The product does not use them.
 
 Goal forecasting (V0.4, rules `ast-forecast-v1`, METHODOLOGY "V0.4 goal forecasting", DECISIONS 059–065) follows the same split:
@@ -94,6 +97,15 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | GET /progression/rep-ranges | | `RepRange[]` of the owner, by exercise name |
 | PUT /progression/rep-ranges/{exercise_id} | `{rep_min, rep_max}`, 1 ≤ min < max ≤ 20 | `RepRange`, 404 for an unknown or merged exercise |
 | DELETE /progression/rep-ranges/{exercise_id} | | 204, or 404 when no range is set |
+| GET /planning/next-workout | Optional `as_of` (default today, or the next usual training date when today is logged), `gym` (an ID or `any`), `exercises` 1–10, `sets` 1–6 | `{proposal, regenerated[], changes[]}`. The waiting saved proposal while its basis holds, else a new one with the reasons. Writes nothing. 404 for an unknown gym |
+| POST /planning/proposals | `{as_of, gym_id, exercises, sets, expected[], accept}`, all optional | 201 `Proposal`. Replaces a waiting one. 409 when the result differs from `expected` or the rules changed without a new version, 422 when a later workout is logged or nothing can be proposed |
+| GET /planning/proposals | Optional `limit`, 1–100 (default 20) | `Proposal[]` with their outcomes, newest first |
+| GET /planning/proposals/{id} | | `Proposal` |
+| POST /planning/proposals/{id}/accept | | `Proposal`; a second time changes nothing |
+| POST /planning/proposals/{id}/swap | `{item_id, exercise_id}`: an offered substitute, or an exercise swapped out here before | `Proposal` with status `modified`; 409 when the history or gym changed since |
+| POST /planning/proposals/{id}/reject | `{reason, avoid[]}`, both optional; `avoid` holds exercises of the proposal | `Proposal` |
+| GET /planning/gyms | | `Gym[]` with `equipment_types`, `assumed` and the number of registered `devices` |
+| PUT /planning/gyms/{id}/equipment-types | `{equipment_types}`, at least one | Updated `Gym` |
 | GET /goals | Optional `as_of` date (default today) | `GoalSummary[]`: active first, then by priority, the nearest deadline and creation time |
 | POST /goals/preview | `GoalInput` plus optional `as_of` | `GoalPreview`. Nothing is stored |
 | POST /goals | `GoalInput` | 201 `GoalSummary` |
@@ -191,6 +203,12 @@ The goal endpoints (`goals.py`, V0.4) compute every state, forecast and gate on 
 - **`ForecastSnapshot`:** `id`, `goal_id`, `generated_on`, `created_at`, `version` and `snapshot`, the `GoalForecast` of that reference date as JSON plus `config_hash`. The rules version is stored in `model_versions` (kind `forecast`) on the first save.
 - **Rounding:** kg values, repetitions in a series and percentages are rounded to 0.01 when the response is serialized.
 
+The planning endpoints (`next_workout.py`, V0.5a) return one shape for live and saved proposals.
+- **`Proposal`:** `id` and `status` (null while not saved), `as_of` (the date of the workout), `version`, `gym`, `size` (`exercises`, `sets`, `sessions_per_week`, `workouts` behind the medians, and whether each number was chosen), `items[]`, `notes[]`, `regions[]` (`slug`, `weight`, `weekly_target`, `weekly_sets`, `days_since`, `planned_sets`), `decision_reason`, `created_at`, `decided_at` and `outcome` (the workout that followed with counts and added exercises, or null).
+- **Item:** `place` (`legs_glutes`, `chest`, `back`, `arms_shoulders` or `free`), `group`, the target (`sets`, `rep_low`, `rep_high`, `target_reps`, `target_rir`, `load_kg`, `warm_ups`), `needs_own_load`, `reasons[]`, `substitutes[]`, `replaced[]`, `avoided`, `outcome` and `trained_instead`.
+- **`regenerated`:** `workouts_changed`, `gym_changed`, `size_changed`, `rules_changed`, `break_passed` or `date_changed`. **`changes`:** `kept`, `added` or `removed` with `why`.
+- A proposal that was rejected, replaced or followed by a workout cannot be decided any more (409).
+
 The notation endpoints (V0.3.1) share `IssueRead` (`code`, `severity` `error` or `warning`, an English `message`, `token`, `start`, `end`, and `line` and `column` in a notebook) and `ParsedSetRead` (`set_type`, `status` always `completed`, `weight_kg`, `repetitions`, `rir`, `muscular_failure`, `notes`, `start`, `end`). The issue codes are listed in `notation/issues.py`, and a test checks that `frontend/src/types.ts` lists the same ones.
 - **`NotebookInput`:**
   - The text is at most 200,000 characters. `year` (1900–2100) is the year of dates written without one. `today` is optional and defaults to the server's date.
@@ -212,11 +230,12 @@ The notation endpoints (V0.3.1) share `IssueRead` (`code`, `severity` `error` or
 
 - Saving targets (with its outcome updates), a manual decision and a range change each use a transaction. A catalog merge moves the source's saved targets and repetition ranges to the target; an owner's range for the target is kept and the source's is dropped. Snapshots keep the IDs they were made from.
 - Goals are written one row per request. A goal's saved forecasts are deleted with it (`ON DELETE CASCADE`). A catalog merge moves goals to the surviving exercise and raises their revision.
+- Saving a workout proposal with its items and replacing the waiting one is one transaction, as is each decision. A catalog merge moves proposal items to the surviving exercise.
 - A notebook import reads the text again and writes its provisional exercises, workouts and personal aliases in one transaction. It writes nothing while a blocking issue or an unresolved name remains in an included workout. A catalog merge moves personal aliases to the target; each keeps its owner and name.
 - Composite workout changes, catalog merges, muscle assignment updates, body measurement writes, seed and CSV imports each use a transaction. Foreign keys are enforced on application SQLite connections.
 - Alembic runs SQLite migrations with foreign-key enforcement off. With enforcement on, SQLite's batch table rebuild (copy, drop, rename) cascades deletes to child rows: a rehearsal of migration 0002 lost every workout set this way. `migrations/env.py` opens its connection with `make_engine(settings, enforce_foreign_keys=False)`, runs the migration in one transaction and then runs `PRAGMA foreign_key_check`. Any violation raises and rolls the migration back. The same check runs before migrating: a database that already holds violations is refused with its own message, so they are not mistaken for migration damage. Migration 0002 also refuses to run with enforcement on, or in offline SQL mode, and compares row counts in every pre-existing table before and after. The workout revision prevents a stale edit from replacing a newer session.
 - Canonical names and aliases share a normalized registry. Search suggestions do not change identities. A deliberate merge moves log references and leaves the original display name and recorded set data intact.
-- Loopback binding, allowed host validation and same-origin browser use constrain the initial single-person deployment. The local owner owns workouts (with their exercises, sets and readiness), body measurements, equipment and gyms. The local owner also owns saved targets, their outcomes, repetition ranges, personal exercise aliases, goals and (through goals) saved goal forecasts. The exercise catalog, the muscle vocabulary and the rules versions in `model_versions` are shared and have no owner (DECISIONS 039 and 052).
+- Loopback binding, allowed host validation and same-origin browser use constrain the initial single-person deployment. The local owner owns workouts (with their exercises, sets and readiness), body measurements, equipment and gyms. The local owner also owns saved targets, their outcomes, repetition ranges, personal exercise aliases, goals and (through goals) saved goal forecasts, workout proposals with their items and the equipment types of gyms. The exercise catalog, the muscle vocabulary and the rules versions in `model_versions` are shared and have no owner (DECISIONS 039 and 052).
 - Every endpoint with personal data takes the owner from the FastAPI dependency `current_user_id` (`identity.py`, DECISIONS 041), which returns the local owner until V0.6 adds login. The endpoint passes `user_id` explicitly to queries, helpers and analytics loaders. A helper that receives an owned row uses that row's `user_id`, so a workout can only take its own owner's equipment. Another owner's record gives the same 404 as an unknown ID. Tests with two owners cover every such endpoint, and a new endpoint must take the dependency or be listed as unscoped in `tests/test_owner_scoping.py`.
 - The database itself does not require an equipment reference or a gym to have the same owner; only the API does. A CSV import that reuses another owner's identity gives 409. Both are open decisions for V0.6.
 - Public access requires authenticated and authorized routes, user isolation and a deployment review.
@@ -243,6 +262,7 @@ Body measurements transfer in their own file (DECISIONS 031), not in AST CSV v2.
 | `0003_v03` | `model_versions`, `progression_rep_ranges`, `recommendations` and `recommendation_outcomes`; no existing row or table changes |
 | `0004_v031` | `user_exercise_aliases`, owner-scoped and unique per owner and normalized name; no existing row or table changes |
 | `0005_v04` | `goals` and `goal_forecast_snapshots`; `model_versions.kind` also accepts `forecast`; no existing row changes |
+| `0006_v05a` | `plan_proposals`, `plan_proposal_items` and `gym_equipment_types`; `model_versions.kind` also accepts `planning`; no existing row changes |
 
 Downgrading 0002 refuses to run while any set has a half-step RIR, because V0.1 cannot store it, and changes nothing in that case. Otherwise it logs how many exercise discomfort values, body measurements and non-default muscle weights it drops, then restores the V0.1 JSON muscle columns from `source_label` (or the vocabulary name for later assignments) and the V0.1 column order of `exercises`. Exercises whose muscles were not edited after the upgrade get their labels back in the original order. After an edit, assignments are renumbered, so restored labels can come back in a different order, and unmapped labels dismissed during review are not restored. `tests/test_migration_0002.py` checks upgrade, downgrade and upgrade again on a database with V0.1 data, including values, constraints and column order.
 
@@ -251,3 +271,5 @@ Migration 0003 only creates tables. Its downgrade drops them and logs how many s
 Migration 0004 only creates `user_exercise_aliases`. Its downgrade drops the table and logs how many personal aliases it drops. `tests/test_migration_0004.py` checks a database with V0.3 data the same way, plus the per-owner uniqueness and the owner's foreign key. `tests/test_migration_0003.py` stops at `0003_v03` and expects only the 0004 table and its index as differences from the models.
 
 Migration 0005 creates `goals` (owner FK, choice and range checks, `revision`) and `goal_forecast_snapshots` (goal FK with `ON DELETE CASCADE`, rules version FK, reference date and JSON) and rebuilds the check on `model_versions.kind` to accept `forecast`. Its downgrade logs how many goals, saved forecasts and forecast rules versions it drops, deletes those versions and restores the 0004 check. `tests/test_migration_0005.py` checks a database with V0.3.1 data through upgrade, downgrade and upgrade again. `tests/test_migration_0003.py` and `tests/test_migration_0004.py` stop at their own revisions and expect the later tables as differences from the models.
+
+Migration 0006 creates the three planning tables and rebuilds the check on `model_versions.kind` to accept `planning`. Its downgrade logs how many proposals, equipment types and planning rules versions it drops and restores the 0005 schema. `tests/test_migration_0006.py` checks a database with V0.4 data the same way and compares the models with head.
