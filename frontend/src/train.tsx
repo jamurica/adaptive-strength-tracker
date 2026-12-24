@@ -10,7 +10,7 @@ import type { NextWorkoutData, WorkoutSummary } from './types'
 import { Feedback, PageHeader, ResourceFeedback } from './ui'
 import { attemptedSets } from './workout-log'
 import type { DeviceWorkout } from './workout-log'
-import { emptyWorkout, fromProposal, fromWorkout, isAccepted, lastWorkout } from './workout-start'
+import { contextDuringWorkout, emptyWorkout, fromProposal, fromWorkout, isAccepted, lastWorkout } from './workout-start'
 import { useDeviceWorkouts, workoutStore } from './workout-store'
 import { useSendState } from './workout-sync'
 
@@ -60,6 +60,7 @@ export function TrainPage() {
   const next = useResource<NextWorkoutData>('/planning/next-workout')
   const history = useResource<WorkoutSummary[]>('/workouts')
   const action = useStartWorkout()
+  const loading = next.pending || history.pending
   const proposal = next.data && isAccepted(next.data.proposal) ? next.data.proposal : null
   const proposalStarted = proposal && started.find((doc) => doc.proposal_id === proposal.id)
   const last = history.data?.find((item) => item.status === 'completed') ?? null
@@ -77,7 +78,8 @@ export function TrainPage() {
       <section className="train-section" aria-label={copy.start}>
         <h2>{copy.start}</h2>
         <Feedback text={action.error} error />
-        <div className="train-starts">
+        {/* All three at once: a card that grows later would move the button under a finger. */}
+        {loading ? <p className="loading" role="status">{messages.loading}</p> : <div className="train-starts">
           <section className="panel train-start" aria-label={copy.proposal.title}>
             <h3>{copy.proposal.title}</h3>
             <ResourceFeedback {...next} />
@@ -120,9 +122,9 @@ export function TrainPage() {
             <h3>{copy.empty.title}</h3>
             <p className="hint">{copy.empty.hint}</p>
             <button type="button" className="button secondary" disabled={action.pending}
-              onClick={() => action.start(() => emptyWorkout())}>{copy.empty.start}</button>
+              onClick={() => action.start(() => emptyWorkout(), contextDuringWorkout)}>{copy.empty.start}</button>
           </section>
-        </div>
+        </div>}
         <p className="hint">{copy.fullForm} <a className="text-link" href={links.workoutNew}>{copy.fullFormLink}</a>.</p>
       </section>
     </>

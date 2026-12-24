@@ -5,7 +5,7 @@ The current state only. Finished stages, with their commands, findings and resul
 ## Current state · 2026-12-24
 
 - **Release:** 0.5.0a2 on `main`: V0.5a (the next workout) with rules `ast-plan-v2`, the user's three decisions (DECISIONS 068–072). The plan is [plans/V0.5.md](plans/V0.5.md). No migration since 0.5.0a1.
-- **Next release:** V0.6, before V0.5b. The plan is accepted ([plans/V0.6.md](plans/V0.6.md), DECISIONS 073). First stage: V0.6a, the workout screen.
+- **Next release:** V0.6, before V0.5b. The plan is accepted ([plans/V0.6.md](plans/V0.6.md), DECISIONS 073). V0.6a, the workout screen, is built as 0.6.0a1 on `feat/v0.6a-workout-screen` and waits for the user's review.
 - **CI:** "Verify" run 25 for `b325f88` (0.5.0a2 and the V0.6 plan) on `main` succeeded (2026-12-24).
 - **Working database** `.ast-local/ast.sqlite3`: at `0006_v05a` with 57 catalog exercises, no goals and no saved proposal (2026-12-24, after a checked backup). Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
@@ -21,8 +21,47 @@ The current state only. Finished stages, with their commands, findings and resul
 | Stage | Content | State |
 | --- | --- | --- |
 | A | The ten decisions accepted as recommended, with two additions: (1) the prices and rules of Fly.io's free plan are checked again before V0.6c, the fallback is Mikrus with the same container; (2) V0.6a is tested in the emulation of an iPhone and an Android phone, and the trial on real phones moves to V0.6c, on synthetic data, before the user's data moves. The draft becomes `docs/plans/V0.6.md`; PROJECT_SPEC, ROADMAP and DECISIONS follow. Merge the documentation alone into `main`, push, delete the draft branch, check CI | Done, `b325f88`, CI run 25 success |
-| B | V0.6a · Workout screen on `feat/v0.6a-workout-screen` from `main`. First add the exact plan to V0.6.md, then build without waiting, by section 9. In particular: start from the accepted proposal, the last workout or an empty one; a set exists only after **Save set** and a skipped RIR stays empty; entries survive a reload, a closed tab and no connection; sending again duplicates nothing; with two conflicting versions the application asks and does not overwrite; the screen always says where the workout is saved; the present form, quick entry and notebook import work as before. Tests, also an interrupted connection, a closed tab, two tabs and a double send; Playwright in the sizes of an iPhone and an Android phone with `--repeat-each=3`; viewed screenshots; USER_GUIDE; version 0.6.0a1. Full verification. No merge and no push; a review checklist in this file | In progress. Checkpoint 1 (API, logic, storage, sending) done: 40 new Vitest, 8 new pytest. Checkpoint 2 (pages) done: Vitest 156 passed, `train.spec.ts` 12 passed on `mobile` and on `iphone`, screens viewed at 375 and 412 pixels and on a desktop. Left: checkpoint 3 (guide, other documents, version, full verification with three repeats, review checklist) |
+| B | V0.6a · Workout screen on `feat/v0.6a-workout-screen` from `main`. First add the exact plan to V0.6.md, then build without waiting, by section 9. In particular: start from the accepted proposal, the last workout or an empty one; a set exists only after **Save set** and a skipped RIR stays empty; entries survive a reload, a closed tab and no connection; sending again duplicates nothing; with two conflicting versions the application asks and does not overwrite; the screen always says where the workout is saved; the present form, quick entry and notebook import work as before. Tests, also an interrupted connection, a closed tab, two tabs and a double send; Playwright in the sizes of an iPhone and an Android phone with `--repeat-each=3`; viewed screenshots; USER_GUIDE; version 0.6.0a1. Full verification. No merge and no push; a review checklist in this file | Done, waiting for the user's review: 0.6.0a1, not merged, not pushed. Results and checklist below |
 | C | If the limit allows: checkpoint 1 of V0.6c on `feat/v0.6c-hosted-mode` from `main`: hosted mode as a setting, one server for the page and the API, security headers, and a refusal to start with an unsafe configuration. No sign-in, no deployment and no changes in local mode. No merge and no push | Not started |
+
+### V0.6a · Workout screen (0.6.0a1): results
+
+Commits on `feat/v0.6a-workout-screen`: `f2f449b` exact plan (V0.6.md, section 14), `66b35f8` API, logic, storage and sending, `59ea4e5` pages, then the release commit of checkpoint 3. No migration. Agent's choices: DECISIONS 074.
+
+VERIFIED on 2026-12-24, each command run on the final code:
+
+| Check | Result |
+| --- | --- |
+| pytest, in 3 parallel groups | 981 passed |
+| Ruff check and format, `pip check` | clean |
+| Alembic on a scratch database: upgrade, check, seed (57, then 0), downgrade to base, upgrade | clean |
+| ESLint, `tsc`, build | clean |
+| Vitest | 156 passed |
+| Playwright without `train`: desktop, mobile | 22 passed; 21 passed and 1 skipped |
+| `train.spec.ts` with `--repeat-each=3`: `iphone`, `mobile`, `desktop` | 39 passed each |
+| Workout form, next workout, quick entry and notebook import with `--repeat-each=3`, desktop and mobile | 24 passed each |
+| `train.spec.ts` in WebKit (Safari's engine, on Windows), three repeats | 39 passed. The engine was downloaded to a temporary folder and removed; it is not in CI |
+| 13 deliberate faults (number of the set not checked, lost answers forgotten, conflict overwritten, RIR 0 for a skipped one and others) | each fails at least one unit test |
+| Relative links in the documents | 262, none broken |
+| Screens viewed at 375 and 412 pixels and on a desktop: start page, sets, correction, substitutes, finish, conflict, no connection | fixed what was found, see below |
+
+Found and fixed while testing: the page was wider than an iPhone when a list was open; a tab that missed a change of another tab refused the press but kept showing the old number; "Start empty" moved while the cards above it loaded, so a quick tap could miss it; an older message took space on the workout screen.
+
+### V0.6a: review checklist
+
+To look at the pages without touching your data, use the demo database (README, "Try the demo data"), and the device view of the browser (F12, then the phone icon) with "iPhone 14" or "Pixel 7".
+
+- [ ] **Three starts.** Accept a proposal on Next workout and select **Start this workout**; on **Train**, repeat the last workout; start an empty one. Are the target, the last result and the filled-in values what you expect?
+- [ ] **A set exists only after Save set.** Open a workout, change numbers, leave. History shows nothing. Save one set: a draft appears.
+- [ ] **RIR.** Save a set without choosing it: the full form shows an empty field. Is **4+** as "4", corrected with ±½, right for you?
+- [ ] **Interrupted connection.** In the browser's tools set the network to "Offline", save two sets, read the bottom line, go online: the line changes to "Saved on the server".
+- [ ] **Closed tab.** Save a set and close the tab at once. **Train** offers **Continue** with the set.
+- [ ] **Two versions.** Offline, save a set; in another browser change the same draft in the full form; go online. Both versions are shown, and nothing changes until you choose.
+- [ ] **Finish.** Skip one exercise on purpose. Is leaving it out, with its name shown, right?
+- [ ] **Full form, quick entry, notebook import** work as before.
+- [ ] **In the hand.** Are the buttons and numbers large enough? The real phone follows in V0.6c.
+
+Known limits: a reload without a connection cannot load the page before V0.6c (the sets stay); the screen is reachable only on the PC; clearing the site data of the browser deletes a workout that was not sent; muscular failure and notes on single sets are entered in the full form.
 
 **Consequences of `ast-plan-v2` for the user to know:** a workout of 4 or fewer exercises has no calf raise unless another place is empty, as with abdominals. A workout dated before the day a proposal was saved is never compared with it.
 
@@ -51,8 +90,9 @@ The current state only. Finished stages, with their commands, findings and resul
   - the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording;
   - the path of the backup folder appears in backup commands since V0.3.1.
 - **V0.6, from the multi-user audit**, with accepted proposals in section 5 of the plan, built in V0.6c–d (archive, "Multi-user readiness audit"): same-owner references in the database (gap 3), the 409 for imported foreign identities (gap 6), a shared or private catalog and roles (gap 7), requesters and creators (gap 8), the body-mass window in a profile (gap 9).
+- **V0.6a, choices to confirm in the review** (DECISIONS 074): "4+" records 4; **Start workout** still opens the full form; an exercise without a set, note or discomfort is left out when finishing; the first saved set creates the draft in the history.
 - **V1.0:** compare a change of the Epley convention at one repetition on the user's data (DECISIONS 029).
 
 ## Next executable step
 
-The first stage in the table above that is not done.
+The user reviews V0.6a with the checklist above. Then, at the user's request: merge into `main`, push and check CI. The first stage in the table that is not done comes next.

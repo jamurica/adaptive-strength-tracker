@@ -482,6 +482,31 @@ test('a workout finished without a connection waits and is sent from any page', 
   }
 })
 
+test('an empty workout starts and grows without a connection', async ({ page, context }) => {
+  const id = await startEmpty(page)
+  try {
+    await page.goto('/#/train')
+    const start = page.getByRole('button', { name: 'Start empty', exact: true })
+    await expect(start).toBeVisible()
+    await context.setOffline(true)
+    await start.click()
+    await expect(page).toHaveURL(/#\/train\/[0-9a-f-]+$/)
+    const second = idOf(page)
+    expect(second).not.toBe(id)
+    await page.getByLabel('Search exercises').fill('barbell bench')
+    await page.getByRole('button', { name: bench, exact: true }).click()
+    await enter(page, '60', '10')
+    await saveButton(page, 1).click()
+    await expect(line(page)).toContainText('No connection')
+    await context.setOffline(false)
+    await onServer(page)
+    expect(setsOf(await stored(page.request, second))).toEqual([[60, 10, null]])
+    await remove(page.request, [second])
+  } finally {
+    await context.setOffline(false)
+  }
+})
+
 test('a page that cannot load without a connection leaves the workout alone', async ({ page, context }) => {
   const id = await startEmpty(page)
   try {

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### 0.6.0a1 · Workout screen (V0.6a) · 2026-12-24
+
+- Added **Train**: logging one set at a time on a phone-sized screen, from an accepted proposal, the last workout or an empty one, with targets, last results, load buttons that follow the equipment, substitutes and a check before finishing ([plan](docs/plans/V0.6.md), sections 9 and 14, DECISIONS 074).
+- A set exists only after **Save set**. A skipped RIR stays empty.
+- Entries are kept on the device first. They survive a reload, a closed tab and a lost connection, and are sent when the connection returns. Sending again records nothing twice. When the workout was changed elsewhere, AST shows both versions and asks.
+- A line on the screen always says where the workout is saved. Other pages mention a workout that is not on the server yet.
+- **Next workout** has **Start this workout** after a proposal is accepted, and drafts in the history have **Log set by set**. The full form, quick entry and the notebook import are unchanged.
+- API: `POST /workouts` accepts an optional `id`, and `PUT /workouts/{id}` an optional `new_ids: true`, so that a client may choose the identities and repeat a request. Without them nothing changes. No migration.
+- A page that cannot be loaded without a connection says so, instead of an empty window.
+
 ### 0.5.0a2 · Rules `ast-plan-v2` for the next workout · 2026-12-24
 
 - The place for legs or glutes needs an exercise for the quadriceps, hamstrings or glutes. Calf raises compete only for a free place, so a workout of 4 or fewer exercises has one only when another place cannot be filled (DECISIONS 072).

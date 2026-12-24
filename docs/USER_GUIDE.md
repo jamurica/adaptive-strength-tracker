@@ -1,6 +1,6 @@
 # User guide
 
-This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.5.0a2, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
+This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a1, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
 
 *Every screenshot shows synthetic demo data.* No value comes from a real person ([how the demo history is made](../research/demo-data.md)).
 
@@ -58,7 +58,7 @@ The [README](../README.md#run-on-windows) also shows how to run the two servers 
 
 ## 2. First run
 
-The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **History**, **Next workout**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
+The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **Train**, **History**, **Next workout**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
 
 The catalog already holds 57 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
 
@@ -93,6 +93,8 @@ The weight you log is always kept exactly as you entered it, with its convention
 
 ## 4. Log a workout
 
+There are two ways: the full form below, which takes a whole workout at once, and the [workout screen](#log-set-by-set-the-workout-screen), which takes one set after another while you train.
+
 1. Select **Start workout** on the dashboard or in **History**.
 2. Enter a **Workout name** and the **Training date**. **Readiness and notes** holds optional sleep, energy, mood, soreness and discomfort values and notes for the whole workout.
 3. Under **Exercises**, type into **Search exercises**, for example `bench`. Small typing errors still find the exercise. Select it in the results.
@@ -116,6 +118,48 @@ The weight you log is always kept exactly as you entered it, with its convention
 - `(3)` repeats a set three times, `(X)` marks a failed last repetition, `r2` is RIR 2, and other text in parentheses is a note on the set.
 
 The [notebook notation guide](NOTEBOOK_NOTATION.md) explains every mark with examples, and its [quick reference](NOTEBOOK_NOTATION.md#quick-reference) fits on one page.
+
+### Log set by set: the workout screen
+
+**Train** in the navigation is made for the time between two sets: one exercise at a time, large buttons and as little typing as possible. The full form above stays as it is; use whichever you like, also for the same workout.
+
+[![Train, synthetic demo data](images/train-desktop.png)](images/train-desktop.png)
+
+Start in one of three ways:
+
+- **Start this workout** takes the proposal you accepted on **Next workout** ([section 13](#13-choose-the-next-workout)). The same button is there after you accept it.
+- **Repeat the last workout** takes the exercises, sets and loads of your last completed workout as the plan. RIR, discomfort and notes are not copied.
+- **Start empty** begins without exercises, and you add them as you go.
+
+A draft in **History** also has **Log set by set**.
+
+<img src="images/workout-screen-mobile.png" alt="Workout screen at phone size, synthetic demo data" width="280">
+
+1. The screen shows the exercise with its **Target** and what you did **Last** time. Load and repetitions are filled in; change them with **−** and **+** or type them. The load moves by the steps of your equipment ([section 3](#3-register-your-equipment)).
+2. Choose the RIR if you estimated it. It is never filled in, and without a choice it stays empty. **4+** records 4; **−½** and **+½** correct any value.
+3. Select **Save set 1**. Only now does the set exist: a target or a typed number is not a record. The kind of set, for example a warm-up, is chosen above the load.
+4. Saved sets are listed below. Select one to correct or remove it.
+5. **Next** and **Previous** move between exercises, and **All exercises** jumps to any of them. **Change exercise** offers the substitutes of the proposal, adds another exercise or removes this one. If you already saved sets, a substitute comes after the exercise and the sets stay.
+6. **Equipment, note and discomfort** holds the rest of the exercise. **Workout** keeps the screen on, opens the full form or discards the workout.
+7. **Finish** shows the whole workout with its name and date. Exercises without a set, note or discomfort are left out, and the page names them. Select **Finish workout**. Until then it is a draft and does not count in your analytics.
+
+**Where is my workout?** The line at the bottom always says it:
+
+| The line | What it means |
+| --- | --- |
+| Nothing recorded yet. | An opened workout without a set leaves nothing in your history |
+| Saved on the server, 18:22 | Everything is in your database |
+| Saved on this device, 18:22. Sending… | It is safe here, and on its way |
+| Saved on this device, 18:22. No connection… or The server does not answer… | Carry on. AST sends it when the connection or the server is back |
+| Saved on this device only… The server refused it: … | The reason follows, for example equipment that was deleted meanwhile. Correct it here |
+| Saved on this device only… The server has another version: choose one. | See below |
+| Not saved yet… | The browser refuses to keep data, for example in some private windows. Leave the page open until the line says "server" |
+
+- **A reload or a closed tab loses nothing,** not even typed values. Open **Train** and select **Continue**. A workout that is not sent yet is also mentioned at the top of the other pages.
+- **A set is never recorded twice,** also after a double tap, with two tabs or when an answer of the server got lost.
+- **Two versions.** If you change the workout in the full form or on another device while this one has unsent sets, AST shows both versions and asks which one to keep. Nothing is overwritten before you choose.
+
+Limits of this version: the screen works in the browser of the computer that runs AST, not yet on a phone in the gym. Without a connection, a page that is already open keeps working, but a reload cannot load it until the connection is back; the sets stay on the device. Clearing the browser's site data deletes a workout that has not been sent.
 
 ## 5. Import pages of a paper notebook
 
@@ -143,6 +187,7 @@ The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the
 **History** lists your workouts, newest first.
 
 - **List** and **Calendar** switch the view. In the calendar, select a day to see its workouts, and **Clear selected day** to see all again. **From date**, **Through date** and **Workout status** filter the list.
+- **Log set by set** opens a draft on the [workout screen](#log-set-by-set-the-workout-screen).
 - **Edit** opens a workout in the editor; a completed workout is saved with **Save changes**.
 - **Copy** creates a new draft with the same exercises, equipment and sets as planned sets, and no discomfort values. Use it to start a session like an earlier one.
 - **Delete** asks for confirmation, then removes the workout and its sets.
@@ -293,7 +338,7 @@ A saved proposal stays the same until you log a workout, choose another date, gy
 
 ### After the workout
 
-Log the workout as usual. The first workout after the proposal is compared with it under **Saved proposals**: which exercises you **trained**, which you **substituted** with a similar one, which were **not trained** and what you added. Nothing has to be marked by hand.
+Select **Start this workout** to log it set by set with its targets ([section 4](#log-set-by-set-the-workout-screen)), or log it as usual in the full form. The first workout after the proposal is compared with it under **Saved proposals**: which exercises you **trained**, which you **substituted** with a similar one, which were **not trained** and what you added. Nothing has to be marked by hand.
 
 Only a workout dated on or after the day you saved the proposal can be compared with it. The date you give the workout decides, not the day you type it in:
 

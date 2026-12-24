@@ -15,7 +15,7 @@
 | V0.5a · Next workout | Delivered as 0.5.0a1, with rules `ast-plan-v2` since 0.5.0a2 (DECISIONS 068–072): a proposal of the next workout from the recent history with a skeleton, variety, reasons and substitutes, stable between sessions; decisions, print and the outcome after the workout (migration `0006_v05a`) ([plan](plans/V0.5.md)) | Documented sensitivity, plausible stability across sessions and verified constraint satisfaction |
 | V0.5, deferred until there is data | Recent load, readiness and deload suggestions (DECISIONS 068) | Recorded RIR, readiness entries and saved goals to assess it on |
 | V0.6 · Application Polish and PWA | Installable online PWA, security, separate user profiles with authentication, an owner-scoped API in which each user sees only their own data (DECISIONS 039), administration, backups, deployment and broader E2E. [Accepted plan](plans/V0.6.md) with five stages, each released and useful alone (DECISIONS 073), in the rows below | Auth/ownership tests with at least two users on every personal-data endpoint, analytics, dashboard and CSV export and import; restore tests, deployment review and cross-device verification |
-| V0.6a · Workout screen | Logging set by set on a phone-sized screen, from an accepted proposal, the last workout or an empty one. Entries survive a reload, a closed tab and a lost connection. The full form, quick entry and the notebook import stay | Interrupted connection, closed tab, two tabs and a set sent twice, in the emulation of an iPhone and an Android phone |
+| V0.6a · Workout screen | Built as 0.6.0a1 on its branch, waiting for review (DECISIONS 074). Logging set by set on a phone-sized screen, from an accepted proposal, the last workout or an empty one. Entries survive a reload, a closed tab and a lost connection. The full form, quick entry and the notebook import stay | Interrupted connection, closed tab, two tabs and a set sent twice, in the emulation of an iPhone and an Android phone |
 | V0.6b · Backup in a second place | An automatic copy of the database outside the home, and one command that restores and checks it | A restore into a new file that passes every check |
 | V0.6c · AST on your phone | Hosted mode with sign-in for one account, the PWA, the user's data moved. The prices and free plan of Fly.io are read again first; the fallback is Mikrus with the same container | Restore test and measured cost on the host, the trial on a real iPhone and a real Android phone with synthetic data before the user's data moves, the checklist of the plan, an independent review |
 | V0.6d · Invited people | Invitations, roles, private exercises, personal settings, export of everything, deletion of an account | Two owners on every endpoint, deletion together with a restore of an older copy |
@@ -26,7 +26,6 @@
 ## Out of scope after V0.5a
 
 - More than one workout ahead, weekly plans and automatic changes of a plan.
-- Starting a workout from an accepted proposal. It is part of V0.6a (DECISIONS 073).
 - Proposals and equipment types of gyms in the CSV export; the SQLite backup covers them.
 - The region balance of the proposal on the muscle map. The page has a table and links to the map.
 
@@ -70,4 +69,4 @@ V0.4 (0.4.0a1) is merged into `main` and pushed (2026-12-24), with the fixes of 
 
 V0.5a (0.5.0a1) is merged into `main` and pushed (2026-12-24) with the fixes of its independent review (DECISIONS 071), and the working database is migrated to `0006_v05a`. The user decided its three open questions, built as rules `ast-plan-v2` in 0.5.0a2 (DECISIONS 072).
 
-V0.6 comes next, before V0.5b (user decision, 2026-12-24): a few people, a phone at the gym with the home computer off, at a very low cost. The user accepted its ten decisions as recommended, with two additions (DECISIONS 073). The [plan](plans/V0.6.md) starts with V0.6a, the workout screen. V0.5b, the training profiles, follows V0.6.
+V0.6 comes next, before V0.5b (user decision, 2026-12-24): a few people, a phone at the gym with the home computer off, at a very low cost. The user accepted its ten decisions as recommended, with two additions (DECISIONS 073). The [plan](plans/V0.6.md) starts with V0.6a, the workout screen, which is built as 0.6.0a1 on `feat/v0.6a-workout-screen` and waits for the user's review. V0.5b, the training profiles, follows V0.6.

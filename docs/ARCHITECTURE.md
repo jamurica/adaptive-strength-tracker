@@ -32,6 +32,13 @@ The next workout proposal (V0.5a, rules `ast-plan-v2`, [plans/V0.5.md](plans/V0.
   - `outcomes.py`: the workout that followed a proposal, compared exercise by exercise.
 - `next_workout.py` (the router) is owner-scoped. Its `Planner` reads the owner's history once per request. A GET computes and writes nothing; saving, a decision and a gym's equipment types are the only writes. It rounds values and converts results to stored JSON and responses.
 - In the browser, Next workout is one navigation entry with two tabs (`planning-nav.tsx`): the proposed workout and the targets of all exercises (`next-session.tsx`, still at `#/progression`). The lazy `next-workout.tsx` (`#/next-workout`) shows the live or saved proposal, its decisions, the balance, saved proposals and the print sheet. `planning-format.ts` holds its choices and texts. The page keeps `latest`, the last result, while a new one is read. A decision on an unsaved proposal first stores exactly what the page shows (`expected`).
+
+The workout screen (V0.6a, plans/V0.6.md sections 9 and 14, DECISIONS 074) is a client of the same workout API. It keeps the whole workout on the device and sends it as a whole:
+- `workout-log.ts` is pure: the document of a workout in progress, the values filled in for the next set, every change (each returns the same object when nothing changes), the content that is sent and its comparison key, and the comparison of two versions. `load-steps.ts` holds one step of the load; a backend test compares its numbers with `ast_app.progression`.
+- `workout-store.ts` holds one `localStorage` entry per workout (`ast.workout.v1.{id}`), written synchronously, and a slim copy of the shared catalog (`ast.catalog.v1`). A change is applied to the stored entry, not to the copy a tab shows. Other tabs follow the `storage` event.
+- `workout-sync.ts` sends in the background on every page, one request per workout at a time (Web Locks between tabs where available). It remembers each content sent without an answer: when the server refuses the revision and holds one of them, the device continues from there; any other content becomes a question. Failures repeat after 2 to 30 seconds, and at once when the connection or the page returns.
+- `workout-start.ts` builds the document from a proposal, a completed workout, a draft or nothing. `train.tsx` (`#/train`), `workout-screen.tsx` (`#/train/{id}`), `workout-conflict.tsx` and `workout-notice.tsx` are the pages, and `train-format.ts` their texts. They are part of the first script, not loaded on demand, so an open tab can use them without a connection. `page-boundary.tsx` shows a message when an on-demand page cannot be loaded.
+
 - `research/planning_replay.py` holds the exact optimum and an independent checker of the limits. The product does not use them.
 
 Goal forecasting (V0.4, rules `ast-forecast-v1`, METHODOLOGY "V0.4 goal forecasting", DECISIONS 059–065) follows the same split:
@@ -68,9 +75,9 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | POST /equipment | `EquipmentInput` | 201 `Equipment` |
 | PUT /equipment/{id} | `EquipmentInput` | Updated `Equipment` |
 | GET /workouts | | `WorkoutSummary[]`, newest training day first |
-| POST /workouts | `WorkoutInput` | 201 `Workout` |
+| POST /workouts | `WorkoutInput`, optional `id` | 201 `Workout`. With `id`, the identities in the request are kept; one already in use, whoever owns it, gives the general 409 |
 | GET /workouts/{id} | | `Workout` |
-| PUT /workouts/{id} | `WorkoutInput` plus required `revision` | Updated `Workout` |
+| PUT /workouts/{id} | `WorkoutInput` plus required `revision`, optional `new_ids` (default false) | Updated `Workout`. With `new_ids: true`, identities of exercises and sets that the workout does not have become new ones; otherwise they give 422 |
 | DELETE /workouts/{id} | | 204 |
 | POST /workouts/{id}/copy | `{performed_on}` | 201 new draft `Workout` |
 | GET /dashboard | Optional `as_of` date | `Dashboard` |
@@ -131,7 +138,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 
 The six set types are `warm_up`, `working`, `back_off`, `drop`, `amrap` and `failed_attempt`. Set status is `planned`, `completed` or `failed`. Completed sets require at least one repetition. Failed sets can retain completed repetitions before the failed attempt. Planned repetitions are targets. Completed and failed sets for explicit external load conventions require a weight. Bodyweight entries use null weight. Unknown conventions accept null or a nonnegative raw load. RIR is an optional number from 0 to 10 in steps of 0.5. Strict validation rejects strings, booleans and other fractions, exactly as the database check does: twice the value must be a whole number, with no rounding tolerance, so 2.0000000001 is refused with 422. Sleep is 0–24 hours. Energy, mood and soreness use 1–5, and discomfort uses 0–5.
 
-`Workout` adds server-issued identifiers, `revision`, `created_at` and `updated_at`. Each exercise entry additionally has `exercise_name` and `equipment_name`. `WorkoutSummary` has `id`, `title`, `performed_on`, `status`, `exercise_count`, `set_count` and `discomfort: {exercise_name, discomfort}[]`, which lists only the exercises with a recorded value, in workout order, under the name recorded in the workout. A completed workout requires at least one attempted set. The nested write is atomic. Copy uses new identities, resets set status to planned, clears muscular failure and resets readiness and exercise discomfort.
+`Workout` adds identifiers (issued by the server unless the client chose them), `revision`, `created_at` and `updated_at`. Each exercise entry additionally has `exercise_name` and `equipment_name`. `WorkoutSummary` has `id`, `title`, `performed_on`, `status`, `exercise_count`, `set_count` and `discomfort: {exercise_name, discomfort}[]`, which lists only the exercises with a recorded value, in workout order, under the name recorded in the workout. A completed workout requires at least one attempted set. The nested write is atomic. Copy uses new identities, resets set status to planned, clears muscular failure and resets readiness and exercise discomfort.
 
 `BodyMeasurementInput` contains `measured_on`, optional `body_mass_kg` in (0, 500], optional circumferences `neck_cm`, `chest_cm`, `waist_cm`, `hips_cm`, `arm_cm`, `thigh_cm` and `calf_cm` in (0, 300], and optional `notes`. At least one mass or circumference is required. `BodyMeasurement` adds `id`, `created_at` and `updated_at`. The body-mass matching policy for analytics is in [DATA_DICTIONARY.md](DATA_DICTIONARY.md). Its maximum age is `AST_BODY_MASS_MAX_AGE_DAYS`, 30 by default. The other analytics settings are the muscle map limits `AST_MUSCLE_MAP_MODERATE_FROM` (10) and `AST_MUSCLE_MAP_HIGH_ABOVE` (20), with at most two decimal places; the application does not start if the second is lower than the first.
 
