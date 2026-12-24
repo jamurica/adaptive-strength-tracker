@@ -275,6 +275,22 @@ describe('the store', () => {
     expect(store.get('w')?.content.exercises[0].sets.map((item) => item.id)).toEqual(['s1', 's2'])
   })
 
+  it('shows the newer workout after a refused press in a tab that missed a change', () => {
+    const { storage, store, save } = setup()
+    const other = new WorkoutStore(() => storage, now)
+    expect(other.get('w')?.content.exercises[0].sets).toHaveLength(0)
+    save(1)
+    let told = 0
+    other.subscribe(() => { told += 1 })
+    other.update('w', (doc) => addSet(doc, 'e', 1, set(9), 'duplicate'))
+    expect([told, other.get('w')?.content.exercises[0].sets.map((item) => item.id)]).toEqual([1, ['s1']])
+    other.update('w', (doc) => addSet(doc, 'e', 1, set(9), 'duplicate'))
+    expect(told).toBe(1)
+    store.remove('w')
+    other.update('w', (doc) => addSet(doc, 'e', 2, set(9), 'late'))
+    expect([told, other.get('w')]).toEqual([2, null])
+  })
+
   it('says when the browser does not store an entry, and keeps it in the page', () => {
     const { storage, store, save } = setup()
     storage.full = true

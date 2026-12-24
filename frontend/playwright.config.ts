@@ -28,6 +28,8 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    // The size, touch and user agent of an iPhone in Chromium. Safari's engine is tried on a real phone (V0.6c).
+    { name: 'iphone', testMatch: /train\.spec\.ts$/, use: { ...devices['iPhone 14'], defaultBrowserType: 'chromium' } },
   ],
   webServer: [
     {

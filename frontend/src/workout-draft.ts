@@ -59,7 +59,9 @@ export function emptySet(): SetDraft {
   }
 }
 
-export function newExercise(exercise: Exercise, typedName: string): ExerciseDraft {
+type PickedExercise = Pick<Exercise, 'id' | 'canonical_name' | 'aliases' | 'loading_convention' | 'execution'>
+
+export function newExercise(exercise: PickedExercise, typedName: string): ExerciseDraft {
   const enteredName = typedName.trim()
   const names = [exercise.canonical_name, ...exercise.aliases.map((alias) => alias.name)]
   const wasEntered = names.some((name) => name.toLowerCase() === enteredName.toLowerCase())

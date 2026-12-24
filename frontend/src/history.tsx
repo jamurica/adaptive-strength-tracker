@@ -1,4 +1,4 @@
-import { Copy, Download, NotebookPen, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { Copy, Download, NotebookPen, Pencil, Plus, Timer, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { csvExportUrl, write } from './api'
 import { CsvImportDialog } from './csv-import'
@@ -162,6 +162,9 @@ export function TrainingHistory({ notify }: { notify: (message: string) => void 
                     )}
                   </div>
                   <div className="actions">
+                    {row.status === 'draft' && (
+                      <a className="button secondary small" href={links.trainWorkout(row.id)}><Timer size={15} aria-hidden="true" />{messages.train.openHere}</a>
+                    )}
                     <a className="button secondary small" href={links.workout(row.id)}><Pencil size={15} aria-hidden="true" />{copy.edit}</a>
                     <button className="button secondary small" disabled={action.pending}
                       onClick={() => void action.run(

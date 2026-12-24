@@ -154,8 +154,11 @@ export class WorkoutSender {
   wake = () => {
     this.failures.clear()
     this.sendAll(true)
-    for (const doc of this.store.all()) void refreshWorkout(this.store, doc.id, this.api)
+    for (const doc of this.store.all()) this.refresh(doc.id)
   }
+
+  /** The screen of a workout is opened: it may have changed on the server in the meantime. */
+  refresh = (id: string) => { void refreshWorkout(this.store, id, this.api) }
 
   private async send(id: string) {
     if (this.active.has(id)) return
@@ -192,12 +195,18 @@ export class WorkoutSender {
 
   start(target: Window) {
     const visible = () => { if (target.document.visibilityState === 'visible') this.wake() }
-    const stopFollowing = this.store.subscribe(() => this.sendAll())
+    // A note changes with every key, so sending waits for a short pause.
+    let pause: ReturnType<typeof setTimeout> | undefined
+    const stopFollowing = this.store.subscribe(() => {
+      clearTimeout(pause)
+      pause = setTimeout(() => this.sendAll(), 250)
+    })
     const stopWatching = this.store.watch(target)
     target.addEventListener('online', this.wake)
     target.document.addEventListener('visibilitychange', visible)
     this.wake()
     return () => {
+      clearTimeout(pause)
       stopFollowing()
       stopWatching()
       target.removeEventListener('online', this.wake)

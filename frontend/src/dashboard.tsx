@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, ChartColumn, ClipboardList, Dumbbell, Plus } from 'lucide-react'
+import { Activity, CalendarDays, ChartColumn, ClipboardList, Dumbbell, Plus, Timer } from 'lucide-react'
 import { differenceText, formatNumber as formatAmount, optionalKg } from './analytics-format'
 import { dateKey, formatDate } from './dates'
 import { useResource } from './hooks'
@@ -146,9 +146,12 @@ export function Dashboard() {
           <h2>{copy.heroTitle}</h2>
           <p>{copy.heroText}</p>
         </div>
-        <a className="button primary" href={links.workoutNew}>
-          <Plus size={20} aria-hidden="true" />{messages.startWorkout}
-        </a>
+        <div className="actions">
+          <a className="button primary" href={links.workoutNew}>
+            <Plus size={20} aria-hidden="true" />{messages.startWorkout}
+          </a>
+          <a className="button secondary" href={links.train}><Timer size={20} aria-hidden="true" />{messages.train.openHere}</a>
+        </div>
       </section>
       <ResourceFeedback {...resource} />
       {data && (

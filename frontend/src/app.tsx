@@ -1,4 +1,4 @@
-import { CalendarDays, ChartColumn, Dumbbell, Flag, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, Weight, X } from 'lucide-react'
+import { CalendarDays, ChartColumn, Dumbbell, Flag, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, Timer, Weight, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BodyMeasurementsPage } from './body'
 import { Administration, ExerciseLibrary } from './catalog'
@@ -7,9 +7,15 @@ import { EquipmentPage } from './equipment'
 import { TrainingHistory } from './history'
 import { messages } from './messages'
 import { links } from './navigation'
+import { PageBoundary } from './page-boundary'
 import { RecordsPage } from './records'
+import { TrainPage } from './train'
 import { Feedback, PageHeader } from './ui'
 import { WorkoutPage } from './workout'
+import { WorkoutNotice } from './workout-notice'
+import { WorkoutScreenPage } from './workout-screen'
+
+// The workout screen is part of the main bundle: a started workout goes on without a connection.
 
 // Chart pages load Recharts on demand, so the main bundle does not grow (DECISIONS 038).
 const ProgressPage = lazy(() => import('./progress').then((module) => ({ default: module.ProgressPage })))
@@ -36,6 +42,7 @@ const NotebookImportPage = lazy(
 
 const navigation = [
   { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
+  { href: links.train, label: messages.train.title, icon: Timer, section: '#/train/' },
   { href: links.history, label: messages.history, icon: CalendarDays, section: '#/history/' },
   // One entry with two tabs: the proposed workout and the targets of all exercises.
   { href: links.nextWorkout, label: messages.planning.title, icon: ListChecks, section: links.progression },
@@ -73,6 +80,7 @@ export function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
+  const trainMatch = /^#\/train\/([a-z0-9-]+)$/i.exec(route)
   const workoutMatch = /^#\/workouts\/([a-z0-9-]+)$/i.exec(route)
   const recordsMatch = /^#\/exercises\/([a-z0-9-]+)\/records$/i.exec(route)
   const progressMatch = /^#\/exercises\/([a-z0-9-]+)\/progress$/i.exec(route)
@@ -93,6 +101,8 @@ export function App() {
   else if (route === links.equipment) page = <EquipmentPage notify={setNotice} />
   else if (route === links.body) page = <BodyMeasurementsPage notify={setNotice} />
   else if (route === links.administration) page = <Administration notify={setNotice} />
+  else if (route === links.train) page = <TrainPage />
+  else if (trainMatch) page = <WorkoutScreenPage key={trainMatch[1]} id={trainMatch[1]} />
   else if (route === links.workoutNew) page = <WorkoutPage key="new" notify={setNotice} />
   else if (workoutMatch) page = <WorkoutPage key={workoutMatch[1]} id={workoutMatch[1]} notify={setNotice} />
   else if (recordsMatch) page = <RecordsPage key={recordsMatch[1]} exerciseId={recordsMatch[1]} />
@@ -100,7 +110,7 @@ export function App() {
   else page = <PageHeader title={messages.missingPage}><a className="button secondary" href={links.dashboard}>{messages.backToDashboard}</a></PageHeader>
 
   return (
-    <div className="app-shell">
+    <div className={trainMatch ? 'app-shell focused' : 'app-shell'}>
       <a className="skip-link" href="#main-content" onClick={(event) => {
         event.preventDefault()
         main.current?.focus()
@@ -119,13 +129,15 @@ export function App() {
         </nav>
       </aside>
       <main id="main-content" ref={main} tabIndex={-1}>
-        {notice && <div className="notification">
+        {/* The workout screen says where the workout is saved; an older message would only take its space. */}
+        {notice && !trainMatch && <div className="notification">
           <Feedback text={notice} />
           <button type="button" className="icon-button" aria-label={messages.close} onClick={() => setNotice(null)}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>}
-        <Suspense fallback={<p className="loading" role="status">{messages.loading}</p>}>{page}</Suspense>
+        <WorkoutNotice hidden={Boolean(trainMatch) || route === links.train} />
+        <PageBoundary key={route}><Suspense fallback={<p className="loading" role="status">{messages.loading}</p>}>{page}</Suspense></PageBoundary>
       </main>
     </div>
   )

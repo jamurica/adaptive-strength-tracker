@@ -1,4 +1,4 @@
-import { Check, Printer, Repeat2, Save, X } from 'lucide-react'
+import { Check, Play, Printer, Repeat2, Save, X } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
@@ -14,10 +14,12 @@ import type { PlanChoice } from './planning-format'
 import { PlanningTabs } from './planning-nav'
 import { warmUpText } from './progression-format'
 import { groupTitle } from './records-format'
+import { useStartWorkout } from './start-action'
 import type {
   EquipmentType, NextWorkoutData, PlanGym, PlanItem, ProposalStatus, RegionBalance, WorkoutProposal,
 } from './types'
 import { Dialog, Feedback, PageHeader, ResourceFeedback } from './ui'
+import { fromProposal, isAccepted } from './workout-start'
 
 const copy = messages.planning
 const exerciseCounts = Array.from({ length: 10 }, (_, index) => index + 1)
@@ -300,6 +302,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
   const gyms = useResource<PlanGym[]>('/planning/gyms')
   const saved = useResource<WorkoutProposal[]>('/planning/proposals?limit=10')
   const action = useAction()
+  const starting = useStartWorkout()
   const data = resource.latest
   const proposal = data?.proposal ?? null
   const gym = proposal?.gym ? gyms.latest?.find((item) => item.id === proposal.gym?.id) : undefined
@@ -395,7 +398,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
           }} />
         )}
         {!data && <ResourceFeedback {...resource} />}
-        <Feedback text={action.error} error />
+        <Feedback text={action.error ?? starting.error} error />
 
         {data && data.regenerated.length > 0 && (
           <section className="panel editor-section plan-changes" aria-label={copy.regenerated.title}>
@@ -421,6 +424,12 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
             </div>
             {proposal.id && <p className="muted">{copy.waiting}</p>}
             <div className="actions">
+              {isAccepted(proposal) && (
+                <button type="button" className="button primary" disabled={busy || starting.pending}
+                  onClick={() => starting.start((context) => fromProposal(proposal, context))}>
+                  <Play size={18} aria-hidden="true" />{messages.train.proposal.start}
+                </button>
+              )}
               {(proposal.status === null || proposal.status === 'proposed') && (
                 <button type="button" className="button primary" disabled={busy} onClick={() => {
                   void action.run(() => decide(() => accept(proposal)), () => { notify(copy.accepted); refresh() })

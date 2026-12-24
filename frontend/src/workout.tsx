@@ -11,20 +11,28 @@ import type { Equipment, Exercise, Readiness, Workout, WorkoutStatus } from './t
 import { Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 import { createDraft, emptySet, newExercise, withEquipment, workoutInput } from './workout-draft'
 import type { ExerciseDraft, SetDraft } from './workout-draft'
+import { matchingEntries } from './workout-store'
+import type { CatalogEntry } from './workout-store'
 
 const copy = messages.workout
 const equipmentCopy = messages.equipmentPage
 
-function ExercisePicker({ onPick }: { onPick: (exercise: Exercise, typedName: string) => void }) {
+/** `offline` lists the exercises kept on the device. They are used only when the server does not answer. */
+export function ExercisePicker({ onPick, offline = [] }: {
+  onPick: (exercise: CatalogEntry, typedName: string) => void
+  offline?: CatalogEntry[]
+}) {
   const [query, setQuery] = useState('')
   const name = query.trim()
   const search = useResource<Exercise[]>(name ? `/exercises?q=${encodeURIComponent(name)}&limit=12` : null, 150)
   const action = useAction()
+  const kept = search.error !== null && offline.length > 0
+  const results: CatalogEntry[] | null = kept ? matchingEntries(offline, name) : search.data
   const hasExactMatch = search.data?.some((exercise) =>
     [exercise.canonical_name, ...exercise.aliases.map((alias) => alias.name)]
       .some((value) => value.toLocaleLowerCase() === name.toLocaleLowerCase()))
 
-  function choose(exercise: Exercise) {
+  function choose(exercise: CatalogEntry) {
     onPick(exercise, name)
     setQuery('')
   }
@@ -41,12 +49,12 @@ function ExercisePicker({ onPick }: { onPick: (exercise: Exercise, typedName: st
       </label>
       {name && (
         <>
-          <ResourceFeedback {...search} />
-          {search.data && (
+          {kept ? <p className="hint" role="status">{messages.train.offlineCatalog}</p> : <ResourceFeedback {...search} />}
+          {results && (
             <div className="search-results">
-              {search.data.length === 0 ? <p className="muted">{copy.noMatches}</p> : (
+              {results.length === 0 ? <p className="muted">{copy.noMatches}</p> : (
                 <ul aria-label={copy.searchResults}>
-                  {search.data.map((exercise) => (
+                  {results.map((exercise) => (
                     <li key={exercise.id}>
                       <button type="button" className="search-result" aria-label={exercise.canonical_name}
                         disabled={action.pending} onClick={() => choose(exercise)}>
@@ -57,7 +65,7 @@ function ExercisePicker({ onPick }: { onPick: (exercise: Exercise, typedName: st
                   ))}
                 </ul>
               )}
-              {!hasExactMatch && (
+              {!kept && !hasExactMatch && (
                 <button type="button" className="button secondary" disabled={action.pending}
                   onClick={() => void action.run(() => write<Exercise>('/exercise-requests', 'POST', { name }), choose)}>
                   <Plus size={17} aria-hidden="true" />{copy.request(name)}

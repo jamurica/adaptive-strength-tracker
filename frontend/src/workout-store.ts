@@ -13,6 +13,15 @@ export type CatalogEntry = Pick<
   Exercise, 'id' | 'canonical_name' | 'aliases' | 'status' | 'equipment_type' | 'loading_convention' | 'execution'
 >
 
+/** A plain search for the time without a connection: every typed word is part of one of the names. */
+export function matchingEntries(entries: CatalogEntry[], query: string, limit = 12): CatalogEntry[] {
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
+  return entries.filter((entry) => {
+    const names = [entry.canonical_name, ...entry.aliases.map((alias) => alias.name)].join(' ').toLocaleLowerCase()
+    return words.every((word) => names.includes(word))
+  }).slice(0, limit)
+}
+
 /**
  * Workouts in progress, one entry each. Writing is synchronous, so a tab closed right after a set is
  * saved has the set. Every change is applied to the stored entry, not to the copy a tab shows, so two
@@ -101,12 +110,19 @@ export class WorkoutStore {
     this.notify()
   }
 
-  /** Applies a change to the stored workout. Null removes it; the same object changes nothing. */
+  /**
+   * Applies a change to the stored workout. Null removes it; the same object changes nothing. When
+   * the page showed an older entry than the stored one, it is told so even if nothing changes.
+   */
   update = (id: string, change: (doc: DeviceWorkout) => DeviceWorkout | null) => {
+    const shown = this.parsed.get(id)?.raw ?? null
+    const outdated = shown !== null && shown !== this.raw(id)
     const doc = this.get(id)
-    if (!doc) return
-    const next = change(doc)
-    if (next === doc) return
+    const next = doc && change(doc)
+    if (!doc || next === doc) {
+      if (outdated) this.notify()
+      return
+    }
     if (next === null) this.remove(id)
     else this.put(contentKey(next.content) === contentKey(doc.content) ? next : { ...next, saved_at: this.now() })
   }

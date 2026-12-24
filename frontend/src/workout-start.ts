@@ -19,14 +19,24 @@ export interface StartContext {
 
 type GroupKey = Pick<LoggedExercise, 'exercise_id' | 'equipment_id' | 'loading_convention' | 'execution'>
 
-export async function loadContext(store: WorkoutStore): Promise<StartContext> {
+export async function loadContext(store: WorkoutStore, signal?: AbortSignal): Promise<StartContext> {
+  // The date of the device: a hosted server can already have, or still have, another day.
   const [targets, equipment, catalog] = await Promise.all([
-    read<NextSessionData>('/progression/next-session'),
-    read<Equipment[]>('/equipment'),
-    read<Exercise[]>('/exercises?limit=200'),
+    read<NextSessionData>(`/progression/next-session?as_of=${dateKey(new Date())}`, signal),
+    read<Equipment[]>('/equipment', signal),
+    read<Exercise[]>('/exercises?limit=200', signal),
   ])
   store.keepCatalog(catalog)
   return { groups: targets.groups, equipment, catalog }
+}
+
+/** During a workout nobody waits for a slow connection: without an answer only the catalog is known. */
+export async function contextDuringWorkout(store: WorkoutStore): Promise<StartContext> {
+  try {
+    return await loadContext(store, AbortSignal.timeout(4000))
+  } catch {
+    return { groups: [], equipment: [], catalog: store.catalog() }
+  }
 }
 
 const previousSets = (sets: PreviousSet[]): PreviousSet[] => (

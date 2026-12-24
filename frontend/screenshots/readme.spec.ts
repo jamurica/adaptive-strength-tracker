@@ -175,6 +175,40 @@ test('next workout print', async ({ page }, testInfo) => {
   await capture(page, testInfo, 'next-workout-print')
 })
 
+// Two days after the last demo workout. The database keeps no trace but a rejected proposal.
+test('workout screen', async ({ page }, testInfo) => {
+  const day = '2026-12-18'
+  await page.clock.setFixedTime(new Date(`${day}T18:20:00Z`))
+  await page.route('**/planning/next-workout', (route) => route.continue({ url: `${route.request().url()}?as_of=${day}` }))
+  await openNextWorkout(page)
+  await page.getByRole('button', { name: 'Accept', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Start this workout' })).toBeVisible()
+  const [proposal] = await (await page.request.get('/api/v1/planning/proposals?limit=1')).json() as { id: string }[]
+  let workout = ''
+  try {
+    await page.goto('/#/train')
+    const start = page.getByRole('button', { name: 'Start this workout' })
+    await expect(start).toBeVisible()
+    if (testInfo.project.name === 'mobile') await scrollTo(page.getByRole('heading', { name: 'Start a workout' }))
+    await capture(page, testInfo, 'train')
+    await start.click()
+    await expect(page.getByRole('button', { name: 'Save set 1', exact: true })).toBeVisible()
+    workout = page.url().split('/').at(-1)!
+    // Moments of a workout differ, so the clock runs on between the sets.
+    for (const [number, rir] of [[1, 'RIR 3'], [2, 'RIR 2']] as const) {
+      await page.clock.setFixedTime(new Date(`${day}T18:2${number}:00Z`))
+      await page.getByRole('button', { name: rir, exact: true }).click()
+      await page.getByRole('button', { name: `Save set ${number}`, exact: true }).click()
+      await expect(page.getByRole('button', { name: `Save set ${number + 1}`, exact: true })).not.toHaveAttribute('aria-disabled', 'true')
+    }
+    await expect(page.getByText(/^Saved on the server/)).toBeVisible()
+    await capture(page, testInfo, 'workout-screen')
+  } finally {
+    if (workout) await page.request.delete(`/api/v1/workouts/${workout}`)
+    await page.request.post(`/api/v1/planning/proposals/${proposal.id}/reject`, { data: {} })
+  }
+})
+
 test('next session', async ({ page }, testInfo) => {
   await resize(page, testInfo, 1500)
   await page.goto('/#/progression')
