@@ -35,7 +35,7 @@ The next workout proposal (V0.5a, rules `ast-plan-v2`, [plans/V0.5.md](plans/V0.
 - `next_workout.py` (the router) is owner-scoped. Its `Planner` reads the owner's history once per request. A GET computes and writes nothing; saving, a decision and a gym's equipment types are the only writes. It rounds values and converts results to stored JSON and responses.
 - `workout-result.tsx` shows what saved workouts changed: outcome, records and next workout, at `#/history/saved/{ids}` on top of the history. `next-summary.tsx` is the short proposal there and on the dashboard. `useUnsavedEntries` (`hooks.ts`) and `navigation.ts` ask before a form with unsaved entries is left.
 - `workout-save.ts` saves the workout form. The form chooses the identities, so a request repeated after a lost answer is recognized by its content (`contentKey`), as on the workout screen. `form-fields.ts` guards every form: the wheel does not change a number, a decimal comma is accepted, and a refused field in a folded section is shown.
-- `user_settings.py` holds the owner's settings (DECISIONS 084). Endpoints with personal data depend on `OwnerSettings`: the settings of the process with the owner's values in them. In the browser the lazy `settings.tsx` (`#/settings`) edits them and lists the repetition ranges; `settings-format.ts` holds the conversion of the fields and their check.
+- `user_settings.py` holds the owner's settings (DECISIONS 084). Endpoints with personal data depend on `OwnerSettings`: the settings of the process with the owner's values in them. In the browser the lazy `settings.tsx` (`#/settings`) edits them and lists the repetition ranges and the names remembered from notes (`remembered-names.tsx`, `remembered_names.py`, DECISIONS 085); `settings-format.ts` holds the conversion of the fields and their check.
 - In the browser, Next workout is one navigation entry with two tabs (`planning-nav.tsx`): the proposed workout and the targets of all exercises (`next-session.tsx`, still at `#/progression`). The lazy `next-workout.tsx` (`#/next-workout`) shows the live or saved proposal, its decisions, the balance, saved proposals and the print sheet. `planning-format.ts` holds its choices and texts. The page keeps `latest`, the last result, while a new one is read. A decision on an unsaved proposal first stores exactly what the page shows (`expected`).
 
 The workout screen (V0.6a, plans/V0.6.md sections 9 and 14, DECISIONS 074) is a client of the same workout API. It keeps the whole workout on the device and sends it as a whole:
@@ -106,6 +106,9 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | DELETE /body-measurements/{id} | | 204 |
 | POST /notation/sets | `{text, loading_convention}` | `{sets, issues, has_errors}`; `sets` is empty when there is an error. Nothing is stored |
 | POST /notebook/preview | `NotebookInput` | `NotebookPreview`. Nothing is stored |
+| GET /notebook/names | | `RememberedName[]` of the owner by name: `id`, `name`, `exercise`, `catalog_exercise` (what the import takes without this name, or null), `updated_at` |
+| PUT /notebook/names/{name_id} | `{exercise_id}`; a merged exercise stands for its target | `RememberedName` |
+| DELETE /notebook/names/{name_id} | | 204 |
 | POST /notebook/import | `NotebookInput` | 201 `NotebookImportResult`, or 422 while anything blocks, with nothing written |
 | GET /exercises/{id}/records | Optional `as_of` date (default today) and `window`: `all`, `30`, `90` or `365` | `RecordsResponse`, or 404 for an unknown or merged exercise, or 422 when the window would start before year 1 |
 | GET /workouts/{id}/records | | `WorkoutRecordsResponse`, or 404. Empty for a draft |

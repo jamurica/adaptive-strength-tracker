@@ -442,7 +442,10 @@ select {
 .settings-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); align-items: start; gap: .875rem; }
 .settings-list { list-style: none; padding: 0; width: 100%; max-width: 45rem; }
 .settings-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; border-top: 1px solid var(--line); padding-block: .375rem; }
-.settings-list strong { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.settings-list strong, .settings-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.settings-name { display: grid; }
+.settings-search { width: 100%; max-width: 24rem; }
+#settings-names:focus { outline: none; }
 .range-editor { display: grid; gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--line); }
 .range-editor .inline-form label { flex: 0 1 7rem; }
 .action-badge { display: inline-block; padding: .125rem .625rem; border-radius: 100vw; font-size: .8125rem; font-weight: 650; white-space: nowrap; background: #2a342c; color: #e4e9e3; border: 1px solid #4b5a4e; }

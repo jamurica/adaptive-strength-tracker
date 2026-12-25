@@ -48,7 +48,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 ## Out of scope after V0.3.1
 
-- Managing remembered notebook names (personal aliases) in the interface, and personal aliases in CSV export and import.
+- ~~Managing remembered notebook names (personal aliases) in the interface~~ (done on 2026-12-25, DECISIONS 085), and personal aliases in CSV export and import.
 - Supersets as a field of the data model. They are the order of exercises plus a note.
 - Automatic conversion between loading conventions or by mechanical ratio during an import.
 - Importing photos or scans of a notebook. The import reads typed or pasted text.

@@ -233,6 +233,8 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
         ("/planning/next-workout", {"as_of": AS_OF}),
         ("/planning/proposals", {}),
         ("/planning/gyms", {}),
+        ("/settings", {}),
+        ("/notebook/names", {}),
         (WORKOUT_CSV, {}),
         (BODY_CSV, {}),
     ]
@@ -289,7 +291,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 60
+    assert len(scoped) == 63
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -313,9 +315,9 @@ def test_a_second_owner_changes_no_response_of_the_first(
     # The second owner's data is really there, for the second owner only.
     foreign = snapshot(other_client, reads)
     assert second.workout["id"] in foreign["/workouts {}"]
-    # Neither owner has goals or saved proposals here, so these lists are empty; their own tests
-    # cover them.
-    empty = ("/goals ", "/planning/proposals ")
+    # Neither owner has goals, saved proposals, settings or remembered names here, so these are
+    # empty; their own tests cover them.
+    empty = ("/goals ", "/planning/proposals ", "/settings ", "/notebook/names ")
     assert all(foreign[key] != text for key, text in before.items() if not key.startswith(empty))
 
 
@@ -685,6 +687,32 @@ def test_notebook_import_uses_only_the_owners_names_equipment_and_workouts(
                     {"detail": "Gym not found."},
                 )
     assert [item["id"] for item in viewer.get("/workouts")] == [viewer.workout["id"]]
+
+
+def test_remembered_names_stay_with_their_owner(
+    owners: tuple[Owner, Owner], exercises: dict[str, str]
+) -> None:
+    viewer, foreign = owners
+    for owner, name in ((foreign, "Synthetic secret name"), (viewer, "Synthetic own name")):
+        payload = {
+            "text": f"10.11\n{name} 50x5",
+            "year": 2026,
+            "today": AS_OF,
+            "names": [{"name": name, "exercise_id": exercises[BENCH], "remember": True}],
+        }
+        assert owner.client.post(f"{API}/notebook/import", json=payload).status_code == 201
+    [secret] = foreign.get("/notebook/names")
+    assert [item["name"] for item in viewer.get("/notebook/names")] == ["Synthetic own name"]
+    path = f"{API}/notebook/names/{secret['id']}"
+    for response in (
+        viewer.client.put(path, json={"exercise_id": exercises[SQUAT]}),
+        viewer.client.delete(path),
+    ):
+        assert (response.status_code, response.json()) == (
+            404,
+            {"detail": "Remembered name not found."},
+        )
+    assert foreign.get("/notebook/names") == [secret]
 
 
 def test_a_workout_cannot_use_foreign_equipment(owners: tuple[Owner, Owner]) -> None:

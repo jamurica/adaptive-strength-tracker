@@ -6,9 +6,9 @@ The current state only. Finished stages, with their commands, findings and resul
 
 - **Release:** 0.6.0a2 on `main`: the workout screen (V0.6a) and the backup in a second place (V0.6b), both after an independent review ([plans/V0.6.md](plans/V0.6.md), sections 14 and 16; DECISIONS 074, 076, 077). No migration since 0.5.0a1.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Train** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** stages B and C below, then V0.5b and the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
+- **Next:** stage C below, then V0.5b and the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 33 for `905968f` on `main` (stage A): `iphone` succeeded in 3 min 32 s, `verify` **failed** in the browser tests. One test of the gym used the bench press shared by all tests. In CI both devices run after each other on one database, so the entries of the first device without equipment stopped the suggestion on the second one, as the rule says. The program was right. The local run had one database for each device and could not show it. The test has exercises of its own now, and the local run is the same as in CI (`--project=desktop --project=mobile` in one run). The fix is on the branch of stage B.
+- **CI:** "Verify" run 34 for `77a168d` on `main` (stage B): **both jobs succeeded**, `verify` in 8 min 59 s and `iphone` in 4 min 7 s. Run 33 for stage A had failed in one browser test that depended on the entries of other tests; the program was right, and the test has exercises of its own now ([archive](handoff-archive.md), "Names, the proposal at once, a shortcut").
 - **Working database** `.ast-local/ast.sqlite3`: at `0006_v05a` with 57 catalog exercises, no goals and no saved proposal (2026-12-24, after a checked backup). Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
@@ -25,7 +25,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 **Stage A: done.** Seven findings (four P2, three P3), all fixed, on `main` as `905968f` ([archive](handoff-archive.md), "Additions on the PC: rows of sets and a gym"). Left for the user: a draft opened again shows the gym of its equipment, and then the question counts as if the gym had been chosen.
 
-**Stage B: proposals D, E and F** on a branch from `main`. D: clear names for entering a finished workout and for the mode set by set, the same everywhere. E: the proposal on Next workout is visible at once in a window 768 pixels high. F: a script that makes a desktop shortcut to `start.ps1` with the icon of AST; run it on the user's computer and check it. USER_GUIDE, demo screenshots, full verification, merge to `main`, push, CI.
+**Stage B: done.** D, E and F are on `main` as `77a168d` ([archive](handoff-archive.md), "Names, the proposal at once, a shortcut"). The shortcut stays on the user's desktop.
 
 **Stage C: completions**, branch `feat/pc-completions` from the new `main`. First a short plan in `docs/plans/`, then implementation without waiting, a commit after each point: (1) a Settings page: repetition ranges, limits of the muscle map, the window for matching the body mass, the usual number of exercises and sets; defaults and environment variables work as before. (2) Names remembered from notes: a list, a change of the exercise, deleting. (3) Full export and import: beside the CSV also goals, repetition ranges, remembered names, saved targets and proposals; a test finds a new table that is missing in the export. (4) Obliques in the vocabulary, on the map and in the catalog's exercises; results of other muscles do not change without a description in the report. Migrations in both directions, owner scoping, tests, USER_GUIDE. No merge and no push; a checklist for the review here.
 
@@ -36,17 +36,8 @@ When the limit comes near: write the full text of the remaining stages here and 
 Plan: [plans/PC-completions.md](plans/PC-completions.md). One commit for each point.
 
 - **Point 1, Settings: done** (DECISIONS 084). Migration `0007_settings`, `user_settings.py`, GET and PUT `/settings`, the page `#/settings`, tests on both sides. Checks on 2026-12-25: 1180 pytest, 207 Vitest, Ruff, ESLint, TypeScript; Playwright for settings, Next workout, the map and progression on both devices.
-- **Point 2, remembered names; point 3, everything in one file; point 4, obliques:** not started.
-
-### Stage B: names, the proposal at once, a shortcut (branch `feat/pc-names-proposal-shortcut`)
-
-DECISIONS 083; measurements in [ux-audit.md](ux-audit.md#proposals-d-e-and-f-implemented). No migration, no new dependency, no change of the API.
-
-- **D:** **Enter workout** for the form, **Log set by set** for the screen, in the navigation, on every page, in the guides and the tests.
-- **E:** at 1366 × 768 the proposal starts at 312 pixels instead of 483, and at a gym without a list of equipment at 315 instead of 805. Two exercises with reasons and substitutes are in the window.
-- **F:** `scripts/create_shortcut.ps1`, `scripts/ast.ico`, `tests/test_create_shortcut.py`; `start.ps1` opens AST that runs already. **Run on the user's computer:** the shortcut is on the desktop with the icon. Started by a double click it answered after 16 s; another click opened the running AST and ended after 5 s. The trial used an empty temporary database, which is deleted; the user's database was not opened, and its hash is unchanged.
-- **Checks, all run on 2026-12-25:** 1151 pytest, 201 Vitest, Ruff, ESLint and TypeScript without findings. Whole Playwright in one run on one database, as in CI: 119 passed, 5 skipped, 0 failed (6.9 min). The same run before the fix of the gym test: 1 failed, 118 passed. axe without a violation on Next workout at 1366, 1920, 1024 and 390 pixels. 25 README screenshots from demo data are new.
-- **Git:** `f925364` (the test of the gym), `3c16196` (D, E and F) and the commit of these documents, fast-forward to `main` and pushed. The branch is deleted. The result of CI follows with the next commit.
+- **Point 2, remembered names: done** (DECISIONS 085). `remembered_names.py` with GET, PUT and DELETE `/notebook/names`, the list on Settings and a link from the import. No migration. 1188 pytest, 208 Vitest; Playwright for settings and the import on both devices.
+- **Point 3, everything in one file; point 4, obliques:** not started.
 
 ## Environment
 
@@ -65,7 +56,7 @@ DECISIONS 083; measurements in [ux-audit.md](ux-audit.md#proposals-d-e-and-f-imp
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Remembered notebook names** cannot be listed or removed in the interface, and personal aliases, saved targets, repetition ranges and goals are not in the CSV export (ROADMAP, "Out of scope").
+- **Not in any export:** personal aliases, saved targets, repetition ranges and goals (ROADMAP, "Out of scope"); point 3 of stage C.
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation) are not tested and can become stale.
 
 ## Open decisions
@@ -76,6 +67,5 @@ DECISIONS 083; measurements in [ux-audit.md](ux-audit.md#proposals-d-e-and-f-imp
 
 ## Next executable step
 
-1. Read the CI run of the newest commit on `main`, both jobs, and record it above. After a failure: find the cause first, then fix it on a branch.
-2. Stage C, point 2 on `feat/pc-completions`, as in the plan. No merge and no push.
-3. At the end switch the working copy back to `main`: the user's database is at `0006_v05a`, and `start.ps1` refuses to start code with a newer migration.
+1. Stage C, point 3 on `feat/pc-completions`, as in the plan. No merge and no push.
+2. At the end switch the working copy back to `main`: the user's database is at `0006_v05a`, and `start.ps1` refuses to start code with a newer migration.

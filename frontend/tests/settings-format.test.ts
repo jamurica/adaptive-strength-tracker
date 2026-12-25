@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
-import { defaultText, limitsProblem, sameDraft, settingsDraft, settingsInput } from '../src/settings-format'
-import type { SettingsRead, SettingsValues } from '../src/types'
+import { defaultText, limitsProblem, namesMatching, sameDraft, settingsDraft, settingsInput } from '../src/settings-format'
+import type { RememberedName, SettingsRead, SettingsValues } from '../src/types'
 
 const unset: SettingsValues = {
   muscle_map_moderate_from: null, muscle_map_high_above: null, body_mass_max_age_days: null,
@@ -41,5 +41,20 @@ describe('settings', () => {
     expect(defaultText(settings, 'body_mass_max_age_days')).toBe('Default: 30')
     expect(defaultText(settings, 'default_sets')).toBe('Usual, from your last workouts')
     expect(defaultText({ ...settings, installation: { ...settings.installation, default_sets: 3 } }, 'default_sets')).toBe('Default: 3')
+  })
+})
+
+describe('remembered names', () => {
+  const named = (name: string, exercise: string): RememberedName => (
+    { id: name, name, exercise: { id: exercise, name: exercise }, catalog_exercise: null, updated_at: '' }
+  )
+  const names = [named('Synthetic press', 'Barbell Bench Press'), named('Synthetic row', 'Seated Cable Row')]
+  const found = (query: string) => namesMatching(names, query).map((item) => item.name)
+
+  it('finds by the name and by the exercise, in any order of words', () => {
+    expect(found('')).toHaveLength(2)
+    expect(found('  BENCH synth ')).toEqual(['Synthetic press'])
+    expect(found('cable')).toEqual(['Synthetic row'])
+    expect(found('cable press')).toEqual([])
   })
 })

@@ -2845,3 +2845,14 @@ Checked without a finding: set rows from 320 to 1920 pixels (every field reachab
 8. **Same rule** in the form and the import, also after a merge of two exercises in the catalog.
 9. **Owner:** another owner's gym gives the same 404 as an unknown one; no foreign equipment in the suggestions.
 10. **Comparison groups** and their rules are unchanged; the change of 057 (no more "last used") is what the user wants.
+
+## Names, the proposal at once, a shortcut · 2026-12-25 (branch `feat/pc-names-proposal-shortcut`)
+
+DECISIONS 083; measurements in [ux-audit.md](ux-audit.md#proposals-d-e-and-f-implemented). No migration, no new dependency, no change of the API.
+
+- **D:** **Enter workout** for the form, **Log set by set** for the screen, in the navigation, on every page, in the guides and the tests.
+- **E:** at 1366 × 768 the proposal starts at 312 pixels instead of 483, and at a gym without a list of equipment at 315 instead of 805. Two exercises with reasons and substitutes are in the window.
+- **F:** `scripts/create_shortcut.ps1`, `scripts/ast.ico`, `tests/test_create_shortcut.py`; `start.ps1` opens AST that runs already. **Run on the user's computer:** the shortcut is on the desktop with the icon. Started by a double click it answered after 16 s; another click opened the running AST and ended after 5 s. The trial used an empty temporary database, which is deleted; the user's database was not opened, and its hash is unchanged.
+- **Checks, all run on 2026-12-25:** 1151 pytest, 201 Vitest, Ruff, ESLint and TypeScript without findings. Whole Playwright in one run on one database, as in CI: 119 passed, 5 skipped, 0 failed (6.9 min). The same run before the fix of the gym test: 1 failed, 118 passed. axe without a violation on Next workout at 1366, 1920, 1024 and 390 pixels. 25 README screenshots from demo data are new.
+- **Git:** `f925364` (the test of the gym), `3c16196` (D, E and F) and the commit of these documents, fast-forward to `main` and pushed. The branch is deleted. The result of CI follows with the next commit.
+- **CI:** run 33 for `905968f` (stage A) had failed in `verify`: one test of the gym used the bench press shared by all tests, and in CI both devices run after each other on one database. The entries of the first device without equipment stopped the suggestion on the second one, as the rule says. Run 34 for `77a168d`: `verify` succeeded in 8 min 59 s, `iphone` in 4 min 7 s.

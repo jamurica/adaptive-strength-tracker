@@ -55,7 +55,7 @@ const navigation = [
   { href: links.equipment, label: messages.equipment, icon: Weight },
   { href: links.body, label: messages.bodyMeasurements, icon: Ruler },
   { href: links.administration, label: messages.administration, icon: Settings2 },
-  { href: links.settings, label: messages.settings.title, icon: SlidersHorizontal },
+  { href: links.settings, label: messages.settings.title, icon: SlidersHorizontal, section: links.settings },
 ]
 
 function subscribeToRoute(change: () => void) {
@@ -116,6 +116,7 @@ export function App() {
   else if (route === links.body) page = <BodyMeasurementsPage notify={setNotice} />
   else if (route === links.administration) page = <Administration notify={setNotice} />
   else if (route === links.settings) page = <SettingsPage notify={setNotice} />
+  else if (route === links.rememberedNames) page = <SettingsPage notify={setNotice} atNames />
   else if (route === links.train) page = <TrainPage />
   else if (trainMatch) page = <WorkoutScreenPage key={trainMatch[1]} id={trainMatch[1]} />
   else if (route === links.workoutNew) page = <WorkoutPage key="new" notify={setNotice} />

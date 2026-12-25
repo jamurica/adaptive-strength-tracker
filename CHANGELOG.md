@@ -7,6 +7,7 @@
 Migration `0007_settings` adds a table; no existing row changes (DECISIONS 084).
 
 - **Settings** is a new page: the usual number of exercises and sets of a proposal, the limits of the muscle map, the age of a body measurement that still counts, and all your repetition ranges in one list. An empty field follows the default or `.env`, as before.
+- **Names remembered from notes** are listed on the same page. Point one to another exercise or forget it; only later imports change (DECISIONS 085).
 
 ### Names, Next workout and a shortcut · 2026-12-25
 

@@ -249,6 +249,8 @@ The preview below the text shows what will be imported. A line at the bottom of 
    - A different workout on a date that already has one is marked; both are kept if you import it.
 8. When the preview says "Ready to import.", select **Import N workouts**. Everything is written at once, or nothing is if an error occurs. Imported workouts carry the note "Imported from a notebook." You then see [what they changed](#after-this-workout).
 
+To see or correct the names you had remembered before, follow **See and change remembered names** beside the names, or open **Settings** ([section 19](#19-settings)). They open in a new tab, and your text stays.
+
 The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the-import-preview) explains the messages. If you used AST before version 0.3.1, the README shows how to [remember the names of the workouts you already logged](../README.md#upgrade-a-v03-database).
 
 ## 6. Review and edit your history
@@ -687,5 +689,7 @@ The demo also has five synthetic goals: active goals for the bench press (a sing
 | **Oldest measurement used** | 30 days | How old a body measurement may be to count for a workout. With 0 only a measurement of the same day counts |
 
 **Repetition ranges** lists the exercises with a range of your own. **Add a range** finds an exercise and asks for the lowest and highest number of repetitions; the pencil changes a range, and the bin returns the exercise to its default. These are the same ranges as under **Why this target** in [section 14](#14-see-the-targets-of-all-exercises).
+
+**Names remembered from notes** lists every name for which you ticked **Remember** in an [import of a notebook](#5-import-pages-of-a-paper-notebook), with its exercise. The pencil points a name to another exercise, and the bin forgets it. Both apply to your next import; workouts that are saved keep their exercises. When the library knows the name as another exercise, the line says so, because without your choice the import takes that one.
 
 If you have set limits in the file `.env`, they stay the default until you give your own value here.

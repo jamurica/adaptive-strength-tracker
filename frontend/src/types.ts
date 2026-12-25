@@ -907,6 +907,21 @@ export interface SettingsRead {
   updated_at: string | null
 }
 
+export interface NamedExercise {
+  id: string
+  name: string
+}
+
+/** A notebook name that the import takes as an exercise of the owner's choice. */
+export interface RememberedName {
+  id: string
+  name: string
+  exercise: NamedExercise
+  /** What the import would take without this name, or null when the catalog does not know it. */
+  catalog_exercise: NamedExercise | null
+  updated_at: string
+}
+
 // V0.4 goal forecasting (rules ast-forecast-v1). Nothing here is a probability.
 
 export type GoalType = 'load_for_reps' | 'reps_at_load'

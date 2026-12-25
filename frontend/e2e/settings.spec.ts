@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ownExercise } from './isolation'
+import { ownExercise, removeWorkouts } from './isolation'
 
 /** Settings belong to the owner, so to every test of the run: each test puts the defaults back. */
 test.afterEach(async ({ request }) => {
@@ -97,4 +97,48 @@ test('repetition ranges are added, changed and removed on one page', async ({ pa
   await row.getByRole('button', { name: `Remove the range for ${name}` }).click()
   await expect(row).toHaveCount(0)
   await expect(page.getByText(`${name} uses the default range again.`)).toBeVisible()
+})
+
+test('remembered names are listed, pointed to another exercise and forgotten', async ({ page, request }, testInfo) => {
+  const first = await ownExercise(request, testInfo, 'named')
+  const second = await ownExercise(request, testInfo, 'renamed')
+  const written = `Zapis ${first.name}`
+  const title = `Synthetic names ${testInfo.project.name} ${testInfo.retry}`
+  const notes = `2.03 ${title}\n${written} 40x5`
+  const choice = { name: written, exercise_id: first.id, remember: true }
+  const imported = await request.post('/api/v1/notebook/import', {
+    data: { text: notes, year: 2093, today: '2093-04-01', names: [choice] },
+  })
+  expect(imported.status(), await imported.text()).toBe(201)
+
+  await page.goto('/#/settings/names')
+  await expect(page.getByRole('heading', { name: 'Names remembered from notes' })).toBeFocused()
+  const row = page.getByRole('list', { name: 'Names remembered from notes' }).getByRole('listitem').filter({ hasText: written })
+  await expect(row).toContainText(first.name)
+  await row.getByRole('button', { name: `Change the exercise for “${written}”` }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Search exercises').fill(second.name)
+  await dialog.getByRole('button', { name: second.name, exact: true }).click()
+  await expect(page.getByText(`“${written}” is now ${second.name} in your next import.`)).toBeVisible()
+  await expect(row.getByText(second.name, { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  // From the import the names open beside it: the text stays, and the change counts when one comes back.
+  await page.goto('/#/history/notebook')
+  let asked = false
+  page.on('dialog', (question) => { asked = true; void question.accept() })
+  await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill('2093')
+  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill(notes)
+  await expect(page.getByText('1 name recognized. Check or change')).toBeVisible()
+  const opened = page.waitForEvent('popup')
+  await page.getByRole('link', { name: 'See and change remembered names' }).click()
+  const names = await opened
+  await names.getByRole('button', { name: `Forget “${written}”` }).click()
+  await expect(names.getByRole('button', { name: `Forget “${written}”` })).toHaveCount(0)
+  await names.close()
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('list', { name: 'Names to confirm' })).toContainText(written)
+  await expect(page.getByRole('textbox', { name: 'Notebook text', exact: true })).toHaveValue(notes)
+  expect(asked).toBe(false)
+  await removeWorkouts(request, (workout) => workout.performed_on.startsWith('2093-'))
 })

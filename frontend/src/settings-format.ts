@@ -1,5 +1,5 @@
 import { messages } from './messages'
-import type { SettingsRead, SettingsValues } from './types'
+import type { RememberedName, SettingsRead, SettingsValues } from './types'
 
 const copy = messages.settings
 
@@ -45,4 +45,13 @@ export function limitsProblem(values: SettingsValues): string | null {
 export function defaultText(settings: SettingsRead, field: keyof SettingsValues): string {
   const value = settings.installation[field]
   return value === null ? copy.workout.usualDefault : copy.defaultValue(String(value))
+}
+
+/** The remembered names whose own text or exercise contains every typed word. */
+export function namesMatching(names: RememberedName[], query: string): RememberedName[] {
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
+  return names.filter((name) => {
+    const text = `${name.name} ${name.exercise.name}`.toLocaleLowerCase()
+    return words.every((word) => text.includes(word))
+  })
 }

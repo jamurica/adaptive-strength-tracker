@@ -6,6 +6,7 @@ import { useAction, useResource, useUnsavedEntries } from './hooks'
 import { messages } from './messages'
 import { exerciseCounts, setCounts } from './planning-format'
 import { defaultText, limitsProblem, sameDraft, settingsDraft, settingsInput } from './settings-format'
+import { RememberedNames } from './remembered-names'
 import type { RepRangeSetting, SettingsRead, SettingsValues } from './types'
 import { Dialog, Feedback, PageHeader, ResourceFeedback } from './ui'
 import { ExercisePicker } from './workout'
@@ -191,7 +192,7 @@ function RepRanges({ notify }: { notify: Notify }) {
   )
 }
 
-export function SettingsPage({ notify }: { notify: Notify }) {
+export function SettingsPage({ notify, atNames = false }: { notify: Notify; atNames?: boolean }) {
   const settings = useResource<SettingsRead>('/settings')
   return (
     <>
@@ -200,6 +201,7 @@ export function SettingsPage({ notify }: { notify: Notify }) {
       <ResourceFeedback {...settings} />
       {settings.data && <ValuesForm settings={settings.data} notify={notify} />}
       <RepRanges notify={notify} />
+      <RememberedNames notify={notify} focused={atNames} />
     </>
   )
 }

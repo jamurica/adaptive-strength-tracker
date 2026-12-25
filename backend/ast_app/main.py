@@ -21,6 +21,7 @@ from ast_app import (
     notation_api,
     notebook,
     progression,
+    remembered_names,
     strength,
     training,
     transfer,
@@ -132,6 +133,7 @@ def create_app(settings: Settings | None = None, *, identify: Identify | None = 
         transfer.router,
         notation_api.router,
         notebook.router,
+        remembered_names.router,
         user_settings.router,
     ):
         application.include_router(router, prefix=API_PREFIX, dependencies=guards)

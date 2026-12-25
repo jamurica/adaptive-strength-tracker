@@ -23,6 +23,8 @@ export const links = {
   body: '#/body',
   administration: '#/administration',
   settings: '#/settings',
+  /** The same page, at the names remembered from notes. */
+  rememberedNames: '#/settings/names',
 }
 
 // The question to ask before a page with unsaved entries is left, or null while there is nothing to lose.
@@ -44,7 +46,7 @@ export function askAtLink(event: MouseEvent) {
   // With one of these keys the link opens elsewhere, and this page stays.
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
   const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null
-  if (!link || link.hash === window.location.hash) return
+  if (!link || link.target === '_blank' || link.hash === window.location.hash) return
   if (window.confirm(leaveQuestion)) leaveQuestion = null
   else event.preventDefault()
 }

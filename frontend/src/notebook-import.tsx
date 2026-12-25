@@ -1,5 +1,5 @@
 import { Search, Upload } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { write } from './api'
 import { dateKey, formatDate } from './dates'
 import { groupNote } from './comparison-groups'
@@ -271,6 +271,18 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
   // The last preview stays on screen while the next one is read, so a field being edited keeps
   // its focus and text. Only the current preview can enable the import.
   const result = preview.latest
+  // The names open in a tab of their own. Back here, the text is read again with what was changed there.
+  const namesOpened = useRef(false)
+  const reread = preview.refresh
+  useEffect(() => {
+    const back = () => {
+      if (!namesOpened.current) return
+      namesOpened.current = false
+      reread()
+    }
+    window.addEventListener('focus', back)
+    return () => window.removeEventListener('focus', back)
+  }, [reread])
   const names = new Map((result?.names ?? []).map((name) => [name.key, name]))
   const ready = Boolean(preview.data?.can_import) && !preview.pending && !action.pending
   const status = inputStatus(text, year)
@@ -372,7 +384,11 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
           {result.names.length > 0 && (
             <section className="panel notebook-panel">
               <h2>{copy.names}</h2>
-              <p className="hint">{copy.namesHint}</p>
+              <p className="hint">
+                {copy.namesHint}{' '}
+                <a className="text-link" href={links.rememberedNames} target="_blank" rel="noreferrer"
+                  onClick={() => { namesOpened.current = true }}>{copy.namesLink}</a>
+              </p>
               {toConfirm.length > 0 && <ul className="notebook-list" aria-label={copy.namesTable}>{toConfirm.map(nameRow)}</ul>}
               {recognized.length > 0 && (
                 <details className="editor-details">
