@@ -143,16 +143,18 @@ Choose the **Gym** once, and AST fills in the equipment of each exercise from yo
 | At this gym you did the exercise | What you see |
 | --- | --- |
 | Always on the same equipment | It is filled in and marked **Suggested** |
+| On the same equipment, but later without any | "You used … here" with a button to use it. Nothing is filled in, and nothing waits for you |
 | On several | "Which equipment did you use at …?" with a button for each, the last used first, and **No equipment** |
 | Never with recorded equipment | A note. The equipment of the gym is first in the list |
 
 - You can always choose something else in **Equipment**. If you change the gym, suggestions follow it, and what you chose yourself stays.
-- **Finish workout** waits until the questions are answered, because results without equipment are compared separately. **Save draft** does not wait.
+- **Finish workout** waits until the questions about several pieces of equipment are answered. **Save draft** does not wait. Without a gym AST asks nothing.
+- Results are compared only within one group: the same exercise, equipment and loading. If your choice starts a separate group, AST says so under **Equipment** before you save, with the number of earlier entries that stay behind, for example "Your 19 earlier entries of this exercise without equipment will not count together with it." A suggestion never moves an exercise to another group; only your choice does.
 - If you choose the equipment after typing the sets, their loads keep their meaning. AST says so when the equipment is loaded another way, for example per side.
 - The gym only helps to find the equipment and is not stored with the workout. A saved workout shows the gym of its equipment, and choosing another one there changes nothing in it.
 - **Gym** appears when at least one piece of your equipment has a gym ([section 3](#3-register-your-equipment)).
 
-**Old workouts without equipment** stay as they are. To add it to one, open the workout, choose the **Equipment** in each exercise and select **Save changes**. Its sets then belong to that equipment, so records and targets of both groups can change. Do it only where you are sure, and [make a backup](../README.md#back-up-your-database) first if there are many.
+**Old workouts without equipment** stay as they are, and you can go on without equipment: records, targets and proposals continue in the same group.
 
 ### Quick entry
 
@@ -226,7 +228,7 @@ The preview below the text shows what will be imported. A line at the bottom of 
 [![Notebook import preview, synthetic text](images/notebook-import-desktop.png)](images/notebook-import-desktop.png)
 
 5. **Exercise names**: each name in the text is matched to the catalog and marked **Remembered**, **Recognized**, **Uncertain** or **Unrecognized**. For each name that is not recognized, select one of the likely exercises, choose it in the list, search the catalog below it, or choose **New provisional exercise**. Tick **Remember** to have the name recognized in your next import. Recognized names are folded into one line; open it to check or change them.
-6. **Equipment and loading**: check the equipment, loading convention and execution of each exercise. With a gym, AST suggests or asks [as in the form](#the-gym-of-a-workout), and one answer counts for every workout at that gym in the text. The import waits for the answers. Without a gym nothing is suggested. Loads are kept as written.
+6. **Equipment and loading**: check the equipment, loading convention and execution of each exercise. With a gym, AST suggests or asks [as in the form](#the-gym-of-a-workout) and says when a choice starts a separate group. One answer counts for every workout at that gym in the text. The import waits for the answers. Without a gym nothing is suggested. Loads are kept as written.
 7. **Workouts**: check each workout's date, title, gym and sets. A workout's title is what its date line says, else the gym, else "Notebook workout" with the date. If the words on the date line are none of your gyms, for example "Push day", AST says so and you can choose the gym there. Untick **Import this workout** to leave one out.
    - A workout already in your history with the same date and sets is left out unless you include it, so pasting the same page twice adds nothing unnoticed.
    - A different workout on a date that already has one is marked; both are kept if you import it.

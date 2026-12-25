@@ -237,13 +237,29 @@ class EquipmentUse(APIModel):
 
 
 class EquipmentSuggestion(APIModel):
-    """What was used for an exercise at a gym. One device is suggested; several are a question."""
+    """What was used for an exercise at a gym, and which of it can be filled in without asking."""
 
     exercise_id: UUID
     gym_id: UUID
     equipment_id: UUID | None
     # Everything used there, the last used first.
     used: list[EquipmentUse]
+
+
+class ComparisonGroupEntries(APIModel):
+    """The entries of one comparison group in completed workouts."""
+
+    exercise_id: UUID
+    equipment_id: UUID | None
+    loading_convention: LoadingConvention
+    execution: Execution
+    entries: int
+    last_used_on: date
+
+
+class EquipmentHistoryRead(APIModel):
+    groups: list[ComparisonGroupEntries]
+    suggestions: list[EquipmentSuggestion]
 
 
 class ReadinessInput(APIModel):

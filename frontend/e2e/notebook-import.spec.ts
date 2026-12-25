@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
-import { runLabel, runSlot } from './isolation'
+import { ownExercise, runLabel, runSlot } from './isolation'
 
 const API = '/api/v1'
 
@@ -36,6 +36,7 @@ test('notebook import confirms names and equipment, then recognizes them and ski
   const benchName = `Synthetic bench thing ${label}`
   const newName = `Synthetic zorb row ${label}`
   const equipmentName = `Synthetic notebook bar (${label})`
+  const press = (await ownExercise(page.request, testInfo, 'notebook press')).name
   const equipment = await created<{ id: string }>(await page.request.post(`${API}/equipment`, {
     data: { name: equipmentName, gym_name: gym, equipment_type: 'barbell', loading_convention: 'total', execution: 'bilateral' },
   }))
@@ -58,9 +59,9 @@ test('notebook import confirms names and equipment, then recognizes them and ski
   await expect(importButton).toBeDisabled()
 
   // An uncertain or unrecognized name is confirmed from the catalog, the other becomes a new exercise.
-  await page.getByRole('searchbox', { name: `Search the catalog for “${benchName}”`, exact: true }).fill('barbell bench')
+  await page.getByRole('searchbox', { name: `Search the catalog for “${benchName}”`, exact: true }).fill(press)
   await page.getByRole('list', { name: `Catalog results for “${benchName}”`, exact: true })
-    .getByRole('button', { name: 'Barbell Bench Press', exact: true }).click()
+    .getByRole('button', { name: press, exact: true }).click()
   await expect(page.getByRole('checkbox', { name: `Remember “${benchName}”`, exact: true })).toBeChecked()
   await page.getByRole('combobox', { name: `Exercise for “${newName}”`, exact: true })
     .selectOption({ label: 'New provisional exercise' })
@@ -87,7 +88,7 @@ test('notebook import confirms names and equipment, then recognizes them and ski
   const stored = await (await page.request.get(`${API}/workouts/${summary.id}`)).json() as StoredWorkout
   expect([stored.performed_on, stored.status]).toEqual([`${year}-02-03`, 'completed'])
   const [bench, pushdown, raise, zorb] = stored.exercises
-  expect([bench.exercise_name, bench.original_name, bench.equipment_id]).toEqual(['Barbell Bench Press', benchName, equipment.id])
+  expect([bench.exercise_name, bench.original_name, bench.equipment_id]).toEqual([press, benchName, equipment.id])
   expect(bench.sets.map((item) => [item.weight_kg, item.repetitions])).toEqual([[80, 8], [75, 9], [75, 9]])
   expect([pushdown.notes, pushdown.sets[0].rir]).toEqual(['Superset 1 with Dumbbell Lateral Raise', 1])
   expect([raise.notes, raise.sets[0].notes]).toEqual(['Superset 1 with Cable Triceps Pushdown', 'BARK!'])

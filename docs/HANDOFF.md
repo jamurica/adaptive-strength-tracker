@@ -14,9 +14,47 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-**Stage B: proposals A and B of the [audit](ux-audit.md#proposals-not-implemented)** (user request, 2026-12-25), branch `feat/entry-rows-and-gym` from `21dd09d`, plan: [PC-entry-rows-and-gym.md](plans/PC-entry-rows-and-gym.md), DECISIONS 081.
+**User request, 2026-12-25, unattended: three stages.** Decisions of the user after the last stage:
 
-The task: Proposals A and B of [ux-audit.md](ux-audit.md#proposals-not-implemented), a short plan in `docs/plans/` first. A: one set in one row of the form, all fields available, rarer ones may be folded but a filled one is visible, full keyboard use. B: the gym is chosen once for a workout, with equipment suggested from the history at that gym; the suggestion is visible and easy to change, and an ambiguous one is asked about, not guessed. The import and quick entry work the same way. The rules of comparison groups and old entries do not change; if sets in the history have no equipment, only describe how to add it safely. Compare time and clicks with the audit. Full verification, viewed screenshots, USER_GUIDE, a commit after A and after B, no merge and no push, a checklist for the review here. Proposals C to G are not implemented. The iPhone suite runs in CI only.
+- the question about equipment stays when at least two devices were used at the gym, and it blocks finishing a workout and the import; a draft can always be saved;
+- the gym is not stored with a workout; the gym as the title of a workout without a name stays;
+- old sets without equipment are not filled in, neither by hand nor by a script;
+- of the proposals C to G, D, E and F are implemented; C and G are postponed.
+
+**Rules for all stages:** the user's database is not changed and not migrated; trials run on demo data or on a temporary copy that is deleted at the end. No private data and no private paths in the repository. The iPhone suite runs in CI only. A commit and this file after each stage.
+
+**Stage A (active): independent review of `feat/entry-rows-and-gym`** with the checklist below, without changes of the code first; then P1, P2 and unambiguous P3 are fixed with tests, full verification, merge to `main`, push, the merged branch deleted, CI checked with the iPhone. Nearly the whole history of the user has no equipment, so on a copy of the database: without a gym nothing asks or blocks, and records, targets and proposals stay in the same groups; equipment chosen for an exercise whose history has none says clearly before saving that a separate group starts, with the number of earlier entries; a suggestion never moves an exercise to a new group by itself.
+
+**Stage B: proposals D, E and F** on a branch from `main`. D: clear names for entering a finished workout and for the mode set by set, the same everywhere. E: the proposal on Next workout is visible at once in a window 768 pixels high. F: a script that makes a desktop shortcut to `start.ps1` with the icon of AST; run it on the user's computer and check it. USER_GUIDE, demo screenshots, full verification, merge to `main`, push, CI.
+
+**Stage C: completions**, branch `feat/pc-completions` from the new `main`. First a short plan in `docs/plans/`, then implementation without waiting, a commit after each point: (1) a Settings page: repetition ranges, limits of the muscle map, the window for matching the body mass, the usual number of exercises and sets; defaults and environment variables work as before. (2) Names remembered from notes: a list, a change of the exercise, deleting. (3) Full export and import: beside the CSV also goals, repetition ranges, remembered names, saved targets and proposals; a test finds a new table that is missing in the export. (4) Obliques in the vocabulary, on the map and in the catalog's exercises; results of other muscles do not change without a description in the report. Migrations in both directions, owner scoping, tests, USER_GUIDE. No merge and no push; a checklist for the review here.
+
+When the limit comes near: write the full text of the remaining stages here and stop. The report: findings, hashes, tests, CI, the trials on the copy (without private data in the repository), decisions for the user.
+
+### Stage A, review (2026-12-25), before any change of the code
+
+VERIFIED on a temporary copy of the user's database (read-only source, its hash is unchanged): 122 responses (records and strength of every exercise, targets, next workout, stagnation, volume, map, overview, dashboard, goals) are identical on `main` and on the branch. An import without a gym asks nothing, blocks nothing and adds every entry to a group that existed; no group is new, no target and no record moves.
+
+| # | Finding | Severity |
+| --- | --- | --- |
+| 1 | A suggestion can start a new group: equipment whose loading differs from the one it was recorded with is filled in with the new loading | P2 |
+| 2 | A suggestion moves an exercise out of the group without equipment without a word, also when the later and more numerous entries are there. On the copy that is so for every suggestion | P2 |
+| 3 | Nothing says that the chosen equipment starts a separate group, or how many entries stay behind: form, import and **Train** | P2 |
+| 4 | One device can be a question that blocks finishing (sets typed with another loading, or a draft opened again). The user wants the question for two or more | P2 |
+| 5 | **Enter** removes the last set when only an incomplete number is typed in it ("-", "8e") | P3 |
+| 6 | While the list of equipment is read again after **Add equipment**, the gym and the open questions disappear, and finishing is not stopped | P3 |
+| 7 | The hint of **Gym** in the import promises it for every date line without a gym, but one with other words is left out on purpose | P3 |
+
+**All seven are fixed (DECISIONS 082), VERIFIED 2026-12-25.** A device is filled in only when that goes on with a comparison group; otherwise it is offered with a button. One device is never a question. The form, the import and **Train** say before saving that a separate group starts, with the number of earlier entries. `GET /equipment/suggestions` became `GET /equipment/history`. No migration.
+
+- `pytest`, eight groups at the same time: 1148 passed. `pip check`, `ruff check`, `ruff format --check`, Alembic `upgrade head` and `check` on a scratch database: clean. ESLint, `tsc`: clean. Vitest: 201 passed.
+- Playwright as in CI, one run with one database for each device: desktop 62 passed, mobile 57 passed and 5 skipped, no failure. The first run had two failures on each device: two tests used an exercise shared with others, whose later entries have no equipment, so nothing is filled in any more. They have exercises of their own now (`ownExercise` in `e2e/isolation.ts`).
+- Trials on a temporary copy of the user's database, through the API and the form: without a gym no question, no offer and no message; with the gym both exercises that have a device there are offered it and stay without equipment, because their later entries have none; an own choice for an exercise without equipment names the number of its earlier entries. After finishing, the number of groups is the same (48). The 122 responses are identical to `main` with the fixes, too. axe-core on the form at 1366 and 390 pixels: no violation. Screenshots viewed.
+- **Left for the user:** a draft opened again shows the gym of its equipment, and then the question counts as if the gym had been chosen.
+
+Checked without a finding: set rows from 320 to 1920 pixels (every field reachable, a filled one shown, no overflow, axe-core clean), a decimal comma, the order of gyms in the import, the title, owner scoping, merged exercises, saving an old workout unchanged.
+
+### The reviewed stage
 
 **Part A, one row for each set: done, VERIFIED 2026-12-25.** Three sets take 192 pixels instead of 762 at 1366 × 768, one exercise 805 instead of 1,441. New: `set-rows.tsx`, `set-rows.spec.ts` (2 tests). ESLint, `tsc`, build: clean. Vitest: 190 passed. Playwright on desktop and mobile, eight parts at the same time: 105 passed, 5 skipped. axe-core on the form at 1366 and 390 pixels: no violation. Screenshots viewed at 1366, 1000 and 390 pixels. No change of the backend.
 

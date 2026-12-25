@@ -2,17 +2,19 @@ import { Plus, Search, Trash2 } from 'lucide-react'
 import { useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent, Ref } from 'react'
 import { write } from './api'
+import { groupNote, historyBeside } from './comparison-groups'
+import type { GroupNote } from './comparison-groups'
 import { EquipmentDialog } from './equipment'
 import { formatDate } from './dates'
 import { atGym, gymsOf, loadingDifference, savedGym, usedAt } from './gym-equipment'
 import type { GymOption, UsedEquipment } from './gym-equipment'
-import { EquipmentOptions, EquipmentQuestion } from './gym-fields'
+import { ComparisonNote, EquipmentOffer, EquipmentOptions, EquipmentQuestion } from './gym-fields'
 import { NARROW, useAction, useResource, useUnsavedEntries } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
 import { QuickEntry } from './quick-entry'
 import { SetRows } from './set-rows'
-import type { Equipment, EquipmentSuggestion, Exercise, Readiness, Workout, WorkoutStatus } from './types'
+import type { Equipment, EquipmentHistory, Exercise, Readiness, Workout, WorkoutStatus } from './types'
 import { Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 import { createDraft, hasChanges, newExercise, withEquipment, workoutInput } from './workout-draft'
 import type { ExerciseDraft } from './workout-draft'
@@ -25,6 +27,10 @@ const equipmentCopy = messages.equipmentPage
 const gymCopy = messages.gym
 /** The question names the likely equipment; the list has everything. */
 const SHOWN_ANSWERS = 4
+const noHistory: EquipmentHistory = { groups: [], suggestions: [] }
+
+/** Several pieces of equipment were used at the gym, and nobody has said which one it was. */
+const isAsking = (exercise: ExerciseDraft, used: UsedEquipment[]) => exercise.equipmentChoice === 'open' && used.length > 1
 
 /** `offline` lists the exercises kept on the device. They are used only when the server does not answer. */
 export function ExercisePicker({ onPick, offline = [], enterPicks = false, field }: {
@@ -101,12 +107,16 @@ export function ExercisePicker({ onPick, offline = [], enterPicks = false, field
 }
 
 function ExerciseEditor({
-  exercise, equipment, gym, used, focusEntry, onChange, onRemove, onAddEquipment, onWaiting, onDone,
+  exercise, equipment, gym, used, fillsIn, note, focusEntry, onChange, onRemove, onAddEquipment, onWaiting, onDone,
 }: {
   exercise: ExerciseDraft
   gym: GymOption | null
   /** What was used for this exercise at the gym, the last used first. */
   used: UsedEquipment[]
+  /** The only equipment used there could be filled in without a change of the comparison group. */
+  fillsIn: boolean
+  /** What the chosen equipment means for the comparison group. */
+  note: GroupNote | null
   focusEntry: boolean
   onWaiting: (waiting: boolean) => void
   /** The last set is entered: on to the next exercise. */
@@ -119,12 +129,14 @@ function ExerciseEditor({
   const savedEquipment = exercise.equipment_id && !equipment.some((item) => item.id === exercise.equipment_id)
   const discomfortHintId = useId()
   const equipmentHintId = useId()
+  const noteId = useId()
   const section = useRef<HTMLElement>(null)
   const chosen = equipment.find((item) => item.id === exercise.equipment_id)
-  const asking = gym !== null && exercise.equipmentChoice === 'open' && used.length > 0
+  const asking = gym !== null && isAsking(exercise, used)
+  const offer = gym !== null && exercise.equipmentChoice === 'open' && used.length === 1 ? used[0] : null
   const difference = chosen && loadingDifference(exercise, chosen)
   const hint = difference ? gymCopy.loadsDiffer(difference.equipment, difference.entered)
-    : gym === null || asking ? null
+    : gym === null || asking || offer ? null
       : exercise.equipmentChoice === 'suggested' ? gymCopy.onlyOne(gym.name)
         : exercise.equipmentChoice === 'open' ? gymCopy.neverUsed(gym.name)
           : chosen?.gym_name && chosen.gym_id !== gym.id ? gymCopy.elsewhere(chosen.gym_name, gym.name) : null
@@ -152,7 +164,7 @@ function ExerciseEditor({
       <div className="exercise-head">
         <div className="equipment-picker">
           <label>{messages.equipment}
-            <select value={exercise.equipment_id ?? ''} aria-describedby={hint ? equipmentHintId : undefined} onChange={(event) =>
+            <select value={exercise.equipment_id ?? ''} aria-describedby={`${hint ? `${equipmentHintId} ` : ''}${noteId}`} onChange={(event) =>
               onChange(withEquipment(exercise, equipment.find((item) => item.id === event.currentTarget.value) ?? null))}>
               <option value="">{copy.noEquipment}</option>
               {savedEquipment && <option value={exercise.equipment_id!}>{copy.previousEquipment(exercise.equipment_name ?? messages.unknown)}</option>}
@@ -167,11 +179,16 @@ function ExerciseEditor({
                 text: gymCopy.lastUsed(item.name, formatDate(last_used_on), loadingDifference(exercise, item)?.equipment),
               }))} />
           )}
+          {offer && (
+            <EquipmentOffer name={offer.equipment.name} date={formatDate(offer.last_used_on)} moves={!fillsIn}
+              onUse={() => answer(offer.equipment.id)} />
+          )}
           {hint && (
             <p id={equipmentHintId} className="hint equipment-hint">
               {exercise.equipmentChoice === 'suggested' && <span className="match-pill catalog">{gymCopy.suggested}</span>} {hint}
             </p>
           )}
+          <ComparisonNote id={noteId} note={asking ? null : note} />
         </div>
         <div className="exercise-discomfort">
           <label>{copy.exerciseDiscomfort}
@@ -229,19 +246,20 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
   const search = useRef<HTMLInputElement>(null)
   const [addingEquipment, setAddingEquipment] = useState<string | null>(null)
   const equipment = useResource<Equipment[]>('/equipment')
-  const suggestions = useResource<EquipmentSuggestion[]>('/equipment/suggestions')
-  const devices = equipment.data ?? []
-  const history = suggestions.data ?? []
+  const pastUse = useResource<EquipmentHistory>('/equipment/history')
+  // The last list stays while it is read again after new equipment, and with it the gym and its questions.
+  const devices = equipment.latest ?? []
+  const history = useMemo(() => pastUse.data ? historyBeside(pastUse.data, workout) : noHistory, [pastUse.data, workout])
   const gyms = gymsOf(devices)
   // Undefined until the user chooses: a saved workout then shows the gym of its equipment.
   const [chosenGym, setChosenGym] = useState<string | null>()
   const gymId = chosenGym === undefined ? savedGym(initial.exercises, devices) : chosenGym
-  const gym = (suggestions.data && gyms.find((item) => item.id === gymId)) ?? null
+  const gym = (pastUse.data && gyms.find((item) => item.id === gymId)) ?? null
   const gymHintId = useId()
   const form = useRef<HTMLFormElement>(null)
   const [stopped, setStopped] = useState(false)
-  const usedHere = (exercise: ExerciseDraft) => usedAt(exercise, gym?.id ?? null, history, devices)
-  const unanswered = draft.exercises.find((exercise) => exercise.equipmentChoice === 'open' && usedHere(exercise).length > 0)
+  const usedHere = (exercise: ExerciseDraft) => usedAt(exercise, gym?.id ?? null, history.suggestions, devices)
+  const unanswered = draft.exercises.find((exercise) => isAsking(exercise, usedHere(exercise)))
   const action = useAction()
   const completed = workout?.status === 'completed'
   const [target] = useState(() => saveTarget(workout))
@@ -318,7 +336,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
               {gyms.length > 0 && (
                 <div className="gym-field">
                   <label>{gymCopy.label}
-                    <select value={gym?.id ?? ''} aria-describedby={gymHintId} disabled={!suggestions.data}
+                    <select value={gym?.id ?? ''} aria-describedby={gymHintId} disabled={!pastUse.data}
                       onChange={(event) => chooseGym(event.currentTarget.value || null)}>
                       <option value="">{gymCopy.none}</option>
                       {gyms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -328,7 +346,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
                 </div>
               )}
             </div>
-            {suggestions.error !== null && <ResourceFeedback {...suggestions} />}
+            {pastUse.error !== null && <ResourceFeedback {...pastUse} />}
             <details className="editor-details readiness-section">
               <summary>{copy.readiness}</summary>
               <div className="field-grid">
@@ -350,7 +368,8 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
           {draft.exercises.length > 0 && <ResourceFeedback {...equipment} />}
           {draft.exercises.map((exercise) => (
             <ExerciseEditor key={exercise.key} exercise={exercise} equipment={devices} gym={gym} used={usedHere(exercise)}
-              focusEntry={exercise.key === picked}
+              fillsIn={atGym(exercise, gym?.id ?? null, history, devices).equipment_id !== null}
+              note={groupNote(history, exercise)} focusEntry={exercise.key === picked}
               onChange={(updated) => updateExercise(exercise.key, () => updated)}
               onRemove={() => removeExercise(exercise.key)}
               onWaiting={(value) => setWaiting((current) => value ? [...current, exercise.key] : current.filter((key) => key !== exercise.key))}

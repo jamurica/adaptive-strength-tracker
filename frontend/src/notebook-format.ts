@@ -168,6 +168,8 @@ export function groupValues(group: NotebookEquipmentGroup, choices: NotebookChoi
     equipment_id: choice && 'equipment_id' in choice ? choice.equipment_id ?? null : group.equipment_id,
     /** Several were used at the gym, and the user has not said which one it was. */
     asking: group.ask && !(choice && 'equipment_id' in choice),
+    /** The user has said which equipment it was, or that it was none. */
+    chosen: Boolean(choice && 'equipment_id' in choice),
     loading_convention: choice?.loading_convention ?? group.loading_convention,
     execution: choice?.execution ?? group.execution,
   }

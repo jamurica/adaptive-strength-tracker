@@ -8,11 +8,19 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from ast_app.analytics import ComparisonKey
 from ast_app.database import get_session
-from ast_app.domain import WorkoutStatus, normalize_name
+from ast_app.domain import Execution, LoadingConvention, WorkoutStatus, normalize_name
 from ast_app.identity import CurrentUserId
-from ast_app.models import Equipment, Gym, Workout, WorkoutExercise
-from ast_app.schemas import EquipmentInput, EquipmentRead, EquipmentSuggestion, EquipmentUse
+from ast_app.models import Equipment, Exercise, Gym, Workout, WorkoutExercise
+from ast_app.schemas import (
+    ComparisonGroupEntries,
+    EquipmentHistoryRead,
+    EquipmentInput,
+    EquipmentRead,
+    EquipmentSuggestion,
+    EquipmentUse,
+)
 
 router = APIRouter(tags=["Equipment"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
@@ -78,74 +86,172 @@ def create_equipment(
     return instance
 
 
+def known(value: str | None) -> str | None:
+    return value if value is not None and value != "unknown" else None
+
+
+def usual_loading(
+    exercise: Exercise | None, device: Equipment | None
+) -> tuple[LoadingConvention, Execution]:
+    """How loads are meant: as the equipment says, else as usual for the exercise."""
+    sources = [item for item in (device, exercise) if item is not None]
+    conventions = (known(item.loading_convention) for item in sources)
+    executions = (known(item.execution) for item in sources)
+    return (
+        LoadingConvention(next(filter(None, conventions), LoadingConvention.UNKNOWN)),
+        Execution(next(filter(None, executions), Execution.UNKNOWN)),
+    )
+
+
+@dataclass(frozen=True)
+class GroupEntries:
+    """How often an exercise was done in one comparison group, and when last."""
+
+    key: ComparisonKey
+    entries: int
+    last_used_on: date
+
+
 @dataclass(frozen=True)
 class UsedEquipment:
     equipment: Equipment
     last_used_on: date
 
 
-def used_equipment(
-    session: Session, *, user_id: str, exercise_ids: Collection[str] | None = None
-) -> dict[tuple[str, str], list[UsedEquipment]]:
-    """The equipment of the owner's completed workouts by exercise and gym, the last used first.
+@dataclass(frozen=True)
+class EquipmentHistory:
+    """What the owner's completed workouts say about equipment, the last used first."""
 
-    A workout has no gym of its own, so equipment without a gym belongs to no history here.
-    """
-    last_used_on = func.max(Workout.performed_on)
-    query = (
-        select(WorkoutExercise.exercise_id, WorkoutExercise.equipment_id, last_used_on)
-        .join(Workout, WorkoutExercise.workout_id == Workout.id)
-        .join(Equipment, WorkoutExercise.equipment_id == Equipment.id)
-        .where(
-            Workout.user_id == user_id,
-            Workout.status == WorkoutStatus.COMPLETED,
-            Equipment.user_id == user_id,
-            Equipment.gym_id.is_not(None),
+    groups: list[GroupEntries]
+    devices: dict[str, Equipment]
+
+    def used_at(self, exercise_id: str, gym_id: str | None) -> list[UsedEquipment]:
+        """The equipment used for the exercise at the gym. Equipment without a gym is at none."""
+        used: dict[str, UsedEquipment] = {}
+        for group in self.groups:
+            device = self.devices.get(group.key.equipment_id or "")
+            if group.key.exercise_id != exercise_id or device is None or gym_id is None:
+                continue
+            if device.gym_id == gym_id:
+                used.setdefault(device.id, UsedEquipment(device, group.last_used_on))
+        return list(used.values())
+
+    def suggestion(self, exercise: Exercise, gym_id: str | None) -> Equipment | None:
+        """The equipment to fill in, or None when that is for the user to say.
+
+        It has to be the only one used for the exercise at the gym, and it has to go on with a
+        comparison group: one that has entries with this loading, and that the exercise did not
+        leave for entries without equipment since. A suggestion never moves an exercise itself.
+        """
+        used = self.used_at(exercise.id, gym_id)
+        if len(used) != 1:
+            return None
+        device = used[0].equipment
+        convention, execution = usual_loading(exercise, device)
+        key = ComparisonKey(
+            exercise_id=exercise.id,
+            equipment_id=device.id,
+            loading_convention=convention,
+            execution=execution,
         )
-        .group_by(WorkoutExercise.exercise_id, WorkoutExercise.equipment_id)
-        .order_by(last_used_on.desc(), func.max(Workout.created_at).desc(), Equipment.id)
+        last = next((group.last_used_on for group in self.groups if group.key == key), None)
+        if last is None or any(
+            group.key.exercise_id == exercise.id
+            and group.key.equipment_id is None
+            and group.last_used_on > last
+            for group in self.groups
+        ):
+            return None
+        return device
+
+
+def equipment_history(
+    session: Session, *, user_id: str, exercise_ids: Collection[str] | None = None
+) -> EquipmentHistory:
+    last_used_on = func.max(Workout.performed_on)
+    key = (
+        WorkoutExercise.exercise_id,
+        WorkoutExercise.equipment_id,
+        WorkoutExercise.loading_convention,
+        WorkoutExercise.execution,
+    )
+    query = (
+        select(*key, func.count(), last_used_on)
+        .join(Workout, WorkoutExercise.workout_id == Workout.id)
+        .where(Workout.user_id == user_id, Workout.status == WorkoutStatus.COMPLETED)
+        .group_by(*key)
+        .order_by(last_used_on.desc(), func.max(Workout.created_at).desc(), *key)
     )
     if exercise_ids is not None:
         query = query.where(WorkoutExercise.exercise_id.in_(exercise_ids))
-    rows = session.execute(query).all()
-    devices = {
-        device.id: device
-        for device in session.scalars(
-            select(Equipment)
-            .where(Equipment.user_id == user_id, Equipment.id.in_({row[1] for row in rows}))
-            .options(joinedload(Equipment.gym))
+    groups = [
+        GroupEntries(
+            ComparisonKey(
+                exercise_id=exercise_id,
+                equipment_id=equipment_id,
+                loading_convention=LoadingConvention(convention),
+                execution=Execution(execution),
+            ),
+            entries,
+            day,
+        )
+        for exercise_id, equipment_id, convention, execution, entries, day in session.execute(query)
+    ]
+    devices = session.scalars(
+        select(Equipment)
+        .where(Equipment.user_id == user_id)
+        .options(joinedload(Equipment.gym))
+        .order_by(Equipment.id)
+    )
+    return EquipmentHistory(groups, {device.id: device for device in devices})
+
+
+@router.get("/equipment/history")
+def read_history(session: DatabaseSession, user_id: CurrentUserId) -> EquipmentHistoryRead:
+    """The comparison groups with their entries, and what to suggest for an exercise at a gym.
+
+    The notebook import has the same rule for its suggestions.
+    """
+    history = equipment_history(session, user_id=user_id)
+    pairs = {
+        (group.key.exercise_id, device.gym_id): None
+        for group in history.groups
+        if (device := history.devices.get(group.key.equipment_id or "")) and device.gym_id
+    }
+    exercises = {
+        exercise.id: exercise
+        for exercise in session.scalars(
+            select(Exercise).where(Exercise.id.in_({exercise_id for exercise_id, _ in pairs}))
         )
     }
-    used: dict[tuple[str, str], list[UsedEquipment]] = {}
-    for exercise_id, equipment_id, day in rows:
-        device = devices[equipment_id]
-        used.setdefault((exercise_id, device.gym_id), []).append(UsedEquipment(device, day))
-    return used
-
-
-def suggested_equipment(used: list[UsedEquipment]) -> Equipment | None:
-    """The only equipment used for the exercise at the gym. Several are a question, not a guess."""
-    return used[0].equipment if len(used) == 1 else None
-
-
-@router.get("/equipment/suggestions")
-def list_suggestions(session: DatabaseSession, user_id: CurrentUserId) -> list[EquipmentSuggestion]:
-    """The equipment to suggest for each exercise at each gym. The notebook import has the same rule."""
-    result = []
-    for (exercise_id, gym_id), used in used_equipment(session, user_id=user_id).items():
-        device = suggested_equipment(used)
-        result.append(
+    suggestions = []
+    for exercise_id, gym_id in pairs:
+        device = history.suggestion(exercises[exercise_id], gym_id)
+        suggestions.append(
             EquipmentSuggestion(
                 exercise_id=exercise_id,
                 gym_id=gym_id,
                 equipment_id=device.id if device is not None else None,
                 used=[
                     EquipmentUse(equipment_id=item.equipment.id, last_used_on=item.last_used_on)
-                    for item in used
+                    for item in history.used_at(exercise_id, gym_id)
                 ],
             )
         )
-    return result
+    return EquipmentHistoryRead(
+        groups=[
+            ComparisonGroupEntries(
+                exercise_id=group.key.exercise_id,
+                equipment_id=group.key.equipment_id,
+                loading_convention=group.key.loading_convention,
+                execution=group.key.execution,
+                entries=group.entries,
+                last_used_on=group.last_used_on,
+            )
+            for group in history.groups
+        ],
+        suggestions=suggestions,
+    )
 
 
 @router.get("/equipment")

@@ -38,11 +38,12 @@ def workout(
     exercise_id: str,
     equipment_id: str | None,
     status: str = "completed",
+    loading: str = "total",
 ) -> dict:
     entry = {
         "exercise_id": exercise_id,
         "equipment_id": equipment_id,
-        "loading_convention": "total",
+        "loading_convention": loading,
         "execution": "bilateral",
         "sets": [{"set_type": "working", "status": "completed", "weight_kg": 50, "repetitions": 5}],
     }
@@ -50,10 +51,14 @@ def workout(
     return created(client, "/workouts", payload)
 
 
-def suggestions(client: TestClient) -> dict[tuple[str, str], dict]:
-    response = client.get(f"{API}/equipment/suggestions")
+def history(client: TestClient) -> dict:
+    response = client.get(f"{API}/equipment/history")
     assert response.status_code == 200, response.text
-    return {(item["exercise_id"], item["gym_id"]): item for item in response.json()}
+    return response.json()
+
+
+def suggestions(client: TestClient) -> dict[tuple[str, str], dict]:
+    return {(item["exercise_id"], item["gym_id"]): item for item in history(client)["suggestions"]}
 
 
 def notebook(client: TestClient, text: str, path: str = "preview", **fields: object) -> dict:
@@ -74,7 +79,7 @@ def test_one_device_is_suggested_and_several_are_a_question(
     workout(client, "2026-11-05", bench, first["id"])
     # None of these is a history of the exercise at the gym.
     workout(client, "2026-11-06", bench, loose["id"])
-    workout(client, "2026-11-07", bench, None)
+    workout(client, "2026-10-07", bench, None)
     workout(client, "2026-11-08", bench, second["id"], status="draft")
     workout(client, "2026-11-09", squat, second["id"])
     workout(client, "2026-11-10", bench, south["id"])
@@ -98,6 +103,97 @@ def test_one_device_is_suggested_and_several_are_a_question(
     workout(client, "2026-11-20", bench, second["id"])
     asked = suggestions(client)[(bench, first["gym_id"])]
     assert [item["equipment_id"] for item in asked["used"]] == [second["id"], first["id"]]
+
+
+def filled_in(client: TestClient, exercise_id: str, gym_id: str) -> tuple[str | None, str | None]:
+    """What the form and the import fill in. A single device never blocks the import."""
+    result = notebook(client, f"05.12 {NORTH}\nBench press 80x5")
+    [group] = result["equipment"]
+    assert (group["ask"], result["can_import"]) == (False, True)
+    assert [item["id"] for item in group["used"]] == [
+        item["equipment_id"] for item in suggestions(client)[(exercise_id, gym_id)]["used"]
+    ]
+    return suggestions(client)[(exercise_id, gym_id)]["equipment_id"], group["equipment_id"]
+
+
+def test_a_suggestion_never_moves_an_exercise_to_another_group(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    bench = catalog_ids[BENCH]
+    # Set to another loading than its entries have, the device would start a new group.
+    bench_a = device(client, "Bench A", NORTH, loading_convention="per_side")
+    old = workout(client, "2026-11-01", bench, bench_a["id"])
+    gym = bench_a["gym_id"]
+    assert filled_in(client, bench, gym) == (None, None)
+    assert client.delete(f"{API}/workouts/{old['id']}").status_code == 204
+    workout(client, "2026-11-01", bench, bench_a["id"], loading="per_side")
+    assert filled_in(client, bench, gym) == (bench_a["id"], bench_a["id"])
+
+    # Entries without equipment since then: the exercise goes on in their group.
+    workout(client, "2026-10-20", bench, None)
+    workout(client, "2026-11-01", bench, None)
+    assert filled_in(client, bench, gym) == (bench_a["id"], bench_a["id"])
+    later = workout(client, "2026-11-08", bench, None)
+    workout(client, "2026-11-09", bench, None, status="draft")
+    assert filled_in(client, bench, gym) == (None, None)
+    # The user goes on with the device once, and from then on it is filled in again.
+    workout(client, "2026-11-15", bench, bench_a["id"], loading="per_side")
+    assert filled_in(client, bench, gym) == (bench_a["id"], bench_a["id"])
+    assert later["exercises"][0]["equipment_id"] is None
+
+
+def test_the_history_counts_the_entries_of_each_comparison_group(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    bench = catalog_ids[BENCH]
+    assert history(client) == {"groups": [], "suggestions": []}
+    bench_a = device(client, "Bench A", NORTH)
+    for day in ("2026-11-01", "2026-11-05", "2026-11-03"):
+        workout(client, day, bench, None)
+    workout(client, "2026-11-04", bench, bench_a["id"])
+    workout(client, "2026-11-02", bench, bench_a["id"], loading="per_side")
+    workout(client, "2026-11-06", bench, bench_a["id"], status="draft")
+    groups = history(client)["groups"]
+    assert {(item["exercise_id"], item["execution"]) for item in groups} == {(bench, "bilateral")}
+    assert [
+        (
+            item["equipment_id"],
+            item["loading_convention"],
+            item["entries"],
+            item["last_used_on"],
+        )
+        for item in groups
+    ] == [
+        (None, "total", 3, "2026-11-05"),
+        (bench_a["id"], "total", 1, "2026-11-04"),
+        (bench_a["id"], "per_side", 1, "2026-11-02"),
+    ]
+
+
+def test_without_a_gym_nothing_is_asked_and_the_groups_stay(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    bench = catalog_ids[BENCH]
+    first, second = device(client, "Bench A", NORTH), device(client, "Bench B", NORTH)
+    for day in range(1, 5):
+        workout(client, f"2026-12-0{day}", bench, None)
+    workout(client, "2026-10-01", bench, first["id"])
+    workout(client, "2026-10-02", bench, second["id"])
+
+    def groups() -> dict[str | None, int]:
+        records = client.get(f"{API}/exercises/{bench}/records", params={"as_of": "2026-12-20"})
+        targets = client.get(f"{API}/progression/next-session", params={"as_of": "2026-12-20"})
+        keys = [item["group"] for item in records.json()["groups"]]
+        assert {key["equipment_id"] for key in keys} == {None, first["id"], second["id"]}
+        shown = [item["group"]["equipment_id"] for item in targets.json()["groups"]]
+        assert shown == [None]
+        return {item["equipment_id"]: item["entries"] for item in history(client)["groups"]}
+
+    before = groups()
+    result = notebook(client, "05.12\nBench press 80x5")
+    assert (result["summary"]["equipment_questions"], result["can_import"]) == (0, True)
+    notebook(client, "05.12\nBench press 80x5", "import")
+    assert groups() == before | {None: before[None] + 1}
 
 
 def test_the_import_asks_by_the_same_rule_and_waits_for_the_answer(

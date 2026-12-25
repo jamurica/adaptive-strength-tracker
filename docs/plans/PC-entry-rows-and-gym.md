@@ -59,7 +59,13 @@
 
 Times and clicks are in the [audit](../ux-audit.md#proposals-a-and-b-implemented), checks in [HANDOFF.md](../HANDOFF.md).
 
+## Changes after the review
+
+2026-12-25, DECISIONS 082. A device is filled in only when that goes on with a comparison group; otherwise it is offered. One device is never a question. Before saving, the form, the import and **Train** say when a choice starts a separate group, with the number of earlier entries. `GET /equipment/suggestions` became `GET /equipment/history`, which also has the entries of each group.
+
 ## History without equipment
+
+**Decided by the user on 2026-12-25: old sets are not filled in, neither by hand nor by a script.** The rest of this section is the description on which the decision was taken.
 
 Nothing here is implemented, and AST never fills old entries in by itself. Sets without equipment are a comparison group of their own, so their records, targets and progress do not count together with sets on known equipment.
 

@@ -11,8 +11,8 @@ never applied: a recorded load stays the number written in the notebook.
 
 The gym of a workout is chosen for it, or named on its date line, or chosen for the whole text. It
 only helps to find the equipment and is not stored. Equipment is suggested by the rule of
-``ast_app.equipment``: the only device used for the exercise at that gym; several are a question that
-blocks the import until it is answered.
+``ast_app.equipment``: the only device used for the exercise at that gym, when that goes on with a
+comparison group. Several devices are a question that blocks the import until it is answered.
 """
 
 from __future__ import annotations
@@ -41,9 +41,9 @@ from ast_app.domain import (
 )
 from ast_app.equipment import (
     UsedEquipment,
+    equipment_history,
     find_equipment,
-    suggested_equipment,
-    used_equipment,
+    usual_loading,
 )
 from ast_app.identity import CurrentUserId
 from ast_app.models import Equipment, Exercise, Gym, UserExerciseAlias, Workout
@@ -557,10 +557,6 @@ def plan_gyms(
     return result
 
 
-def known(value: str | None) -> str | None:
-    return value if value is not None and value != "unknown" else None
-
-
 def plan_groups(
     session: Session,
     pairs: list[tuple[NotebookExercise, WorkoutGym]],
@@ -571,7 +567,7 @@ def plan_groups(
 ) -> dict[tuple[str, str], GroupPlan]:
     by_key = {(personal_name_key(choice.name), gym_key(choice.gym)): choice for choice in choices}
     exercise_ids = {plan.chosen.id for plan in names.values() if plan.chosen is not None}
-    history = used_equipment(session, user_id=user_id, exercise_ids=exercise_ids)
+    history = equipment_history(session, user_id=user_id, exercise_ids=exercise_ids)
     groups: dict[tuple[str, str], GroupPlan] = {}
     for source, gym in pairs:
         key = (name_key(source), gym_key(gym.name))
@@ -581,9 +577,9 @@ def plan_groups(
         exercise = name.chosen
         choice = by_key.get(key)
         suggested = True
-        used = history.get((exercise.id, gym.id), []) if exercise and gym.id else []
-        device = suggested_equipment(used)
-        ask = device is None and bool(used)
+        used = history.used_at(exercise.id, gym.id) if exercise else []
+        device = history.suggestion(exercise, gym.id) if exercise else None
+        ask = len(used) > 1
         if choice is not None and "equipment_id" in choice.model_fields_set:
             suggested = ask = False
             device = None
@@ -591,11 +587,7 @@ def plan_groups(
                 device = find_equipment(session, choice.equipment_id, user_id=user_id)
                 if device is None:
                     raise HTTPException(404, "Equipment not found.")
-        # As in the workout editor: the equipment's convention, else the exercise's.
-        conventions = [known(item.loading_convention) for item in (device, exercise) if item]
-        executions = [known(item.execution) for item in (device, exercise) if item]
-        convention = next((value for value in conventions if value), LoadingConvention.UNKNOWN)
-        execution = next((value for value in executions if value), Execution.UNKNOWN)
+        convention, execution = usual_loading(exercise, device)
         if choice is not None and choice.loading_convention is not None:
             convention, suggested = choice.loading_convention, False
         if choice is not None and choice.execution is not None:
@@ -606,8 +598,8 @@ def plan_groups(
             gym=gym,
             exercise=exercise,
             equipment=device,
-            loading_convention=LoadingConvention(convention),
-            execution=Execution(execution),
+            loading_convention=convention,
+            execution=execution,
             suggested=suggested,
             ask=ask,
             used=used,

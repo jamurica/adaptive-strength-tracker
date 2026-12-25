@@ -45,6 +45,14 @@ test('sets are entered with the keyboard, one row after another', async ({ page 
   await expect(weight(page, 2)).toBeFocused()
   await expect(row(page, 4)).toHaveCount(0)
 
+  // An incomplete number has no value yet, but something was typed: the set stays.
+  await weight(page, 3).focus()
+  await page.keyboard.type('8e')
+  await page.keyboard.press('Enter')
+  await expect(row(page, 3)).toHaveCount(1)
+  await expect(weight(page, 3)).toBeFocused()
+  await weight(page, 3).fill('')
+
   // Enter in the empty last set removes it and goes on to the next exercise. Nothing was saved on the way.
   await weight(page, 3).press('Enter')
   await expect(row(page, 3)).toHaveCount(0)

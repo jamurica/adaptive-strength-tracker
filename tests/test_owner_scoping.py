@@ -208,7 +208,7 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
     return [
         ("/workouts", {}),
         ("/equipment", {}),
-        ("/equipment/suggestions", {}),
+        ("/equipment/history", {}),
         ("/body-measurements", {}),
         ("/dashboard", {"as_of": AS_OF}),
         *per_exercise,

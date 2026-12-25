@@ -226,7 +226,9 @@ def created(client: TestClient, path: str, payload: dict) -> dict:
     return response.json()
 
 
-def bench_session(client: TestClient, bench_id: str, day: str, equipment_id: str) -> None:
+def bench_session(
+    client: TestClient, bench_id: str, day: str, equipment_id: str, loading: str = "total"
+) -> None:
     created(
         client,
         "/workouts",
@@ -238,7 +240,7 @@ def bench_session(client: TestClient, bench_id: str, day: str, equipment_id: str
                 {
                     "exercise_id": bench_id,
                     "equipment_id": equipment_id,
-                    "loading_convention": "total",
+                    "loading_convention": loading,
                     "execution": "bilateral",
                     "sets": [
                         {
@@ -267,7 +269,7 @@ def test_equipment_is_suggested_only_at_the_gym_on_the_date_line(
         },
     )
     loose = created(client, "/equipment", {"name": "Synthetic travel bench"})
-    bench_session(client, catalog_ids[BENCH], "2026-11-01", north["id"])
+    bench_session(client, catalog_ids[BENCH], "2026-11-01", north["id"], "per_side")
     bench_session(client, catalog_ids[BENCH], "2026-11-02", loose["id"])
     text = (
         "05.12 Synthetic North\nBench press 80x5\n"

@@ -1,6 +1,8 @@
 import { Check, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { groupNote } from './comparison-groups'
+import { ComparisonNote } from './gym-fields'
 import { useAction, usePageTitle, useResource } from './hooks'
 import { nextLoad } from './load-steps'
 import { labels, locale, messages } from './messages'
@@ -9,7 +11,7 @@ import { plannedAim, plannedLine } from './planning-format'
 import { warmUpText } from './progression-format'
 import { SavedLine } from './train'
 import { exerciseLines, previousLine, setLine } from './train-format'
-import type { Equipment, SetType, Workout } from './types'
+import type { Equipment, EquipmentHistory, SetType, Workout } from './types'
 import { Dialog, Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 import { ExercisePicker } from './workout'
 import { ConflictPanel } from './workout-conflict'
@@ -266,12 +268,14 @@ function ChangeExercise({ doc, entry }: { doc: DeviceWorkout; entry: LoggedExerc
 
 function EquipmentChoice({ doc, entry }: { doc: DeviceWorkout; entry: LoggedExercise }) {
   const equipment = useResource<Equipment[]>('/equipment')
+  const history = useResource<EquipmentHistory>('/equipment/history')
   const action = useAction()
+  const noteId = useId()
   if (!equipment.data) return equipment.error ? <p className="hint">{copy.equipmentOffline}</p> : <ResourceFeedback {...equipment} />
   return (
     <>
       <label>{messages.equipment}
-        <select value={entry.equipment_id ?? ''} disabled={action.pending} onChange={(event) => {
+        <select value={entry.equipment_id ?? ''} disabled={action.pending} aria-describedby={noteId} onChange={(event) => {
           const chosen = equipment.data?.find((item) => item.id === event.currentTarget.value) ?? null
           void action.run(async () => {
             const context = await loadContext(workoutStore)
@@ -286,6 +290,7 @@ function EquipmentChoice({ doc, entry }: { doc: DeviceWorkout; entry: LoggedExer
           {equipment.data.map((item) => <option key={item.id} value={item.id}>{item.name}{item.gym_name ? ` · ${item.gym_name}` : ''}</option>)}
         </select>
       </label>
+      <ComparisonNote id={noteId} note={groupNote(history.data, entry)} />
       {planOf(doc, entry.id).target && <p className="hint">{copy.equipmentHint}</p>}
       <Feedback text={action.error} error />
     </>

@@ -1,12 +1,14 @@
+import { entriesIn } from './comparison-groups'
 import { labels } from './messages'
-import type { Equipment, EquipmentSuggestion } from './types'
+import type { Equipment, EquipmentHistory, EquipmentSuggestion } from './types'
 import { loadingWith, withEquipment } from './workout-draft'
 import type { ExerciseDraft } from './workout-draft'
 
 /*
- * The gym is chosen once for a workout and only helps to find the equipment; it is not stored. One
- * piece of equipment used for the exercise at that gym is suggested, several are a question. The
- * server has the same rule for the notebook import (`ast_app.equipment`).
+ * The gym is chosen once for a workout and only helps to find the equipment; it is not stored. The
+ * server says what can be filled in (`ast_app.equipment`, the same rule as in the notebook import): the
+ * only equipment used for the exercise at that gym, when that goes on with a comparison group. Several
+ * are a question.
  */
 
 export interface GymOption {
@@ -57,12 +59,15 @@ export function loadingDifference(exercise: ExerciseDraft, equipment: Equipment)
 
 /** The exercise at another gym: a suggestion follows the gym, the user's own choice stays. */
 export function atGym(
-  exercise: ExerciseDraft, gym: string | null, suggestions: EquipmentSuggestion[], equipment: Equipment[],
+  exercise: ExerciseDraft, gym: string | null, history: EquipmentHistory, equipment: Equipment[],
 ): ExerciseDraft {
   if (exercise.equipmentChoice === 'own') return exercise
-  const used = usedAt(exercise, gym, suggestions, equipment)
-  if (used.length === 1 && !loadingDifference(exercise, used[0].equipment)) {
-    return { ...withEquipment(exercise, used[0].equipment), equipmentChoice: 'suggested' }
+  const suggestion = history.suggestions.find((item) => item.gym_id === gym && item.exercise_id === exercise.exercise_id)
+  const device = equipment.find((item) => item.id === suggestion?.equipment_id)
+  if (device && !loadingDifference(exercise, device)) {
+    const filled = withEquipment(exercise, device)
+    // A draft can have its own loading, which the server does not know.
+    if (entriesIn(history, filled)) return { ...filled, equipmentChoice: 'suggested' }
   }
   return exercise.equipmentChoice === 'open' ? exercise : { ...withEquipment(exercise, null), equipmentChoice: 'open' }
 }

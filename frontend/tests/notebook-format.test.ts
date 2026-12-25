@@ -112,13 +112,13 @@ describe('notebook choices', () => {
   it('shows a choice at once, before the next preview confirms it', () => {
     const suggested = { ...group, equipment_id: 'device-1', loading_convention: 'per_side' as const }
     expect(groupValues(suggested, noChoices())).toEqual({
-      equipment_id: 'device-1', loading_convention: 'per_side', execution: 'bilateral', asking: false,
+      equipment_id: 'device-1', loading_convention: 'per_side', execution: 'bilateral', asking: false, chosen: false,
     })
     let choices = chooseEquipment(noChoices(), suggested, { equipment_id: null })
     expect(groupValues(suggested, choices).equipment_id).toBeNull()
     choices = chooseEquipment(choices, suggested, { execution: 'unilateral' })
     expect(groupValues(suggested, choices)).toEqual({
-      equipment_id: null, loading_convention: 'per_side', execution: 'unilateral', asking: false,
+      equipment_id: null, loading_convention: 'per_side', execution: 'unilateral', asking: false, chosen: true,
     })
     // "No equipment" answers a question, the loading alone does not.
     const question = { ...group, ask: true }

@@ -2,9 +2,10 @@ import { Search, Upload } from 'lucide-react'
 import { useId, useState } from 'react'
 import { write } from './api'
 import { dateKey, formatDate } from './dates'
+import { groupNote } from './comparison-groups'
 import { gymsOf } from './gym-equipment'
 import type { GymOption } from './gym-equipment'
-import { EquipmentOptions, EquipmentQuestion } from './gym-fields'
+import { ComparisonNote, EquipmentOffer, EquipmentOptions, EquipmentQuestion } from './gym-fields'
 import { NARROW, useAction, useMediaQuery, usePreview, useResource, useUnsavedEntries } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
@@ -15,7 +16,7 @@ import {
 } from './notebook-format'
 import type { NotebookChoices } from './notebook-format'
 import type {
-  Equipment, Exercise, Execution, LoadingConvention, NotationIssue, NotebookEquipmentGroup, NotebookImportResult,
+  Equipment, EquipmentHistory, Exercise, Execution, LoadingConvention, NotationIssue, NotebookEquipmentGroup, NotebookImportResult,
   NotebookName, NotebookPreview, NotebookWorkoutPreview,
 } from './types'
 import { Feedback, Options, PageHeader, ResourceFeedback } from './ui'
@@ -119,9 +120,10 @@ function NameRow({ name, choices, picked, onChange, onPick }: {
   )
 }
 
-function EquipmentRow({ group, equipment, choices, onChange }: {
+function EquipmentRow({ group, equipment, history, choices, onChange }: {
   group: NotebookEquipmentGroup
   equipment: Equipment[]
+  history: EquipmentHistory | null
   choices: NotebookChoices
   onChange: (choices: NotebookChoices) => void
 }) {
@@ -130,6 +132,9 @@ function EquipmentRow({ group, equipment, choices, onChange }: {
   const values = groupValues(group, choices)
   const gym = group.gym_id && group.gym ? { id: group.gym_id, name: group.gym } : null
   const answered = values.asking ? undefined : values.equipment_id
+  const offer = group.used.length === 1 && values.equipment_id === null && !values.chosen ? group.used[0] : null
+  const note = group.exercise_id && !values.asking ? groupNote(history, { ...values, exercise_id: group.exercise_id }) : null
+  const noteId = useId()
   return (
     <li className={`notebook-equipment ${group.used.length > 1 ? 'with-question' : ''} ${values.asking ? 'unresolved' : ''}`}>
       <div className="notebook-name-heading">
@@ -144,9 +149,13 @@ function EquipmentRow({ group, equipment, choices, onChange }: {
           }))}
           onAnswer={(id) => onChange(chooseEquipment(choices, group, { equipment_id: id }))} />
       )}
+      {offer && (
+        <EquipmentOffer name={offer.name} date={formatDate(offer.last_used_on)} moves
+          onUse={() => onChange(chooseEquipment(choices, group, { equipment_id: offer.id }))} />
+      )}
       <div className="notebook-equipment-fields">
         <label>{copy.columns.equipment}
-          <select value={values.equipment_id ?? ''} aria-label={copy.equipmentFor(label)}
+          <select value={values.equipment_id ?? ''} aria-label={copy.equipmentFor(label)} aria-describedby={noteId}
             onChange={(event) => onChange(chooseEquipment(choices, group, { equipment_id: event.currentTarget.value || null }))}>
             <option value="">{values.asking ? gymCopy.choose : gymCopy.noEquipment}</option>
             <EquipmentOptions equipment={equipment} gym={gym} />
@@ -165,6 +174,7 @@ function EquipmentRow({ group, equipment, choices, onChange }: {
           </select>
         </label>
       </div>
+      <ComparisonNote id={noteId} note={note} />
     </li>
   )
 }
@@ -253,6 +263,7 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
   const yearHintId = useId()
   const gymHintId = useId()
   const equipment = useResource<Equipment[]>('/equipment')
+  const history = useResource<EquipmentHistory>('/equipment/history')
   const gyms = gymsOf(equipment.data ?? [])
   const action = useAction()
   const body = requestBody(text, year, dateKey(new Date()), choices)
@@ -377,7 +388,7 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
               <p className="hint">{copy.equipmentHint}</p>
               <ul className="notebook-list" aria-label={copy.equipmentTable}>
                 {groups.map((group) => (
-                  <EquipmentRow key={groupKey(group)} group={group} equipment={equipment.data ?? []}
+                  <EquipmentRow key={groupKey(group)} group={group} equipment={equipment.data ?? []} history={history.data}
                     choices={choices} onChange={setChoices} />
                 ))}
               </ul>

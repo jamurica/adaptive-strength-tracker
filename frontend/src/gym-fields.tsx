@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import type { GroupNote } from './comparison-groups'
 import type { GymOption } from './gym-equipment'
 import { messages } from './messages'
 import type { Equipment } from './types'
@@ -21,6 +22,27 @@ export function EquipmentOptions({ equipment, gym }: { equipment: Equipment[]; g
       {others.length > 0 && <optgroup label={copy.otherEquipment}>{options(others)}</optgroup>}
     </>
   )
+}
+
+/** The only equipment used at the gym, when it is not filled in. It waits for nobody. */
+export function EquipmentOffer({ name, date, moves, onUse }: {
+  name: string
+  date: string
+  /** Why it is not filled in: the exercise would go to another comparison group. */
+  moves: boolean
+  onUse: () => void
+}) {
+  return (
+    <div className="equipment-offer">
+      <p>{copy.usedHere(name, date)}{moves && ` ${copy.otherGroup}`}</p>
+      <button type="button" className="button secondary small" onClick={onUse}>{copy.use(name)}</button>
+    </div>
+  )
+}
+
+/** Always on the page, so that a screen reader says a new text. */
+export function ComparisonNote({ id, note }: { id?: string; note: GroupNote | null }) {
+  return <p id={id} role="status" className={`comparison-note ${note?.starts ? 'starts' : ''}`}>{note?.text}</p>
 }
 
 /** Asked when several pieces of equipment were used for an exercise at the gym. `value` is the answer so far. */

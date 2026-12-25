@@ -99,12 +99,27 @@ export interface Equipment extends EquipmentInput {
   gym_id: string | null
 }
 
-/** What was used for an exercise at a gym, the last used first. `equipment_id` is the only one, else null. */
+/** What was used for an exercise at a gym, the last used first. `equipment_id` can be filled in without asking. */
 export interface EquipmentSuggestion {
   exercise_id: string
   gym_id: string
   equipment_id: string | null
   used: { equipment_id: string; last_used_on: string }[]
+}
+
+/** How many entries of finished workouts one comparison group has. */
+export interface ComparisonGroupEntries {
+  exercise_id: string
+  equipment_id: string | null
+  loading_convention: LoadingConvention
+  execution: Execution
+  entries: number
+  last_used_on: string
+}
+
+export interface EquipmentHistory {
+  groups: ComparisonGroupEntries[]
+  suggestions: EquipmentSuggestion[]
 }
 
 export interface SetInput {

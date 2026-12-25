@@ -1,8 +1,8 @@
 export const locale = 'en'
 
 /** "1 set", "3 sets": a count with its noun, for English plurals that only add an s. */
-function count(value: number, noun: string): string {
-  return `${value} ${value === 1 ? noun : `${noun}s`}`
+function count(value: number, noun: string, plural = `${noun}s`): string {
+  return `${value} ${value === 1 ? noun : plural}`
 }
 
 export const labels = {
@@ -314,13 +314,16 @@ export const messages = {
     none: 'Not chosen',
     noGym: 'No gym',
     formHint: 'Fills in the equipment you used there before. The gym itself is not stored.',
-    textHint: 'For workouts whose date line names no gym. Fills in the equipment you used there before.',
+    textHint: 'For workouts with nothing after the date. Fills in the equipment you used there before.',
     question: (gym: string) => `Which equipment did you use at ${gym}?`,
     lastUsed: (name: string, date: string, loading?: string) => [name, loading, `last ${date}`].filter(Boolean).join(' · '),
     noEquipment: 'No equipment',
     otherEquipment: 'Other equipment',
     suggested: 'Suggested',
     onlyOne: (gym: string) => `The only equipment recorded for this exercise at ${gym} so far.`,
+    usedHere: (name: string, date: string) => `You used ${name} here, last ${date}.`,
+    otherGroup: 'It is not filled in, because it would move the exercise to another comparison group.',
+    use: (name: string) => `Use ${name}`,
     neverUsed: (gym: string) => `No equipment recorded for this exercise at ${gym} yet. Its equipment is first in the list.`,
     neverUsedShort: 'None recorded there yet',
     choose: 'Choose equipment',
@@ -329,6 +332,15 @@ export const messages = {
       `This equipment is set to “${equipment}”, but the sets were entered as “${entered}”. Check Loading and exercise details.`,
     answerFirst: (exercise: string) => `Choose the equipment for ${exercise} first, or “No equipment”.`,
     unknownText: (text: string) => `“${text}” on the date line is none of your gyms, so no equipment is suggested. Choose the gym if you know it.`,
+  },
+  comparison: {
+    starts: (elsewhere: number, unequipped: number) => {
+      const entries = count(elsewhere, 'earlier entry', 'earlier entries')
+      const which = unequipped === elsewhere ? ' without equipment' : unequipped ? ` (${unequipped} without equipment)` : ''
+      return `This starts a separate comparison group: records and targets begin again. Your ${entries} of this exercise${which} will not count together with it.`
+    },
+    separate: (here: number, unequipped: number) =>
+      `Goes on with ${count(here, 'earlier entry', 'earlier entries')} on this equipment. Your ${count(unequipped, 'entry', 'entries')} without equipment ${unequipped === 1 ? 'is' : 'are'} a separate comparison group.`,
   },
   notebook: {
     title: 'Import notebook',

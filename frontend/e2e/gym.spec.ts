@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
-import { removeWorkouts, runLabel, runSlot } from './isolation'
+import { ownExercise, removeWorkouts, runLabel, runSlot } from './isolation'
 
 // Synthetic gyms: the gym is chosen once for a workout, and the equipment used there is suggested or asked about.
 const API = '/api/v1'
@@ -197,4 +197,113 @@ test('the import takes one gym for the text and waits for the answers', async ({
   const pushDay = all.find((item) => item.title === 'Synthetic push day' && item.performed_on === `${year}-06-06`)!
   const entries = await (await page.request.get(`${API}/workouts/${pushDay.id}`)).json() as Saved
   expect(entries.exercises.map((entry) => entry.equipment_id)).toEqual([southBench.id])
+})
+
+/** A history without equipment, except for two older entries on one device. Nothing else is recorded for the exercise. */
+async function withoutEquipment(page: Page, testInfo: TestInfo, use: string) {
+  const label = `${use}, ${runLabel(testInfo)}`
+  const north = `Synthetic North (${label})`
+  const post = async <T>(path: string, data: object) => {
+    const response = await page.request.post(API + path, { data })
+    expect(response.status(), await response.text()).toBe(201)
+    return await response.json() as T
+  }
+  const { name, id } = await ownExercise(page.request, testInfo, `${use} press`)
+  const device = (title: string) => post<Device>('/equipment', { name: `${title} (${label})`, gym_name: north, loading_convention: 'total', execution: 'bilateral' })
+  const used = await device('Used press')
+  const fresh = await device('New press')
+  const year = pastYear(testInfo)
+  for (const [day, equipment_id] of [[1, used.id], [2, used.id], [3, null], [4, null], [5, null]] as const) {
+    await post('/workouts', {
+      title: `Synthetic past day (${label})`, performed_on: `${year}-04-0${day}`, status: 'completed',
+      exercises: [{
+        exercise_id: id, equipment_id, loading_convention: 'total', execution: 'bilateral',
+        sets: [{ set_type: 'working', status: 'completed', weight_kg: 60, repetitions: 5 }],
+      }],
+    })
+  }
+  return { name, north, used, fresh, year, label }
+}
+
+test('a history without equipment is not left without a word', async ({ page }, testInfo) => {
+  const { name, north, used, fresh, label } = await withoutEquipment(page, testInfo, 'groups')
+  const title = `Synthetic groups (${label})`
+  await page.goto('/#/workouts/new')
+  await page.getByLabel('Workout name', { exact: true }).fill(title)
+  await pick(page, name)
+  await typeSets(page, name, '62.5x5')
+  const note = card(page, name).locator('.comparison-note')
+  await expect(note).toBeEmpty()
+
+  // The device was used here, but not last: it is offered, not filled in, and it does not stop anything.
+  await gym(page).selectOption({ label: north })
+  await expect(card(page, name)).toContainText(`You used ${used.name} here`)
+  await expect(card(page, name)).toContainText('would move the exercise to another comparison group')
+  await expect(equipment(page, name)).toHaveValue('')
+  await expect(page.locator('.equipment-question')).toHaveCount(0)
+
+  // Equipment without any entry starts a group, and the form says how much stays behind.
+  await equipment(page, name).selectOption(fresh.id)
+  await expect(note).toContainText('This starts a separate comparison group')
+  await expect(note).toContainText('Your 5 earlier entries of this exercise (3 without equipment)')
+  await equipment(page, name).selectOption('')
+  await expect(note).toBeEmpty()
+  await equipment(page, name).selectOption(used.id)
+  await expect(note).toHaveText('Goes on with 2 earlier entries on this equipment. Your 3 entries without equipment are a separate comparison group.')
+  await equipment(page, name).selectOption('')
+
+  // Finished at this gym without an answer: the results stay in the group they were in.
+  await page.getByRole('button', { name: 'Finish workout', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'After this workout', exact: true })).toBeVisible()
+  const stored = await saved(page, title)
+  expect(stored.exercises[0].equipment_id).toBeNull()
+  // The saved entry itself is not an earlier one.
+  await page.goto(`/#/workouts/${stored.id}`)
+  await equipment(page, name).selectOption(fresh.id)
+  await expect(note).toContainText('(3 without equipment)')
+})
+
+test('the import offers the only equipment and says what it changes', async ({ page }, testInfo) => {
+  const { name, north, used, fresh, year } = await withoutEquipment(page, testInfo, 'import groups')
+  await page.goto('/#/history/notebook')
+  await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill(String(year))
+  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill(`05.06\n${name} 62.5x5`)
+  const run = page.locator('.notebook-actions button')
+  await expect(run).toBeEnabled()
+  const row = page.locator('.notebook-equipment')
+  await expect(row.locator('.comparison-note')).toBeEmpty()
+
+  await gym(page).first().selectOption({ label: north })
+  await expect(row).toContainText(`You used ${used.name} here`)
+  await expect(run).toBeEnabled()
+  const choice = row.getByRole('combobox', { name: /^Equipment for/ })
+  await expect(choice).toHaveValue('')
+  await choice.selectOption(fresh.id)
+  await expect(row.locator('.comparison-note')).toContainText('Your 5 earlier entries of this exercise (3 without equipment)')
+  await choice.selectOption('')
+  await expect(row.locator('.comparison-note')).toBeEmpty()
+  await expect(run).toBeEnabled()
+})
+
+test('the gym and its question stay while the equipment is read again', async ({ page }, testInfo) => {
+  const { north } = await twoGyms(page, testInfo, 'reload')
+  await page.goto('/#/workouts/new')
+  await gym(page).selectOption({ label: north })
+  await pick(page, BENCH)
+  await expect(question(page, north)).toBeVisible()
+  await pick(page, SQUAT)
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/v1/equipment', async (route) => {
+    if (route.request().method() === 'GET') await held
+    await route.continue()
+  })
+  await card(page, SQUAT).getByRole('button', { name: 'Add equipment', exact: true }).click()
+  await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill(`Synthetic new rack (${runLabel(testInfo)})`)
+  await page.getByRole('button', { name: 'Save equipment', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(gym(page).locator('option:checked')).toHaveText(north)
+  await expect(question(page, north)).toBeVisible()
+  release()
+  await expect(card(page, SQUAT)).toContainText('This starts a separate comparison group')
 })

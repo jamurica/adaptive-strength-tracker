@@ -519,6 +519,27 @@ test('an empty workout starts and grows without a connection', async ({ page, co
   }
 })
 
+test('equipment without entries says that a separate group starts', async ({ page }, testInfo) => {
+  const past = await page.request.post(`${API}/workouts`, { data: {
+    title: `Synthetic past (${runLabel(testInfo)})`, performed_on: '1950-05-01', status: 'completed',
+    exercises: [{
+      exercise_id: (await catalogIds(page.request)).get(bench)!.id, loading_convention: 'total', execution: 'bilateral',
+      sets: [{ set_type: 'working', status: 'completed', weight_kg: 60, repetitions: 5 }],
+    }],
+  } })
+  expect(past.status()).toBe(201)
+  const device = await page.request.post(`${API}/equipment`, { data: { name: `Synthetic train bench (${runLabel(testInfo)})` } })
+  expect(device.status()).toBe(201)
+  const id = await startEmpty(page)
+  await page.getByText('Equipment, note and discomfort', { exact: true }).click()
+  const note = page.locator('.comparison-note')
+  await expect(note).toBeEmpty()
+  await page.getByRole('combobox', { name: 'Equipment', exact: true }).selectOption((await device.json()).id)
+  await expect(note).toContainText('This starts a separate comparison group')
+  await expect(note).toContainText(/Your \d+ earlier entr(y|ies) of this exercise/)
+  await remove(page.request, [id, (await past.json()).id])
+})
+
 test('a page that cannot load without a connection leaves the workout alone', async ({ page, context }) => {
   const id = await startEmpty(page)
   try {

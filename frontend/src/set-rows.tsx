@@ -29,6 +29,13 @@ function SetRow({
   function keyDown(event: KeyboardEvent<HTMLFieldSetElement>) {
     if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return
     event.preventDefault()
+    // "-" or "8e" is no number yet and gives an empty value, but something was typed.
+    const unfinished = [...event.currentTarget.querySelectorAll('input')].find((field) => field.validity.badInput)
+    if (unfinished) {
+      unfinished.focus()
+      unfinished.reportValidity()
+      return
+    }
     // First what the set still needs, then the next set.
     const missing = isBlank(set) ? undefined : [...event.currentTarget.querySelectorAll<HTMLInputElement>('input:required')]
       .find((field) => !field.value && field !== event.target)

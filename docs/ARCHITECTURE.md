@@ -13,7 +13,7 @@ The notebook notation (V0.3.1, DECISIONS 054–058) has one parser for both of i
   - `issues.py` holds the issue codes with their severity.
   - `render.py` writes the canonical text that the examples of [NOTEBOOK_NOTATION.md](NOTEBOOK_NOTATION.md) are compared with in `tests/test_notation_guide.py`.
 - `notation_api.py` serves quick entry. It reads the text it is given and nothing stored, so it is the one unscoped addition.
-- `equipment.py` holds the one rule for suggested equipment: `used_equipment` reads the owner's completed workouts by exercise and gym, and `suggested_equipment` gives the device when it is the only one. `GET /equipment/suggestions` (the form) and `notebook.py` (the import) both use it. In the browser, `gym-equipment.ts` applies the answer to the draft, and `gym-fields.tsx` has the question and the list of equipment for both pages. The gym itself is never stored (DECISIONS 081).
+- `equipment.py` holds the one rule for suggested equipment. `equipment_history` reads the comparison groups of the owner's completed workouts, and `EquipmentHistory.suggestion` gives the device when it is the only one used at the gym and goes on with a group that has entries and was not left for entries without equipment since. `GET /equipment/history` (the form) and `notebook.py` (the import) both use it. In the browser, `gym-equipment.ts` applies the answer to the draft, `comparison-groups.ts` says what a choice means for the group, and `gym-fields.tsx` has the question, the offer and the list of equipment. The gym itself is never stored (DECISIONS 081, 082).
 - `notebook.py` serves the notebook import. It is owner-scoped: it matches names, applies the user's choices, finds duplicates and imports in one transaction.
 - In the browser:
   - `quick-entry.tsx` sits in each exercise of the workout editor and appends parsed sets to the draft.
@@ -87,7 +87,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | PUT /exercises/{id}/muscles | `ExerciseMusclesUpdate` | Updated `Exercise` |
 | GET /muscles | | `Muscle[]` vocabulary in display order |
 | GET /equipment | | `Equipment[]` |
-| GET /equipment/suggestions | | `{exercise_id, gym_id, equipment_id, used: {equipment_id, last_used_on}[]}[]` for every exercise and gym of the completed workouts, the last used first. `equipment_id` is the only device, or null for a question |
+| GET /equipment/history | | From the completed workouts, the last used first: `groups: {exercise_id, equipment_id, loading_convention, execution, entries, last_used_on}[]`, one per comparison group, and `suggestions: {exercise_id, gym_id, equipment_id, used: {equipment_id, last_used_on}[]}[]`, one per exercise and gym. `equipment_id` of a suggestion can be filled in without asking, else it is null |
 | POST /equipment | `EquipmentInput` | 201 `Equipment` |
 | PUT /equipment/{id} | `EquipmentInput` | Updated `Equipment` |
 | GET /workouts | | `WorkoutSummary[]`, newest training day first |

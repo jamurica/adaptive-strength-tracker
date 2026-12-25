@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { runLabel, runSlot } from './isolation'
+import { ownExercise, runLabel, runSlot } from './isolation'
 
 const API = '/api/v1'
 
@@ -66,13 +66,13 @@ test('a workout typed on the keyboard is saved with its result', async ({ page }
 test('the result names the improved records and the proposal of the workout', async ({ page }, testInfo) => {
   const slot = runSlot(testInfo)
   const gym = `Synthetic result gym ${runLabel(testInfo)}`
-  // Equipment of its own keeps the records of other tests out of this group.
+  // An exercise and equipment of its own keep the entries of other tests out of this group and its suggestion.
   const equipment = await page.request.post(`${API}/equipment`, {
     data: { name: `Synthetic result bar ${runLabel(testInfo)}`, gym_name: gym, equipment_type: 'barbell', loading_convention: 'total', execution: 'bilateral' },
   })
   expect(equipment.status()).toBe(201)
   const { id: equipmentId } = await equipment.json() as { id: string }
-  const [exercise] = await (await page.request.get(`${API}/exercises`, { params: { q: 'Barbell Bench Press' } })).json() as { id: string }[]
+  const exercise = await ownExercise(page.request, testInfo, 'result press')
   const year = 1910 + slot
   const earlier = await page.request.post(`${API}/workouts`, {
     data: {
@@ -87,7 +87,7 @@ test('the result names the improved records and the proposal of the workout', as
 
   await page.goto('/#/history/notebook')
   await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill(String(year))
-  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill(`05.03 ${gym}\nBench press 82.5x8`)
+  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill(`05.03 ${gym}\n${exercise.name} 82.5x8`)
   await expect(page.getByText('Ready to import.', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Import 1 workout', exact: true }).click()
   const result = page.getByRole('region', { name: 'After this workout', exact: true })
