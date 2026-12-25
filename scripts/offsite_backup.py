@@ -24,6 +24,7 @@ and exit code 1.
 
 import argparse
 import ctypes
+import errno
 import hashlib
 import os
 import re
@@ -46,10 +47,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from s3_store import S3Store, StorageError
 
 KEEP_DAYS = 30
-# The task runs once a week. One missed week has to be noticed.
+# The task may run once a week. One missed week has to be noticed.
 MAX_COPY_AGE_DAYS = 8
 # Universal time, so that the order of the names is the order of the copies, also in October.
 NAME = re.compile(r"^ast-offsite-(\d{8}T\d{6}Z)\.sqlite3$")
+PARTIAL_NAME = re.compile(r"^ast-offsite-\d{8}T\d{6}Z\.partial$")
 STAMP = "%Y%m%dT%H%M%SZ"
 IGNORED_IN_REPOSITORY = ROOT_DIR / ".ast-local"
 
@@ -74,6 +76,37 @@ class BackupSettings(BaseSettings):
     s3_prefix: str = "ast/"
     s3_key_id: str | None = None
     s3_secret: SecretStr | None = None
+
+
+def explained(error: BaseException) -> str:
+    """The reason of a failure in words that can be shown. The text of an unknown error is not:
+    it can hold a value of the database or a header of a request."""
+    if isinstance(error, OSError) and error.errno == errno.ENOSPC:
+        return "There is no space left on the disk."
+    if isinstance(error, (BackupError, StorageError, OSError, sqlite3.Error, SystemExit)):
+        return str(error)
+    trace = error.__traceback__
+    while trace and trace.tb_next:
+        trace = trace.tb_next
+    place = (
+        f" in {Path(trace.tb_frame.f_code.co_filename).name}, line {trace.tb_lineno}"
+        if trace
+        else ""
+    )
+    return f"Unexpected error: {type(error).__name__}{place}."
+
+
+def write_new(path: Path, content: bytes) -> None:
+    """Write a file that does not exist yet, whole or not at all."""
+    with path.open("xb") as file:
+        try:
+            file.write(content)
+            file.flush()
+            os.fsync(file.fileno())
+        except BaseException:
+            file.close()
+            path.unlink(missing_ok=True)
+            raise
 
 
 # Places
@@ -114,14 +147,18 @@ class FolderPlace:
         target = self.folder / name
         # The file has its name only when it is whole, also when a disk is pulled out.
         partial = target.with_suffix(".partial")
+        write_new(partial, content)
         try:
-            with partial.open("wb") as file:
-                file.write(content)
-                file.flush()
-                os.fsync(file.fileno())
             partial.rename(target)
-        finally:
+        except BaseException:
             partial.unlink(missing_ok=True)
+            raise
+
+    def clean(self, now: datetime) -> None:
+        """Remove what a copy left when the power went off in the middle of it."""
+        for path in self.folder.iterdir():
+            if PARTIAL_NAME.match(path.name) and moment_of(path.name) < now - timedelta(days=1):
+                path.unlink()
 
     def get(self, name: str) -> bytes:
         return (self.folder / name).read_bytes()
@@ -199,6 +236,7 @@ def open_place(kind: str, settings: BackupSettings) -> Place:
 class Report:
     """What a good copy holds."""
 
+    log: str  # the same for every copy of one training log, and another one for the demo
     schema: str
     current_schema: str
     rows: dict[str, int]
@@ -255,9 +293,17 @@ def check_copy(path: Path) -> Report:
         }
         if not rows["users"]:
             raise BackupError("The file has no owner, so it holds nobody's training log.")
-        return Report(versions[0], newest, rows, *newest_moments(connection, tables))
+        # Every database has the same local owner, created at another moment (see identity.py).
+        owner = connection.execute(
+            "SELECT id, created_at FROM users ORDER BY created_at, id LIMIT 1"
+        ).fetchone()
+        log = f"{owner[0]} {owner[1]}"
+        return Report(log, versions[0], newest, rows, *newest_moments(connection, tables))
     except sqlite3.DatabaseError as error:
         raise BackupError(f"The file cannot be read as a database: {error}.") from None
+    except (TypeError, ValueError):
+        # Without the value, which is a piece of the training log.
+        raise BackupError("A date in the file cannot be read.") from None
     finally:
         connection.close()
 
@@ -293,9 +339,23 @@ def check_content(content: bytes) -> Report:
 
 
 def moment_of(name: str) -> datetime:
-    match = NAME.match(name)
-    assert match
-    return datetime.strptime(match[1], STAMP).replace(tzinfo=UTC)
+    return datetime.strptime(name.split("-")[-1].split(".")[0], STAMP).replace(tzinfo=UTC)
+
+
+def check_same_log(place: Place, log: str) -> None:
+    """Refuse the demo or another person's database: as the newest copy it would be restored."""
+    for name in sorted(place.names(), reverse=True):
+        try:
+            earlier = check_content(place.get(name)).log
+        except BackupError:
+            continue  # A damaged copy says nothing about the log.
+        if earlier != log:
+            raise BackupError(
+                f"This database is another training log than the copies in {place.label}. Nothing was "
+                "stored. Check AST_DATABASE_URL and --database: the demo may be running. For a new "
+                "training log, use a new place."
+            )
+        return
 
 
 def workouts_in(place: Place, name: str) -> int:
@@ -334,17 +394,33 @@ def copy_to(place: Place, content: bytes, now: datetime) -> list[str]:
     name = f"ast-offsite-{now.strftime(STAMP)}.sqlite3"
     if name in place.names():
         raise BackupError(f"{name} already exists. Nothing was changed.")
+    check_same_log(place, check_content(content).log)
     place.put(name, content)
     try:
         returned = place.get(name)
         if hashlib.sha256(returned).digest() != hashlib.sha256(content).digest():
             raise BackupError("The stored copy differs from the database.")
         report = check_content(returned)
-    except BaseException:
-        place.delete(name)
+    except BaseException as error:
+        try:
+            place.delete(name)
+        except (StorageError, OSError) as second:
+            raise BackupError(
+                f"{explained(error)}\n{name} is not good and could not be deleted: "
+                f"{explained(second)}\nDelete it by hand, or the next restore will find it."
+            ) from None
         raise
     lines = [f"Stored {name} in {place.label} ({len(content):,} bytes), read back and checked."]
-    deleted, reason = prune(place, name, report, now)
+    try:
+        deleted, reason = prune(place, name, report, now)
+        if isinstance(place, FolderPlace):
+            place.clean(now)
+    except (StorageError, OSError) as error:
+        raise BackupError(
+            "\n".join(
+                [*lines, f"The new copy is good. Old ones were not deleted: {explained(error)}"]
+            )
+        ) from None
     lines += [f"Deleted {item}, older than {KEEP_DAYS} days." for item in deleted]
     if reason:
         raise BackupError("\n".join([*lines, f"No old copy was deleted. {reason}"]))
@@ -372,7 +448,12 @@ def run_copy(
 ) -> list[str]:
     now = now or datetime.now(UTC)
     kinds = chosen(settings, only)
-    content = snapshot(database)
+    try:
+        content = snapshot(database)
+    except (Exception, SystemExit) as error:
+        raise BackupError(
+            f"THE BACKUP FAILED.\nThe working database could not be copied: {explained(error)}"
+        ) from None
     lines, problems = [], []
     # One place that fails does not keep the copy from the other one.
     for kind in kinds:
@@ -384,8 +465,8 @@ def run_copy(
                     "Note: the folder is on the same disk as the database. It protects you only if a "
                     "cloud program synchronizes it."
                 )
-        except (BackupError, StorageError, OSError) as error:
-            problems.append(f"{kind}: {error}")
+        except Exception as error:
+            problems.append(f"{kind}: {explained(error)}")
     if problems:
         raise BackupError("\n".join([*lines, "THE BACKUP FAILED.", *problems]))
     return lines
@@ -461,11 +542,17 @@ def run_restore(
         raise BackupError(f"{target} is inside the repository. Choose a file outside it.")
     if target == database.resolve():
         raise BackupError("A copy is never restored over the working database. Name a new file.")
+    for ending in ("-journal", "-wal", "-shm"):
+        beside = target.with_name(target.name + ending)
+        if beside.exists():
+            raise BackupError(
+                f"{beside} belongs to another database, and SQLite would apply it to the restored "
+                "file. Name another file."
+            )
     content = place.get(copy)
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with target.open("xb") as file:
-            file.write(content)
+        write_new(target, content)
     except FileExistsError:
         raise BackupError(f"{target} already exists. Name a new file.") from None
     try:
@@ -552,8 +639,9 @@ def main(arguments: Sequence[str] | None = None) -> int:
                     name=options.copy,
                     max_age_days=options.max_age,
                 )
-    except (BackupError, StorageError, OSError, sqlite3.Error, SystemExit) as error:
-        message = str(error)
+    except (Exception, SystemExit) as error:
+        # Also what nobody expected: a scheduled task without a console would fail in silence.
+        message = explained(error)
         print(message, file=sys.stderr)
         if options.window:
             show_window(message)

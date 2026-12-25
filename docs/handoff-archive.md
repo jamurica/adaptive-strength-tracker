@@ -2622,3 +2622,56 @@ The findings (H1 to H6, no P1; all fixed) and the results are in the [archive](h
 **Known limits:** a tunnel that passes raw connections on and adds no header looks like a program on this computer, so do not run one to a local AST. The trace of an unexpected error can hold a value of a request.
 
 **Next checkpoints of V0.6c**, not started: sign-in, sessions and the first administrator; limits on requests, sizes and time; the container; Fly.io after its prices and free plan are read again (fallback Mikrus with the same container); the PWA; the trial on real phones with synthetic data; then the move of the user's data.
+
+## V0.6b · Backup in a second place (0.6.0a2): reviewed, built and fixed · done · 2026-12-25
+
+### V0.6b: independent review, findings (2026-12-25, before any fix)
+
+Each finding was shown on the unchanged script by a test with synthetic data. No P1: nothing found loses the working database or the only good copy.
+
+| # | Level | Finding |
+| --- | --- | --- |
+| B1 | P2 | **A copy of another database becomes the newest one.** With the demo running in the same terminal (`AST_DATABASE_URL`) or with `--database`, `copy` stores the demo among the real copies, and the next `restore` returns the demo. With as many workouts as the real log it also lets the real old copies be deleted. The guard only compares numbers |
+| B2 | P2 | **Half a file after a restore without space.** When the disk is full in the middle, the cut file keeps the name of a database |
+| B3 | P2 | **A restore next to leftovers of another database.** A file `…-journal` or `…-wal` with the name of the new file would be applied to it by SQLite and damage it |
+| B4 | P2 | **The scheduled task can fail in silence.** An unexpected error, an answer of the storage that breaks off, or a date that cannot be read ends without a message, and `pythonw.exe` shows nothing. The raw text of such an error could hold a value of the database or a header of a request |
+| B5 | P3 | A damaged working database or a full temporary folder is reported without saying which file it is about, and without "THE BACKUP FAILED" |
+| B6 | P3 | When a bad copy cannot be removed, the reason of the failure is lost. When old copies cannot be deleted, the message does not say that the new one is good |
+| B7 | P3 | "No space" is shown as a system error, and the `.partial` file of an interrupted copy (power cut) stays forever |
+
+**Fixed, each with a test:** B1 the training log is compared before anything is stored; B2 a file is written whole or not at all; B3 such a name is refused; B4 every error is shown, an unexpected one only by its kind and place; B5 to B7 clear messages, and a `.partial` file older than a day is removed.
+
+**Checked and in order:** a damaged, cut or empty copy is refused by the check and its file removed; a missing folder is an error and is not created; copies are deleted only after the new one was read back and checked, only by the script's own names, and not with a wrong clock or far fewer workouts; a restore refuses an existing file and the working database; no message holds the secret; a changed name in the list of the storage cannot leave the folder of the copies.
+
+### Stage C · V0.6b, a backup in a second place (0.6.0a2): results
+
+Built from `main` (`f6676d6`). Plan: [V0.6.md](plans/V0.6.md), section 16. Agent's choices: DECISIONS 077. The steps for the user: [USER_GUIDE.md](USER_GUIDE.md#keep-a-copy-in-a-second-place). The user's scheduled task, `.env` and database were not touched, and no account was opened.
+
+VERIFIED on 2026-12-24, on the final code:
+
+| Check | Result |
+| --- | --- |
+| pytest, 5 parallel groups | 1118 passed, 51 of them in `tests/test_offsite_backup.py` |
+| Ruff check and format, `pip check`, ESLint, `tsc`, build, Vitest | clean, 175 passed |
+| Alembic on a scratch database: upgrade, check, seed (57, then 0), downgrade to base, upgrade | clean |
+| Playwright, whole suite | desktop 42 passed; mobile 39 passed and 3 skipped; iPhone in WebKit 40 passed and 2 skipped |
+| Signatures against the two examples that Amazon publishes | equal |
+| The commands on the demo database: `copy` to a folder and to the stand-in, `list`, `restore`, a wrong secret, a missing folder | as described, exit codes 0 and 1 |
+| The command of the scheduled task with `pythonw.exe`, without `--window` | exit code 0 |
+| The objects of the scheduled task built in memory, not registered | accepted by PowerShell |
+| 21 deliberate faults in copies | each fails a test |
+
+**Not checked:** real storage (Cloudflare R2, Backblaze B2), because it needs an account; a folder that a cloud program synchronizes; the window of `--window` on the screen; a registered task.
+
+**To review:** set a folder in `.env`, run `copy` and `restore` (guide, section 17), then paste the commands of the task.
+
+### V0.6b after the review: results (2026-12-25), VERIFIED
+
+| Check | Result |
+| --- | --- |
+| pytest, 5 parallel groups | 1137 passed, 70 of them in `tests/test_offsite_backup.py`. One test was added after the whole run, and its file was run again |
+| Ruff check and format, `pip check`, ESLint, `tsc`, build | clean |
+| Vitest | 175 passed |
+| Alembic on a scratch database: upgrade, check, seed (57, then 0), downgrade to base, upgrade | clean |
+| Playwright, whole suite | desktop 42 passed; mobile 39 passed and 3 skipped; iPhone in WebKit 40 passed and 2 skipped |
+| 30 deliberate faults in copies | each fails a test; the one about unexpected errors only after a test was added |

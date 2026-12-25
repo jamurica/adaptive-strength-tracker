@@ -7,6 +7,7 @@ contains the secret key.
 
 import hashlib
 import hmac
+import http.client
 import re
 import urllib.error
 import urllib.request
@@ -135,6 +136,10 @@ class S3Store:
                 return response.read()
         except urllib.error.HTTPError as error:
             raise StorageError(_reason(error)) from None
+        except http.client.HTTPException:
+            raise StorageError(
+                f"The answer of the storage at {address.hostname} broke off."
+            ) from None
         except OSError as error:
             reason = getattr(error, "reason", error)
             raise StorageError(

@@ -506,7 +506,7 @@ A backup on the same disk does not help when the disk fails. `scripts\offsite_ba
 
 **The simple way: a folder**
 
-1. Create a folder on another disk, or inside a folder that OneDrive, Google Drive or a similar program synchronizes. The script never creates it, so that a disk that is not connected is noticed.
+1. Create a folder on another disk, or inside a folder that OneDrive, Google Drive or a similar program synchronizes. The script never creates it, so that a disk that is not connected is noticed. Two letters can be parts of one disk, which fail together: `Get-Partition | Select-Object DriveLetter, DiskNumber` shows the number of the disk behind each letter.
 2. Open `.env` at the repository root in a text editor (copy `.env.example` to `.env` if there is none) and add one line with your folder, without quotation marks:
 
    ```text
@@ -541,22 +541,22 @@ You need an account at a company such as Cloudflare (R2) or Backblaze (B2). Read
 
 `.env` is ignored by Git. The secret is readable in it, so do not send the file to anybody. The copies are not encrypted: whoever can open the folder or the bucket can read your training history.
 
-**What `copy` does with old copies:** it deletes its own copies older than 30 days, and only after the new one was read back and found good. The last good copy is therefore never deleted. It deletes nothing, and says so, when an earlier copy holds more than twice as many workouts as the new one.
+**What `copy` does with old copies:** it deletes its own copies older than 30 days, and only after the new one was read back and found good. The last good copy is therefore never deleted. It deletes nothing, and says so, when an earlier copy holds more than twice as many workouts as the new one. A database of another training log, such as the demo, is not stored at all.
 
 ### Copy to the second place automatically
 
-Paste this in PowerShell at the repository root. It adds a new task and changes no other one. It runs every Sunday at 20:30, or as soon as possible after a missed start:
+Paste this in PowerShell at the repository root. It adds a new task and changes no other one. It runs every day at 20:30, or as soon as possible after a missed start:
 
 ```powershell
 $repo = (Get-Location).Path
 $action = New-ScheduledTaskAction -Execute "$repo\.venv\Scripts\pythonw.exe" `
   -Argument 'scripts\offsite_backup.py copy --window' -WorkingDirectory $repo
-$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 20:30
+$trigger = New-ScheduledTaskTrigger -Daily -At 20:30
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 12)
 Register-ScheduledTask -TaskName 'AST copy in a second place' -Action $action -Trigger $trigger -Settings $settings
 ```
 
-- For a copy every day, use `New-ScheduledTaskTrigger -Daily -At 20:30` in the third step.
+- For a copy every week, use `New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 20:30` in the third step.
 - **Try it:** `Start-ScheduledTask -TaskName 'AST copy in a second place'`, then `.\.venv\Scripts\python.exe scripts\offsite_backup.py list` shows the new copy.
 - **When it fails,** a window says why. `(Get-ScheduledTaskInfo -TaskName 'AST copy in a second place').LastTaskResult` is 0 after a success.
 - **Remove it:** `Unregister-ScheduledTask -TaskName 'AST copy in a second place' -Confirm:$false`. The copies stay.

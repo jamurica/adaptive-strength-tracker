@@ -1,6 +1,8 @@
 """Copies in a second place: stored, read back, pruned and restored (synthetic data only)."""
 
+import errno
 import importlib.util
+import os
 import sqlite3
 import sys
 import threading
@@ -151,6 +153,14 @@ class StandIn(BaseHTTPRequestHandler):
         if name:
             if name not in state.objects:
                 return self.refuse(404, "NoSuchKey")
+            if state.cut:
+                # The connection ends in the middle of a file.
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(state.objects[name])))
+                self.end_headers()
+                self.wfile.write(state.objects[name][:5000])
+                self.close_connection = True
+                return None
             return self.answer(200, state.objects[name])
         # Two names on a page, so that a longer list needs several requests.
         names = sorted(item for item in state.objects if item.startswith(query["prefix"]))
@@ -179,6 +189,7 @@ def storage(offsite: ModuleType) -> Iterator[SimpleNamespace]:
         requests=[],
         fail={},
         redirect=None,
+        cut=False,
         damage=lambda body: body,
         store_module=sys.modules["s3_store"],
         address=f"http://127.0.0.1:{server.server_port}",
@@ -393,6 +404,99 @@ def test_an_emptied_database_never_pushes_out_the_real_copies(
     assert len(second.place.names()) == 3
 
 
+def test_a_database_of_another_log_is_not_mixed_in(
+    offsite: ModuleType, second: SimpleNamespace, database_with: Callable
+) -> None:
+    """The demo has the same owner and more workouts. As the newest copy it would be restored."""
+    real = name_at(NOW - timedelta(days=40))
+    second.place.put(real, database_with(5).read_bytes())
+    demo = database_with(50, "demo.sqlite3")
+    statement("UPDATE users SET created_at = '2020-01-01 00:00:00.000000'")(demo)
+    with pytest.raises(offsite.BackupError, match="another training log"):
+        offsite.run_copy(second.settings, demo, now=NOW)
+    assert second.place.names() == [real]
+    # A damaged copy says nothing about the log, so an older good one is asked.
+    second.place.put(name_at(NOW - timedelta(days=1)), b"broken")
+    with pytest.raises(offsite.BackupError, match="another training log"):
+        offsite.run_copy(second.settings, demo, now=NOW)
+
+
+def test_a_full_disk_leaves_no_partial_copy(
+    offsite: ModuleType, database_with: Callable, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "second"
+    folder.mkdir()
+    settings = offsite.BackupSettings(folder=folder)
+    database = database_with(2)
+    old = name_at(NOW - timedelta(days=60))
+    offsite.run_copy(settings, database, now=NOW - timedelta(days=60))
+
+    def full(_descriptor: int) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fsync", full)
+        with pytest.raises(offsite.BackupError, match="no space left on the disk"):
+            offsite.run_copy(settings, database, now=NOW)
+        assert [path.name for path in folder.iterdir()] == [old]
+        # The same when a copy is restored: half a file must not look like a database.
+        target = tmp_path / "restored.sqlite3"
+        with pytest.raises(OSError, match="No space"):
+            offsite.run_restore(settings, database, output=target, now=NOW)
+        assert not target.exists()
+
+
+def test_a_partial_file_of_an_interrupted_copy_is_removed_later(
+    offsite: ModuleType, database_with: Callable, tmp_path: Path
+) -> None:
+    folder = tmp_path / "second"
+    folder.mkdir()
+    yesterday = name_at(NOW - timedelta(days=2)).replace(".sqlite3", ".partial")
+    just_now = name_at(NOW - timedelta(minutes=1)).replace(".sqlite3", ".partial")
+    for name in (yesterday, just_now, "mine.partial"):
+        (folder / name).write_bytes(b"half")
+    offsite.run_copy(offsite.BackupSettings(folder=folder), database_with(1), now=NOW)
+    assert {path.name for path in folder.iterdir()} == {just_now, "mine.partial", name_at(NOW)}
+
+
+def test_a_bad_copy_that_cannot_be_removed_is_named(
+    offsite: ModuleType, storage: SimpleNamespace, database_with: Callable
+) -> None:
+    storage.damage = lambda body: body[:-1] + b"?"
+    storage.fail["DELETE"] = 403
+    with pytest.raises(offsite.BackupError) as failure:
+        offsite.run_copy(s3_settings(offsite, storage), database_with(1), now=NOW)
+    assert "The stored copy differs" in str(failure.value)
+    assert f"{name_at(NOW)} is not good and could not be deleted" in str(failure.value)
+
+
+def test_a_good_copy_is_reported_also_when_old_ones_cannot_be_deleted(
+    offsite: ModuleType, storage: SimpleNamespace, database_with: Callable
+) -> None:
+    database = database_with(1)
+    storage.objects[f"ast/{name_at(NOW - timedelta(days=60))}"] = database.read_bytes()
+    storage.fail["DELETE"] = 403
+    with pytest.raises(offsite.BackupError) as failure:
+        offsite.run_copy(s3_settings(offsite, storage), database, now=NOW)
+    text = str(failure.value)
+    assert f"Stored {name_at(NOW)}" in text and "The new copy is good" in text
+    assert "403" in text
+    assert len(storage.objects) == 2
+
+
+def test_an_answer_that_ends_too_early_is_a_failure(
+    offsite: ModuleType, storage: SimpleNamespace, database_with: Callable, tmp_path: Path
+) -> None:
+    settings = s3_settings(offsite, storage)
+    database = database_with(1)
+    offsite.run_copy(settings, database, now=NOW)
+    storage.cut = True
+    target = tmp_path / "restored.sqlite3"
+    with pytest.raises(sys.modules["s3_store"].StorageError, match="broke off"):
+        offsite.run_restore(settings, database, output=target, now=NOW)
+    assert not target.exists()
+
+
 def test_a_wrong_clock_deletes_nothing(
     offsite: ModuleType, second: SimpleNamespace, database_with: Callable
 ) -> None:
@@ -527,6 +631,24 @@ def test_an_old_newest_copy_is_reported(
     assert offsite.check_copy(tmp_path / "a").workouts == 1
 
 
+@pytest.mark.parametrize("ending", ["-journal", "-wal", "-shm"])
+def test_a_restore_refuses_the_leftovers_of_another_database(
+    offsite: ModuleType,
+    second: SimpleNamespace,
+    database_with: Callable,
+    tmp_path: Path,
+    ending: str,
+) -> None:
+    """SQLite would apply them to the restored file."""
+    database = database_with(1)
+    offsite.run_copy(second.settings, database, now=NOW)
+    target = tmp_path / "ast.sqlite3"
+    target.with_name(target.name + ending).write_bytes(b"of another database")
+    with pytest.raises(offsite.BackupError, match="belongs to another database"):
+        offsite.run_restore(second.settings, database, output=target, now=NOW)
+    assert not target.exists()
+
+
 def statement(sql: str) -> Callable[[Path], None]:
     def change(path: Path) -> None:
         connection = sqlite3.connect(path)
@@ -553,6 +675,7 @@ def scramble(path: Path) -> None:
         (statement("UPDATE workouts SET user_id = 'nobody'"), "point to rows that do not exist"),
         (statement("UPDATE alembic_version SET version_num = '9999_later'"), "Update AST first"),
         (statement("DELETE FROM alembic_version"), "is missing"),
+        (statement("UPDATE workouts SET updated_at = 'private text'"), "A date in the file"),
     ],
 )
 def test_a_bad_copy_is_named_and_its_file_removed(
@@ -617,6 +740,41 @@ def test_the_command_reports_failures_with_exit_code_1(
     assert offsite.main(["restore", "--database", database, "--output", output]) == 0
     assert "The copy is good." in capsys.readouterr().out
     assert len(windows) == 1
+
+
+@pytest.mark.parametrize("place", ["snapshot", "run_copy"])
+def test_an_unexpected_error_of_the_task_is_shown_without_its_content(
+    place: str,
+    offsite: ModuleType,
+    database_with: Callable,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    windows: list[str] = []
+
+    def broken(*_arguments: object, **_options: object) -> None:
+        raise ValueError(f"Invalid header value {SECRET}")
+
+    monkeypatch.setattr(offsite, "show_window", windows.append)
+    monkeypatch.setattr(offsite, place, broken)
+    monkeypatch.setenv("AST_BACKUP_FOLDER", str(tmp_path))
+    assert offsite.main(["copy", "--database", str(database_with(1)), "--window"]) == 1
+    text = capsys.readouterr().err
+    assert windows == [text.rstrip("\n")]
+    assert "Unexpected error: ValueError in test_offsite_backup.py" in text
+    assert SECRET not in text
+
+
+def test_a_damaged_working_database_is_called_that(
+    offsite: ModuleType, second: SimpleNamespace, database_with: Callable
+) -> None:
+    database = database_with(2)
+    scramble(database)
+    with pytest.raises(offsite.BackupError, match="THE BACKUP FAILED") as failure:
+        offsite.run_copy(second.settings, database, now=NOW)
+    assert "The working database could not be copied" in str(failure.value)
+    assert second.place.names() == []
 
 
 def test_two_places_need_a_choice_for_a_restore(
