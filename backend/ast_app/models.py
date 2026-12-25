@@ -101,6 +101,39 @@ class User(CreatedAt, Base):
     id: Mapped[Identifier]
 
 
+class UserSettings(CreatedAt, Base):
+    """The owner's own settings (DECISIONS 084).
+
+    A null value is not set: the environment variable applies, or the default (``user_settings.py``).
+    """
+
+    __tablename__ = "user_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "(muscle_map_moderate_from IS NULL) = (muscle_map_high_above IS NULL)",
+            name="ck_user_settings_map_pair",
+        ),
+        CheckConstraint(
+            "muscle_map_moderate_from > 0 AND muscle_map_moderate_from <= muscle_map_high_above "
+            "AND muscle_map_high_above <= 1000",
+            name="ck_user_settings_map_limits",
+        ),
+        CheckConstraint(
+            "body_mass_max_age_days BETWEEN 0 AND 365", name="ck_user_settings_body_mass_age"
+        ),
+        CheckConstraint("default_exercises BETWEEN 1 AND 10", name="ck_user_settings_exercises"),
+        CheckConstraint("default_sets BETWEEN 1 AND 6", name="ck_user_settings_sets"),
+    )
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    muscle_map_moderate_from: Mapped[float | None]
+    muscle_map_high_above: Mapped[float | None]
+    body_mass_max_age_days: Mapped[int | None]
+    default_exercises: Mapped[int | None]
+    default_sets: Mapped[int | None]
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+
 class Exercise(CreatedAt, Base):
     __tablename__ = "exercises"
     __table_args__ = (

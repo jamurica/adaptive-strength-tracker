@@ -20,7 +20,12 @@ from ast_app.models import LOCAL_USER_ID, Base
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, CREATED, alembic_config, insert_v01_history, structure
-from test_migration_0003 import V05A_TABLES, add_progression_rows, full_snapshot
+from test_migration_0003 import (
+    SETTINGS_TABLES,
+    V05A_TABLES,
+    add_progression_rows,
+    full_snapshot,
+)
 from test_migration_0004 import add_alias
 from test_migration_0005 import INSERT_VERSION, add_goal, add_snapshot
 
@@ -118,14 +123,16 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v04(
     v04_structure = structure(engine)
     assert original["goals"] and len(original["model_versions"]) == 2
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0006_v05a")
     upgraded = full_snapshot(engine)
     assert {name: rows for name, rows in upgraded.items() if name not in NEW_TABLES} == original
     assert {name: upgraded[name] for name in NEW_TABLES} == {name: [] for name in NEW_TABLES}
     tables = structure(engine)
     assert {name: tables[name] for name in v04_structure} == v04_structure
     with engine.connect() as connection:
-        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+        # The models match head, which test_migration_0007 compares; here only later ones differ.
+        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+        assert {item[1].name for item in differences} == set(SETTINGS_TABLES)
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 
     add_proposal(engine)
@@ -143,7 +150,7 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v04(
     with pytest.raises(IntegrityError, match="CHECK constraint failed"):
         run(engine, INSERT_VERSION, id=VERSION, version="x", kind="planning", at=CREATED)
 
-    command.upgrade(config, "head")
+    command.upgrade(config, "0006_v05a")
     assert {
         name: rows for name, rows in full_snapshot(engine).items() if name not in NEW_TABLES
     } == original
@@ -154,7 +161,7 @@ def test_an_empty_downgrade_logs_nothing(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     config, _engine = v04_database("synthetic-v04-empty.sqlite3")
-    command.upgrade(config, "head")
+    command.upgrade(config, "0006_v05a")
     caplog.set_level(logging.WARNING, logger="ast.migration")
     command.downgrade(config, "0005_v04")
     assert "Downgrade" not in caplog.text
@@ -164,7 +171,7 @@ def test_the_new_tables_check_their_values_and_owners(
     v04_database: Callable[[str], tuple[Config, Engine]],
 ) -> None:
     config, engine = v04_database("synthetic-v05a-checks.sqlite3")
-    command.upgrade(config, "head")
+    command.upgrade(config, "0006_v05a")
     nobody = "00000000-0000-4000-8000-00000000dead"
     add_proposal(engine)
     add_item(engine)
@@ -190,7 +197,7 @@ def test_a_deleted_proposal_or_gym_takes_its_rows(
     v04_database: Callable[[str], tuple[Config, Engine]],
 ) -> None:
     config, engine = v04_database("synthetic-v05a-cascade.sqlite3")
-    command.upgrade(config, "head")
+    command.upgrade(config, "0006_v05a")
     add_proposal(engine)
     add_item(engine)
     add_type(engine)

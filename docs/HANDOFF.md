@@ -31,6 +31,13 @@ The current state only. Finished stages, with their commands, findings and resul
 
 When the limit comes near: write the full text of the remaining stages here and stop. The report: findings, hashes, tests, CI, the trials on the copy (without private data in the repository), decisions for the user.
 
+### Stage C: completions (branch `feat/pc-completions`, local, not merged and not pushed)
+
+Plan: [plans/PC-completions.md](plans/PC-completions.md). One commit for each point.
+
+- **Point 1, Settings: done** (DECISIONS 084). Migration `0007_settings`, `user_settings.py`, GET and PUT `/settings`, the page `#/settings`, tests on both sides. Checks on 2026-12-25: 1180 pytest, 207 Vitest, Ruff, ESLint, TypeScript; Playwright for settings, Next workout, the map and progression on both devices.
+- **Point 2, remembered names; point 3, everything in one file; point 4, obliques:** not started.
+
 ### Stage B: names, the proposal at once, a shortcut (branch `feat/pc-names-proposal-shortcut`)
 
 DECISIONS 083; measurements in [ux-audit.md](ux-audit.md#proposals-d-e-and-f-implemented). No migration, no new dependency, no change of the API.
@@ -70,4 +77,5 @@ DECISIONS 083; measurements in [ux-audit.md](ux-audit.md#proposals-d-e-and-f-imp
 ## Next executable step
 
 1. Read the CI run of the newest commit on `main`, both jobs, and record it above. After a failure: find the cause first, then fix it on a branch.
-2. Stage C on `feat/pc-completions` from `main`: the plan in `docs/plans/PC-completions.md`, then its points in order, a commit after each. No merge and no push.
+2. Stage C, point 2 on `feat/pc-completions`, as in the plan. No merge and no push.
+3. At the end switch the working copy back to `main`: the user's database is at `0006_v05a`, and `start.ps1` refuses to start code with a newer migration.

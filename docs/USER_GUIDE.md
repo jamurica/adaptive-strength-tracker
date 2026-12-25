@@ -26,6 +26,7 @@ This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a2, f
 16. [Move data with CSV files](#16-move-data-with-csv-files)
 17. [Back up and restore the database](#17-back-up-and-restore-the-database)
 18. [Try AST with demo data](#18-try-ast-with-demo-data)
+19. [Settings](#19-settings)
 
 ## The usual way: before and after a workout
 
@@ -308,7 +309,7 @@ Bodyweight exercises such as pull-ups, and exercises with added load or assistan
 
 [![Body measurements, synthetic demo data](images/body-measurements-desktop.png)](images/body-measurements-desktop.png)
 
-Records, estimates and targets use the latest body mass on or before each training date, at most 30 days earlier. Without one, those results show no data. Record your body mass about once a week if you train bodyweight exercises.
+Records, estimates and targets use the latest body mass on or before each training date, at most 30 days earlier ([another number of days](#19-settings) is possible). Without one, those results show no data. Record your body mass about once a week if you train bodyweight exercises.
 
 ## 9. Records and the strength chart
 
@@ -361,7 +362,7 @@ The **Muscle map** tab colors 15 body regions, front and back, by weighted sets 
 2. Point at a region, tap it or move to it with Tab to see its numbers. Select it for **Region details**: its exercises and muscles, and how many of its sets had an RIR of 4 or less.
 3. **All regions**, below the figure, lists the same numbers as a table.
 
-The levels are **None** (0), **Low** (under 10), **Moderate** (10 to 20) and **High** (over 20 weighted sets per week). The colors are a rough guide to training volume. They do not show overtraining, fatigue or recovery. The limits can be changed with `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE` in `.env` (copy `.env.example`, then restart the tracker).
+The levels are **None** (0), **Low** (under 10), **Moderate** (10 to 20) and **High** (over 20 weighted sets per week). The colors are a rough guide to training volume. They do not show overtraining, fatigue or recovery. **Change the limits in Settings** below the map leads to the place where you can set your own ([section 19](#19-settings)).
 
 ## 12. Compare two periods
 
@@ -404,7 +405,7 @@ The same exercise comes at most twice in three workouts when you have an alterna
 
 - **Workout date** is today, or your next usual training day when today's workout is already logged.
 - **Gym** is optional. The proposal uses your own exercises first and basic ones with a barbell, dumbbells or body weight where you have none; other exercises are offered as substitutes. With a gym, all of them, substitutes too, use only what the gym has. Open **Equipment at …** under the choices, tick what is there and select **Save equipment**; until then the page says that no list is saved and assumes a barbell, dumbbells and body weight. Exercises you logged on equipment registered at that gym ([section 3](#3-register-your-equipment)) are always included. When the gym has none of your own and basic exercises for a region, another exercise of the library fills in.
-- **Exercises** and **Sets per exercise** follow your last 8 workouts unless you choose a number.
+- **Exercises** and **Sets per exercise** follow your last 8 workouts unless you choose a number. A number that you always want belongs in **Settings** ([section 19](#19-settings)); the first choice then reads, for example, **Your default (4)**.
 
 ### Accept, change or reject
 
@@ -459,7 +460,7 @@ When an exercise has stalled or is declining, its target also shows one line suc
 
 ### Repetition ranges
 
-The default range is 8–10 repetitions, 5–8 for the barbell bench press, back squat and deadlift, and 12–20 for Captain's Chair Leg Raise and Hanging Knee Raise, which use body weight only. To change it for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the default. A range applies to the exercise with every piece of equipment.
+The default range is 8–10 repetitions, 5–8 for the barbell bench press, back squat and deadlift, and 12–20 for Captain's Chair Leg Raise and Hanging Knee Raise, which use body weight only. To change it for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the default. A range applies to the exercise with every piece of equipment. **Settings** lists all your ranges in one place ([section 19](#19-settings)).
 
 ### Print
 
@@ -674,3 +675,17 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 ```
 
 The demo also has five synthetic goals: active goals for the bench press (a single, outside the demo's sets of 3–7 repetitions), the back squat and pull-ups, a reached incline press goal and an abandoned deadlift goal. The demo database never touches your own. Close the window, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Every demo workout title starts with "Synthetic", and the devices are named "Demo …".
+
+## 19. Settings
+
+**Settings** in the menu holds your own values. A field left empty follows the default that is written under it, so you can always go back by clearing it. Select **Save settings** after a change; nothing you logged changes, and every page counts with the new values from then on.
+
+| Setting | Without your value | What it does |
+| --- | --- | --- |
+| **Exercises**, **Sets per exercise** | The usual size of your last 8 workouts | The size of the proposal on **Next workout**, until you choose another number there |
+| **Moderate from**, **High above** | 10 and 20 weighted sets a week | Only the shade of a region on the muscle map. Give both or none |
+| **Oldest measurement used** | 30 days | How old a body measurement may be to count for a workout. With 0 only a measurement of the same day counts |
+
+**Repetition ranges** lists the exercises with a range of your own. **Add a range** finds an exercise and asks for the lowest and highest number of repetitions; the pencil changes a range, and the bin returns the exercise to its default. These are the same ranges as under **Why this target** in [section 14](#14-see-the-targets-of-all-exercises).
+
+If you have set limits in the file `.env`, they stay the default until you give your own value here.

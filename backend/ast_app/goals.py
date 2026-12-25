@@ -67,12 +67,12 @@ from ast_app.progression import (
     stored_key,
 )
 from ast_app.schemas import APIModel, CalendarDate, LoadKg, Note, Revision
-from ast_app.strength import get_settings, optional_kg, require_calendar_span, strength_model
+from ast_app.strength import optional_kg, require_calendar_span, strength_model
 from ast_app.training import NamedGroupRead, named_key_read
+from ast_app.user_settings import OwnerSettings
 
 router = APIRouter(tags=["Goals"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
-AppSettings = Annotated[Settings, Depends(get_settings)]
 CONFIG: ForecastConfig = DEFAULT_FORECAST_CONFIG
 GoalRepetitions = Annotated[int, Field(strict=True, ge=1, le=100)]
 Priority = Annotated[int, Field(strict=True, ge=1, le=3)]
@@ -842,7 +842,7 @@ def ordered(rows: Sequence[Goal]) -> list[Goal]:
 @router.get("/goals")
 def list_goals(
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
 ) -> list[GoalSummaryRead]:
@@ -859,7 +859,7 @@ def list_goals(
 def preview_goal(
     payload: GoalPreviewInput,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
 ) -> GoalPreviewRead:
     """Measurability and the starting point while the form is filled in. Writes nothing."""
@@ -880,7 +880,7 @@ def preview_goal(
 def create_goal(
     payload: GoalInput,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
 ) -> GoalSummaryRead:
     reference = reference_date(None)
@@ -899,7 +899,7 @@ def create_goal(
 def read_goal(
     goal_id: UUID,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
 ) -> GoalSummaryRead:
@@ -913,7 +913,7 @@ def update_goal(
     goal_id: UUID,
     payload: GoalUpdate,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
 ) -> GoalSummaryRead:
     row = get_goal(session, goal_id, user_id=user_id)
@@ -941,7 +941,7 @@ def delete_goal(goal_id: UUID, session: DatabaseSession, user_id: CurrentUserId)
 def goal_forecast(
     goal_id: UUID,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
 ) -> GoalForecastRead:
@@ -967,7 +967,7 @@ def save_snapshot(
     goal_id: UUID,
     payload: SnapshotInput,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
 ) -> SnapshotRead:
     """Save what the goal page shows on the reference date, so it can be compared later (D13)."""
@@ -1006,7 +1006,7 @@ def list_snapshots(
 @router.get("/analytics/stagnation")
 def stagnation(
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
 ) -> StagnationResponse:

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
 import {
   changeLines, itemOutcomeText, nextWorkoutPath, noChoice, planNoteText, plannedAim, plannedLine, planOutcomeText,
-  planReasonText, saveInput, withChoice,
+  planReasonText, saveInput, shownNotes, sizeOption, withChoice,
 } from '../src/planning-format'
 import type { PlanItem, WorkoutProposal } from '../src/types'
 
@@ -18,7 +18,10 @@ const item: PlanItem = {
 }
 const proposal: WorkoutProposal = {
   id: null, status: null, as_of: '2026-12-24', version: 'ast-plan-v2', gym: null,
-  size: { exercises: 6, sets: 3, sessions_per_week: 2.5, workouts: 8, exercises_chosen: true, sets_chosen: false },
+  size: {
+    exercises: 6, sets: 3, sessions_per_week: 2.5, workouts: 8, exercises_chosen: true, sets_chosen: false,
+    exercises_from_settings: false, sets_from_settings: false,
+  },
   items: [item], notes: [], regions: [], decision_reason: null, created_at: null, decided_at: null, outcome: null,
 }
 const reason = (code: string, params: Record<string, string | number | null> = {}) => ({ code, params })
@@ -44,6 +47,26 @@ describe('choices', () => {
     expect(saveInput(proposal, true)).toEqual({
       as_of: '2026-12-24', gym_id: null, exercises: 6, sets: null, expected: ['bench'], accept: true,
     })
+  })
+})
+
+describe('where the size comes from', () => {
+  const size = { ...proposal.size, exercises_chosen: false }
+
+  it('names the usual size, the own default and a choice', () => {
+    expect(sizeOption(size, 'exercises')).toBe('Usual (6)')
+    expect(sizeOption({ ...size, exercises_from_settings: true }, 'exercises')).toBe('Your default (6)')
+    expect(sizeOption(proposal.size, 'exercises')).toBe('Usual')
+  })
+
+  it('does not call a given size the default for a short history', () => {
+    const notes = [reason('default_size'), reason('no_substitute', { exercises: 1 })]
+    const codes = (change: Partial<typeof size>) => (
+      shownNotes({ ...proposal, notes, size: { ...size, ...change } }).map((note) => note.code)
+    )
+    expect(codes({ exercises_from_settings: true })).toEqual(['default_size', 'no_substitute'])
+    expect(codes({ exercises_from_settings: true, sets_from_settings: true })).toEqual(['no_substitute'])
+    expect(codes({ exercises_from_settings: true, sets_chosen: true })).toEqual(['no_substitute'])
   })
 })
 

@@ -83,17 +83,16 @@ from ast_app.progression import (
 )
 from ast_app.schemas import APIModel
 from ast_app.strength import (
-    get_settings,
     optional_kg,
     require_calendar_span,
     rounded,
     strength_model,
 )
 from ast_app.training import NamedGroupRead, named_key_read
+from ast_app.user_settings import OwnerSettings
 
 router = APIRouter(prefix="/planning", tags=["Next workout"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
-AppSettings = Annotated[Settings, Depends(get_settings)]
 CONFIG: PlanConfig = DEFAULT_PLAN_CONFIG
 
 # A gym without its own list is assumed to have what a proposal without a gym uses.
@@ -161,6 +160,9 @@ class SizeRead(APIModel):
     workouts: int
     exercises_chosen: bool
     sets_chosen: bool
+    # Not chosen for this workout, but the owner's own default (``user_settings.py``).
+    exercises_from_settings: bool = False
+    sets_from_settings: bool = False
 
 
 class ProposalOutcomeRead(APIModel):
@@ -348,8 +350,8 @@ class Planner:
         size = typical_size(counted_sets(self.observations, as_of), CONFIG)
         size = replace(
             size,
-            exercises=request.exercises or size.exercises,
-            sets=request.sets or size.sets,
+            exercises=request.exercises or self.settings.default_exercises or size.exercises,
+            sets=request.sets or self.settings.default_sets or size.sets,
         )
         session, user_id = self.session, self.user_id
         return prepare(
@@ -636,8 +638,14 @@ def regions_read(
     ]
 
 
-def size_payload(size: WorkoutSize) -> dict[str, Any]:
-    return {"sessions_per_week": round(size.sessions_per_week, 1), "workouts": size.workouts}
+def size_payload(size: WorkoutSize, request: Request, settings: Settings) -> dict[str, Any]:
+    """Where the size comes from, as stored with a proposal. Rows before 0007 have no settings."""
+    return {
+        "sessions_per_week": round(size.sessions_per_week, 1),
+        "workouts": size.workouts,
+        "exercises_from_settings": not request.exercises and settings.default_exercises is not None,
+        "sets_from_settings": not request.sets and settings.default_sets is not None,
+    }
 
 
 def size_read(exercises: int, sets: int, usual: Mapping[str, Any], request: Request) -> SizeRead:
@@ -662,7 +670,10 @@ def draft_read(planner: Planner, proposal: WorkoutProposal, request: Request) ->
         version=proposal.version,
         gym=GymRef(id=gym.id, name=gym.name) if gym else None,
         size=size_read(
-            proposal.size.exercises, proposal.size.sets, size_payload(proposal.size), request
+            proposal.size.exercises,
+            proposal.size.sets,
+            size_payload(proposal.size, request, planner.settings),
+            request,
         ),
         items=[names.item(item) for item in items],
         notes=reasons_read(proposal.notes),
@@ -772,7 +783,7 @@ def compute(planner: Planner, as_of: date, request: Request, rows: Sequence[Plan
 @router.get("/next-workout")
 def get_next_workout(
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     gym: Annotated[UUID | Literal["any"] | None, Query()] = None,
@@ -827,7 +838,10 @@ def get_next_workout(
 
 @router.post("/proposals", status_code=201)
 def save_proposal(
-    payload: ProposalInput, session: DatabaseSession, settings: AppSettings, user_id: CurrentUserId
+    payload: ProposalInput,
+    session: DatabaseSession,
+    settings: OwnerSettings,
+    user_id: CurrentUserId,
 ) -> ProposalRead:
     """Store the proposal computed now. It replaces an earlier one that was not trained."""
     planner = Planner(session, settings, user_id)
@@ -866,7 +880,7 @@ def save_proposal(
             "basis": basis_payload(proposal_basis(inputs, CONFIG)),
             "gym_types": gym_types(inputs),
             "request": {"exercises": request.exercises, "sets": request.sets},
-            "size": size_payload(proposal.size),
+            "size": size_payload(proposal.size, request, settings),
             "previous": list(live.previous),
             "regions": region_payloads(proposal),
         },
@@ -888,7 +902,7 @@ def save_proposal(
 @router.get("/proposals")
 def list_proposals(
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> list[ProposalRead]:
@@ -916,7 +930,7 @@ def get_proposal(session: Session, proposal_id: UUID, *, user_id: str) -> PlanPr
 
 @router.get("/proposals/{proposal_id}")
 def read_proposal(
-    proposal_id: UUID, session: DatabaseSession, settings: AppSettings, user_id: CurrentUserId
+    proposal_id: UUID, session: DatabaseSession, settings: OwnerSettings, user_id: CurrentUserId
 ) -> ProposalRead:
     row = get_proposal(session, proposal_id, user_id=user_id)
     [result] = saved_read(Planner(session, settings, user_id), [row])
@@ -943,7 +957,7 @@ def committed(planner: Planner, row: PlanProposal) -> ProposalRead:
 
 @router.post("/proposals/{proposal_id}/accept")
 def accept_proposal(
-    proposal_id: UUID, session: DatabaseSession, settings: AppSettings, user_id: CurrentUserId
+    proposal_id: UUID, session: DatabaseSession, settings: OwnerSettings, user_id: CurrentUserId
 ) -> ProposalRead:
     planner = Planner(session, settings, user_id)
     row = open_proposal(planner, proposal_id)
@@ -958,7 +972,7 @@ def reject_proposal(
     proposal_id: UUID,
     payload: RejectInput,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
 ) -> ProposalRead:
     """Reject the workout, with an optional reason and the exercises to avoid for 28 days."""
@@ -981,7 +995,7 @@ def swap_item(
     proposal_id: UUID,
     payload: SwapInput,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
 ) -> ProposalRead:
     """Exchange one exercise for an offered substitute, or for one it replaced before."""

@@ -22,6 +22,7 @@ export const links = {
   equipment: '#/equipment',
   body: '#/body',
   administration: '#/administration',
+  settings: '#/settings',
 }
 
 // The question to ask before a page with unsaved entries is left, or null while there is nothing to lose.

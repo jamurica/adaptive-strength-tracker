@@ -300,6 +300,7 @@ export function MuscleMapPage() {
           <RegionTable data={data} selected={selected} onSelect={setSelected} />
           <p className="muted page-intro">
             {copy.explanation} {messages.analytics.countedSets} {copy.rules(data.map_rules.version, data.model.version)}
+            {' '}<a className="text-link" href={links.settings}>{copy.changeLimits}</a>
           </p>
         </>
       )}

@@ -24,6 +24,7 @@ from ast_app import (
     strength,
     training,
     transfer,
+    user_settings,
     workouts,
 )
 from ast_app.config import Settings
@@ -131,6 +132,7 @@ def create_app(settings: Settings | None = None, *, identify: Identify | None = 
         transfer.router,
         notation_api.router,
         notebook.router,
+        user_settings.router,
     ):
         application.include_router(router, prefix=API_PREFIX, dependencies=guards)
 

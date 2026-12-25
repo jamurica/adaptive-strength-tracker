@@ -2,13 +2,30 @@ import { formatDate } from './dates'
 import { labels, locale, messages, planLabels } from './messages'
 import { loadText } from './progression-format'
 import type {
-  PlanChange, PlanItem, PlannedExercise, PlanOutcome, ProgressionAction, ProgressionReason, WorkoutProposal,
+  PlanChange, PlanItem, PlannedExercise, PlanOutcome, PlanSize, ProgressionAction, ProgressionReason, WorkoutProposal,
 } from './types'
 
 const copy = messages.planning
 const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
 
 export const formatSets = (value: number) => numberFormat.format(value)
+
+/** The sizes that the server accepts. */
+export const exerciseCounts = Array.from({ length: 10 }, (_, index) => index + 1)
+export const setCounts = exerciseCounts.slice(0, 6)
+
+/** The first option of a size control: the owner's default or the usual size, with its number while it applies. */
+export function sizeOption(size: PlanSize, part: 'exercises' | 'sets'): string {
+  if (size[`${part}_from_settings`]) return copy.ownDefault(size[part])
+  return copy.usual(size[`${part}_chosen`] ? null : size[part])
+}
+
+/** The notes that still apply. A size given by the owner is not the default for a short history. */
+export function shownNotes(proposal: WorkoutProposal): ProgressionReason[] {
+  const { size } = proposal
+  const given = (size.exercises_chosen || size.exercises_from_settings) && (size.sets_chosen || size.sets_from_settings)
+  return given ? proposal.notes.filter((note) => note.code !== 'default_size') : proposal.notes
+}
 
 /** The owner's choices. Null leaves the date, gym or size to the server. */
 export interface PlanChoice {

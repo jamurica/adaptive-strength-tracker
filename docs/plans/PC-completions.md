@@ -22,7 +22,7 @@
 
 **Which value applies:** the owner's own value, else the environment variable, else the default. An empty field means "not set". So an installation without a visit to the page works exactly as before, also with `.env`. The page shows the value that applies without an own one.
 
-**Storage:** one table `user_settings` with one row for each owner and nullable columns (migration `0007_settings`). One table and not key–value, so that the database checks the limits. The pair of map limits is checked together, also when only one of them is the owner's.
+**Storage:** one table `user_settings` with one row for each owner and nullable columns (migration `0007_settings`). One table and not key–value, so that the database checks the limits. The map limits are set together or not at all: one own limit beside one of the environment could contradict it after a change there.
 
 **How the code reads it:** the settings of a request become the settings of its owner in one place, a dependency that replaces `get_settings` for the endpoints with personal data. The analytics code does not change.
 

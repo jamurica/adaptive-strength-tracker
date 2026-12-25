@@ -33,12 +33,14 @@ const noHistory: EquipmentHistory = { groups: [], suggestions: [] }
 const isAsking = (exercise: ExerciseDraft, used: UsedEquipment[]) => exercise.equipmentChoice === 'open' && used.length > 1
 
 /** `offline` lists the exercises kept on the device. They are used only when the server does not answer. */
-export function ExercisePicker({ onPick, offline = [], enterPicks = false, field }: {
+export function ExercisePicker({ onPick, offline = [], enterPicks = false, catalogOnly = false, field }: {
   onPick: (exercise: CatalogEntry, typedName: string) => void
   field?: Ref<HTMLInputElement>
   offline?: CatalogEntry[]
   /** Enter takes the first result on the screen. */
   enterPicks?: boolean
+  /** Offers no new name for the catalog. */
+  catalogOnly?: boolean
 }) {
   const [query, setQuery] = useState('')
   const hintId = useId()
@@ -91,7 +93,7 @@ export function ExercisePicker({ onPick, offline = [], enterPicks = false, field
                   ))}
                 </ul>
               )}
-              {!kept && !hasExactMatch && (
+              {!kept && !catalogOnly && !hasExactMatch && (
                 <button type="button" className="button secondary" disabled={action.pending}
                   onClick={() => void action.run(() => write<Exercise>('/exercise-requests', 'POST', { name }), choose)}>
                   <Plus size={17} aria-hidden="true" />{copy.request(name)}

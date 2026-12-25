@@ -1,4 +1,4 @@
-import { CalendarDays, ChartColumn, Dumbbell, Flag, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, Timer, Weight, X } from 'lucide-react'
+import { CalendarDays, ChartColumn, Dumbbell, Flag, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, SlidersHorizontal, Timer, Weight, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { BodyMeasurementsPage } from './body'
 import { Administration, ExerciseLibrary } from './catalog'
@@ -40,6 +40,9 @@ const NotebookImportPage = lazy(
   () => import('./notebook-import').then((module) => ({ default: module.NotebookImportPage })),
 )
 
+// Settings change now and then, so the page loads on demand.
+const SettingsPage = lazy(() => import('./settings').then((module) => ({ default: module.SettingsPage })))
+
 const navigation = [
   { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
   { href: links.train, label: messages.train.title, icon: Timer, section: '#/train/' },
@@ -52,6 +55,7 @@ const navigation = [
   { href: links.equipment, label: messages.equipment, icon: Weight },
   { href: links.body, label: messages.bodyMeasurements, icon: Ruler },
   { href: links.administration, label: messages.administration, icon: Settings2 },
+  { href: links.settings, label: messages.settings.title, icon: SlidersHorizontal },
 ]
 
 function subscribeToRoute(change: () => void) {
@@ -111,6 +115,7 @@ export function App() {
   else if (route === links.equipment) page = <EquipmentPage notify={setNotice} />
   else if (route === links.body) page = <BodyMeasurementsPage notify={setNotice} />
   else if (route === links.administration) page = <Administration notify={setNotice} />
+  else if (route === links.settings) page = <SettingsPage notify={setNotice} />
   else if (route === links.train) page = <TrainPage />
   else if (trainMatch) page = <WorkoutScreenPage key={trainMatch[1]} id={trainMatch[1]} />
   else if (route === links.workoutNew) page = <WorkoutPage key="new" notify={setNotice} />

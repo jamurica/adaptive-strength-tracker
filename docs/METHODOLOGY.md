@@ -46,7 +46,7 @@ Results are compared only within one comparison key: exercise, equipment (or non
 
 A load of zero or less, recorded or effective, gives no load records, volume or estimates, and the set is noted as `non_positive_load`. Rep PRs still count it, because they are keyed by the recorded weight.
 
-Body mass comes from the latest measurement with a body mass on or before the training date and at most 30 days older by default (`AST_BODY_MASS_MAX_AGE_DAYS`). Without one, every body-mass-dependent result is "no data" and the set is counted under `no_body_mass`. It is never zero. Equipment mechanical ratio is not applied: AST compares loads as recorded.
+Body mass comes from the latest measurement with a body mass on or before the training date and at most 30 days older by default (own value in **Settings**, or `AST_BODY_MASS_MAX_AGE_DAYS`). Without one, every body-mass-dependent result is "no data" and the set is counted under `no_body_mass`. It is never zero. Equipment mechanical ratio is not applied: AST compares loads as recorded.
 
 ### Estimation
 
@@ -223,7 +223,7 @@ Counted sets, sessions and the counts of exercises and muscles are sums over the
 | Moderate | 10 to 20, both included | Orange |
 | High | Above 20 | Red |
 
-The level is decided on the value as it is shown: weighted sets per week rounded half up to 0.01 (DECISIONS 043). So the number and the legend never disagree. 9.5 is low and 20.5 is high. 9.995, possible over 28 days with custom weights, is shown as 10 and is moderate, and 20.005 is shown as 20.01 and is high. A value that rounds to 0, possible only with very small custom weights, is shown as 0 and is none, although sets were counted. `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE` change the two limits, with at most two decimal places, and every response repeats the values used.
+The level is decided on the value as it is shown: weighted sets per week rounded half up to 0.01 (DECISIONS 043). So the number and the legend never disagree. 9.5 is low and 20.5 is high. 9.995, possible over 28 days with custom weights, is shown as 10 and is moderate, and 20.005 is shown as 20.01 and is high. A value that rounds to 0, possible only with very small custom weights, is shown as 0 and is none, although sets were counted. The owner's own limits in **Settings**, or else `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE`, change the two limits, with at most two decimal places, and every response repeats the values used.
 
 **The levels are a heuristic for the amount of logged volume.** The limits are round numbers chosen for display, the same for every region and person. They do not measure overtraining, fatigue or recovery, and red is not a warning. Fatigue and readiness belong to V0.5 with their own definitions.
 

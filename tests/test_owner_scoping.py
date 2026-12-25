@@ -289,7 +289,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 58
+    assert len(scoped) == 60
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -483,6 +483,24 @@ def test_saved_targets_and_rep_ranges_stay_with_their_owner(
     assert (foreign_range["rep_min"], foreign_range["rep_max"]) == (3, 6)
     [own_range] = viewer.get("/progression/rep-ranges")
     assert (own_range["rep_min"], own_range["rep_max"]) == (10, 12)
+
+
+def test_settings_stay_with_their_owner(owners: tuple[Owner, Owner]) -> None:
+    viewer, foreign = owners
+    before = viewer.get("/settings")
+    own = {
+        "muscle_map_moderate_from": 1.5,
+        "muscle_map_high_above": 2.5,
+        "body_mass_max_age_days": 3,
+        "default_exercises": 2,
+        "default_sets": 1,
+    }
+    assert foreign.client.put(f"{API}/settings", json=own).status_code == 200
+    assert viewer.get("/settings") == before
+    assert viewer.get("/analytics/muscle-map", as_of=AS_OF)["map_rules"]["moderate_from"] == 10
+    assert foreign.get("/analytics/muscle-map", as_of=AS_OF)["map_rules"]["moderate_from"] == 1.5
+    size = viewer.get("/planning/next-workout", as_of=AS_OF)["proposal"]["size"]
+    assert not size["exercises_from_settings"] and not size["sets_from_settings"]
 
 
 def bench_goal(owner: Owner, exercises: dict[str, str], **changes: object) -> dict:

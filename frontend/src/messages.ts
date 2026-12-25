@@ -967,6 +967,7 @@ export const messages = {
     unassigned: (sets: number, names: string) => `${sets} counted ${sets === 1 ? 'set' : 'sets'} of exercises without muscle assignments: ${names}. Assign muscles in Administration.`,
     explanation: 'Each counted set adds an exercise’s assignment weight to a region, by default 1.0 for a primary and 0.5 for a secondary muscle. These weights are heuristic accounting coefficients, not measured muscle activation. Obliques are not in the muscle list, so the map does not show them.',
     rules: (map: string, training: string) => `Rules ${map} and ${training}.`,
+    changeLimits: 'Change the limits in Settings',
   },
   compare: {
     title: 'Period comparison',
@@ -1141,6 +1142,42 @@ export const messages = {
       tableLabel: 'Saved targets and their sessions',
     },
   },
+  settings: {
+    title: 'Settings',
+    intro: 'Your own values for this tracker. A field left empty follows the default.',
+    values: 'Values',
+    save: 'Save settings',
+    saved: 'Settings saved.',
+    empty: 'Default',
+    defaultValue: (value: string) => `Default: ${value}`,
+    workout: {
+      title: 'Size of the next workout',
+      usualDefault: 'Usual, from your last workouts',
+      hint: 'Used by Next workout until you choose another number there.',
+    },
+    map: {
+      title: 'Muscle map limits',
+      from: 'Moderate from (sets per week)',
+      above: 'High above (sets per week)',
+      hint: 'They only decide the shade of a region. No number of sets changes, and the limits are not a recommendation.',
+      pair: 'Give both limits of the muscle map, or leave both empty.',
+      order: '“High above” cannot be lower than “Moderate from”.',
+    },
+    body: {
+      title: 'Body mass',
+      age: 'Oldest measurement used (days before the workout)',
+      hint: 'Relative strength and bodyweight exercises use the last measurement within this time. Without one they show no data. 0 takes only a measurement of the same day.',
+    },
+    ranges: {
+      title: 'Repetition ranges',
+      intro: 'Exercises with a range of your own. All others use the default for the exercise.',
+      empty: 'No range of your own yet.',
+      add: 'Add a range',
+      reps: (low: number, high: number) => `${low}–${high} reps`,
+      edit: (exercise: string) => `Change the range for ${exercise}`,
+      remove: (exercise: string) => `Remove the range for ${exercise}`,
+    },
+  },
   planning: {
     title: 'Next workout',
     intro: 'What to train next, from what you trained recently and what fell behind.',
@@ -1159,6 +1196,8 @@ export const messages = {
     sizeUsual: (workouts: number, rate: string) =>
       `Usual size: the median of your last ${count(workouts, 'workout')}, about ${rate} a week.`,
     sizeDefault: 'Fewer than 3 workouts so far, so the usual size is 5 exercises of 3 sets.',
+    ownDefault: (value: number) => `Your default (${value})`,
+    sizeOwn: 'Your default comes from',
     gymTypes: {
       summary: (gym: string) => `Equipment at ${gym}`,
       none: '(no list saved yet)',

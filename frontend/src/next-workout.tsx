@@ -7,8 +7,8 @@ import { NARROW, useAction, useMediaQuery, useResource } from './hooks'
 import { labels, messages, planLabels } from './messages'
 import { links } from './navigation'
 import {
-  changeLines, formatSets, itemOutcomeText, nextWorkoutPath, noChoice, planNoteText, plannedAim, plannedLine,
-  planOutcomeText, planReasonText, saveInput, withChoice,
+  changeLines, exerciseCounts, formatSets, itemOutcomeText, nextWorkoutPath, noChoice, planNoteText, plannedAim,
+  plannedLine, planOutcomeText, planReasonText, saveInput, setCounts, shownNotes, sizeOption, withChoice,
 } from './planning-format'
 import type { PlanChoice } from './planning-format'
 import { PlanningTabs } from './planning-nav'
@@ -22,8 +22,6 @@ import { Dialog, Feedback, PageHeader, ResourceFeedback } from './ui'
 import { fromProposal, isAccepted } from './workout-start'
 
 const copy = messages.planning
-const exerciseCounts = Array.from({ length: 10 }, (_, index) => index + 1)
-const setCounts = exerciseCounts.slice(0, 6)
 
 const proposalPath = (id: string, action = '') => `/planning/proposals/${encodeURIComponent(id)}${action}`
 
@@ -402,14 +400,14 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
             <label>{copy.exercises}
               <select value={proposal.size.exercises_chosen ? proposal.size.exercises : ''}
                 onChange={(event) => change(proposal, { exercises: Number(event.currentTarget.value) || null })}>
-                <option value="">{copy.usual(proposal.size.exercises_chosen ? null : proposal.size.exercises)}</option>
+                <option value="">{sizeOption(proposal.size, 'exercises')}</option>
                 {exerciseCounts.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
             <label>{copy.sets}
               <select value={proposal.size.sets_chosen ? proposal.size.sets : ''}
                 onChange={(event) => change(proposal, { sets: Number(event.currentTarget.value) || null })}>
-                <option value="">{copy.usual(proposal.size.sets_chosen ? null : proposal.size.sets)}</option>
+                <option value="">{sizeOption(proposal.size, 'sets')}</option>
                 {setCounts.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
@@ -417,6 +415,9 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
               {proposal.size.workouts
                 ? copy.sizeUsual(proposal.size.workouts, formatSets(proposal.size.sessions_per_week))
                 : copy.sizeDefault}
+              {(proposal.size.exercises_from_settings || proposal.size.sets_from_settings) && <>
+                {' '}{copy.sizeOwn} <a className="text-link" href={links.settings}>{messages.settings.title}</a>.
+              </>}
               {!proposal.gym && ` ${copy.anyGymHint}`}
             </p>
             {gym && (
@@ -500,11 +501,11 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
             )}
           </section>
         )}
-        {proposal && proposal.notes.length > 0 && (
+        {proposal && shownNotes(proposal).length > 0 && (
           <section className="panel editor-section" aria-label={copy.notesTitle}>
             <h2>{copy.notesTitle}</h2>
             <ul className="plan-reasons">
-              {proposal.notes.map((note, index) => <li key={`${note.code}-${index}`}>{planNoteText(note)}</li>)}
+              {shownNotes(proposal).map((note, index) => <li key={`${note.code}-${index}`}>{planNoteText(note)}</li>)}
             </ul>
           </section>
         )}

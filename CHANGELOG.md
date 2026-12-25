@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Completions on the PC · 2026-12-25
+
+Migration `0007_settings` adds a table; no existing row changes (DECISIONS 084).
+
+- **Settings** is a new page: the usual number of exercises and sets of a proposal, the limits of the muscle map, the age of a body measurement that still counts, and all your repetition ranges in one list. An empty field follows the default or `.env`, as before.
+
 ### Names, Next workout and a shortcut · 2026-12-25
 
 Proposals D, E and F of the [audit](docs/ux-audit.md#proposals-d-e-and-f-implemented) (DECISIONS 083). No migration and no new dependency.

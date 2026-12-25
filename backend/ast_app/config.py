@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     # Values are compared as shown, to 0.01, so the limits have at most two decimal places.
     muscle_map_moderate_from: Decimal = Field(default=Decimal(10), gt=0, le=1000, decimal_places=2)
     muscle_map_high_above: Decimal = Field(default=Decimal(20), gt=0, le=1000, decimal_places=2)
+    # Size of a proposed workout without a choice on the page. None follows the last workouts.
+    default_exercises: int | None = Field(default=None, ge=1, le=10)
+    default_sets: int | None = Field(default=None, ge=1, le=6)
 
     @model_validator(mode="after")
     def check_mode(self) -> Self:

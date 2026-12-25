@@ -20,7 +20,13 @@ from ast_app.models import LOCAL_USER_ID, Base
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, CREATED, alembic_config, insert_v01_history, structure
-from test_migration_0003 import LATER_TABLES, V05A_TABLES, add_progression_rows, full_snapshot
+from test_migration_0003 import (
+    LATER_TABLES,
+    SETTINGS_TABLES,
+    V05A_TABLES,
+    add_progression_rows,
+    full_snapshot,
+)
 from test_migration_0004 import add_alias
 
 NEW_TABLES = {"goals", "goal_forecast_snapshots"}
@@ -119,11 +125,11 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v031(
     } <= tables["goals"]
     assert "index:ix_goal_forecast_snapshots_goal" in tables["goal_forecast_snapshots"]
     with engine.connect() as connection:
-        # The models match head, which test_migration_0006 compares; here only 0006 differs.
+        # The models match head, which test_migration_0007 compares; here only later ones differ.
         differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
-        assert {item[1].name for item in differences} == set(V05A_TABLES)
+        assert {item[1].name for item in differences} == {*V05A_TABLES, *SETTINGS_TABLES}
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
-    later = set(LATER_TABLES) - set(V05A_TABLES)
+    later = set(LATER_TABLES) - {*V05A_TABLES, *SETTINGS_TABLES}
     assert {name for name in later if not name.startswith("ix_")} == NEW_TABLES
 
     add_goal(engine)

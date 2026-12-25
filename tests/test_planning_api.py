@@ -162,6 +162,8 @@ def test_a_live_proposal_fills_the_skeleton_and_writes_nothing(
         "workouts": 8,
         "exercises_chosen": True,
         "sets_chosen": False,
+        "exercises_from_settings": False,
+        "sets_from_settings": False,
     }
     assert sorted(item["place"] for item in proposal["items"]) == [
         "arms_shoulders",

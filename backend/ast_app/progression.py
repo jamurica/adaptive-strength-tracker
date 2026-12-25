@@ -71,12 +71,12 @@ from ast_app.observation_store import (
 )
 from ast_app.planning import PlanConfig
 from ast_app.schemas import APIModel
-from ast_app.strength import get_settings, optional_kg, rounded, strength_model
+from ast_app.strength import optional_kg, rounded, strength_model
 from ast_app.training import NamedGroupRead, named_key_read
+from ast_app.user_settings import OwnerSettings
 
 router = APIRouter(prefix="/progression", tags=["Progression"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
-AppSettings = Annotated[Settings, Depends(get_settings)]
 CONFIG: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG
 FORECAST: ForecastConfig = DEFAULT_FORECAST_CONFIG
 RepCount = Annotated[int, Field(strict=True, ge=1, le=CONFIG.max_repetitions)]
@@ -638,7 +638,7 @@ def awaiting_targets(
 @router.get("/next-session")
 def get_next_session(
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
 ) -> NextSessionRead:
@@ -735,7 +735,7 @@ def model_version(
 def save_targets(
     payload: SaveTargetsInput,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
 ) -> SaveTargetsRead:
     reference = payload.as_of or date.today()

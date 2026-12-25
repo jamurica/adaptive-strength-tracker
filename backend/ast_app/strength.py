@@ -11,7 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ast_app.analytics import (
@@ -35,6 +35,7 @@ from ast_app.domain import Execution, LoadingConvention
 from ast_app.identity import CurrentUserId
 from ast_app.observation_store import equipment_names, load_body_mass, load_observations
 from ast_app.schemas import APIModel
+from ast_app.user_settings import OwnerSettings
 from ast_app.workouts import get_workout
 
 router = APIRouter(tags=["Strength analytics"])
@@ -47,10 +48,6 @@ UNITS: dict[RecordMetric, Literal["kg", "reps", "ratio"]] = {
     RecordMetric.REPS_AT_WEIGHT: "reps",
     RecordMetric.RELATIVE_STRENGTH: "ratio",
 }
-
-
-def get_settings(request: Request) -> Settings:
-    return request.app.state.settings
 
 
 def quantized(value: Decimal, step: Decimal = KG) -> Decimal:
@@ -381,7 +378,7 @@ def strength_read(strength: SetStrength) -> SetStrengthRead:
 def exercise_records(
     exercise_id: UUID,
     session: DatabaseSession,
-    settings: Annotated[Settings, Depends(get_settings)],
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     window: Window = "all",
@@ -407,7 +404,7 @@ def exercise_records(
 def exercise_strength(
     exercise_id: UUID,
     session: DatabaseSession,
-    settings: Annotated[Settings, Depends(get_settings)],
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     window: Window = "all",
@@ -446,7 +443,7 @@ def set_by(record: PersonalRecord, workout_id: str, performed_on: date) -> bool:
 def workout_records(
     workout_id: UUID,
     session: DatabaseSession,
-    settings: Annotated[Settings, Depends(get_settings)],
+    settings: OwnerSettings,
     user_id: CurrentUserId,
 ) -> WorkoutRecordsResponse:
     """The records that this workout set and still holds, in the order of its exercises.

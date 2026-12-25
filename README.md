@@ -117,6 +117,10 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 
 Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. A workout started on **Log set by set** in the demo stays with the demo and is never sent to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](research/demo-data.md).
 
+### Upgrade a V0.5 or V0.6 database
+
+The development version after 0.6.0a2 adds migration `0007_settings`, which creates the table of your own settings; no existing row changes. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head` and restart both servers. `alembic downgrade 0006_v05a` removes the table and logs how many owners lose their settings.
+
 ### Upgrade a V0.4 database
 
 Versions 0.5.0a2, 0.6.0a1 and 0.6.0a2 need no migration after 0.5.0a1; restart both servers. Version 0.5.0a1 adds migration `0006_v05a`, which creates the tables for saved workout proposals and the equipment types of a gym and lets the rules versions table hold planning rules; no existing row changes. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head` and `.\.venv\Scripts\python.exe -m ast_app.seed`, which adds one new catalog exercise. `alembic downgrade 0005_v04` removes the new tables and logs how many proposals, equipment types and planning rules versions it drops. Proposals are not in the CSV export; the database backup keeps them.

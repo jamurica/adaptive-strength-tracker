@@ -891,6 +891,22 @@ export interface RepRangeSetting {
   updated_at: string
 }
 
+/** Null is not set. */
+export interface SettingsValues {
+  muscle_map_moderate_from: number | null
+  muscle_map_high_above: number | null
+  body_mass_max_age_days: number | null
+  default_exercises: number | null
+  default_sets: number | null
+}
+
+export interface SettingsRead {
+  own: SettingsValues
+  /** What applies where nothing of the owner's is set. A null size follows the last workouts. */
+  installation: SettingsValues
+  updated_at: string | null
+}
+
 // V0.4 goal forecasting (rules ast-forecast-v1). Nothing here is a probability.
 
 export type GoalType = 'load_for_reps' | 'reps_at_load'
@@ -1216,6 +1232,9 @@ export interface PlanSize {
   workouts: number
   exercises_chosen: boolean
   sets_chosen: boolean
+  /** Not chosen for this workout, but set on the page Settings. */
+  exercises_from_settings: boolean
+  sets_from_settings: boolean
 }
 
 export interface PlanOutcome {

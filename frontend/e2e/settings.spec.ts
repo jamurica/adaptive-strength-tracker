@@ -1,0 +1,100 @@
+import { expect, test } from '@playwright/test'
+import { ownExercise } from './isolation'
+
+/** Settings belong to the owner, so to every test of the run: each test puts the defaults back. */
+test.afterEach(async ({ request }) => {
+  expect((await request.put('/api/v1/settings', { data: {} })).status()).toBe(200)
+})
+
+test('own values are saved, used by the other pages and can be cleared', async ({ page }) => {
+  await page.goto('/#/')
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  const save = page.getByRole('button', { name: 'Save settings' })
+  const from = page.getByLabel('Moderate from (sets per week)')
+  const above = page.getByLabel('High above (sets per week)')
+  const exercises = page.getByRole('combobox', { name: 'Exercises', exact: true })
+  const sets = page.getByRole('combobox', { name: 'Sets per exercise' })
+  await expect(from).toHaveValue('')
+  await expect(page.getByText('Default: 10', { exact: true })).toBeVisible()
+  await expect(page.getByText('Default: 30', { exact: true })).toBeVisible()
+  await expect(save).toBeDisabled()
+
+  await from.fill('4')
+  await save.click()
+  await expect(page.getByRole('alert')).toHaveText('Give both limits of the muscle map, or leave both empty.')
+  await above.fill('6.5')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.getByLabel('Oldest measurement used (days before the workout)').fill('14')
+  await exercises.selectOption('4')
+  await sets.selectOption('2')
+  await save.click()
+  await expect(page.getByText('Settings saved.')).toBeVisible()
+  await expect(save).toBeDisabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  await page.reload()
+  await expect(from).toHaveValue('4')
+  await expect(sets).toHaveValue('2')
+
+  await page.goto('/#/analytics/map')
+  await expect(page.locator('.map-legend')).toContainText('6.5')
+  await page.getByRole('link', { name: 'Change the limits in Settings' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+
+  await page.goto('/#/next-workout')
+  await expect(exercises.locator('option').first()).toHaveText('Your default (4)')
+  await expect(sets.locator('option').first()).toHaveText('Your default (2)')
+  // Another number for this workout goes before the default.
+  await exercises.selectOption('3')
+  await expect(exercises).toHaveValue('3')
+  await expect(exercises.locator('option').first()).toHaveText('Usual')
+
+  await page.goto('/#/settings')
+  await from.fill('')
+  await above.fill('')
+  await exercises.selectOption('')
+  await save.click()
+  await expect(save).toBeDisabled()
+  const stored = await (await page.request.get('/api/v1/settings')).json() as { own: Record<string, number | null> }
+  expect(stored.own).toEqual({
+    muscle_map_moderate_from: null, muscle_map_high_above: null, body_mass_max_age_days: 14,
+    default_exercises: null, default_sets: 2,
+  })
+})
+
+test('leaving with changes that are not saved asks first', async ({ page }) => {
+  await page.goto('/#/settings')
+  const sets = page.getByRole('combobox', { name: 'Sets per exercise' })
+  await sets.selectOption('5')
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Equipment' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+  await expect(sets).toHaveValue('5')
+})
+
+test('repetition ranges are added, changed and removed on one page', async ({ page, request }, testInfo) => {
+  const { name } = await ownExercise(request, testInfo, 'range')
+  await page.goto('/#/settings')
+  await page.getByRole('button', { name: 'Add a range' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Search exercises').fill(name)
+  await dialog.getByRole('button', { name, exact: true }).click()
+  await expect(dialog.getByRole('heading', { name: `Repetition range for ${name}` })).toBeVisible()
+  await dialog.getByLabel('Lowest').fill('8')
+  await dialog.getByLabel('Highest').fill('6')
+  await dialog.getByRole('button', { name: 'Save range' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('The lower bound must be below the upper bound.')
+  await dialog.getByLabel('Highest').fill('12')
+  await dialog.getByRole('button', { name: 'Save range' }).click()
+  const row = page.getByRole('listitem').filter({ hasText: name })
+  await expect(row).toContainText('8–12 reps')
+
+  await row.getByRole('button', { name: `Change the range for ${name}` }).click()
+  await dialog.getByLabel('Lowest').fill('5')
+  await dialog.getByRole('button', { name: 'Save range' }).click()
+  await expect(row).toContainText('5–12 reps')
+  await row.getByRole('button', { name: `Remove the range for ${name}` }).click()
+  await expect(row).toHaveCount(0)
+  await expect(page.getByText(`${name} uses the default range again.`)).toBeVisible()
+})

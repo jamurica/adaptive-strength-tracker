@@ -45,7 +45,6 @@ from ast_app.analytics.muscle_map import days_before, shown_value
 from ast_app.analytics.overview import overview_periods
 from ast_app.analytics.periods import check_periods
 from ast_app.catalog import get_catalog_exercise
-from ast_app.config import Settings
 from ast_app.database import get_session
 from ast_app.domain import MuscleGroup, MuscleRole, MuscleView
 from ast_app.identity import CurrentUserId
@@ -67,7 +66,6 @@ from ast_app.strength import (
     ModelRead,
     Window,
     estimate_read,
-    get_settings,
     header,
     key_read,
     model_read,
@@ -79,10 +77,10 @@ from ast_app.strength import (
     strength_model,
     window_days,
 )
+from ast_app.user_settings import OwnerSettings
 
 router = APIRouter(tags=["Training analytics"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
-AppSettings = Annotated[Settings, Depends(get_settings)]
 CONFIG = DEFAULT_TRAINING_CONFIG
 
 
@@ -461,7 +459,7 @@ def value_of(entry: RecordEvidence | None) -> Decimal | None:
 def exercise_session_bests(
     exercise_id: UUID,
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     window: Window = "all",
@@ -519,7 +517,7 @@ def share_read(share: MuscleShare) -> MuscleShareRead:
 @router.get("/analytics/muscle-volume")
 def muscle_volume(
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     weeks: Annotated[int, Query(ge=1, le=CONFIG.max_weeks)] = 8,
@@ -626,7 +624,7 @@ def region_read(
 @router.get("/analytics/muscle-map")
 def muscle_map(
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     period: Annotated[MapPeriod, Query()] = MapPeriod.LAST_7_DAYS,
@@ -720,7 +718,7 @@ def parse_periods(a_start: date, a_end: date, b_start: date, b_end: date) -> tup
 @router.get("/analytics/period-comparison")
 def period_comparison(
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     a_start: Annotated[date, Query()],
     a_end: Annotated[date, Query()],
@@ -881,7 +879,7 @@ def overview_read(
 @router.get("/analytics/overview")
 def analytics_overview(
     session: DatabaseSession,
-    settings: AppSettings,
+    settings: OwnerSettings,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
 ) -> TrainingOverviewResponse:
