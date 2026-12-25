@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Convenience on the PC · 2026-12-25
+
+Fixes from the [audit of convenience](docs/ux-audit.md) (DECISIONS 079). No migration and no new dependency.
+
+- Fixed: sets typed in **Quick entry** but not added were left out of the saved workout without a word. Saving now stops at the field.
+- Added **After this workout**, shown after an import or a finished workout: the outcome of the proposal, new records with the previous value, and the next workout (`GET /workouts/{id}/records`).
+- The dashboard starts with the next workout and the ways to enter a finished one.
+- **Next workout** has **Accept and print** and **Show on one page**. Its buttons stay in sight, and only an accepted workout is printed.
+- The workout form can be filled without the mouse: **Enter** takes the first exercise found, **Ctrl+Enter** adds the sets and **Tab** goes on to the next exercise. The search is below the exercises.
+- The notebook import offers likely exercises as buttons, folds recognized names and keeps its state and button in sight.
+- AST asks before it discards an unsaved workout or import text.
+- The message about a stopped tracker names `start.ps1`. Pages have their own titles, and AST has an icon in the browser tab.
+
 ### 0.6.0a2 · Backup in a second place (V0.6b) · 2026-12-24
 
 - Added `scripts/offsite_backup.py`: checked copies of the database in another folder (a second disk or a folder synchronized with a cloud), in storage compatible with S3, or in both ([plan](docs/plans/V0.6.md), section 16, DECISIONS 077).

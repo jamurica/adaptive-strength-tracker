@@ -1,7 +1,7 @@
 import { Check, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useAction, useResource } from './hooks'
+import { useAction, usePageTitle, useResource } from './hooks'
 import { nextLoad } from './load-steps'
 import { labels, locale, messages } from './messages'
 import { links, navigate } from './navigation'
@@ -518,6 +518,7 @@ function Frame({ title, position, action, children, footer }: {
   children: ReactNode
   footer?: ReactNode
 }) {
+  usePageTitle(title)
   return (
     <div className="workout-screen">
       <header className="screen-heading">

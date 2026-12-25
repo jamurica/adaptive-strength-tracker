@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { errorMessage, read, write } from './api'
+import { messages } from './messages'
+import { askBeforeLeaving } from './navigation'
 
 interface Resource<T> {
   data: T | null
@@ -80,6 +82,28 @@ export function usePreview<T>(path: string, body: unknown, delay = 0) {
     pending: key !== null && current === null,
   }
 }
+
+/** Asks before entries that are not saved are lost: by a link, the Back button, a reload or closing the tab. */
+export function useUnsavedEntries(unsaved: boolean) {
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    askBeforeLeaving(messages.leaveUnsaved)
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      askBeforeLeaving(null)
+      window.removeEventListener('beforeunload', warn)
+    }
+  }, [unsaved])
+}
+
+/** The title of the browser tab, which is also the name of a printed page. */
+export function usePageTitle(title: string) {
+  useEffect(() => { document.title = messages.pageTitle(title) }, [title])
+}
+
+/** The layout with the navigation on top (styles.css): a phone, also held sideways. */
+export const NARROW = '(max-width: 55.99rem)'
 
 /** Follows a media query, for the few differences between screens that are not only a matter of style. */
 export function useMediaQuery(query: string): boolean {

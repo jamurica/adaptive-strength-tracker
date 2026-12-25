@@ -35,6 +35,7 @@ from ast_app.domain import Execution, LoadingConvention
 from ast_app.identity import CurrentUserId
 from ast_app.observation_store import equipment_names, load_body_mass, load_observations
 from ast_app.schemas import APIModel
+from ast_app.workouts import get_workout
 
 router = APIRouter(tags=["Strength analytics"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
@@ -174,6 +175,24 @@ class RecordsResponse(AnalysisHeader):
 
 class StrengthResponse(AnalysisHeader):
     groups: list[GroupStrengthRead]
+
+
+class WorkoutExerciseRecordsRead(APIModel):
+    exercise_name: str
+    group: ComparisonGroupRead
+    # No counted set of this group is older than the workout, so nothing could be improved.
+    first_time: bool
+    records: list[RecordRead]
+
+
+class WorkoutRecordsResponse(APIModel):
+    """The current records that one workout set by improving an earlier result."""
+
+    workout_id: UUID
+    title: str
+    performed_on: date
+    model: ModelRead
+    exercises: list[WorkoutExerciseRecordsRead]
 
 
 def strength_model(settings: Settings) -> ModelConfig:
@@ -406,5 +425,73 @@ def exercise_strength(
                 excluded=exclusions_read(group),
             )
             for group in analysis.groups
+        ],
+    )
+
+
+def set_by(record: PersonalRecord, workout_id: str, performed_on: date) -> bool:
+    """Whether the workout reached the record first and by its sets, not by a change of body mass."""
+    return (
+        record.previous is not None
+        and not record.improvement_from_body_mass_only
+        and record.performed_on == performed_on
+        and any(
+            entry.workout_id == workout_id and entry.performed_on == performed_on
+            for entry in record.holders
+        )
+    )
+
+
+@router.get("/workouts/{workout_id}/records")
+def workout_records(
+    workout_id: UUID,
+    session: DatabaseSession,
+    settings: Annotated[Settings, Depends(get_settings)],
+    user_id: CurrentUserId,
+) -> WorkoutRecordsResponse:
+    """The records that this workout set and still holds, in the order of its exercises.
+
+    A first result is not a record here: it improves nothing. A draft has no counted sets.
+    """
+    workout = get_workout(session, workout_id, user_id=user_id)
+    reference = max(date.today(), workout.performed_on)
+    config = strength_model(settings)
+    body_mass = load_body_mass(session, config.body_mass_max_age_days, user_id=user_id)
+    entries = {entry.exercise_id: entry.exercise.canonical_name for entry in workout.exercises}
+    found: list[tuple[str, GroupAnalysis]] = []
+    for exercise_id, name in entries.items():
+        analysis = analyze(
+            load_observations(session, user_id=user_id, as_of=reference, exercise_id=exercise_id),
+            as_of=reference,
+            body_mass=body_mass,
+            config=config,
+        )
+        found += [
+            (name, group)
+            for group in analysis.groups
+            if any(item.observation.workout_id == workout.id for item in group.strength)
+        ]
+    names = equipment_names(
+        session, (group.key.equipment_id for _name, group in found), user_id=user_id
+    )
+    return WorkoutRecordsResponse(
+        workout_id=workout.id,
+        title=workout.title,
+        performed_on=workout.performed_on,
+        model=model_read(config),
+        exercises=[
+            WorkoutExerciseRecordsRead(
+                exercise_name=name,
+                group=group_read(group, names),
+                first_time=all(
+                    item.observation.performed_on >= workout.performed_on for item in group.strength
+                ),
+                records=[
+                    record_read(record)
+                    for record in group.records
+                    if set_by(record, workout.id, workout.performed_on)
+                ],
+            )
+            for name, group in found
         ],
     )

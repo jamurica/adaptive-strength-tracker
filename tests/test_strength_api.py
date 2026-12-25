@@ -457,3 +457,69 @@ def test_relative_strength_needs_a_measurement_and_unknown_exercises_404(
     assert records[("relative_strength", None, None)]["value"] == 1.25
     missing = client.get(f"{API}/exercises/00000000-0000-4000-8000-000000000999/records")
     assert missing.status_code == 404
+
+
+def workout_records(client: TestClient, workout: dict) -> list[dict]:
+    response = client.get(f"{API}/workouts/{workout['id']}/records")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert (body["workout_id"], body["title"]) == (workout["id"], workout["title"])
+    return body["exercises"]
+
+
+def test_a_workout_lists_the_records_it_set_and_still_holds(
+    client: TestClient, catalog: Callable[[str], dict]
+) -> None:
+    bench = catalog("Barbell Bench Press")
+    first = save_workout(client, bench, [working(80, 8)], day="2026-11-20")
+    better = save_workout(client, bench, [working(82.5, 8), working(80, 7)], day="2026-11-23")
+
+    # A first result improves nothing, so it is said apart and gives no record.
+    [entry] = workout_records(client, first)
+    assert (entry["first_time"], entry["records"]) == (True, [])
+
+    [entry] = workout_records(client, better)
+    assert (entry["exercise_name"], entry["first_time"]) == ("Barbell Bench Press", False)
+    records = {item["metric"]: item for item in entry["records"]}
+    assert records["weight"]["value"] == 82.5
+    assert records["weight"]["previous"] == {
+        "value": 80,
+        "performed_on": "2026-11-20",
+        "body_mass_kg": None,
+    }
+    assert records["raw_e1rm"]["kind"] == "estimated"
+    # 80 kg for 7 is weaker than the 8 of the first workout.
+    assert "reps_at_weight" not in records
+
+    # A tie is no new record, and a beaten one no longer belongs to the workout.
+    tie = save_workout(client, bench, [working(82.5, 8)], day="2026-11-26")
+    [entry] = workout_records(client, tie)
+    assert (entry["first_time"], entry["records"]) == (False, [])
+    save_workout(client, bench, [working(85, 8)], day="2026-11-28")
+    [entry] = workout_records(client, better)
+    assert "weight" not in {item["metric"] for item in entry["records"]}
+
+
+def test_a_draft_and_a_change_of_body_mass_give_no_new_records(
+    client: TestClient, catalog: Callable[[str], dict]
+) -> None:
+    draft = save_workout(client, catalog("Barbell Bench Press"), [working(90, 5)], status="draft")
+    assert workout_records(client, draft) == []
+
+    pull_up = catalog("Pull-Up")
+    for day, mass in (("2026-11-20", 80), ("2026-11-24", 82)):
+        response = client.post(
+            f"{API}/body-measurements", json={"measured_on": day, "body_mass_kg": mass}
+        )
+        assert response.status_code == 201, response.text
+    save_workout(client, pull_up, [working(None, 8)], day="2026-11-20", convention="bodyweight")
+    heavier = save_workout(
+        client, pull_up, [working(None, 8)], day="2026-11-24", convention="bodyweight"
+    )
+    [entry] = workout_records(client, heavier)
+    assert entry["records"] == []
+
+
+def test_the_records_of_an_unknown_workout_are_not_found(client: TestClient) -> None:
+    response = client.get(f"{API}/workouts/00000000-0000-4000-8000-000000000000/records")
+    assert response.status_code == 404

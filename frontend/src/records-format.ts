@@ -1,11 +1,31 @@
 import { labels, locale, messages } from './messages'
-import type { ComparisonGroup, Exclusion, ExclusionReason, PersonalRecord, SetStrength } from './types'
+import type { ComparisonGroup, Exclusion, ExclusionReason, PersonalRecord, RecordMetric, RecordUnit, SetStrength } from './types'
 
 const copy = messages.records
 const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
 
 export function formatKg(value: number): string {
   return copy.kg(numberFormat.format(value))
+}
+
+const ratioFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 })
+
+export function formatRecordValue(value: number, unit: RecordUnit): string {
+  if (unit === 'reps') return copy.reps(numberFormat.format(value), value)
+  if (unit === 'ratio') return copy.ratio(ratioFormat.format(value))
+  return formatKg(value)
+}
+
+const headlineMetrics: RecordMetric[] = ['weight', 'weight_at_reps', 'reps_at_weight', 'raw_e1rm']
+
+/**
+ * The records worth a line after a workout. Volumes, ratios and the second estimate follow from the
+ * same sets and stay on the page of the exercise, and so does a load that the heaviest one repeats.
+ */
+export function headlineRecords(records: PersonalRecord[]): PersonalRecord[] {
+  const heaviest = records.find((record) => record.metric === 'weight')?.value
+  return headlineMetrics.flatMap((metric) => records.filter((record) => record.metric === metric && record.previous !== null
+    && !(metric === 'weight_at_reps' && record.value === heaviest)))
 }
 
 /** Identifies a comparison group within one exercise. */

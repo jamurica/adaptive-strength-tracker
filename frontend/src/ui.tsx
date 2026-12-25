@@ -1,9 +1,11 @@
 import { AlertCircle, X } from 'lucide-react'
 import { useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { usePageTitle } from './hooks'
 import { messages } from './messages'
 
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+  usePageTitle(title)
   return (
     <header className="page-heading">
       <h1>{title}</h1>
@@ -55,12 +57,13 @@ export function ResourceFeedback({
 }
 
 export function Dialog({
-  title, onClose, children, busy = false,
+  title, onClose, children, busy = false, wide = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   busy?: boolean
+  wide?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -71,7 +74,7 @@ export function Dialog({
   }, [])
   return (
     <dialog
-      className="dialog"
+      className={wide ? 'dialog wide' : 'dialog'}
       ref={dialog}
       aria-labelledby={titleId}
       onCancel={(event) => {

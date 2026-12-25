@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { usePreview } from './hooks'
+import { NARROW, usePreview } from './hooks'
 import { messages } from './messages'
 import { draftSets, issueText, loadText, previewStatus, setTypeText } from './notation-format'
 import type { LoadingConvention, NotationSetsResult } from './types'
@@ -10,11 +10,17 @@ import type { SetDraft } from './workout-draft'
 
 const copy = messages.workout.quickEntry
 
-/** Notebook notation for one exercise. Sets are added to the draft only on request. */
-export function QuickEntry({ convention, onAdd }: {
+/**
+ * Notebook notation for one exercise. Sets are added to the draft only on request, so text that is
+ * still in the field stops the form around it from being saved without these sets.
+ */
+export function QuickEntry({ convention, onAdd, onWaiting, autoFocus = false }: {
   convention: LoadingConvention
   onAdd: (sets: SetDraft[]) => void
+  onWaiting: (waiting: boolean) => void
+  autoFocus?: boolean
 }) {
+  const field = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState('')
   const [added, setAdded] = useState<number | null>(null)
   const hintId = useId()
@@ -24,12 +30,26 @@ export function QuickEntry({ convention, onAdd }: {
   const result = preview.data
   const sets = result && !result.has_errors ? result.sets : []
   const ready = sets.length > 0
+  const waiting = body !== null
+  useEffect(() => { field.current?.setCustomValidity(waiting ? copy.notAdded : '') }, [waiting])
+
+  // The sets just added push the field out of sight.
+  useEffect(() => {
+    if (added !== null && document.activeElement === field.current) field.current?.scrollIntoView({ block: 'center' })
+  }, [added])
+
+  function change(value: string) {
+    setText(value)
+    if (Boolean(value.trim()) !== waiting) onWaiting(!waiting)
+  }
 
   function add() {
     if (!ready) return
     onAdd(draftSets(sets))
     setAdded(sets.length)
-    setText('')
+    change('')
+    // The button is disabled now and would lose the focus. A phone would open its keyboard.
+    if (!window.matchMedia(NARROW).matches) field.current?.focus()
   }
 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -42,9 +62,9 @@ export function QuickEntry({ convention, onAdd }: {
   return (
     <div className="quick-entry">
       <label>{copy.label}
-        <textarea rows={2} value={text} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+        <textarea ref={field} rows={2} value={text} autoFocus={autoFocus} spellCheck={false} autoCapitalize="off" autoCorrect="off"
           aria-describedby={`${hintId} ${statusId}`} onKeyDown={keyDown}
-          onChange={(event) => { setText(event.currentTarget.value); setAdded(null) }} />
+          onChange={(event) => { change(event.currentTarget.value); setAdded(null) }} />
       </label>
       <p id={hintId} className="hint">{copy.hint}</p>
       <p id={statusId} className="quick-entry-status" role="status">

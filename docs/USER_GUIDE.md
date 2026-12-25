@@ -33,18 +33,18 @@ AST is made for the PC at home. You look up what to do before a workout and ente
 
 **Before the workout**
 
-1. Open **Next workout**. The tab **Proposed workout** shows what to train, with a target, a reason and substitutes for each exercise. Choose the gym if you use more than one ([section 13](#13-choose-the-next-workout)).
-2. Swap or reject what does not suit you, then select **Accept**. Only a proposal saved before you train can be compared with the workout.
-3. Select **Print**, or copy the exercises and loads into your notebook. The sheet has an empty **Done** column.
+1. The **Dashboard** shows the next workout. Select **Open and print** there, or **Next workout** in the navigation. The tab **Proposed workout** shows what to train, with a target, a reason and substitutes for each exercise. Choose the gym if you use more than one ([section 13](#13-choose-the-next-workout)).
+2. Swap or reject what does not suit you. A swap also accepts the workout.
+3. Select **Accept and print**, or **Print** when the workout is already accepted. The sheet has an empty **Done** column. **Show on one page** shows the same table on the screen, to photograph it or copy it into your notebook. Only a proposal accepted before you train can be compared with the workout.
 
 If you already know what you will train, the tab **All targets** is enough ([section 14](#14-see-the-targets-of-all-exercises)).
 
 **After the workout**, enter it in one of two ways:
 
-- **Notebook import:** type or paste your notes into **History** → **Import notebook**, check the preview and import ([section 5](#5-import-pages-of-a-paper-notebook)). This is the quicker way for whole workouts, also several at once.
+- **Notebook import:** select **Import notebook** on the dashboard or in **History**, type or paste your notes, check the preview and import ([section 5](#5-import-pages-of-a-paper-notebook)). This is the quicker way for whole workouts, also several at once.
 - **Quick entry:** select **Start workout**, add an exercise, type its sets as `80x8, 80x8, 80x7` and continue with the next one ([section 4](#quick-entry)).
 
-Then open **Next workout** again. **Saved proposals** shows what you trained, substituted or left out, and the new proposal already takes the workout into account.
+AST then opens **After this workout**: what you trained, substituted or left out of the proposal, your new records and the next workout ([section 6](#6-review-and-edit-your-history)).
 
 A [backup](#17-back-up-and-restore-the-database) can run by itself every day.
 
@@ -93,6 +93,8 @@ A good order for a first session:
 
 [![Dashboard, synthetic demo data](images/dashboard-desktop.png)](images/dashboard-desktop.png)
 
+The first panel leads to the two daily tasks. **Next workout** lists the exercises AST proposes, and **After the workout** has the ways to enter what you did.
+
 With some history, the dashboard counts your completed workouts, logged sets and saved drafts, shows training activity by week, and compares the last 28 days with the 28 before. **Most weighted sets** lists the muscles you trained most, and **Latest sessions** shows the best load (measured) and the estimated 1RM (estimated) of recent exercises.
 
 ## 3. Register your equipment
@@ -118,9 +120,9 @@ The weight you log is always kept exactly as you entered it, with its convention
 
 The full form below takes a whole workout after training. To paste a whole page of notes instead, see [section 5](#5-import-pages-of-a-paper-notebook). The [workout screen](#log-set-by-set-the-workout-screen) is an option for logging one set after another while you train.
 
-1. Select **Start workout** on the dashboard or in **History**. On a phone-sized screen the first button of the dashboard is **Log set by set**, the workout screen.
+1. Select **Start workout** on the dashboard or in **History**. On a phone-sized screen **Log set by set**, the workout screen, comes first.
 2. Enter a **Workout name** and the **Training date**. **Readiness and notes** holds optional sleep, energy, mood, soreness and discomfort values and notes for the whole workout.
-3. Under **Exercises**, type into **Search exercises**, for example `bench`. Small typing errors still find the exercise. Select it in the results.
+3. Under **Exercises**, type into **Search exercises**, for example `bench`. Small typing errors still find the exercise. Select it in the results, or press **Enter** to take the first one. The search for the next exercise is below the ones you added.
    - If the exercise is not in the catalog, select **Add unrecognized exercise "…"**. It is logged under the name you typed and waits for review in **Administration** ([section 7](#7-the-exercise-library-aliases-and-administration)).
 4. In the exercise, choose the **Equipment**. Its loading convention and execution are copied to the exercise; you can change them under **Loading and exercise details**.
 5. Enter the sets. Either:
@@ -128,7 +130,9 @@ The full form below takes a whole workout after training. To paste a whole page 
    - type them in **Quick entry**, as described below.
 6. Each set has a **Set type** (Working, Warm-up, Back-off, Drop, AMRAP or Failed attempt) and a **Set status** (Completed, Planned or Failed). **Set details** holds the muscular failure mark and a note.
 7. **Exercise discomfort (0–5)** is optional. Leave it blank when you did not record it, and enter 0 for none. A value of 2 or more holds that exercise's next target ([section 14](#14-see-the-targets-of-all-exercises)).
-8. Select **Save draft** to finish later, or **Finish workout** to record it as complete. Only completed workouts count in records and analytics.
+8. Select **Save draft** to finish later, or **Finish workout** to record it as complete. Only completed workouts count in records and analytics. After **Finish workout** you see [what the workout changed](#after-this-workout).
+
+If you leave the form with unsaved entries, AST asks first.
 
 [![Workout editor with quick entry, synthetic demo data](images/workout-editor-desktop.png)](images/workout-editor-desktop.png)
 
@@ -137,8 +141,10 @@ The full form below takes a whole workout after training. To paste a whole page 
 **Quick entry**, below the sets of each exercise, reads the short notation of a paper notebook. For example, `70, 75x9, 80x8(!)` means 70 kg and 75 kg for 9 repetitions, then 80 kg for 8 repetitions at RIR 1.
 
 - As you type, the preview shows each set, and either "3 sets ready to add." or the problems to fix. Nothing is guessed: ambiguous text such as `80x8x3` is reported, with the way to write it, and no set is added.
-- **Add 3 sets** (or **Ctrl+Enter**) appends the sets to the exercise. They are saved with the workout, so save it afterwards.
+- **Add 3 sets** (or **Ctrl+Enter**) appends the sets to the exercise. They are saved with the workout, so save it afterwards. While sets are typed but not added, the workout cannot be saved, so none of them gets lost.
 - `(3)` repeats a set three times, `(X)` marks a failed last repetition, `r2` is RIR 2, and other text in parentheses is a note on the set.
+
+**Without the mouse:** type part of the exercise's name and press **Enter**, type the sets and press **Ctrl+Enter**, then press **Tab** to search for the next exercise.
 
 The [notebook notation guide](NOTEBOOK_NOTATION.md) explains every mark with examples, and its [quick reference](NOTEBOOK_NOTATION.md#quick-reference) fits on one page.
 
@@ -190,20 +196,20 @@ Limits: the screen works only in the browser of the computer that runs AST. Usin
 
 If you keep a paper notebook, you can type or paste many workouts at once.
 
-1. Open **History** and select **Import notebook**.
+1. Select **Import notebook** on the dashboard or in **History**.
 2. Paste the text into **Notebook text**. A date line such as `12.03` or `12.03 Gym name` starts each workout, followed by one exercise per line with its sets in the [notebook notation](NOTEBOOK_NOTATION.md#a-notebook-with-many-workouts). Lines without sets, such as `Bike 10 min`, are skipped with a warning.
 3. Check the **Year**. Dates are written without one, so this year is used, and a date earlier in the calendar than the one before it moves to the next year. A date after today is reported.
 
-The preview below the text shows what will be imported, for example "1 workout found, 1 to import with 2 exercises and 6 sets.", and what still blocks the import.
+The preview below the text shows what will be imported. A line at the bottom of the window sums it up, for example "1 workout found, 1 to import with 2 exercises and 6 sets.", and says what still blocks the import.
 
 [![Notebook import preview, synthetic text](images/notebook-import-desktop.png)](images/notebook-import-desktop.png)
 
-4. **Exercise names**: each name in the text is matched to the catalog and marked **Remembered**, **Recognized**, **Uncertain** or **Unrecognized**. For each name that is not recognized, choose the exercise in the list, search the catalog below it, or choose **New provisional exercise**. Tick **Remember** to have the name recognized in your next import.
+4. **Exercise names**: each name in the text is matched to the catalog and marked **Remembered**, **Recognized**, **Uncertain** or **Unrecognized**. For each name that is not recognized, select one of the likely exercises, choose it in the list, search the catalog below it, or choose **New provisional exercise**. Tick **Remember** to have the name recognized in your next import. Recognized names are folded into one line; open it to check or change them.
 5. **Equipment and loading**: choose the equipment, loading convention and execution for each exercise. When the date line names a gym, the equipment you last used there for that exercise is suggested; without a gym name nothing is suggested. Loads are kept as written.
 6. **Workouts**: check each workout's date, title and sets. A workout's title is the gym name from its date line, or "Notebook workout" with the date. Untick **Import this workout** to leave one out.
    - A workout already in your history with the same date and sets is left out unless you include it, so pasting the same page twice adds nothing unnoticed.
    - A different workout on a date that already has one is marked; both are kept if you import it.
-7. When the preview says "Ready to import.", select **Import N workouts**. Everything is written at once, or nothing is if an error occurs. Imported workouts carry the note "Imported from a notebook."
+7. When the preview says "Ready to import.", select **Import N workouts**. Everything is written at once, or nothing is if an error occurs. Imported workouts carry the note "Imported from a notebook." You then see [what they changed](#after-this-workout).
 
 The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the-import-preview) explains the messages. If you used AST before version 0.3.1, the README shows how to [remember the names of the workouts you already logged](../README.md#upgrade-a-v03-database).
 
@@ -221,6 +227,18 @@ The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the
 [![Training history calendar, synthetic demo data](images/history-desktop.png)](images/history-desktop.png)
 
 Records, charts and analytics are recalculated from your history every time, so an edit or a deletion applies immediately.
+
+### After this workout
+
+After you finish a workout in the full form or import one, **History** opens with a panel on top:
+
+[![After this workout, synthetic demo data](images/workout-result-desktop.png)](images/workout-result-desktop.png)
+
+- **Your proposal:** which exercises of the accepted proposal you trained, substituted or left out, and what you added.
+- **New records:** the values this workout improved, each with the previous value and its date. The most telling ones are shown; the exercise's name leads to [all its records](#9-records-and-the-strength-chart). An exercise without an earlier comparable result cannot improve anything, so it is only named.
+- **What next:** the next workout, which already takes this one into account.
+
+After an import of several workouts, the panel covers the last three. Later changes of your history also change the panel, because it is calculated each time it opens.
 
 ## 7. The exercise library, aliases and administration
 
@@ -355,15 +373,16 @@ The same exercise comes at most twice in three workouts when you have an alterna
 
 Looking at the page stores nothing. The proposal is saved when you decide:
 
-- **Accept** keeps the workout as it is. **Save for later** keeps it without a decision.
+- **Accept and print** keeps the workout as it is and opens the print window. **Accept** only keeps it. **Save for later** keeps it without a decision.
 - **Use instead** swaps one exercise for a substitute and accepts the workout with that change. The other exercises stay, and **Back to …** undoes the swap.
 - **Reject…** closes this proposal, with an optional reason. Tick the exercises you do not want: they lose priority for the next 28 days. If you train nothing else for the same muscles, basic exercises join the choice, and without those the rest of the library, only with what the chosen gym has. An exercise can still return when nothing else fits its place better; then swap it for a substitute. Without a tick, the next proposal can be the same.
 
-A saved proposal stays the same until you log a workout, choose another date, gym or size, or take a long break. The new one then says why it is new and which exercises changed. **Print** gives a sheet with the targets, the substitutes and an empty **Done** column.
+A saved proposal stays the same until you log a workout, choose another date, gym or size, or take a long break. The new one then says why it is new and which exercises changed.
+**Print** appears once the workout is accepted and gives a sheet with the targets, the substitutes and an empty **Done** column. **Show on one page** shows the same table on the screen, to photograph it. These buttons stay at the top of the window while you scroll.
 
 ### After the workout
 
-Enter the workout with the notebook import ([section 5](#5-import-pages-of-a-paper-notebook)) or in the full form ([section 4](#4-log-a-workout)). **Start this workout** is the option for logging it set by set while you train ([section 4](#log-set-by-set-the-workout-screen)). The first workout after the proposal is compared with it under **Saved proposals**: which exercises you **trained**, which you **substituted** with a similar one, which were **not trained** and what you added. Nothing has to be marked by hand.
+Enter the workout with the notebook import ([section 5](#5-import-pages-of-a-paper-notebook)) or in the full form ([section 4](#4-log-a-workout)). **Start this workout** is the option for logging it set by set while you train ([section 4](#log-set-by-set-the-workout-screen)). The first workout after the proposal is compared with it, in the panel [After this workout](#after-this-workout) and later under **Saved proposals**: which exercises you **trained**, which you **substituted** with a similar one, which were **not trained** and what you added. Nothing has to be marked by hand.
 
 Only a workout dated on or after the day you saved the proposal can be compared with it. The date you give the workout decides, not the day you type it in:
 

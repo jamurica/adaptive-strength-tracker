@@ -1,9 +1,10 @@
-import { Activity, CalendarDays, ChartColumn, ClipboardList, Dumbbell, Plus, Timer } from 'lucide-react'
+import { Activity, CalendarDays, ChartColumn, ClipboardList, Dumbbell, NotebookPen, Plus, Timer } from 'lucide-react'
 import { differenceText, formatNumber as formatAmount, optionalKg } from './analytics-format'
 import { dateKey, formatDate } from './dates'
-import { useMediaQuery, useResource } from './hooks'
+import { NARROW, useMediaQuery, useResource } from './hooks'
 import { labels, locale, messages } from './messages'
 import { links } from './navigation'
+import { NextWorkoutSummary } from './next-summary'
 import { groupTitle } from './records-format'
 import type { CountTile, DashboardData, TrainingOverviewData } from './types'
 import { PageHeader, ResourceFeedback } from './ui'
@@ -134,10 +135,10 @@ function TrainingOverview({ data }: { data: TrainingOverviewData }) {
 }
 
 export function Dashboard() {
-  // The layout with the navigation on top (styles.css): a phone, also held sideways, where sets are logged one by one.
-  const narrow = useMediaQuery('(max-width: 55.99rem)')
+  // On a phone sets are logged one by one. On a PC the notebook is entered after the workout (DECISIONS 078).
+  const narrow = useMediaQuery(NARROW)
   const fullForm = (
-    <a key="form" className={`button ${narrow ? 'secondary' : 'primary'}`} href={links.workoutNew}>
+    <a key="form" className="button secondary" href={links.workoutNew}>
       <Plus size={20} aria-hidden="true" />{messages.startWorkout}
     </a>
   )
@@ -146,6 +147,19 @@ export function Dashboard() {
       <Timer size={20} aria-hidden="true" />{messages.train.openHere}
     </a>
   )
+  const notebook = (
+    <a key="notebook" className={`button ${narrow ? 'secondary' : 'primary'}`} href={links.notebookImport}>
+      <NotebookPen size={20} aria-hidden="true" />{messages.notebook.title}
+    </a>
+  )
+  const before = <NextWorkoutSummary key="before" headingId="next-workout" open={copy.openNext} primary={!narrow} />
+  const after = (
+    <section key="after" aria-labelledby="after-workout">
+      <h2 id="after-workout">{copy.afterTitle}</h2>
+      <p>{copy.afterText}</p>
+      <div className="actions">{narrow ? [setBySet, fullForm, notebook] : [notebook, fullForm, setBySet]}</div>
+    </section>
+  )
   const today = dateKey(new Date())
   const resource = useResource<DashboardData>(`/dashboard?as_of=${today}`)
   const overview = useResource<TrainingOverviewData>(`/analytics/overview?as_of=${today}`)
@@ -153,15 +167,7 @@ export function Dashboard() {
   return (
     <>
       <PageHeader title={messages.dashboard} />
-      <section className="workout-hero">
-        <div>
-          <h2>{copy.heroTitle}</h2>
-          <p>{copy.heroText}</p>
-        </div>
-        <div className="actions">
-          {narrow ? <>{setBySet}{fullForm}</> : <>{fullForm}{setBySet}</>}
-        </div>
-      </section>
+      <div className="workout-hero">{narrow ? [after, before] : [before, after]}</div>
       <ResourceFeedback {...resource} />
       {data && (
         <>

@@ -6,7 +6,7 @@ import { Dashboard } from './dashboard'
 import { EquipmentPage } from './equipment'
 import { TrainingHistory } from './history'
 import { messages } from './messages'
-import { links } from './navigation'
+import { links, staysOnPage } from './navigation'
 import { PageBoundary } from './page-boundary'
 import { RecordsPage } from './records'
 import { TrainPage } from './train'
@@ -55,8 +55,9 @@ const navigation = [
 ]
 
 function subscribeToRoute(change: () => void) {
-  window.addEventListener('hashchange', change)
-  return () => window.removeEventListener('hashchange', change)
+  const follow = (event: HashChangeEvent) => { if (!staysOnPage(event)) change() }
+  window.addEventListener('hashchange', follow)
+  return () => window.removeEventListener('hashchange', follow)
 }
 
 function currentRoute() {
@@ -72,7 +73,10 @@ export function App() {
     if (previous.current === route) return
     previous.current = route
     window.scrollTo(0, 0)
-    main.current?.focus({ preventScroll: true })
+    // A page that starts with a field to fill in has put the focus there already.
+    if (!main.current?.contains(document.activeElement) || document.activeElement === main.current) {
+      main.current?.focus({ preventScroll: true })
+    }
   }, [route])
   useEffect(() => {
     if (!notice) return
@@ -80,6 +84,7 @@ export function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
+  const savedMatch = /^#\/history\/saved\/([a-z0-9,-]+)$/i.exec(route)
   const trainMatch = /^#\/train\/([a-z0-9-]+)$/i.exec(route)
   const workoutMatch = /^#\/workouts\/([a-z0-9-]+)$/i.exec(route)
   const recordsMatch = /^#\/exercises\/([a-z0-9-]+)\/records$/i.exec(route)
@@ -88,6 +93,7 @@ export function App() {
   let page
   if (route === links.dashboard) page = <Dashboard />
   else if (route === links.history) page = <TrainingHistory notify={setNotice} />
+  else if (savedMatch) page = <TrainingHistory key={savedMatch[1]} saved={savedMatch[1].split(',')} notify={setNotice} />
   else if (route === links.notebookImport) page = <NotebookImportPage notify={setNotice} />
   else if (route === links.library) page = <ExerciseLibrary />
   else if (route === links.analyticsVolume) page = <MuscleVolumePage />

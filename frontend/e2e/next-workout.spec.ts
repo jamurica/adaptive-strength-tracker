@@ -150,6 +150,14 @@ test('a proposal is changed, accepted, printed and compared with the workout', a
     await expect(chest.getByRole('link', { name: substitute })).toBeVisible()
     await expect(page.getByRole('combobox', { name: 'Exercises', exact: true })).toHaveValue('5')
 
+    // The same workout on one page, to photograph it: no column to write in.
+    await page.getByRole('button', { name: 'Show on one page' }).click()
+    const onePage = page.getByRole('dialog', { name: 'Workout on one page' })
+    await expect(onePage.getByRole('columnheader')).toHaveText(['Exercise', 'Warm-up', 'Target', 'Substitutes'])
+    await expect(onePage.getByRole('row')).toHaveCount(6)
+    await page.keyboard.press('Escape')
+    await expect(onePage).toBeHidden()
+
     await page.emulateMedia({ media: 'print' })
     const sheet = page.locator('.print-sheet')
     await expect(sheet.getByRole('heading', { level: 1 })).toHaveText(`Next workout · ${shownDate(day(14))}`)
@@ -215,6 +223,39 @@ test('a refused save shows the current proposal', async ({ page }, testInfo) => 
     await expect(list).toHaveAttribute('aria-busy', 'false')
     await expect.poll(() => list.getByRole('heading', { level: 3 }).allTextContents()).not.toEqual(shown)
     await expect(list).toContainText('Not saved')
+  } finally {
+    await log.clean()
+  }
+})
+
+test('one click accepts and prints, and the actions stay in sight', async ({ page }, testInfo) => {
+  const day = dates(testInfo, 7)
+  const label = runLabel(testInfo)
+  await page.addInitScript(() => {
+    window.print = () => { document.documentElement.dataset.printed = document.querySelector('.print-sheet h1')!.textContent! }
+  })
+  const log = await Log.open(page.request)
+  try {
+    for (const [date, entries] of [[2, dayA], [5, dayB], [8, dayA]] as const) {
+      await log.add(`Synthetic print day ${date} (${label})`, day(date), entries)
+    }
+    await openPage(page, day(14), '5')
+    const list = page.getByRole('region', { name: 'Proposed exercises' })
+    await page.getByRole('button', { name: 'Accept and print' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-printed', `Next workout · ${shownDate(day(14))}`)
+    await expect(list.locator('.action-badge')).toHaveText('Accepted')
+    const print = page.getByRole('button', { name: 'Print', exact: true })
+    if (testInfo.project.name !== 'desktop') return
+    // The button that was pressed is gone; the focus is on what took its place.
+    await expect(print).toBeFocused()
+
+    // A swap far below: the new name takes the focus, and Print is still in sight.
+    const item = list.locator('.plan-item').nth(3)
+    await item.getByRole('button', { name: /^Use .+ instead of / }).first().click()
+    await expect(list.locator('.action-badge')).toHaveText('Accepted with changes')
+    await expect(item.getByRole('heading', { level: 3 }).getByRole('link')).toBeFocused()
+    await expect(print).toBeInViewport()
+    await expect(page.locator('.notification')).toBeInViewport()
   } finally {
     await log.clean()
   }

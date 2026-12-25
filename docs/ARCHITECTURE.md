@@ -31,6 +31,7 @@ The next workout proposal (V0.5a, rules `ast-plan-v2`, [plans/V0.5.md](plans/V0.
   - `proposal.py`: the proposal with reasons and notes, the exchange of one exercise, its basis, and the comparison with the previous one.
   - `outcomes.py`: the workout that followed a proposal, compared exercise by exercise.
 - `next_workout.py` (the router) is owner-scoped. Its `Planner` reads the owner's history once per request. A GET computes and writes nothing; saving, a decision and a gym's equipment types are the only writes. It rounds values and converts results to stored JSON and responses.
+- `workout-result.tsx` shows what saved workouts changed: outcome, records and next workout, at `#/history/saved/{ids}` on top of the history. `next-summary.tsx` is the short proposal there and on the dashboard. `useUnsavedEntries` (`hooks.ts`) and `navigation.ts` ask before a form with unsaved entries is left.
 - In the browser, Next workout is one navigation entry with two tabs (`planning-nav.tsx`): the proposed workout and the targets of all exercises (`next-session.tsx`, still at `#/progression`). The lazy `next-workout.tsx` (`#/next-workout`) shows the live or saved proposal, its decisions, the balance, saved proposals and the print sheet. `planning-format.ts` holds its choices and texts. The page keeps `latest`, the last result, while a new one is read. A decision on an unsaved proposal first stores exactly what the page shows (`expected`).
 
 The workout screen (V0.6a, plans/V0.6.md sections 9 and 14, DECISIONS 074) is a client of the same workout API. It keeps the whole workout on the device and sends it as a whole:
@@ -102,6 +103,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | POST /notebook/preview | `NotebookInput` | `NotebookPreview`. Nothing is stored |
 | POST /notebook/import | `NotebookInput` | 201 `NotebookImportResult`, or 422 while anything blocks, with nothing written |
 | GET /exercises/{id}/records | Optional `as_of` date (default today) and `window`: `all`, `30`, `90` or `365` | `RecordsResponse`, or 404 for an unknown or merged exercise, or 422 when the window would start before year 1 |
+| GET /workouts/{id}/records | | `WorkoutRecordsResponse`, or 404. Empty for a draft |
 | GET /exercises/{id}/strength | Same as records | `StrengthResponse`, with the same 404 and 422 |
 | GET /exercises/{id}/session-bests | Same as records | `SessionBestsResponse`, with the same 404 and 422 |
 | GET /analytics/muscle-volume | Optional `as_of` date (default today) and `weeks`, 1–52 (default 8) | `MuscleVolumeResponse`, or 422 for `weeks` out of range or when the weeks do not fit between year 1 and 9999 |
@@ -157,6 +159,7 @@ The six set types are `warm_up`, `working`, `back_off`, `drop`, `amrap` and `fai
 The records and strength endpoints are read-only and computed on each request (DECISIONS 013). They read completed workouts dated on or before `as_of`, plus body measurements with a body mass. Rules and formulas are in [METHODOLOGY.md](METHODOLOGY.md).
 - **Shared header:** both responses start with `exercise_id`, `exercise_name`, `as_of`, `window`, `window_start` (null for `all`) and `model`, which holds `version`, `formulas`, `ensemble`, the two effective-rep limits and `body_mass_max_age_days`.
 - **`groups[]`:** one entry per comparison key. Each `group` has `exercise_id`, `equipment_id`, `equipment_name`, `loading_convention`, `execution` and `load_basis`, which is `recorded` or `effective` (computed from body mass).
+- **`WorkoutRecordsResponse`:** `workout_id`, `title`, `performed_on`, `model` and `exercises[]` of `{exercise_name, group, first_time, records[]}`. It has the records that still stand today and that this workout reached first, only where an earlier value was improved (`previous`), and not when only the body mass changed. `first_time` marks a group without earlier results.
 - **`RecordsResponse`:** each group has `records[]` and `excluded: {reason, sets}[]`. `warm_up`, `failed_attempt`, `not_completed` and `unknown_convention` exclude a set from every record. `no_body_mass`, `non_positive_load`, `above_estimation_range`, `adjusted_above_estimation_range` and `missing_rir` are per-set notes for a counted set that lacks some results. Each count equals the number of sets carrying that note in the strength response. One set can carry several notes.
 - **A record** has:
   - `metric` and `kind`, which is `measured` or `estimated`

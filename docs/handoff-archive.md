@@ -2697,3 +2697,38 @@ The weekly task keeps its copies on the same disk as the database, so only the n
   - `docs/v0.4-plan-draft` deleted on origin. Its tip `1385f67` is an ancestor of `main`. The local branch was deleted later the same day.
   - The local branch `backup/v0.4-before-scrub` and `refs/original/` deleted. The branch differed from its rewritten twin `5b14660` only in the 7 lines removed on purpose.
   - The finished stages moved to handoff-archive.md. A script checked that the archive body equals the old file line for line; the only later addition is the note that the 11 decisions are accepted.
+
+## Change of course, stages A to C (2026-12-25)
+
+**Change of course, third unattended session (user request, 2026-12-25).** AST stays an application for the PC: before a workout the user looks up what to do, after it they enter the results. Phone, server, sign-in and accounts are postponed, not removed. Rules: English in the repository, no private data and no private paths, no accounts and no paid services, no work on the sign-in. Commit and update this file after each stage. When the limit is near, write the full content of the remaining stages here and stop. Final report: findings, hashes, tests, CI, state of the backup, decisions.
+
+| Stage | Content | State |
+| --- | --- | --- |
+| A | Independent review of V0.6b. In particular: a damaged or incomplete copy, no space, a folder that is not available, deleting old copies (never the only good one), a restore that never overwrites an existing database, no keys and no data in logs. Fix P1, P2 and unambiguous P3 with tests. If the full verification passes: merge into `main`, push, delete the merged branch, check CI | Done, merged into `main` and pushed |
+| B | Only after a successful stage A: switch the second copy on for the user, on another local disk than the database, because they have no cloud disk. Check with `Get-Partition` and `Get-Disk` that the two disks are different and report it (if they are one disk, still switch it on and say clearly that it does not protect against a disk failure). Folder `AST-Backups` in the user's profile, created, and `AST_BACKUP_FOLDER` added to `.env` without a change of other entries. Run `copy`, then `restore` to a temporary file, compare the numbers of rows with the user's database, delete the temporary file. Add a new scheduled task, every day at 20:30, started later when missed; run it once and check the result 0. The present weekly task is not changed | Done. Results in the archive, "Second copy on the user's computer" |
+| C | Documentation on `main`: the rest of V0.6c, V0.6d and V0.6e as "postponed by the user" in ROADMAP, PROJECT_SPEC, PROJECT_STATUS, DECISIONS and V0.6.md. New order: an audit of convenience on the PC, additions on the PC, V0.5b, then the stages that wait for data. README and USER_GUIDE describe the main flow: the proposal before the workout, the notebook import or quick entry after it. **Train** stays as an option, hosted mode on `main` stays switched off. Verification, commit, push, CI | Done, results below |
+
+### Stage A: done
+
+The findings (B1 to B7, no P1; all fixed) and the results are in the [archive](handoff-archive.md), "V0.6b · Backup in a second place". Choices: DECISIONS 077.
+
+**Known limits:** the copy is read back through Windows, which may answer from its memory and not from the disk. Copies are not encrypted. Real storage compatible with S3 was not tried, because it needs an account.
+
+### Stage C: the new course in the documentation (2026-12-25)
+
+Changed: ROADMAP (new order, section "Postponed by the user"), PROJECT_SPEC, PROJECT_STATUS, DECISIONS 078, ARCHITECTURE, both plans, README ("How it is used") and USER_GUIDE ("The usual way: before and after a workout"). No application code changed.
+
+No test covered the usual way from one end to the other, so `tests/test_planning_api.py` has a new one: an accepted proposal, pasted notes, the outcome of the proposal, and a new proposal that takes the workout into account.
+
+| Check | Result (VERIFIED 2026-12-25) |
+| --- | --- |
+| pytest, five groups at the same time | 1138 passed |
+| Ruff, `pip check`, ESLint, type check and build, Vitest | clean; 175 passed |
+| Alembic on a scratch database: upgrade, check, seed (57, then 0) | clean |
+| Playwright, desktop and mobile | 42 passed; 39 passed and 3 skipped |
+| Playwright, iPhone in WebKit | 40 passed and 2 skipped, on the fourth attempt, see below |
+| Links in the documents | 284, none broken |
+
+**The iPhone suite depends on a free processor.** Three earlier runs each lost 1 to 4 tests, mostly other ones each time, all by a time limit. Other work on the PC kept the processor at 92 % then. The same suite passed in 2.7 minutes instead of 5 to 8 when the load had fallen below 55 %. The application code is the one of `f26d2c6`, which passed here and in CI. The tooltip test of the muscle map needs the pointer to cross a gap in 300 ms; it passed 16 of 16 repetitions. No test was changed.
+
+**Consequences of `ast-plan-v2` for the user to know:** a workout of 4 or fewer exercises has no calf raise unless another place is empty, as with abdominals. A workout dated before the day a proposal was saved is never compared with it.

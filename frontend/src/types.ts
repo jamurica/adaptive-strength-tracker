@@ -424,6 +424,14 @@ export interface PersonalRecord {
   holders: RecordHolder[]
 }
 
+/** The records that one workout set by improving an earlier result, and still holds. */
+export interface WorkoutRecords {
+  workout_id: string
+  title: string
+  performed_on: string
+  exercises: { exercise_name: string; group: ComparisonGroup; first_time: boolean; records: PersonalRecord[] }[]
+}
+
 export interface Exclusion {
   reason: ExclusionReason
   sets: number

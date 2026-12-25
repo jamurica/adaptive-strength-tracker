@@ -53,7 +53,7 @@ test('notebook import confirms names and equipment, then recognizes them and ski
   const importButton = page.getByRole('button', { name: /^Import/ })
   await expect(page.getByText('1 workout found, 1 to import with 4 exercises and 7 sets.', { exact: true })).toBeVisible()
   await expect(page.getByText('2 names to confirm.', { exact: true })).toBeVisible()
-  await expect(page.getByText('1 warning: shown below, nothing blocked.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 warning: shown at its workout, nothing blocked.', { exact: true })).toBeVisible()
   await expect(page.getByText(/Line 7: A line without sets, such as cardio\. Skipped\./)).toBeVisible()
   await expect(importButton).toBeDisabled()
 
@@ -96,7 +96,9 @@ test('notebook import confirms names and equipment, then recognizes them and ski
   // The same page again: the remembered and new names are recognized and the workout is a duplicate.
   await pasteNotebook(page, year, text)
   await expect(page.getByText('No workout is selected for import.', { exact: true })).toBeVisible()
-  const names = page.getByRole('list', { name: 'Exercise names in the notebook', exact: true })
+  // Names that need nothing are folded away.
+  await page.getByText(/names recognized\. Check or change/).click()
+  const names = page.getByRole('list', { name: 'Recognized names', exact: true })
   await expect(names.getByRole('listitem').filter({ hasText: benchName }).getByText('Remembered', { exact: true })).toBeVisible()
   await expect(names.getByRole('listitem').filter({ hasText: newName }).getByText('Recognized', { exact: true })).toBeVisible()
   await expect(page.getByText(/Already in your history with the same sets/)).toBeVisible()

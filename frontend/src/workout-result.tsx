@@ -1,0 +1,90 @@
+import { useId } from 'react'
+import { formatDate } from './dates'
+import { useResource } from './hooks'
+import { messages } from './messages'
+import { links } from './navigation'
+import { NextWorkoutSummary } from './next-summary'
+import { itemOutcomeText, planOutcomeText } from './planning-format'
+import { formatRecordValue, headlineRecords, recordLabel } from './records-format'
+import type { WorkoutProposal, WorkoutRecords } from './types'
+import { ResourceFeedback } from './ui'
+
+const copy = messages.result
+
+function NewRecords({ data }: { data: WorkoutRecords }) {
+  const improved = data.exercises.map((entry) => ({ ...entry, headline: headlineRecords(entry.records) }))
+    .filter((entry) => entry.headline.length > 0)
+  const first = [...new Set(data.exercises.filter((entry) => entry.first_time).map((entry) => entry.exercise_name))]
+  return (
+    <>
+      <h4>{copy.records}</h4>
+      {improved.length === 0 && <p className="muted">{copy.noRecords}</p>}
+      <ul className="result-list">
+        {improved.map(({ exercise_name: name, group, headline }) => (
+          <li key={[group.exercise_id, group.equipment_id, group.loading_convention, group.execution].join('|')}>
+            <a className="text-link" href={links.records(group.exercise_id)} aria-label={copy.allRecords(name)}>{name}</a>
+            <ul>
+              {headline.map((record) => (
+                <li key={`${record.metric}-${record.at_weight_kg}-${record.at_repetitions}`}>
+                  {copy.record(recordLabel(record, group), formatRecordValue(record.value, record.unit),
+                    formatRecordValue(record.previous!.value, record.unit), formatDate(record.previous!.performed_on))}
+                  {record.kind === 'estimated' && <> <span className="kind-badge estimated">{messages.records.kind.estimated}</span></>}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      {first.length > 0 && <p className="muted">{copy.firstTime(first.join(', '))}</p>}
+    </>
+  )
+}
+
+/** One saved workout: what became of the proposal, and the records it set. */
+function OneResult({ id, proposals }: { id: string; proposals: WorkoutProposal[] | null }) {
+  const records = useResource<WorkoutRecords>(`/workouts/${encodeURIComponent(id)}/records`)
+  const { data } = records
+  const proposal = proposals?.find((item) => item.outcome?.workout_id === id)
+  const headingId = useId()
+  if (!data) return <ResourceFeedback {...records} />
+  return (
+    <article className="result-workout" aria-labelledby={headingId}>
+      <h3 id={headingId}>{copy.heading(data.title, formatDate(data.performed_on))}</h3>
+      {proposals && (
+        <>
+          <h4>{copy.proposal}</h4>
+          {proposal ? (
+            <>
+              <p>{planOutcomeText(proposal.outcome!)}</p>
+              <ul className="result-list">
+                {proposal.items.map((item) => (
+                  <li key={item.id}>{item.group.exercise_name}<span className="muted"> – {itemOutcomeText(item)}</span></li>
+                ))}
+              </ul>
+            </>
+          ) : <p className="muted">{copy.noProposal}</p>}
+        </>
+      )}
+      <NewRecords data={data} />
+    </article>
+  )
+}
+
+/** What the workouts just saved changed, and what comes next. Everything is read, nothing is stored. */
+export function WorkoutResult({ ids }: { ids: string[] }) {
+  const proposals = useResource<WorkoutProposal[]>('/planning/proposals?limit=20')
+  const headingId = useId()
+  const nextId = useId()
+  return (
+    <section className="panel result-panel" aria-labelledby={headingId}>
+      <h2 id={headingId}>{copy.title}</h2>
+      <div className="result-columns">
+        <div className="result-workouts">
+          {ids.map((id) => <OneResult key={id} id={id} proposals={proposals.data} />)}
+          {proposals.error && <ResourceFeedback {...proposals} />}
+        </div>
+        <NextWorkoutSummary headingId={nextId} title={copy.next} open={copy.openNext} primary />
+      </div>
+    </section>
+  )
+}

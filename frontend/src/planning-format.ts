@@ -58,10 +58,10 @@ export function saveInput(proposal: WorkoutProposal, accept: boolean) {
   }
 }
 
-/** "3 sets × 5–8 reps · 82.5 kg". A missing load is said, never shown as body weight. */
-export function plannedLine(item: PlannedExercise): string {
+/** "3 sets × 5–8 reps · 82.5 kg". A missing load is said, never shown as body weight; `short` says it briefly. */
+export function plannedLine(item: PlannedExercise, short = false): string {
   const load = item.needs_own_load
-    ? copy.ownLoad(numberFormat.format(item.target_rir))
+    ? (short ? copy.ownLoadShort : copy.ownLoad)(numberFormat.format(item.target_rir))
     : loadText(item.load_kg, item.group.loading_convention)
   return copy.line(messages.progression.sets(item.sets), item.rep_low, item.rep_high, load)
 }

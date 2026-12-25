@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bodyMassOnlyNote, estimateGapText, missingEstimateReason, recordLabel } from '../src/records-format'
+import { bodyMassOnlyNote, estimateGapText, headlineRecords, missingEstimateReason, recordLabel } from '../src/records-format'
 import type { ComparisonGroup, E1RMEstimate, LoadingConvention, PersonalRecord, SetStrength } from '../src/types'
 
 function group(convention: LoadingConvention, basis: ComparisonGroup['load_basis']): ComparisonGroup {
@@ -96,5 +96,23 @@ describe('records formatting', () => {
   it('notes an improvement that comes only from body mass', () => {
     expect(bodyMassOnlyNote(personalRecord({}))).toBe('Body mass only: 80 kg → 83 kg')
     expect(bodyMassOnlyNote(personalRecord({ improvement_from_body_mass_only: false }))).toBeNull()
+  })
+})
+
+describe('headlineRecords', () => {
+  const previous = { value: 80, performed_on: '2026-11-20', body_mass_kg: null }
+
+  it('lists loads, repetitions and the estimate, heaviest load first', () => {
+    const records = (['relative_strength', 'raw_e1rm', 'reps_at_weight', 'set_volume', 'weight'] as const)
+      .map((metric) => personalRecord({ metric, previous }))
+    expect(headlineRecords(records).map((record) => record.metric)).toEqual(['weight', 'reps_at_weight', 'raw_e1rm'])
+  })
+
+  it('does not repeat the heaviest load, nor call a first result a record', () => {
+    const heaviest = personalRecord({ metric: 'weight', value: 85, previous })
+    const same = personalRecord({ metric: 'weight_at_reps', at_repetitions: 6, value: 85, previous })
+    const other = personalRecord({ metric: 'weight_at_reps', at_repetitions: 8, value: 82.5, previous })
+    const first = personalRecord({ metric: 'weight_at_reps', at_repetitions: 9, value: 80, previous: null })
+    expect(headlineRecords([same, other, first, heaviest])).toEqual([heaviest, other])
   })
 })

@@ -37,9 +37,12 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('dashboard', async ({ page }, testInfo) => {
+  // The server's own date can be later than the demo.
+  await page.route('**/planning/next-workout', (route) => route.continue({ url: `${route.request().url()}?as_of=2026-12-18` }))
   await page.goto('/')
   const overview = page.locator('.overview-panel')
   await expect(overview).toBeVisible()
+  await expect(page.locator('.next-summary li').first()).toBeVisible()
   await resize(page, testInfo, await page.evaluate(() => document.documentElement.scrollHeight))
   if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.metrics').first())
   await capture(page, testInfo, 'dashboard')
@@ -88,11 +91,12 @@ test('notebook import', async ({ page }, testInfo) => {
   await text.evaluate((element) => { element.scrollTop = 0 })
   await expect(page.getByText('2 workouts found, 2 to import with 7 exercises and 16 sets.', { exact: true })).toBeVisible()
   // Confirm the uncertain name with its first suggestion; the unrecognized one is left to confirm.
-  await page.getByRole('combobox', { name: 'Exercise for “Incline DB pres”', exact: true }).selectOption({ index: 1 })
+  await page.getByRole('button', { name: / for “Incline DB pres”$/ }).first().click()
   await expect(page.getByText('1 name to confirm.', { exact: true })).toBeVisible()
   await expect(page.locator('.notebook-workout')).toHaveCount(2)
   await resize(page, testInfo, Math.min(2400, await page.evaluate(() => document.documentElement.scrollHeight)))
   if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.notebook-workout').first())
+  else await page.evaluate(() => window.scrollTo(0, 0))
   await capture(page, testInfo, 'notebook-import')
 })
 
@@ -255,6 +259,16 @@ test('goal', async ({ page }, testInfo) => {
 // Pages of the user guide (docs/USER_GUIDE.md). Desktop only: their layout adds nothing on a phone.
 test.describe('user guide', () => {
   test.skip(({ isMobile }) => isMobile, 'The user guide shows these pages on a desktop screen.')
+
+  test('workout result', async ({ page }, testInfo) => {
+    await page.route('**/planning/next-workout', (route) => route.continue({ url: `${route.request().url()}?as_of=2026-12-18` }))
+    const workouts = await (await page.request.get('/api/v1/workouts')).json() as { id: string; status: string }[]
+    await page.goto(`/#/history/saved/${workouts.find((item) => item.status === 'completed')!.id}`)
+    const result = page.getByRole('region', { name: 'After this workout', exact: true })
+    await expect(result.locator('.next-summary li').first()).toBeVisible()
+    await expect(result.getByRole('heading', { name: 'New records' })).toBeVisible()
+    await capture(page, testInfo, 'workout-result')
+  })
 
   test('exercise library', async ({ page }, testInfo) => {
     await page.goto('/#/exercises')

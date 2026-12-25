@@ -6,9 +6,9 @@ The [user guide](docs/USER_GUIDE.md) walks through every task step by step: inst
 
 ## How it is used
 
-1. **Before the workout** open **Next workout**. AST proposes the exercises with targets, reasons and substitutes. Change what you want, select **Accept**, and **Print** the sheet or copy it into your notebook.
+1. **Before the workout** open **Next workout**. AST proposes the exercises with targets, reasons and substitutes. Change what you want and select **Accept and print**, or copy the workout into your notebook.
 2. **Train,** and write down what you did.
-3. **After the workout** enter it: **Import notebook** in **History** reads typed or pasted notebook text, and **Start workout** with **Quick entry** takes one exercise after another. AST compares the workout with the accepted proposal by itself, and the next proposal follows from it.
+3. **After the workout** enter it: **Import notebook** reads typed or pasted notebook text, and **Start workout** with **Quick entry** takes one exercise after another. AST then shows how it compares with the accepted proposal, your new records and what comes next, and the next proposal follows from it.
 
 The user guide has the same steps [in more detail](docs/USER_GUIDE.md#the-usual-way-before-and-after-a-workout). A phone, a server and accounts are [postponed](docs/ROADMAP.md#postponed-by-the-user): AST answers only on the computer it runs on.
 
@@ -18,7 +18,7 @@ The user guide has the same steps [in more detail](docs/USER_GUIDE.md#the-usual-
 
 | View | What it shows |
 | --- | --- |
-| [![Dashboard, synthetic demo data](docs/images/dashboard-desktop.png)](docs/images/dashboard-desktop.png) | **Dashboard.** Training activity, the last 28 days against the 28 before, the most trained muscles and the latest sessions. |
+| [![Dashboard, synthetic demo data](docs/images/dashboard-desktop.png)](docs/images/dashboard-desktop.png) | **Dashboard.** The next workout, the ways to enter a finished one, training activity, the last 28 days against the 28 before, the most trained muscles and the latest sessions. |
 | [![Workout editor, synthetic demo data](docs/images/workout-editor-desktop.png)](docs/images/workout-editor-desktop.png) | **Workout editor.** Each set has a load, repetitions, RIR in half steps, a type and a status. Equipment and loading convention belong to the exercise entry. Quick entry reads sets typed in the notebook notation and shows them before they are added. |
 | [![Workout screen, synthetic demo data](docs/images/workout-screen-desktop.png)](docs/images/workout-screen-desktop.png) | **Workout screen, optional.** One set at a time while you train: the target, the last result, large buttons, and a line that always says where the workout is saved. |
 | [![Training history, synthetic demo data](docs/images/history-desktop.png)](docs/images/history-desktop.png) | **Training history.** A list or a calendar with drafts and completed sessions, the notebook import, and CSV import and export. |
@@ -188,7 +188,7 @@ The task runs under your account and only while you are signed in, so it needs n
 
 ## Log a session
 
-Register your equipment in **Equipment**. After a workout, **Import notebook** in **History** takes whole pasted pages in the [notebook notation](docs/NOTEBOOK_NOTATION.md). Or select **Start workout**, choose an exercise and its equipment, and enter each set's actual weight and repetitions, with RIR when you estimated it; **Quick entry** takes the same notation for one exercise. Save a draft or finish the workout. If you prefer to log while you train, the optional page **Train** takes one set after another, also from an accepted proposal. Records, the strength chart, **Analytics**, **Next workout** and **Next session** are then calculated from your history.
+Register your equipment in **Equipment**. After a workout, **Import notebook** on the dashboard takes whole pasted pages in the [notebook notation](docs/NOTEBOOK_NOTATION.md). Or select **Start workout**, choose an exercise and its equipment, and enter each set's actual weight and repetitions, with RIR when you estimated it; **Quick entry** takes the same notation for one exercise. Save a draft or finish the workout. If you prefer to log while you train, the optional page **Train** takes one set after another, also from an accepted proposal. Records, the strength chart, **Analytics**, **Next workout** and **Next session** are then calculated from your history.
 
 The [user guide](docs/USER_GUIDE.md) describes each step and page: [logging a workout](docs/USER_GUIDE.md#4-log-a-workout), [notebook import](docs/USER_GUIDE.md#5-import-pages-of-a-paper-notebook), [records and the strength chart](docs/USER_GUIDE.md#9-records-and-the-strength-chart) (what is measured and what is estimated), [muscle volume](docs/USER_GUIDE.md#10-muscle-volume), [the muscle map](docs/USER_GUIDE.md#11-the-muscle-map), [period comparison](docs/USER_GUIDE.md#12-compare-two-periods), [the next workout](docs/USER_GUIDE.md#13-choose-the-next-workout), [next-session targets](docs/USER_GUIDE.md#14-see-the-targets-of-all-exercises) and [goals](docs/USER_GUIDE.md#15-set-goals-and-follow-their-forecasts). To replay the next-session rules or the goal forecasts over your own history read-only, see [research/README.md](research/README.md).
 

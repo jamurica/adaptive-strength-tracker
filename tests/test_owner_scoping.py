@@ -288,7 +288,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 56
+    assert len(scoped) == 57
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -390,6 +390,7 @@ def test_foreign_records_are_not_found_and_stay_unchanged(owners: tuple[Owner, O
         measurement_path = f"{API}/body-measurements/{measurement_id}"
         calls = [
             ("GET", workout_path, None),
+            ("GET", f"{workout_path}/records", None),
             ("PUT", workout_path, workout_update(foreign.workout, title="Synthetic takeover")),
             ("DELETE", workout_path, None),
             ("POST", f"{workout_path}/copy", {"performed_on": DAY}),
@@ -405,7 +406,7 @@ def test_foreign_records_are_not_found_and_stay_unchanged(owners: tuple[Owner, O
         return result
 
     attempted = responses(foreign.workout["id"], foreign.measurement["id"], foreign.equipment["id"])
-    assert [status for _method, status, _body in attempted] == [404] * 8
+    assert [status for _method, status, _body in attempted] == [404] * 9
     # The answer is the same as for an ID that does not exist, so it confirms nothing.
     assert attempted == responses(str(uuid4()), str(uuid4()), str(uuid4()))
     assert own_records(foreign) == before

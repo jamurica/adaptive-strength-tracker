@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
 import { EquipmentDialog } from './equipment'
-import { useAction, useResource } from './hooks'
+import { NARROW, useAction, useResource, useUnsavedEntries } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
 import { QuickEntry } from './quick-entry'
@@ -18,16 +18,20 @@ const copy = messages.workout
 const equipmentCopy = messages.equipmentPage
 
 /** `offline` lists the exercises kept on the device. They are used only when the server does not answer. */
-export function ExercisePicker({ onPick, offline = [] }: {
+export function ExercisePicker({ onPick, offline = [], enterPicks = false }: {
   onPick: (exercise: CatalogEntry, typedName: string) => void
   offline?: CatalogEntry[]
+  /** Enter takes the first result on the screen. */
+  enterPicks?: boolean
 }) {
   const [query, setQuery] = useState('')
+  const hintId = useId()
   const name = query.trim()
   const search = useResource<Exercise[]>(name ? `/exercises?q=${encodeURIComponent(name)}&limit=12` : null, 150)
   const action = useAction()
   const kept = search.error !== null && offline.length > 0
   const results: CatalogEntry[] | null = kept ? matchingEntries(offline, name) : search.data
+  const first = enterPicks ? results?.[0] : undefined
   const hasExactMatch = search.data?.some((exercise) =>
     [exercise.canonical_name, ...exercise.aliases.map((alias) => alias.name)]
       .some((value) => value.toLocaleLowerCase() === name.toLocaleLowerCase()))
@@ -43,8 +47,13 @@ export function ExercisePicker({ onPick, offline = [] }: {
         <span className="search-field">
           <Search size={18} aria-hidden="true" />
           <input type="search" value={query} placeholder={copy.searchPlaceholder} disabled={action.pending}
+            aria-describedby={first ? hintId : undefined}
             onChange={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => { if (event.key === 'Enter') event.preventDefault() }} />
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return
+              event.preventDefault()
+              if (first && !action.pending) choose(first)
+            }} />
         </span>
       </label>
       {name && (
@@ -52,8 +61,9 @@ export function ExercisePicker({ onPick, offline = [] }: {
           {kept ? <p className="hint" role="status">{messages.train.offlineCatalog}</p> : <ResourceFeedback {...search} />}
           {results && (
             <div className="search-results">
+              {first && <p id={hintId} className="hint">{copy.enterPicks}</p>}
               {results.length === 0 ? <p className="muted">{copy.noMatches}</p> : (
-                <ul aria-label={copy.searchResults}>
+                <ul aria-label={copy.searchResults} className={first ? 'enter-picks' : undefined}>
                   {results.map((exercise) => (
                     <li key={exercise.id}>
                       <button type="button" className="search-result" aria-label={exercise.canonical_name}
@@ -150,9 +160,11 @@ function SetEditor({
 }
 
 function ExerciseEditor({
-  exercise, equipment, onChange, onRemove, onAddEquipment,
+  exercise, equipment, focusEntry, onChange, onRemove, onAddEquipment, onWaiting,
 }: {
   exercise: ExerciseDraft
+  focusEntry: boolean
+  onWaiting: (waiting: boolean) => void
   equipment: Equipment[]
   onChange: (exercise: ExerciseDraft) => void
   onRemove: () => void
@@ -224,7 +236,7 @@ function ExerciseEditor({
       <button type="button" className="button secondary" onClick={() => onChange({ ...exercise, sets: [...exercise.sets, emptySet()] })}>
         <Plus size={17} aria-hidden="true" />{copy.addSet}
       </button>
-      <QuickEntry convention={exercise.loading_convention}
+      <QuickEntry convention={exercise.loading_convention} autoFocus={focusEntry} onWaiting={onWaiting}
         onAdd={(sets) => onChange({ ...exercise, sets: [...exercise.sets, ...sets] })} />
     </section>
   )
@@ -239,14 +251,31 @@ const readinessFields: { key: keyof Readiness; label: string; min: number; max: 
 ]
 
 function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (message: string) => void }) {
-  const [draft, setDraft] = useState(() => createDraft(workout))
+  const [initial] = useState(() => createDraft(workout))
+  const [draft, setDraft] = useState(initial)
+  // The exercise just picked: its quick entry takes the focus, so that the sets can be typed at once.
+  const [picked, setPicked] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState<string[]>([])
   const [addingEquipment, setAddingEquipment] = useState<string | null>(null)
   const equipment = useResource<Equipment[]>('/equipment')
   const action = useAction()
   const completed = workout?.status === 'completed'
+  useUnsavedEntries(draft !== initial || waiting.length > 0)
 
   function updateExercise(key: string, handler: (exercise: ExerciseDraft) => ExerciseDraft) {
     setDraft((current) => ({ ...current, exercises: current.exercises.map((exercise) => exercise.key === key ? handler(exercise) : exercise) }))
+  }
+
+  function addExercise(exercise: CatalogEntry, name: string) {
+    const entry = newExercise(exercise, name)
+    // On a phone the focus would open the keyboard over the exercise.
+    setPicked(window.matchMedia(NARROW).matches ? null : entry.key)
+    setDraft((current) => ({ ...current, exercises: [...current.exercises, entry] }))
+  }
+
+  function removeExercise(key: string) {
+    setWaiting((current) => current.filter((item) => item !== key))
+    setDraft((current) => ({ ...current, exercises: current.exercises.filter((row) => row.key !== key) }))
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -260,7 +289,8 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
         : write<Workout>('/workouts', 'POST', payload),
       (saved) => {
         notify(copy.saved(saved.title))
-        navigate(links.history)
+        // A workout that has just been completed shows what it changed.
+        navigate(status === 'completed' && !completed ? links.historySaved([saved.id]) : links.history)
       },
     )
   }
@@ -301,20 +331,20 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
               </div>
             </details>
           </section>
-          <section className="panel editor-section">
-            <h2>{copy.exercises}</h2>
-            <ExercisePicker onPick={(exercise, name) => setDraft((current) => ({
-              ...current, exercises: [...current.exercises, newExercise(exercise, name)],
-            }))} />
-            {draft.exercises.length === 0 && <p className="muted empty-copy">{copy.empty}</p>}
-          </section>
           {draft.exercises.length > 0 && <ResourceFeedback {...equipment} />}
           {draft.exercises.map((exercise) => (
-            <ExerciseEditor key={exercise.key} exercise={exercise} equipment={equipment.data ?? []}
+            <ExerciseEditor key={exercise.key} exercise={exercise} equipment={equipment.data ?? []} focusEntry={exercise.key === picked}
               onChange={(updated) => updateExercise(exercise.key, () => updated)}
-              onRemove={() => setDraft((current) => ({ ...current, exercises: current.exercises.filter((row) => row.key !== exercise.key) }))}
+              onRemove={() => removeExercise(exercise.key)}
+              onWaiting={(value) => setWaiting((current) => value ? [...current, exercise.key] : current.filter((key) => key !== exercise.key))}
               onAddEquipment={() => setAddingEquipment(exercise.key)} />
           ))}
+          {/* Below the exercises, where the next one is added. */}
+          <section className="panel editor-section">
+            <h2>{draft.exercises.length ? copy.nextExercise : copy.exercises}</h2>
+            <ExercisePicker enterPicks onPick={addExercise} />
+            {draft.exercises.length === 0 && <p className="muted empty-copy">{copy.empty}</p>}
+          </section>
         </fieldset>
         <Feedback text={action.error} error />
         <div className="workout-save actions end">

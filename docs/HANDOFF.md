@@ -6,7 +6,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 - **Release:** 0.6.0a2 on `main`: the workout screen (V0.6a) and the backup in a second place (V0.6b), both after an independent review ([plans/V0.6.md](plans/V0.6.md), sections 14 and 16; DECISIONS 074, 076, 077). No migration since 0.5.0a1.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Train** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** the audit of convenience on the PC, then the additions chosen from it, V0.5b and the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
+- **Next:** the user's review of the audit of convenience ([ux-audit.md](ux-audit.md), on `fix/ux-audit`), the additions chosen from it, V0.5b and the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" run 29 for `76e448d` (stage C) on `main` succeeded, both jobs (`verify` in 8 min 39 s, `iphone` in 3 min 22 s beside it). Run 28 for `f26d2c6` (V0.6b) succeeded too.
 - **Working database** `.ast-local/ast.sqlite3`: at `0006_v05a` with 57 catalog exercises, no goals and no saved proposal (2026-12-24, after a checked backup). Migrate it only at the user's request, after a backup.
@@ -14,38 +14,30 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-**Change of course, third unattended session (user request, 2026-12-25).** AST stays an application for the PC: before a workout the user looks up what to do, after it they enter the results. Phone, server, sign-in and accounts are postponed, not removed. Rules: English in the repository, no private data and no private paths, no accounts and no paid services, no work on the sign-in. Commit and update this file after each stage. When the limit is near, write the full content of the remaining stages here and stop. Final report: findings, hashes, tests, CI, state of the backup, decisions.
+**Audit of convenience on the PC (user request, 2026-12-25).** Branch `fix/ux-audit` from `d3d1f9f`, on synthetic demo data only; the user's database is never opened for writing. Two scenarios on a computer:
 
-| Stage | Content | State |
-| --- | --- | --- |
-| A | Independent review of V0.6b. In particular: a damaged or incomplete copy, no space, a folder that is not available, deleting old copies (never the only good one), a restore that never overwrites an existing database, no keys and no data in logs. Fix P1, P2 and unambiguous P3 with tests. If the full verification passes: merge into `main`, push, delete the merged branch, check CI | Done, merged into `main` and pushed |
-| B | Only after a successful stage A: switch the second copy on for the user, on another local disk than the database, because they have no cloud disk. Check with `Get-Partition` and `Get-Disk` that the two disks are different and report it (if they are one disk, still switch it on and say clearly that it does not protect against a disk failure). Folder `AST-Backups` in the user's profile, created, and `AST_BACKUP_FOLDER` added to `.env` without a change of other entries. Run `copy`, then `restore` to a temporary file, compare the numbers of rows with the user's database, delete the temporary file. Add a new scheduled task, every day at 20:30, started later when missed; run it once and check the result 0. The present weekly task is not changed | Done. Results in the archive, "Second copy on the user's computer" |
-| C | Documentation on `main`: the rest of V0.6c, V0.6d and V0.6e as "postponed by the user" in ROADMAP, PROJECT_SPEC, PROJECT_STATUS, DECISIONS and V0.6.md. New order: an audit of convenience on the PC, additions on the PC, V0.5b, then the stages that wait for data. README and USER_GUIDE describe the main flow: the proposal before the workout, the notebook import or quick entry after it. **Train** stays as an option, hosted mode on `main` stays switched off. Verification, commit, push, CI | Done, results below |
+1. Before the workout: `start.ps1`, check the proposal, swap an exercise, accept, print or photograph. Goal: under one minute.
+2. After the workout: paste notes or use quick entry, settle the doubts, save, see the outcome of the proposal, the new records and what comes next. Goal: 5 exercises in under two minutes.
 
-### Stage A: done
+Deliverables: [ux-audit.md](ux-audit.md) with levels, fixes of P1, P2 and unambiguous P3 with tests, clicks and time before and after, USER_GUIDE, a commit. Changes to the layout of whole pages are only described. No merge and no push.
 
-The findings (B1 to B7, no P1; all fixed) and the results are in the [archive](handoff-archive.md), "V0.6b · Backup in a second place". Choices: DECISIONS 077.
-
-**Known limits:** the copy is read back through Windows, which may answer from its memory and not from the disk. Copies are not encrypted. Real storage compatible with S3 was not tried, because it needs an account.
-
-### Stage C: the new course in the documentation (2026-12-25)
-
-Changed: ROADMAP (new order, section "Postponed by the user"), PROJECT_SPEC, PROJECT_STATUS, DECISIONS 078, ARCHITECTURE, both plans, README ("How it is used") and USER_GUIDE ("The usual way: before and after a workout"). No application code changed.
-
-No test covered the usual way from one end to the other, so `tests/test_planning_api.py` has a new one: an accepted proposal, pasted notes, the outcome of the proposal, and a new proposal that takes the workout into account.
-
-| Check | Result (VERIFIED 2026-12-25) |
+| Step | State |
 | --- | --- |
-| pytest, five groups at the same time | 1138 passed |
-| Ruff, `pip check`, ESLint, type check and build, Vitest | clean; 175 passed |
-| Alembic on a scratch database: upgrade, check, seed (57, then 0) | clean |
-| Playwright, desktop and mobile | 42 passed; 39 passed and 3 skipped |
-| Playwright, iPhone in WebKit | 40 passed and 2 skipped, on the fourth attempt, see below |
-| Links in the documents | 284, none broken |
+| Walk through both scenarios, count and time them before the changes | VERIFIED |
+| Fixes with tests | VERIFIED: 3 P1, 9 P2, 4 P3 (DECISIONS 079). No migration, no new dependency |
+| Measure again, full verification, guide, screenshots, commit | VERIFIED, see below. Not merged and not pushed |
 
-**The iPhone suite depends on a free processor.** Three earlier runs each lost 1 to 4 tests, mostly other ones each time, all by a time limit. Other work on the PC kept the processor at 92 % then. The same suite passed in 2.7 minutes instead of 5 to 8 when the load had fallen below 55 %. The application code is the one of `f26d2c6`, which passed here and in CI. The tooltip test of the muscle map needs the pointer to cross a gap in 300 ms; it passed 16 of 16 repetitions. No test was changed.
+**Results** (estimated time for a practised person, 1366 × 768, the start of AST not included): swap and print 29.7 → 25.6 s; import with outcome and records 159.6 → 41.3 s, 24 → 4 clicks; quick entry until saved 166.7 → 87.4 s, 17 → 3 clicks. Method, assumptions and proposals A to G: [ux-audit.md](ux-audit.md).
 
-**Consequences of `ast-plan-v2` for the user to know:** a workout of 4 or fewer exercises has no calf raise unless another place is empty, as with abdominals. A workout dated before the day a proposal was saved is never compared with it.
+**Checks, 2026-12-25:**
+
+- `pytest` in four groups at the same time: 1141 passed (314, 255, 311, 261). New: three tests of `GET /workouts/{id}/records`, which is also in the owner test.
+- `pip check`, `ruff check`, `ruff format --check`, `alembic upgrade head`, `check`, `downgrade base`, `upgrade head` and `ast_app.seed` on a scratch database: clean.
+- ESLint, `tsc`, build: clean. Vitest: 181 passed.
+- Playwright: desktop 48 passed; mobile 44 passed, 4 skipped; iphone (WebKit) 45 passed, 3 skipped. New: `pc-flow.spec.ts`, one test in `next-workout.spec.ts`. After these runs only one status text of the import changed ("shown at its workout") with its two tests; Vitest and the import and PC tests on the desktop were repeated and passed.
+- axe-core 4.10.3 on six pages: no violation (one before).
+- 11 screenshots in `docs/images` taken from synthetic data (one is new) and viewed, also the changed pages at 1366, 1920 and 390 pixels and the printed sheet as a PDF.
+- Not done: a trial with a person, printing on paper, a screen reader.
 
 ## Environment
 
@@ -75,4 +67,4 @@ No test covered the usual way from one end to the other, so `tests/test_planning
 
 ## Next executable step
 
-At the user's request: the audit of convenience on the PC. Walk through the usual way with synthetic data, from the proposal before a workout to the notebook import and quick entry after it. List what costs time, clicks or attention, with a level and a proposal for each point. No code before the user chooses.
+The user reviews `fix/ux-audit` and chooses from the proposals A to G in [ux-audit.md](ux-audit.md#proposals-not-implemented). After that, at the user's request: merge to `main` and push, check the CI, and move the section above to the archive.

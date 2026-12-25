@@ -119,7 +119,7 @@ describe('notebook preview text', () => {
       '3 workouts found, 2 to import with 5 exercises and 14 sets.',
       '1 problem to fix and 1 name to confirm.',
       '1 workout to import on a date that already has a workout in your history.',
-      '2 warnings: shown below, nothing blocked.',
+      '2 warnings: shown at its workout, nothing blocked.',
     ])
     const ready = {
       summary: { ...preview.summary, workouts: 1, included: 1, errors: 0, warnings: 0, unresolved_names: 0, same_date: 0 },

@@ -2,7 +2,7 @@ import { Search, Upload } from 'lucide-react'
 import { useId, useState } from 'react'
 import { write } from './api'
 import { dateKey, formatDate } from './dates'
-import { useAction, usePreview, useResource } from './hooks'
+import { NARROW, useAction, useMediaQuery, usePreview, useResource, useUnsavedEntries } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
 import { issueText } from './notation-format'
@@ -18,6 +18,8 @@ import type {
 import { Feedback, Options, PageHeader } from './ui'
 
 const copy = messages.notebook
+/** Whole notebooks are imported too; the results of the last workouts are enough then. */
+const SHOWN_RESULTS = 3
 
 function Issues({ issues }: { issues: NotationIssue[] }) {
   if (!issues.length) return null
@@ -81,6 +83,15 @@ function NameRow({ name, choices, picked, onChange, onPick }: {
         <span className={`match-pill ${name.match}`}>{copy.match[name.match]}</span>
         <span className="muted">{copy.occurrences(name.exercises)}</span>
       </div>
+      {!matched && name.candidates.length > 0 && (
+        <div className="actions">
+          {name.candidates.slice(0, 3).map((candidate) => (
+            <button key={candidate.id} type="button" className="button secondary small" aria-pressed={value === candidate.id}
+              aria-label={copy.pick(candidate.name, name.name)}
+              onClick={() => onChange(chooseName(choices, name, candidate.id))}>{candidate.name}</button>
+          ))}
+        </div>
+      )}
       <label>{copy.columns.exercise}
         <select value={value} aria-label={copy.exerciseFor(name.name)}
           onChange={(event) => onChange(chooseName(choices, name, event.currentTarget.value))}>
@@ -220,14 +231,36 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
   const names = new Map((result?.names ?? []).map((name) => [name.key, name]))
   const ready = Boolean(preview.data?.can_import) && !preview.pending && !action.pending
   const status = inputStatus(text, year)
+  const narrow = useMediaQuery(NARROW)
+  useUnsavedEntries(Boolean(text.trim()))
+  // By what the text itself gives, not by the choices, so that a confirmed name stays where it is.
+  const isRecognized = (name: NotebookName) => name.matched_exercise_id !== null
+  const toConfirm = result?.names.filter((name) => !isRecognized(name)) ?? []
+  const recognized = result?.names.filter(isRecognized) ?? []
+  const nameRow = (name: NotebookName) => (
+    <NameRow key={name.key} name={name} choices={choices} picked={picked} onChange={setChoices}
+      onPick={(exercise) => {
+        setPicked((current) => ({ ...current, [exercise.id]: exercise.canonical_name }))
+        setChoices((current) => chooseName(current, name, exercise.id))
+      }} />
+  )
+  const statusText = (
+    <div className="notebook-status" role="status">
+      {status !== null ? <p>{status}</p>
+        : preview.pending ? <p>{copy.reading}</p>
+          : preview.data ? statusLines(preview.data).map((line) => <p key={line}>{line}</p>) : null}
+    </div>
+  )
 
   function importNotebook() {
     if (!ready || body === null) return
     void action.run(
       () => write<NotebookImportResult>('/notebook/import', 'POST', body),
       (imported) => {
-        notify(copy.imported(imported.workouts, imported.sets, imported.skipped))
-        navigate(links.history)
+        const shown = imported.workout_ids.slice(-SHOWN_RESULTS)
+        const rest = imported.workouts > shown.length ? ` ${copy.lastShown(shown.length)}` : ''
+        notify(copy.imported(imported.workouts, imported.sets, imported.skipped) + rest)
+        navigate(links.historySaved(shown))
       },
     )
   }
@@ -239,7 +272,7 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
       </PageHeader>
       <section className="panel notebook-panel notebook-input">
         <label>{copy.text}
-          <textarea rows={10} value={text} spellCheck={false} autoCapitalize="off" autoCorrect="off"
+          <textarea rows={10} value={text} autoFocus={!narrow} spellCheck={false} autoCapitalize="off" autoCorrect="off"
             aria-describedby={textHintId}
             onChange={(event) => {
               setText(event.currentTarget.value)
@@ -255,11 +288,7 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
         <p id={yearHintId} className="hint">{copy.yearHint}</p>
       </section>
 
-      <div className="notebook-status" role="status">
-        {status !== null ? <p>{status}</p>
-          : preview.pending ? <p>{copy.reading}</p>
-            : preview.data ? statusLines(preview.data).map((line) => <p key={line}>{line}</p>) : null}
-      </div>
+      {narrow && statusText}
       <Feedback text={preview.error} error />
 
       {result && (
@@ -274,15 +303,13 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
             <section className="panel notebook-panel">
               <h2>{copy.names}</h2>
               <p className="hint">{copy.namesHint}</p>
-              <ul className="notebook-list" aria-label={copy.namesTable}>
-                {result.names.map((name) => (
-                  <NameRow key={name.key} name={name} choices={choices} picked={picked} onChange={setChoices}
-                    onPick={(exercise) => {
-                      setPicked((current) => ({ ...current, [exercise.id]: exercise.canonical_name }))
-                      setChoices((current) => chooseName(current, name, exercise.id))
-                    }} />
-                ))}
-              </ul>
+              {toConfirm.length > 0 && <ul className="notebook-list" aria-label={copy.namesTable}>{toConfirm.map(nameRow)}</ul>}
+              {recognized.length > 0 && (
+                <details className="editor-details">
+                  <summary>{copy.recognizedSummary(recognized.length)}</summary>
+                  <ul className="notebook-list" aria-label={copy.recognizedTable}>{recognized.map(nameRow)}</ul>
+                </details>
+              )}
             </section>
           )}
           {result.equipment.length > 0 && (
@@ -309,7 +336,9 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
       )}
 
       <Feedback text={action.error} error />
-      <div className="actions end notebook-actions">
+      {/* On a wide screen the status and the button stay in sight while the preview is checked. */}
+      <div className="notebook-actions">
+        {!narrow && statusText}
         <button type="button" className="button primary" disabled={!ready} onClick={importNotebook}>
           <Upload size={17} aria-hidden="true" />{action.pending ? copy.importing : copy.import(result?.summary.included ?? 0)}
         </button>

@@ -56,6 +56,8 @@ describe('targets', () => {
   it('never shows a missing load as body weight', () => {
     const started = { ...item, load_kg: null, needs_own_load: true, target_reps: null, target_rir: 3 }
     expect(plannedLine(started)).toBe('3 sets × 5–8 reps · no load given: choose one that leaves RIR 3')
+    // On paper and in a summary the same is said briefly.
+    expect(plannedLine(started, true)).toBe('3 sets × 5–8 reps · your own load, RIR 3')
     expect(plannedAim(started)).toBeNull()
     const bodyweight = { ...item, load_kg: null, group: { ...item.group, loading_convention: 'bodyweight' as const } }
     expect(plannedLine(bodyweight)).toBe('3 sets × 5–8 reps · bodyweight')

@@ -4,20 +4,13 @@ import { useResource } from './hooks'
 import { locale, messages } from './messages'
 import { links } from './navigation'
 import {
-  bodyMassOnlyNote, estimateGapText, exclusionLabel, groupKey, groupTitle, missingEstimateReason, recordLabel,
+  bodyMassOnlyNote, estimateGapText, exclusionLabel, formatRecordValue, groupKey, groupTitle, missingEstimateReason, recordLabel,
 } from './records-format'
-import type { E1RMEstimate, PersonalRecord, RecordUnit, RecordsData, RecordWindow, StrengthData } from './types'
+import type { E1RMEstimate, PersonalRecord, RecordsData, RecordWindow, StrengthData } from './types'
 import { Options, PageHeader, ResourceFeedback } from './ui'
 
 const copy = messages.records
 const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
-const ratioFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 })
-
-function formatValue(value: number, unit: RecordUnit) {
-  if (unit === 'reps') return copy.reps(numberFormat.format(value), value)
-  if (unit === 'ratio') return copy.ratio(ratioFormat.format(value))
-  return copy.kg(numberFormat.format(value))
-}
 
 function EstimateCell({ estimate, gap }: { estimate: E1RMEstimate | null; gap: string | null }) {
   if (!estimate) {
@@ -45,7 +38,7 @@ function ChangeCell({ record }: { record: PersonalRecord }) {
   const note = bodyMassOnlyNote(record)
   return (
     <span className="estimate-cell">
-      <span>{`+${formatValue(record.improvement, record.unit)}`}</span>
+      <span>{`+${formatRecordValue(record.improvement, record.unit)}`}</span>
       {note && <span className="muted">{note}</span>}
     </span>
   )
@@ -55,7 +48,7 @@ function ResultCell({ record }: { record: PersonalRecord }) {
   const estimate = record.holders[0]?.estimate
   return (
     <span className="estimate-cell">
-      <strong>{formatValue(record.value, record.unit)}</strong>
+      <strong>{formatRecordValue(record.value, record.unit)}</strong>
       {estimate && (
         <span className="muted">
           {copy.fromSet(copy.kg(numberFormat.format(estimate.load_kg)), numberFormat.format(estimate.effective_repetitions))}
@@ -130,7 +123,7 @@ export function RecordsPage({ exerciseId }: { exerciseId: string }) {
                             <td><span className={`kind-badge ${record.kind}`}>{copy.kind[record.kind]}</span></td>
                             <td><time dateTime={record.performed_on}>{formatDate(record.performed_on)}</time></td>
                             <td>{record.previous
-                              ? copy.previous(formatValue(record.previous.value, record.unit), formatDate(record.previous.performed_on))
+                              ? copy.previous(formatRecordValue(record.previous.value, record.unit), formatDate(record.previous.performed_on))
                               : copy.none}</td>
                             <td><ChangeCell record={record} /></td>
                             <td>{copy.times(record.holders.length)}</td>

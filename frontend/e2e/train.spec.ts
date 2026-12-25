@@ -621,16 +621,18 @@ test('Train forgets a workout that the full form finished', async ({ page }) => 
   }
 })
 
-test('the dashboard leads a phone to the workout screen and a desktop to the full form', async ({ page }) => {
+test('the dashboard leads a phone to the workout screen and a desktop to the proposal and the notebook', async ({ page }) => {
   await page.goto('/#/')
   const links = page.locator('.workout-hero .button')
-  const [narrow, wide] = [['Log set by set', 'Start workout'], ['Start workout', 'Log set by set']]
+  const narrow = ['Log set by set', 'Start workout', 'Import notebook', 'Open and print']
+  const wide = ['Open and print', 'Import notebook', 'Start workout', 'Log set by set']
+  const main = page.locator('.workout-hero .button.primary')
   const phone = page.viewportSize()!.width < 896
   await expect(links).toHaveText(phone ? narrow : wide)
-  await expect(page.locator('.workout-hero .button.primary')).toHaveText(phone ? narrow[0] : wide[0])
+  await expect(main).toHaveText(phone ? narrow.slice(0, 1) : wide.slice(0, 2))
   await page.setViewportSize(phone ? { width: 1280, height: 800 } : { width: 390, height: 844 })
   await expect(links).toHaveText(phone ? wide : narrow)
-  await expect(page.locator('.workout-hero .button.primary')).toHaveText(phone ? wide[0] : narrow[0])
+  await expect(main).toHaveText(phone ? wide.slice(0, 2) : narrow.slice(0, 1))
 })
 
 test('wrong values are explained, and a started workout can be discarded', async ({ page }) => {

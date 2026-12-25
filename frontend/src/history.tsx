@@ -8,6 +8,7 @@ import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
 import type { Workout, WorkoutStatus, WorkoutSummary } from './types'
 import { Dialog, Feedback, Options, PageHeader, ResourceFeedback } from './ui'
+import { WorkoutResult } from './workout-result'
 
 const copy = messages.historyPage
 
@@ -83,7 +84,8 @@ function Calendar({
   )
 }
 
-export function TrainingHistory({ notify }: { notify: (message: string) => void }) {
+/** `saved` lists the workouts that were just completed or imported: their results come first. */
+export function TrainingHistory({ notify, saved = [] }: { notify: (message: string) => void; saved?: string[] }) {
   const workouts = useResource<WorkoutSummary[]>('/workouts')
   const action = useAction()
   const [status, setStatus] = useState<WorkoutStatus | ''>('')
@@ -108,6 +110,7 @@ export function TrainingHistory({ notify }: { notify: (message: string) => void 
         <a className="button secondary" href={csvExportUrl('workouts')} download><Download size={17} aria-hidden="true" />{copy.exportCsv}</a>
         <a className="button primary" href={links.workoutNew}><Plus size={18} aria-hidden="true" />{messages.startWorkout}</a>
       </PageHeader>
+      {saved.length > 0 && <WorkoutResult ids={saved} />}
       <ResourceFeedback {...workouts} />
       <Feedback text={action.error} error />
       {workouts.data && (
