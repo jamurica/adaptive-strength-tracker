@@ -126,9 +126,9 @@ The full form below takes a whole workout after training. To paste a whole page 
    - If the exercise is not in the catalog, select **Add unrecognized exercise "…"**. It is logged under the name you typed and waits for review in **Administration** ([section 7](#7-the-exercise-library-aliases-and-administration)).
 4. In the exercise, choose the **Equipment**. Its loading convention and execution are copied to the exercise; you can change them under **Loading and exercise details**.
 5. Enter the sets. Either:
-   - select **Add set** and fill in **Weight (kg)**, **Reps** and **RIR** (repetitions in reserve, in steps of 0.5; leave it blank when you did not estimate it), or
-   - type them in **Quick entry**, as described below.
-6. Each set has a **Set type** (Working, Warm-up, Back-off, Drop, AMRAP or Failed attempt) and a **Set status** (Completed, Planned or Failed). **Set details** holds the muscular failure mark and a note.
+   - type them in **Quick entry**, as described below, or
+   - select **Add set** and fill in the row: **Weight (kg)**, **Reps** and **RIR** (repetitions in reserve, in steps of 0.5; leave it blank when you did not estimate it).
+6. Each set is one row. It also has a **Type** (Working, Warm-up, Back-off, Drop, AMRAP or Failed attempt), a **Status** (Completed, Planned or Failed), a mark for muscular **Failure** and a **Note**. The usual values are grey, so a different one stands out. In a narrow window these four fields are behind the button with three dots (**Set details**), but a set in which one of them is filled always shows them.
 7. **Exercise discomfort (0–5)** is optional. Leave it blank when you did not record it, and enter 0 for none. A value of 2 or more holds that exercise's next target ([section 14](#14-see-the-targets-of-all-exercises)).
 8. Select **Save draft** to finish later, or **Finish workout** to record it as complete. Only completed workouts count in records and analytics. After **Finish workout** you see [what the workout changed](#after-this-workout).
 
@@ -145,6 +145,8 @@ If you leave the form with unsaved entries, AST asks first. Saving works only wi
 - `(3)` repeats a set three times, `(X)` marks a failed last repetition, `r2` is RIR 2, and other text in parentheses is a note on the set.
 
 **Without the mouse:** type part of the exercise's name and press **Enter**, type the sets and press **Ctrl+Enter**, then press **Tab** to search for the next exercise.
+
+In the rows of the sets, **Tab** goes through the fields and **Enter** goes on: to the weight or the repetitions if they are still missing, otherwise to the next set. After the last set it adds another one. In an empty last set, **Enter** removes that set and goes on to the search for the next exercise.
 
 The [notebook notation guide](NOTEBOOK_NOTATION.md) explains every mark with examples, and its [quick reference](NOTEBOOK_NOTATION.md#quick-reference) fits on one page.
 

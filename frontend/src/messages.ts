@@ -234,6 +234,8 @@ export const messages = {
     exerciseDiscomfort: 'Exercise discomfort (0–5)',
     exerciseDiscomfortHint: 'Leave blank when not recorded. 0 means no discomfort.',
     setDetails: 'Set details',
+    columns: { set: 'Set', type: 'Type', status: 'Status', failure: 'Failure', notes: 'Note' },
+    rowsHint: 'Enter goes on to the next set and adds one after the last. In an empty set it goes on to the next exercise.',
     loadingDetails: 'Loading and exercise details',
     failure: 'Muscular failure',
     yes: 'Yes',

@@ -2732,3 +2732,61 @@ No test covered the usual way from one end to the other, so `tests/test_planning
 **The iPhone suite depends on a free processor.** Three earlier runs each lost 1 to 4 tests, mostly other ones each time, all by a time limit. Other work on the PC kept the processor at 92 % then. The same suite passed in 2.7 minutes instead of 5 to 8 when the load had fallen below 55 %. The application code is the one of `f26d2c6`, which passed here and in CI. The tooltip test of the muscle map needs the pointer to cross a gap in 300 ms; it passed 16 of 16 repetitions. No test was changed.
 
 **Consequences of `ast-plan-v2` for the user to know:** a workout of 4 or fewer exercises has no calf raise unless another place is empty, as with abdominals. A workout dated before the day a proposal was saved is never compared with it.
+
+## Audit of convenience on the PC, first part (2026-12-25)
+
+**Audit of convenience on the PC (user request, 2026-12-25).** Branch `fix/ux-audit` from `d3d1f9f`, on synthetic demo data only; the user's database is never opened for writing. Two scenarios on a computer:
+
+1. Before the workout: `start.ps1`, check the proposal, swap an exercise, accept, print or photograph. Goal: under one minute.
+2. After the workout: paste notes or use quick entry, settle the doubts, save, see the outcome of the proposal, the new records and what comes next. Goal: 5 exercises in under two minutes.
+
+Deliverables: [ux-audit.md](ux-audit.md) with levels, fixes of P1, P2 and unambiguous P3 with tests, clicks and time before and after, USER_GUIDE, a commit. Changes to the layout of whole pages are only described. No merge and no push.
+
+| Step | State |
+| --- | --- |
+| Walk through both scenarios, count and time them before the changes | VERIFIED |
+| Fixes with tests | VERIFIED: 3 P1, 9 P2, 4 P3 (DECISIONS 079). No migration, no new dependency |
+| Measure again, full verification, guide, screenshots, commit | VERIFIED, see below. Not merged and not pushed |
+
+**Results** (estimated time for a practised person, 1366 × 768, the start of AST not included): swap and print 29.7 → 25.6 s; import with outcome and records 159.6 → 41.3 s, 24 → 4 clicks; quick entry until saved 166.7 → 87.4 s, 17 → 3 clicks. Method, assumptions and proposals A to G: [ux-audit.md](ux-audit.md).
+
+**Checks, 2026-12-25:**
+
+- `pytest` in four groups at the same time: 1141 passed (314, 255, 311, 261). New: three tests of `GET /workouts/{id}/records`, which is also in the owner test.
+- `pip check`, `ruff check`, `ruff format --check`, `alembic upgrade head`, `check`, `downgrade base`, `upgrade head` and `ast_app.seed` on a scratch database: clean.
+- ESLint, `tsc`, build: clean. Vitest: 181 passed.
+- Playwright: desktop 48 passed; mobile 44 passed, 4 skipped; iphone (WebKit) 45 passed, 3 skipped. New: `pc-flow.spec.ts`, one test in `next-workout.spec.ts`. After these runs only one status text of the import changed ("shown at its workout") with its two tests; Vitest and the import and PC tests on the desktop were repeated and passed.
+- axe-core 4.10.3 on six pages: no violation (one before).
+- 11 screenshots in `docs/images` taken from synthetic data (one is new) and viewed, also the changed pages at 1366, 1920 and 390 pixels and the printed sheet as a PDF.
+- Not done: a trial with a person, printing on paper, a screen reader.
+
+## Audit of convenience on the PC, independent review (2026-12-25)
+
+**Stage A: independent review of `fix/ux-audit` (`2b6f59b`) and its fixes (user request, 2026-12-25).** On synthetic demo data in a temporary folder; the user's database is not opened. The review was done first, without a change of the code. Each finding was reproduced in Chrome, or in the code where that is said.
+
+| # | Level | Finding | Fix |
+| --- | --- | --- | --- |
+| 1 | P1 | The wheel over the focused number field changes its value while the page scrolls (82.5 → 79.5 kg after three steps), and Chrome in English drops a decimal comma (72,5 → 725 kg). Both are older than the branch | fixed |
+| 2 | P1 | The answer to **Finish workout** is lost: a second click records the workout twice | fixed |
+| 3 | P1 | The same in the notebook import when a workout was ticked by hand; without the tick, the message asks for exactly that tick | fixed |
+| 4 | P2 | **Ctrl+Enter** right after typing in quick entry does nothing, because the preview is not read yet | fixed |
+| 5 | P2 | A value out of range in a folded section stops the saving without any message | fixed |
+| 6 | P2 | **Enter** in a field of a set saves a draft and leaves the form | fixed |
+| 7 | P3 | AST asks about unsaved entries after a change was undone | fixed |
+| 8 | P3 | After staying on the page at a link, **Back** leads to the refused page | fixed |
+| 9 | P3 | An internal error of a running API is reported as a stopped one, and a failed preview has no way to try again | fixed |
+| 10 | P3 | The focus is lost after a failed save | fixed |
+| 11 | P3 | "After this workout" keeps a workout deleted in the list below it | fixed |
+| 12 | P3 | "First results, nothing to compare with yet" is wrong for an older workout and unclear for an exercise with other equipment | fixed |
+| 13 | P3 | "Accept and print" prints the page before the stored proposal is read again; only the exercises are compared, not the loads (code) | fixed |
+| 14 | P3 | A workout entered with an earlier date replaces an accepted proposal, and the result does not say so | fixed |
+| 15 | P3 | The result looks for the proposal among the last 20 only (code) | fixed |
+
+Checked without a finding: a double click on **Finish workout**, **Import** and **Accept and print** stores once; a reload, **Back** and a link ask; a refused save keeps the entries; accepting for another gym, after a lost answer or after a rejection leaves one open proposal, the earlier one is "replaced"; the result of a proposal, the records and the next workout agree with their own pages, also for a workout dated earlier.
+
+**Results of stage A (VERIFIED 2026-12-25),** no migration and no new dependency, DECISIONS 080:
+
+- `pytest`, six groups at the same time: 1141 passed. `pip check`, `ruff check`, `ruff format --check`: clean. Alembic on a scratch database: `upgrade head`, `check`, `downgrade base`, `upgrade head`, the seed twice (57, then 0): clean.
+- ESLint, `tsc`, build: clean. Vitest: 188 passed (7 new).
+- Playwright, six parts at the same time: desktop and mobile 101 passed, 5 skipped. New: `entry-safety.spec.ts` (5 tests). One test of `next-workout.spec.ts` was extended afterwards and repeated on both. The iPhone suite runs in CI only.
+- Number fields were tried in Chrome in English and in Polish. In Polish the comma worked before too; the wheel changed the value in both.

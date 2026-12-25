@@ -1,16 +1,17 @@
 import { Plus, Search, Trash2 } from 'lucide-react'
-import { useId, useMemo, useState } from 'react'
-import type { FormEvent, KeyboardEvent } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
+import type { FormEvent, KeyboardEvent, Ref } from 'react'
 import { write } from './api'
 import { EquipmentDialog } from './equipment'
 import { NARROW, useAction, useResource, useUnsavedEntries } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
 import { QuickEntry } from './quick-entry'
+import { SetRows } from './set-rows'
 import type { Equipment, Exercise, Readiness, Workout, WorkoutStatus } from './types'
 import { Feedback, Options, PageHeader, ResourceFeedback } from './ui'
-import { createDraft, emptySet, hasChanges, newExercise, withEquipment, workoutInput } from './workout-draft'
-import type { ExerciseDraft, SetDraft } from './workout-draft'
+import { createDraft, hasChanges, newExercise, withEquipment, workoutInput } from './workout-draft'
+import type { ExerciseDraft } from './workout-draft'
 import { saveTarget, saveWorkout } from './workout-save'
 import { matchingEntries } from './workout-store'
 import type { CatalogEntry } from './workout-store'
@@ -19,8 +20,9 @@ const copy = messages.workout
 const equipmentCopy = messages.equipmentPage
 
 /** `offline` lists the exercises kept on the device. They are used only when the server does not answer. */
-export function ExercisePicker({ onPick, offline = [], enterPicks = false }: {
+export function ExercisePicker({ onPick, offline = [], enterPicks = false, field }: {
   onPick: (exercise: CatalogEntry, typedName: string) => void
+  field?: Ref<HTMLInputElement>
   offline?: CatalogEntry[]
   /** Enter takes the first result on the screen. */
   enterPicks?: boolean
@@ -47,7 +49,7 @@ export function ExercisePicker({ onPick, offline = [], enterPicks = false }: {
       <label>{copy.search}
         <span className="search-field">
           <Search size={18} aria-hidden="true" />
-          <input type="search" value={query} placeholder={copy.searchPlaceholder} disabled={action.pending}
+          <input ref={field} type="search" value={query} placeholder={copy.searchPlaceholder} disabled={action.pending}
             aria-describedby={first ? hintId : undefined}
             onChange={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
@@ -91,81 +93,14 @@ export function ExercisePicker({ onPick, offline = [], enterPicks = false }: {
   )
 }
 
-function SetEditor({
-  set, index, convention, onChange, onRemove,
-}: {
-  set: SetDraft
-  index: number
-  convention: ExerciseDraft['loading_convention']
-  onChange: (set: SetDraft) => void
-  onRemove: () => void
-}) {
-  const bodyweight = convention === 'bodyweight'
-  const rirHintId = useId()
-  return (
-    <fieldset className="set-editor">
-      <legend>{copy.set(index + 1)}</legend>
-      <div className="set-metrics">
-        <label>{copy.weight}
-          <input type="number" step="any" min="0" inputMode="decimal" disabled={bodyweight}
-            value={bodyweight ? '' : set.weight_kg}
-            required={!bodyweight && convention !== 'unknown' && set.status !== 'planned'}
-            onChange={(event) => onChange({ ...set, weight_kg: event.currentTarget.value })} />
-        </label>
-        <label>{copy.repetitions}
-          <input type="number" step="1" min={set.status === 'completed' ? 1 : 0} inputMode="numeric"
-            value={set.repetitions} required={set.status === 'completed'}
-            onChange={(event) => onChange({ ...set, repetitions: event.currentTarget.value })} />
-        </label>
-        <label>{copy.rir}
-          <input type="number" step="0.5" min="0" max="10" inputMode="decimal" value={set.rir}
-            aria-describedby={rirHintId} onChange={(event) => onChange({ ...set, rir: event.currentTarget.value })} />
-        </label>
-        <span id={rirHintId} className="sr-only">{copy.effort}</span>
-        <button type="button" className="icon-button" aria-label={copy.removeSet} onClick={onRemove}>
-          <Trash2 size={17} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="set-classification">
-        <label>{copy.setType}
-          <select value={set.set_type} onChange={(event) => onChange({ ...set, set_type: event.currentTarget.value as SetDraft['set_type'] })}>
-            <Options labels={labels.setType} />
-          </select>
-        </label>
-        <label>{copy.setStatus}
-          <select value={set.status} onChange={(event) => onChange({ ...set, status: event.currentTarget.value as SetDraft['status'] })}>
-            <Options labels={labels.setStatus} />
-          </select>
-        </label>
-      </div>
-      <details className="editor-details">
-        <summary>{copy.setDetails}</summary>
-        <div className="field-grid">
-          <label>{copy.failure}
-            <select value={set.muscular_failure === null ? '' : String(set.muscular_failure)} onChange={(event) => {
-              const value = event.currentTarget.value
-              onChange({ ...set, muscular_failure: value === '' ? null : value === 'true' })
-            }}>
-              <option value="">{messages.unknown}</option>
-              <option value="true">{copy.yes}</option>
-              <option value="false">{copy.no}</option>
-            </select>
-          </label>
-          <label>{copy.setNotes}
-            <input value={set.notes ?? ''} onChange={(event) => onChange({ ...set, notes: event.currentTarget.value })} />
-          </label>
-        </div>
-      </details>
-    </fieldset>
-  )
-}
-
 function ExerciseEditor({
-  exercise, equipment, focusEntry, onChange, onRemove, onAddEquipment, onWaiting,
+  exercise, equipment, focusEntry, onChange, onRemove, onAddEquipment, onWaiting, onDone,
 }: {
   exercise: ExerciseDraft
   focusEntry: boolean
   onWaiting: (waiting: boolean) => void
+  /** The last set is entered: on to the next exercise. */
+  onDone: () => void
   equipment: Equipment[]
   onChange: (exercise: ExerciseDraft) => void
   onRemove: () => void
@@ -186,26 +121,28 @@ function ExerciseEditor({
           <Trash2 size={19} aria-hidden="true" />
         </button>
       </header>
-      <div className="equipment-picker">
-        <label>{messages.equipment}
-          <select value={exercise.equipment_id ?? ''} onChange={(event) =>
-            onChange(withEquipment(exercise, equipment.find((item) => item.id === event.currentTarget.value) ?? null))}>
-            <option value="">{copy.noEquipment}</option>
-            {savedEquipment && <option value={exercise.equipment_id!}>{copy.previousEquipment(exercise.equipment_name ?? messages.unknown)}</option>}
-            {equipment.map((item) => <option key={item.id} value={item.id}>{item.name}{item.gym_name ? ` · ${item.gym_name}` : ''}</option>)}
-          </select>
-        </label>
-        <button type="button" className="button secondary" onClick={onAddEquipment}><Plus size={17} aria-hidden="true" />{equipmentCopy.add}</button>
-      </div>
-      <div className="exercise-discomfort">
-        <label>{copy.exerciseDiscomfort}
-          <input type="number" min="0" max="5" step="1" inputMode="numeric" value={exercise.discomfort ?? ''}
-            aria-describedby={discomfortHintId}
-            onChange={(event) => onChange({
-              ...exercise, discomfort: event.currentTarget.value === '' ? null : event.currentTarget.valueAsNumber,
-            })} />
-        </label>
-        <p id={discomfortHintId} className="hint">{copy.exerciseDiscomfortHint}</p>
+      <div className="exercise-head">
+        <div className="equipment-picker">
+          <label>{messages.equipment}
+            <select value={exercise.equipment_id ?? ''} onChange={(event) =>
+              onChange(withEquipment(exercise, equipment.find((item) => item.id === event.currentTarget.value) ?? null))}>
+              <option value="">{copy.noEquipment}</option>
+              {savedEquipment && <option value={exercise.equipment_id!}>{copy.previousEquipment(exercise.equipment_name ?? messages.unknown)}</option>}
+              {equipment.map((item) => <option key={item.id} value={item.id}>{item.name}{item.gym_name ? ` · ${item.gym_name}` : ''}</option>)}
+            </select>
+          </label>
+          <button type="button" className="button secondary" onClick={onAddEquipment}><Plus size={17} aria-hidden="true" />{equipmentCopy.add}</button>
+        </div>
+        <div className="exercise-discomfort">
+          <label>{copy.exerciseDiscomfort}
+            <input type="number" min="0" max="5" step="1" inputMode="numeric" value={exercise.discomfort ?? ''}
+              aria-describedby={discomfortHintId}
+              onChange={(event) => onChange({
+                ...exercise, discomfort: event.currentTarget.value === '' ? null : event.currentTarget.valueAsNumber,
+              })} />
+          </label>
+          <p id={discomfortHintId} className="hint">{copy.exerciseDiscomfortHint}</p>
+        </div>
       </div>
       <details className="editor-details">
         <summary>{copy.loadingDetails}
@@ -227,16 +164,8 @@ function ExerciseEditor({
           </label>
         </div>
       </details>
-      <div className="sets">
-        {exercise.sets.map((set, index) => (
-          <SetEditor key={set.key} set={set} index={index} convention={exercise.loading_convention}
-            onChange={(updated) => onChange({ ...exercise, sets: exercise.sets.map((row) => row.key === set.key ? updated : row) })}
-            onRemove={() => onChange({ ...exercise, sets: exercise.sets.filter((row) => row.key !== set.key) })} />
-        ))}
-      </div>
-      <button type="button" className="button secondary" onClick={() => onChange({ ...exercise, sets: [...exercise.sets, emptySet()] })}>
-        <Plus size={17} aria-hidden="true" />{copy.addSet}
-      </button>
+      <SetRows sets={exercise.sets} convention={exercise.loading_convention} onDone={onDone}
+        onChange={(sets) => onChange({ ...exercise, sets })} />
       <QuickEntry convention={exercise.loading_convention} autoFocus={focusEntry} onWaiting={onWaiting}
         onAdd={(sets) => onChange({ ...exercise, sets: [...exercise.sets, ...sets] })} />
     </section>
@@ -257,6 +186,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
   // The exercise just picked: its quick entry takes the focus, so that the sets can be typed at once.
   const [picked, setPicked] = useState<string | null>(null)
   const [waiting, setWaiting] = useState<string[]>([])
+  const search = useRef<HTMLInputElement>(null)
   const [addingEquipment, setAddingEquipment] = useState<string | null>(null)
   const equipment = useResource<Equipment[]>('/equipment')
   const action = useAction()
@@ -279,6 +209,8 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
   function removeExercise(key: string) {
     setWaiting((current) => current.filter((item) => item !== key))
     setDraft((current) => ({ ...current, exercises: current.exercises.filter((row) => row.key !== key) }))
+    // The button that was pressed goes with the exercise.
+    if (!window.matchMedia(NARROW).matches) search.current?.focus()
   }
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -343,12 +275,13 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
               onChange={(updated) => updateExercise(exercise.key, () => updated)}
               onRemove={() => removeExercise(exercise.key)}
               onWaiting={(value) => setWaiting((current) => value ? [...current, exercise.key] : current.filter((key) => key !== exercise.key))}
+              onDone={() => search.current?.focus()}
               onAddEquipment={() => setAddingEquipment(exercise.key)} />
           ))}
           {/* Below the exercises, where the next one is added. */}
           <section className="panel editor-section">
             <h2>{draft.exercises.length ? copy.nextExercise : copy.exercises}</h2>
-            <ExercisePicker enterPicks onPick={addExercise} />
+            <ExercisePicker enterPicks field={search} onPick={addExercise} />
             {draft.exercises.length === 0 && <p className="muted empty-copy">{copy.empty}</p>}
           </section>
         </fieldset>

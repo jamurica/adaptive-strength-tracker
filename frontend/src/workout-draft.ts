@@ -59,6 +59,16 @@ export function emptySet(): SetDraft {
   }
 }
 
+/** Nothing was typed into the set, so removing it loses nothing. */
+export function isBlank(set: SetDraft): boolean {
+  return !set.weight_kg.trim() && !set.repetitions.trim() && !set.rir.trim() && !hasDetails(set)
+}
+
+/** One of the rarer fields holds something else than usual. */
+export function hasDetails(set: SetDraft): boolean {
+  return set.set_type !== 'working' || set.status !== 'completed' || set.muscular_failure !== null || Boolean(set.notes)
+}
+
 type PickedExercise = Pick<Exercise, 'id' | 'canonical_name' | 'aliases' | 'loading_convention' | 'execution'>
 
 export function newExercise(exercise: PickedExercise, typedName: string): ExerciseDraft {

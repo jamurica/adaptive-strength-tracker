@@ -62,7 +62,7 @@ test('quick entry previews notation and adds the sets only on request', async ({
     await expect(rir.nth(index)).toHaveValue(reserve)
   }
   const third = page.getByRole('group', { name: 'Set 3', exact: true })
-  await third.getByText('Set details', { exact: true }).click()
+  // Filled details are in sight on every width, so there is nothing to open.
   await expect(third.getByRole('combobox', { name: 'Muscular failure', exact: true })).toHaveValue('true')
   await expect(third.getByRole('textbox', { name: 'Set notes', exact: true })).toHaveValue('8.5 reps; belt')
   await expect(third.getByRole('combobox', { name: 'Set status', exact: true })).toHaveValue('completed')

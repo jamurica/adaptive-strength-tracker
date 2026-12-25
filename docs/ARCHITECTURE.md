@@ -16,6 +16,7 @@ The notebook notation (V0.3.1, DECISIONS 054–058) has one parser for both of i
 - `notebook.py` serves the notebook import. It is owner-scoped: it matches names, applies the user's choices, finds duplicates and imports in one transaction.
 - In the browser:
   - `quick-entry.tsx` sits in each exercise of the workout editor and appends parsed sets to the draft.
+  - `set-rows.tsx` shows the sets of an exercise there, one in a row, with the keys that go from set to set. A container query decides whether the rarer fields are in the row or on a second line, so the width of the form counts and not that of the window. `hasDetails` (`workout-draft.ts`) keeps a filled second line open.
   - The lazy `notebook-import.tsx` (`#/history/notebook`) holds the import preview. Its pure state and wording are in `notebook-format.ts`.
   - Both request their preview with `usePreview`, a debounced POST that is aborted when the input changes. The import page shows `latest`, the last preview, while the next one is read, so its fields stay mounted and focused; only the current preview enables the import.
 - `scripts/backfill_personal_aliases.py` stores personal aliases from the owner's workout history once (DECISIONS 058): a dry run by default, one transaction with `--apply`, owner-scoped reads and writes.

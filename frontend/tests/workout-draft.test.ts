@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Exercise, Workout } from '../src/types'
 import { muscleInputs, muscleRows } from '../src/muscle-draft'
-import { createDraft, emptySet, hasChanges, newExercise, workoutInput } from '../src/workout-draft'
+import { createDraft, emptySet, hasChanges, hasDetails, isBlank, newExercise, workoutInput } from '../src/workout-draft'
 
 // Synthetic observations used to test serialization and editing.
 const exercise: Exercise = {
@@ -90,6 +90,23 @@ describe('workout editor payload', () => {
       id: 'row-id', exercise_id: 'known-id', original_name: 'Former movement', discomfort: 0,
       sets: [{ id: 'set-id', weight_kg: null, rir: 1.5, muscular_failure: false }],
     })
+  })
+})
+
+describe('one set in a row', () => {
+  it('keeps every filled field of the second line in sight', () => {
+    expect(hasDetails(emptySet())).toBe(false)
+    expect(hasDetails({ ...emptySet(), weight_kg: '80', repetitions: '8', rir: '2' })).toBe(false)
+    for (const filled of [{ set_type: 'amrap' }, { status: 'failed' }, { muscular_failure: false }, { notes: 'Slow' }] as const) {
+      expect(hasDetails({ ...emptySet(), ...filled })).toBe(true)
+    }
+  })
+
+  it('calls a set empty only when removing it loses nothing', () => {
+    expect(isBlank(emptySet())).toBe(true)
+    for (const filled of [{ weight_kg: '0' }, { repetitions: '8' }, { rir: '1' }, { notes: 'Skipped' }, { status: 'planned' }] as const) {
+      expect(isBlank({ ...emptySet(), ...filled })).toBe(false)
+    }
   })
 })
 

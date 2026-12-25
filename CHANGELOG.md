@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Additions on the PC · 2026-12-25
+
+Proposals A and B of the [audit](docs/ux-audit.md#proposals-not-implemented) ([plan](docs/plans/PC-entry-rows-and-gym.md), DECISIONS 081). No migration and no new dependency.
+
+- The workout form shows each set in one row with all its fields. Three sets take 192 pixels instead of 762. In a narrow window the rarer fields are folded, but a filled one is always shown.
+- **Enter** in a set goes on to the next one, adds a set after the last, and leaves an empty last set for the next exercise.
+
 ### Convenience on the PC · 2026-12-25
 
 Fixes from the [audit of convenience](docs/ux-audit.md) (DECISIONS 079). No migration and no new dependency.

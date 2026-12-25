@@ -6,7 +6,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 - **Release:** 0.6.0a2 on `main`: the workout screen (V0.6a) and the backup in a second place (V0.6b), both after an independent review ([plans/V0.6.md](plans/V0.6.md), sections 14 and 16; DECISIONS 074, 076, 077). No migration since 0.5.0a1.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Train** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** the user's review of the audit of convenience ([ux-audit.md](ux-audit.md), on `fix/ux-audit`), the additions chosen from it, V0.5b and the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
+- **Next:** the user's review of `feat/entry-rows-and-gym` (proposals A and B of the [audit](ux-audit.md)), then V0.5b and the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" run 29 for `76e448d` (stage C) on `main` succeeded, both jobs (`verify` in 8 min 39 s, `iphone` in 3 min 22 s beside it). Run 28 for `f26d2c6` (V0.6b) succeeded too.
 - **Working database** `.ast-local/ast.sqlite3`: at `0006_v05a` with 57 catalog exercises, no goals and no saved proposal (2026-12-24, after a checked backup). Migrate it only at the user's request, after a backup.
@@ -14,36 +14,15 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-**Stage A: independent review of `fix/ux-audit` (`2b6f59b`) and its fixes (user request, 2026-12-25).** On synthetic demo data in a temporary folder; the user's database is not opened. The review was done first, without a change of the code. Each finding was reproduced in Chrome, or in the code where that is said.
+**Stage B: proposals A and B of the [audit](ux-audit.md#proposals-not-implemented)** (user request, 2026-12-25), branch `feat/entry-rows-and-gym` from `21dd09d`, plan: [PC-entry-rows-and-gym.md](plans/PC-entry-rows-and-gym.md), DECISIONS 081.
 
-| # | Level | Finding | Fix |
-| --- | --- | --- | --- |
-| 1 | P1 | The wheel over the focused number field changes its value while the page scrolls (82.5 → 79.5 kg after three steps), and Chrome in English drops a decimal comma (72,5 → 725 kg). Both are older than the branch | fixed |
-| 2 | P1 | The answer to **Finish workout** is lost: a second click records the workout twice | fixed |
-| 3 | P1 | The same in the notebook import when a workout was ticked by hand; without the tick, the message asks for exactly that tick | fixed |
-| 4 | P2 | **Ctrl+Enter** right after typing in quick entry does nothing, because the preview is not read yet | fixed |
-| 5 | P2 | A value out of range in a folded section stops the saving without any message | fixed |
-| 6 | P2 | **Enter** in a field of a set saves a draft and leaves the form | fixed |
-| 7 | P3 | AST asks about unsaved entries after a change was undone | fixed |
-| 8 | P3 | After staying on the page at a link, **Back** leads to the refused page | fixed |
-| 9 | P3 | An internal error of a running API is reported as a stopped one, and a failed preview has no way to try again | fixed |
-| 10 | P3 | The focus is lost after a failed save | fixed |
-| 11 | P3 | "After this workout" keeps a workout deleted in the list below it | fixed |
-| 12 | P3 | "First results, nothing to compare with yet" is wrong for an older workout and unclear for an exercise with other equipment | fixed |
-| 13 | P3 | "Accept and print" prints the page before the stored proposal is read again; only the exercises are compared, not the loads (code) | fixed |
-| 14 | P3 | A workout entered with an earlier date replaces an accepted proposal, and the result does not say so | fixed |
-| 15 | P3 | The result looks for the proposal among the last 20 only (code) | fixed |
+The task: Proposals A and B of [ux-audit.md](ux-audit.md#proposals-not-implemented), a short plan in `docs/plans/` first. A: one set in one row of the form, all fields available, rarer ones may be folded but a filled one is visible, full keyboard use. B: the gym is chosen once for a workout, with equipment suggested from the history at that gym; the suggestion is visible and easy to change, and an ambiguous one is asked about, not guessed. The import and quick entry work the same way. The rules of comparison groups and old entries do not change; if sets in the history have no equipment, only describe how to add it safely. Compare time and clicks with the audit. Full verification, viewed screenshots, USER_GUIDE, a commit after A and after B, no merge and no push, a checklist for the review here. Proposals C to G are not implemented. The iPhone suite runs in CI only.
 
-Checked without a finding: a double click on **Finish workout**, **Import** and **Accept and print** stores once; a reload, **Back** and a link ask; a refused save keeps the entries; accepting for another gym, after a lost answer or after a rejection leaves one open proposal, the earlier one is "replaced"; the result of a proposal, the records and the next workout agree with their own pages, also for a workout dated earlier.
+**Part A, one row for each set: done, VERIFIED 2026-12-25.** Three sets take 192 pixels instead of 762 at 1366 × 768, one exercise 805 instead of 1,441. New: `set-rows.tsx`, `set-rows.spec.ts` (2 tests). ESLint, `tsc`, build: clean. Vitest: 190 passed. Playwright on desktop and mobile, eight parts at the same time: 105 passed, 5 skipped. axe-core on the form at 1366 and 390 pixels: no violation. Screenshots viewed at 1366, 1000 and 390 pixels. No change of the backend.
 
-**Results of stage A (VERIFIED 2026-12-25),** no migration and no new dependency, DECISIONS 080:
+**A test of stage A was wrong:** "one click accepts and prints…" (`next-workout.spec.ts`) expected that no saved proposal was waiting, but tests before it leave theirs behind. It passed alone and fails in a whole run. The expectation is removed; the program was right.
 
-- `pytest`, six groups at the same time: 1141 passed. `pip check`, `ruff check`, `ruff format --check`: clean. Alembic on a scratch database: `upgrade head`, `check`, `downgrade base`, `upgrade head`, the seed twice (57, then 0): clean.
-- ESLint, `tsc`, build: clean. Vitest: 188 passed (7 new).
-- Playwright, six parts at the same time: desktop and mobile 101 passed, 5 skipped. New: `entry-safety.spec.ts` (5 tests). One test of `next-workout.spec.ts` was extended afterwards and repeated on both. The iPhone suite runs in CI only.
-- Number fields were tried in Chrome in English and in Polish. In Polish the comma worked before too; the wheel changed the value in both.
-
-**Then stage B** (branch `feat/entry-rows-and-gym` from the new `main`): proposals A and B of [ux-audit.md](ux-audit.md#proposals-not-implemented), a short plan in `docs/plans/` first. A: one set in one row of the form, all fields available, rarer ones may be folded but a filled one is visible, full keyboard use. B: the gym is chosen once for a workout, with equipment suggested from the history at that gym; the suggestion is visible and easy to change, and an ambiguous one is asked about, not guessed. The import and quick entry work the same way. The rules of comparison groups and old entries do not change; if sets in the history have no equipment, only describe how to add it safely. Compare time and clicks with the audit. Full verification, viewed screenshots, USER_GUIDE, a commit after A and after B, no merge and no push, a checklist for the review here. Proposals C to G are not implemented. The iPhone suite runs in CI only.
+**Part B, a gym for the whole workout: next.**
 
 ## Environment
 
@@ -73,4 +52,4 @@ Checked without a finding: a double click on **Finish workout**, **Import** and 
 
 ## Next executable step
 
-The user reviews `fix/ux-audit` and chooses from the proposals A to G in [ux-audit.md](ux-audit.md#proposals-not-implemented). After that, at the user's request: merge to `main` and push, check the CI, and move the section above to the archive.
+Part B of the plan above, then the user's review of `feat/entry-rows-and-gym`. No merge and no push before it.
