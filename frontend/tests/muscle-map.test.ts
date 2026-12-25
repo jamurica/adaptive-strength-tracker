@@ -4,7 +4,7 @@ import { bodyRegions, bodyViews, regionShapes } from '../src/body-shapes'
 import { labels } from '../src/messages'
 import type { MapRegion, MapRules } from '../src/types'
 
-const rules: MapRules = { version: 'ast-muscle-map-v1', moderate_from: 10, high_above: 20, effort_rir_limit: 4 }
+const rules: MapRules = { version: 'ast-muscle-map-v2', moderate_from: 10, high_above: 20, effort_rir_limit: 4 }
 
 // Synthetic region.
 function region(changes: Partial<MapRegion> = {}): MapRegion {

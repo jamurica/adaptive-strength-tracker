@@ -26,7 +26,7 @@ The user guide has the same steps [in more detail](docs/USER_GUIDE.md#the-usual-
 | [![Personal records, synthetic demo data](docs/images/records-desktop.png)](docs/images/records-desktop.png) | **Personal records.** Records per equipment, loading convention and execution, marked as measured or estimated, with the previous best. |
 | [![Strength chart, synthetic demo data](docs/images/strength-chart-desktop.png)](docs/images/strength-chart-desktop.png) | **Strength chart.** The best result of each workout: measured load, estimated 1RM and RIR-adjusted estimate. Lighter deload weeks and a two-week break are visible. |
 | [![Muscle volume, synthetic demo data](docs/images/muscle-volume-desktop.png)](docs/images/muscle-volume-desktop.png) | **Muscle volume.** Direct or weighted sets per muscle and week, with a chart and the volume load of each exercise for the selected muscle. |
-| [![Muscle map, synthetic demo data](docs/images/muscle-map-desktop.png)](docs/images/muscle-map-desktop.png) | **Muscle map.** Weighted sets per week for 15 body regions, with the exercises, muscles and effort behind the selected region. The colors are a rough guide to volume, not to fatigue or recovery. |
+| [![Muscle map, synthetic demo data](docs/images/muscle-map-desktop.png)](docs/images/muscle-map-desktop.png) | **Muscle map.** Weighted sets per week for 16 body regions, with the exercises, muscles and effort behind the selected region. The colors are a rough guide to volume, not to fatigue or recovery. |
 | [![Period comparison, synthetic demo data](docs/images/period-comparison-desktop.png)](docs/images/period-comparison-desktop.png) | **Period comparison.** Two periods side by side with the number of sessions behind each value. Descriptive, without a significance test. |
 | [![Next workout, synthetic demo data](docs/images/next-workout-desktop.png)](docs/images/next-workout-desktop.png) | **Next workout, proposed workout.** What to train next: a few exercises in order, each with its target, the reason and substitutes. You accept, change or reject it. |
 | [![Next workout printed, synthetic demo data](docs/images/next-workout-print-desktop.png)](docs/images/next-workout-print-desktop.png) | **Next workout, printed.** The workout with its substitutes and an empty column to write down what you did. |
@@ -82,7 +82,7 @@ npm.cmd --prefix frontend run dev
 
 Open [the tracker](http://127.0.0.1:5173). The API publishes [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) and [Swagger UI](http://127.0.0.1:8000/docs). The tracker uses loopback services and local data. Swagger UI's interactive assets use FastAPI's default CDN.
 
-The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env` when you need overrides. Restart both servers after changing the proxy or origin configuration. The starter catalog contains 57 exercise definitions. Your history starts empty. Run `python -m ast_app.seed` again after an update of the catalog: it adds the new exercises and leaves existing ones, including your edits, as they are.
+The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env` when you need overrides. Restart both servers after changing the proxy or origin configuration. The starter catalog contains 60 exercise definitions. Your history starts empty. Run `python -m ast_app.seed` again after an update of the catalog: it adds the new exercises and leaves existing ones, including your edits, as they are.
 
 ### Start with one command
 
@@ -119,7 +119,7 @@ Start the frontend in a second terminal as above. Close the first terminal, or r
 
 ### Upgrade a V0.5 or V0.6 database
 
-The development version after 0.6.0a2 adds migration `0007_settings`, which creates the table of your own settings; no existing row changes. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head` and restart both servers. `alembic downgrade 0006_v05a` removes the table and logs how many owners lose their settings.
+The development version after 0.6.0a2 adds two migrations. `0007_settings` creates the table of your own settings; no existing row changes. `0008_obliques` adds the obliques to the muscles and assigns them to two leg raises of the catalog, unless you edited their muscles. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head` and `.\.venv\Scripts\python.exe -m ast_app.seed`, which adds three exercises for the obliques, and restart both servers. `alembic downgrade 0006_v05a` removes the table and the obliques, and logs how many owners lose their settings and how many exercises lose the obliques you assigned yourself.
 
 ### Upgrade a V0.4 database
 

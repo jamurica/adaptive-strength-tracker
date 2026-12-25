@@ -63,6 +63,10 @@ ASSIGNMENTS = {
         MuscleShare("biceps", SECONDARY, D("0.5")),
     ),
     "bench": (MuscleShare("pectorals", PRIMARY, D(1)),),
+    "knee_raise": (
+        MuscleShare("abdominals", PRIMARY, D(1)),
+        MuscleShare("obliques", SECONDARY, D("0.5")),
+    ),
 }
 
 
@@ -119,7 +123,7 @@ def region(result: MuscleMap, slug: str) -> RegionVolume:
 
 def test_every_vocabulary_muscle_belongs_to_exactly_one_region(client: TestClient) -> None:
     stored = client.get(f"{API}/muscles").json()
-    assert len(stored) == 21 and len(BODY_REGIONS) == 15
+    assert len(stored) == 22 and len(BODY_REGIONS) == 16
     assert sorted(VOCABULARY) == sorted(muscle["slug"] for muscle in stored)
     # Each muscle is visible on a view the vocabulary gives it.
     views = {muscle: item.views for item in BODY_REGIONS for muscle in item.muscles}
@@ -161,13 +165,20 @@ def test_invalid_map_configurations_are_refused(changes: dict) -> None:
         MuscleMapConfig(**changes)
 
 
-@pytest.mark.parametrize("muscles", [(*VOCABULARY, "obliques"), VOCABULARY[1:]])
+@pytest.mark.parametrize("muscles", [(*VOCABULARY, "serratus"), VOCABULARY[1:]])
 def test_a_vocabulary_that_differs_from_the_mapping_is_an_error(muscles: tuple[str, ...]) -> None:
     with pytest.raises(ValueError, match="differ"):
         build_muscle_map([], ASSIGNMENTS, muscles=muscles, as_of=THURSDAY)
 
 
 # Value per set
+
+
+def test_the_obliques_are_a_region_beside_the_abdominals() -> None:
+    result = mapped([lift("knee_raise"), lift("knee_raise")])
+    abdominals, obliques = region(result, "abdominals"), region(result, "obliques")
+    assert (abdominals.weighted_sets, obliques.weighted_sets) == (2, 1)
+    assert (abdominals.level, obliques.level) == (VolumeLevel.LOW, VolumeLevel.LOW)
 
 
 def test_a_set_adds_the_largest_weight_of_its_muscles_in_the_region() -> None:
@@ -401,7 +412,7 @@ def test_muscle_map_through_the_api(client: TestClient, run_seed: Callable[[], i
     }
     assert data["model"]["version"] == "ast-training-v2"
     assert data["map_rules"] == {
-        "version": "ast-muscle-map-v1",
+        "version": "ast-muscle-map-v2",
         "moderate_from": 10.0,
         "high_above": 20.0,
         "effort_rir_limit": 4.0,

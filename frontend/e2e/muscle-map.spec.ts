@@ -80,8 +80,8 @@ test('shows the weekly sets of each region on the figure, in the details and in 
     .toHaveAttribute('data-level', 'none')
   await expect(page.getByText('They do not show overtraining, fatigue or recovery.')).toBeVisible()
 
-  // Table twin: per week, level, counted sets, the split by RIR and sessions, for all 15 regions.
-  await expect(table.getByRole('row')).toHaveCount(16)
+  // Table twin: per week, level, counted sets, the split by RIR and sessions, for all 16 regions.
+  await expect(table.getByRole('row')).toHaveCount(17)
   await expect(cells('Chest')).toHaveText(['12', 'Moderate', '12', '6', '2', '4', '1'])
   await expect(cells('Shoulders')).toHaveText(['10', 'Moderate', '16', '10', '2', '4', '1'])
   await expect(cells('Calves')).toHaveText(['0', 'None', '0', '0', '0', '0', '0'])

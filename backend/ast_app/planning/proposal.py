@@ -117,8 +117,9 @@ def prepare(
     strength: ModelConfig = DEFAULT_MODEL,
 ) -> PlanInputs:
     observations = tuple(observations)
-    catalog = tuple(catalog)
     regions = RegionMap(config)
+    # A muscle outside the regions decides nothing, not even which substitute is the closest.
+    catalog = tuple(replace(entry, muscles=regions.known(entry.muscles)) for entry in catalog)
     counted = tuple(counted_sets(observations, as_of))
     assignments = {entry.exercise_id: entry.muscles for entry in catalog}
     size = size or typical_size(counted, config)

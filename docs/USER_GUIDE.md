@@ -96,7 +96,7 @@ The [README](../README.md#run-on-windows) also shows how to run the two servers 
 
 The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **Log set by set**, **History**, **Next workout**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
 
-The catalog already holds 57 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
+The catalog already holds 60 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
 
 A good order for a first session:
 
@@ -356,7 +356,7 @@ Open **Analytics**. Its first tab is **Muscle volume**.
 
 ## 11. The muscle map
 
-The **Muscle map** tab colors 15 body regions, front and back, by weighted sets per week.
+The **Muscle map** tab colors 16 body regions, front and back, by weighted sets per week.
 
 [![Muscle map, synthetic demo data](images/muscle-map-desktop.png)](images/muscle-map-desktop.png)
 
@@ -365,6 +365,8 @@ The **Muscle map** tab colors 15 body regions, front and back, by weighted sets 
 3. **All regions**, below the figure, lists the same numbers as a table.
 
 The levels are **None** (0), **Low** (under 10), **Moderate** (10 to 20) and **High** (over 20 weighted sets per week). The colors are a rough guide to training volume. They do not show overtraining, fatigue or recovery. **Change the limits in Settings** below the map leads to the place where you can set your own ([section 19](#19-settings)).
+
+The **Obliques**, at the sides of the trunk, count where an exercise turns, bends or lifts the trunk against a load: Cable Woodchop, Dumbbell Side Bend, Russian Twist and, by half, the two leg raises. Your own exercises count for them when you add the muscle in **Administration** ([section 7](#7-the-exercise-library-aliases-and-administration)).
 
 ## 12. Compare two periods
 
@@ -401,7 +403,7 @@ Each exercise shows:
 - **Why** it is there, for example "Turn of the triceps: last direct work 9 days ago" or "Chest: 4.5 sets a week, below its share of 6.8";
 - up to two **substitutes** with their own targets. No load is carried over from one exercise to another.
 
-The same exercise comes at most twice in three workouts when you have an alternative. **Notes on this workout** says what was left out, for example after recorded discomfort, and why a place could not be filled. **Balance of the last 28 days** compares your sets per region with an even share of your own training. The share is not a recommended volume.
+The same exercise comes at most twice in three workouts when you have an alternative. **Notes on this workout** says what was left out, for example after recorded discomfort, and why a place could not be filled. **Balance of the last 28 days** compares your sets per region with an even share of your own training. The share is not a recommended volume. The obliques have no share, so no exercise is proposed only for them.
 
 ### Choose the date, gym and size
 
@@ -695,6 +697,8 @@ The demo also has five synthetic goals: active goals for the bench press (a sing
 ## 19. Settings
 
 **Settings** in the menu holds your own values. A field left empty follows the default that is written under it, so you can always go back by clearing it. Select **Save settings** after a change; nothing you logged changes, and every page counts with the new values from then on.
+
+[![Settings, synthetic demo data](images/settings-desktop.png)](images/settings-desktop.png)
 
 | Setting | Without your value | What it does |
 | --- | --- | --- |

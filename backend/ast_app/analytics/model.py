@@ -102,8 +102,7 @@ class BodyRegion:
 
 FRONT, BACK = MuscleView.FRONT, MuscleView.BACK
 
-# The only mapping of muscles to regions. Every vocabulary muscle belongs to exactly one region. The
-# vocabulary has no obliques, so the map has no region for them (DECISIONS 042).
+# The only mapping of muscles to regions. Every vocabulary muscle belongs to exactly one region.
 BODY_REGIONS = (
     BodyRegion(slug="chest", muscles=("pectorals",), views=(FRONT,)),
     BodyRegion(
@@ -115,6 +114,7 @@ BODY_REGIONS = (
     BodyRegion(slug="triceps", muscles=("triceps",), views=(BACK,)),
     BodyRegion(slug="forearms", muscles=("forearms",), views=(FRONT, BACK)),
     BodyRegion(slug="abdominals", muscles=("abdominals",), views=(FRONT,)),
+    BodyRegion(slug="obliques", muscles=("obliques",), views=(FRONT,)),
     BodyRegion(slug="lats", muscles=("lats",), views=(BACK,)),
     BodyRegion(slug="upper_back", muscles=("upper_back",), views=(BACK,)),
     BodyRegion(slug="traps_neck", muscles=("trapezius", "neck"), views=(FRONT, BACK)),
@@ -142,7 +142,7 @@ class MuscleMapConfig:
     default or the mapping changes.
     """
 
-    version: str = "ast-muscle-map-v1"
+    version: str = "ast-muscle-map-v2"
     regions: tuple[BodyRegion, ...] = BODY_REGIONS
     moderate_from: Decimal = Decimal(10)
     high_above: Decimal = Decimal(20)

@@ -42,13 +42,17 @@ test('own values are saved, used by the other pages and can be cleared', async (
   await page.getByRole('link', { name: 'Change the limits in Settings' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
 
+  // Another number for this workout goes before the default, and the first option leads back to it. Both
+  // are chosen here, because a proposal that another test left waiting keeps the size it was saved with.
   await page.goto('/#/next-workout')
-  await expect(exercises.locator('option').first()).toHaveText('Your default (4)')
-  await expect(sets.locator('option').first()).toHaveText('Your default (2)')
-  // Another number for this workout goes before the default.
-  await exercises.selectOption('3')
-  await expect(exercises).toHaveValue('3')
-  await expect(exercises.locator('option').first()).toHaveText('Usual')
+  for (const [control, own] of [[exercises, 'Your default (4)'], [sets, 'Your default (2)']] as const) {
+    await control.selectOption('3')
+    await expect(control).toHaveValue('3')
+    await expect(control.locator('option').first()).toHaveText('Usual')
+    await control.selectOption('')
+    await expect(control.locator('option').first()).toHaveText(own)
+  }
+  await expect(page.getByRole('region', { name: 'Proposed exercises' }).getByText('2 sets', { exact: false }).first()).toBeVisible()
 
   await page.goto('/#/settings')
   await from.fill('')

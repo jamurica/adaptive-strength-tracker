@@ -60,7 +60,7 @@
 
 - **Vocabulary:** `obliques`, group core, view front (migration `0008_obliques`).
 - **Map:** a region of its own beside the abdominals. No other region changes its muscles, so none changes its value. `ast-muscle-map-v2`, because the list of regions is part of the rules.
-- **Catalog:** the obliques are added as secondary muscles where they clearly work with the abdominals or hold the trunk against a turn, and a few exercises that train them directly are added. In an existing database the migration adds the muscle only to catalog exercises whose muscles are still those of the catalog; own changes stay.
+- **Catalog:** the obliques are added as secondary muscles where they clearly work with the abdominals or hold the trunk against a turn, and a few exercises that train them directly are added (Cable Woodchop, Dumbbell Side Bend, Russian Twist). In an existing database the migration adds the muscle only to catalog exercises whose muscles are still those of the catalog; own changes stay.
 - **Proposals:** the planner keeps its own list of regions without the obliques, so no weight, share or proposal changes, and `ast-plan-v2` stays. Giving them a share would lower the share of every other region; that is a decision for the user.
 - **Proof:** all analytics responses before and after, on demo data and on a temporary copy of the user's database. The only differences allowed are the new muscle, the new region and the version of the map.
 

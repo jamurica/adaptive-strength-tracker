@@ -224,7 +224,7 @@ def test_muscle_volume_through_the_api(client: TestClient, catalog: Callable[[st
         {"week_start": "2026-11-30", "week_end": "2026-12-06", "complete": True},
         {"week_start": "2026-12-07", "week_end": "2026-12-13", "complete": False},
     ]
-    assert len(data["muscles"]) == 21 and data["muscles"][0]["muscle"] == "pectorals"
+    assert len(data["muscles"]) == 22 and data["muscles"][0]["muscle"] == "pectorals"
     rows = {row["muscle"]: row for row in data["muscles"]}
     assert rows["pectorals"]["weeks"][1] == {"direct_sets": 4, "weighted_sets": 4.0, "sessions": 1}
     assert rows["pectorals"]["weeks"][0]["direct_sets"] == 0
@@ -360,7 +360,7 @@ def test_period_comparison_through_the_api(
     assert leg["difference"]["volume_load_per_week_kg"] == {"value": 300.0, "status": "ok"}
     assert leg["difference"]["best_load_kg"] == {"value": None, "status": "insufficient_data"}
     muscles = {item["muscle"]: item for item in data["muscles"]}
-    assert len(muscles) == 21
+    assert len(muscles) == 22
     assert muscles["pectorals"]["a"]["direct_sets_per_week"] == 3.0
     assert muscles["pectorals"]["difference"]["direct_sets_per_week"] == {
         "value": 0.5,

@@ -44,7 +44,7 @@ def test_vocabulary_lists_stable_slugs_with_groups_and_views(client: TestClient)
     response = client.get(f"{API}/muscles")
     assert response.status_code == 200
     vocabulary = response.json()
-    assert len(vocabulary) == 21
+    assert len(vocabulary) == 22
     assert vocabulary[0] == {
         "slug": "pectorals",
         "name": "Pectorals",
@@ -52,7 +52,7 @@ def test_vocabulary_lists_stable_slugs_with_groups_and_views(client: TestClient)
         "view": "front",
     }
     slugs = [muscle["slug"] for muscle in vocabulary]
-    assert len(set(slugs)) == 21
+    assert len(set(slugs)) == 22
     assert {"rotator_cuff", "hip_flexors", "spinal_erectors", "upper_back"} <= set(slugs)
     assert {muscle["view"] for muscle in vocabulary} == {"front", "back", "both"}
 
@@ -178,7 +178,7 @@ def test_assignment_update_rejects_unknown_muscles_and_merged_exercises(
     client: TestClient, bench: dict
 ) -> None:
     url = f"{API}/exercises/{bench['id']}/muscles"
-    rejected = client.put(url, json={"muscles": [{"muscle": "obliques", "role": "primary"}]})
+    rejected = client.put(url, json={"muscles": [{"muscle": "serratus", "role": "primary"}]})
     assert rejected.status_code == 422
     current = client.get(f"{API}/exercises", params={"q": "Barbell Bench Press"}).json()[0]
     assert current["muscles"] == bench["muscles"]

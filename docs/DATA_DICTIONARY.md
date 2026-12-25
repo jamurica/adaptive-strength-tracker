@@ -43,14 +43,14 @@ Unknown RIR and muscular failure are independently nullable. Set `status` descri
 
 ## Muscle vocabulary and assignments
 
-The 21-entry vocabulary was frozen in migration 0002 and is listed by `GET /api/v1/muscles`. It aligns with the free-exercise-db muscle list where that list is specific and splits its coarse labels. See [SOURCES.md](SOURCES.md).
+The vocabulary has 22 entries: 21 frozen in migration 0002, and `obliques` from migration 0008. It is listed by `GET /api/v1/muscles`. It aligns with the free-exercise-db muscle list where that list is specific and splits its coarse labels. See [SOURCES.md](SOURCES.md).
 
 | Group | Slugs (view) |
 | --- | --- |
 | chest | `pectorals` (front) |
 | shoulders | `anterior_deltoids` (front), `lateral_deltoids` (both), `posterior_deltoids` (back), `rotator_cuff` (back) |
 | arms | `biceps` (front), `triceps` (back), `forearms` (both) |
-| core | `abdominals` (front) |
+| core | `abdominals`, `obliques` (both front) |
 | hips | `hip_flexors` (front), `glutes` (back), `abductors` (both) |
 | legs | `adductors` (front), `quadriceps` (front), `hamstrings` (back), `calves` (back) |
 | back | `lats`, `upper_back`, `trapezius`, `spinal_erectors` (all back) |

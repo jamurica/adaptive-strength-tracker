@@ -183,6 +183,42 @@ def item_of(proposal: WorkoutProposal, slug: str):
 # Size and regions.
 
 
+def without_obliques(catalog: tuple[CatalogExercise, ...]) -> tuple[CatalogExercise, ...]:
+    return tuple(
+        replace(item, muscles=tuple(s for s in item.muscles if s.muscle != "obliques"))
+        for item in catalog
+    )
+
+
+def test_the_obliques_have_no_share_and_change_no_proposal() -> None:
+    """DECISIONS 087: a share for them would take from every other region."""
+    trunk = ("hanging-knee-raise", "captains-chair-leg-raise", "russian-twist", "cable-woodchop")
+    history = [
+        item
+        for number in range(12)
+        for item in workout(
+            DAY - timedelta(days=3 + 3 * number),
+            {**UPPER, trunk[number % 4]: (None, [12, 12])},
+        )
+    ]
+    size = WorkoutSize(exercises=8, sets=3, sessions_per_week=2.5)
+    before = without_obliques(CATALOG)
+    assert before != CATALOG
+    for day in (DAY, DAY + timedelta(days=2), DAY + timedelta(days=9)):
+        with_them = propose_workout(history, CATALOG, as_of=day, size=size)
+        old = propose_workout(history, before, as_of=day, size=size)
+        assert with_them == old
+        assert "obliques" not in with_them.states
+        named = {*with_them.exercise_ids} | {
+            found.candidate.exercise_id for item in with_them.items for found in item.substitutes
+        }
+        assert not named & {starter_id(slug) for slug in ("russian-twist", "cable-woodchop")}
+        # The two leg raises share one more muscle now, but are no closer to each other than before.
+        [raised] = [item for item in with_them.items if "abdominals" in item.candidate.primary]
+        [other] = [f for f in raised.substitutes if "abdominals" in f.candidate.primary]
+        assert other.similarity == pytest.approx(1.5 / (2.25 * 1.25) ** 0.5)
+
+
 def test_the_size_is_the_median_of_the_last_workouts() -> None:
     entries = list(UPPER.items())
     history = []
@@ -596,7 +632,7 @@ def test_a_passed_over_turn_is_noted_next_to_an_unrelated_empty_place() -> None:
         for item in full_history()
     ]
     regions = RegionMap(CONFIG)
-    catalog = [item for item in CATALOG if regions.primary(item.muscles)[0] != "shoulders"]
+    catalog = [item for item in CATALOG if regions.primary(item.muscles)[:1] != ("shoulders",)]
     size = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
     proposal = propose_workout(history, catalog, as_of=DAY, size=size)
     notes = {note.code: note.values for note in proposal.notes}
@@ -1497,6 +1533,12 @@ def test_the_heuristic_stays_close_to_the_optimum(tools: ModuleType) -> None:
 
 
 # Configuration and package purity.
+
+
+def test_the_rules_have_the_hash_of_the_saved_proposals() -> None:
+    """Saved proposals name ``ast-plan-v2``, so its content must not change without a new version."""
+    assert CONFIG.version == "ast-plan-v2"
+    assert CONFIG.payload_hash().startswith("279b8b5c4489746a")
 
 
 def test_the_configuration_hash_follows_every_value() -> None:

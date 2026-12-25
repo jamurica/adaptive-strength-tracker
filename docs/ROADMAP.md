@@ -66,7 +66,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 - A "hard sets" mode of the muscle map that counts only sets with RIR ≤ 4. It needs its own rule for sets without a recorded RIR, which must not be dropped silently or read as 0 (DECISIONS 044).
 - Map thresholds that depend on the training profile (V0.5b), ~~and map settings in the interface~~ (done on 2026-12-25, DECISIONS 084).
-- Obliques in the muscle vocabulary: a migration and a review of the catalog's assignments.
+- ~~Obliques in the muscle vocabulary: a migration and a review of the catalog's assignments~~ (done on 2026-12-25, DECISIONS 087). A share for them in the proposals waits for a decision of the user.
 - A current-strength estimate and trends (session medians, quality-weighted summaries, EWMA): they need a comparison on chronological data first (METHODOLOGY "Deferred").
 - Estimated stimulus, muscle balance and fatigue (V0.5). Recommendations followed in V0.3.
 - Versioned muscle assignments (DECISIONS 035), until an edit to history proves to be a problem.

@@ -116,6 +116,11 @@ class RegionMap:
             {slug: area for area in config.areas for slug in area.regions},
         )
 
+    def known(self, shares: Iterable[MuscleShare]) -> tuple[MuscleShare, ...]:
+        """Without the muscles of regions that have no share in the proposals."""
+        muscles = {muscle for region in self.config.regions for muscle in region.muscles}
+        return tuple(share for share in shares if share.muscle in muscles)
+
     def credits(self, shares: Iterable[MuscleShare]) -> tuple[tuple[str, float], ...]:
         """What one set adds to each region: the largest weight among its muscles there."""
         found: dict[str, float] = {}

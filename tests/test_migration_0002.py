@@ -284,7 +284,7 @@ def test_upgrade_downgrade_upgrade_preserves_v01_history(
     assert "2 unmapped labels" not in report and "3 unmapped labels were kept" in report
 
     with engine.connect() as connection:
-        assert connection.execute(text("SELECT count(*) FROM muscles")).scalar_one() == 21
+        assert connection.execute(text("SELECT count(*) FROM muscles")).scalar_one() == 22
         assignments = connection.execute(
             text(
                 "SELECT em.exercise_id, m.slug, em.role, em.weight, em.position, em.source_label "

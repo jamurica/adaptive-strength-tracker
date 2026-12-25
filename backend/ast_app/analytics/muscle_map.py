@@ -1,4 +1,4 @@
-"""Weekly training volume per body region for the muscle map (rules ``ast-muscle-map-v1``).
+"""Weekly training volume per body region for the muscle map (rules ``ast-muscle-map-v2``).
 
 Which sets count, and the assignment weights, are those of ``volume`` (DECISIONS 034 and 035). A
 region groups one or more muscles. Each counted set adds to a region the largest weight among its

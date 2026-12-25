@@ -600,7 +600,7 @@ export interface MuscleVolumeData {
 export type VolumeLevel = 'none' | 'low' | 'moderate' | 'high'
 export type MapPeriodKind = '7' | 'week' | '28'
 
-/** Map rules (`ast-muscle-map-v1`): thresholds in weighted sets per week and the RIR limit. */
+/** Map rules (`ast-muscle-map-v2`): thresholds in weighted sets per week and the RIR limit. */
 export interface MapRules {
   version: string
   moderate_from: number

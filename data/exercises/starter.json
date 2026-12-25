@@ -583,7 +583,8 @@
       "hip_flexors"
     ],
     "secondary_muscles": [
-      "forearms"
+      "forearms",
+      "obliques"
     ],
     "equipment_type": "bodyweight",
     "mechanics": "compound",
@@ -1115,7 +1116,8 @@
       "abdominals"
     ],
     "secondary_muscles": [
-      "hip_flexors"
+      "hip_flexors",
+      "obliques"
     ],
     "equipment_type": "bodyweight",
     "mechanics": "isolation",
@@ -1141,6 +1143,65 @@
     "loading_convention": "per_hand",
     "aliases": [
       "DB Standing Calf Raise"
+    ]
+  },
+  {
+    "slug": "cable-woodchop",
+    "canonical_name": "Cable Woodchop",
+    "category": "Strength",
+    "movement_pattern": "Trunk rotation",
+    "primary_muscles": [
+      "obliques"
+    ],
+    "secondary_muscles": [
+      "abdominals"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "aliases": [
+      "Cable Wood Chop",
+      "Woodchopper"
+    ]
+  },
+  {
+    "slug": "dumbbell-side-bend",
+    "canonical_name": "Dumbbell Side Bend",
+    "category": "Strength",
+    "movement_pattern": "Trunk lateral flexion",
+    "primary_muscles": [
+      "obliques"
+    ],
+    "secondary_muscles": [
+      "spinal_erectors"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "per_hand",
+    "aliases": [
+      "DB Side Bend",
+      "Side Bend"
+    ]
+  },
+  {
+    "slug": "russian-twist",
+    "canonical_name": "Russian Twist",
+    "category": "Bodyweight",
+    "movement_pattern": "Trunk rotation",
+    "primary_muscles": [
+      "obliques"
+    ],
+    "secondary_muscles": [
+      "abdominals"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "aliases": [
+      "Seated Russian Twist"
     ]
   }
 ]

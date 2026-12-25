@@ -32,7 +32,7 @@ from pathlib import Path
 from types import ModuleType
 
 from ast_app.analytics import SetObservation
-from ast_app.analytics.model import BODY_REGIONS
+from ast_app.analytics.model import BODY_REGIONS, BodyRegion
 from ast_app.analytics.progression import Action, Reason
 from ast_app.analytics.volume import volume_exclusion
 from ast_app.config import ROOT_DIR, Settings
@@ -188,14 +188,18 @@ UPPER_AREAS = {
     "triceps": {"triceps"},
     "core": {"abdominals"},
 }
-REGION = {muscle: region.slug for region in BODY_REGIONS for muscle in region.muscles}
+# The regions with a share in the proposals. The obliques have none (DECISIONS 087).
+REGIONS: tuple[BodyRegion, ...] = tuple(item for item in BODY_REGIONS if item.slug != "obliques")
+REGION = {muscle: region.slug for region in REGIONS for muscle in region.muscles}
+# Hip flexors give no credit to the quadriceps, and the obliques none at all.
+UNCREDITED = {"hip_flexors", "obliques"}
 
 
 def _primary(entry: CatalogExercise) -> list[str]:
     return [
         share.muscle
         for share in entry.muscles
-        if share.role == MuscleRole.PRIMARY and share.muscle != "hip_flexors"
+        if share.role == MuscleRole.PRIMARY and share.muscle not in UNCREDITED
     ]
 
 
@@ -223,7 +227,7 @@ def _workout_limits(items: Sequence[tuple[CatalogExercise, int]], config: PlanCo
     for entry, sets in items:
         credit: dict[str, float] = defaultdict(float)
         for share in entry.muscles:
-            if share.muscle != "hip_flexors":
+            if share.muscle not in UNCREDITED:
                 slug = REGION[share.muscle]
                 credit[slug] = max(credit[slug], float(share.weight))
         for slug, weight in credit.items():
@@ -417,7 +421,9 @@ def violations(
     replaceable = {
         name: found
         for name in twice & in_history
-        if not rests(entries[name]) and (found := alternatives(name, twice))
+        if _primary(entries[name])
+        and not rests(entries[name])
+        and (found := alternatives(name, twice))
     }
     # The gym has no own and no basic exercise for the main region of these.
     fallback = {name for name in available if _primary(entries[name])}
@@ -485,7 +491,7 @@ def violations(
                 if any(
                     REGION[share.muscle] == slug
                     for share in entries[item.key.exercise_id].muscles
-                    if share.muscle != "hip_flexors"
+                    if share.muscle not in UNCREDITED
                 )
             ]
             untrained = untrained or not days or min(days) > config.untrained_days
@@ -697,11 +703,11 @@ def weekly_region_sets(
     for entry in catalog:
         found: dict[str, float] = {}
         for share in entry.muscles:
-            if share.muscle != "hip_flexors":
+            if share.muscle not in UNCREDITED:
                 slug = REGION[share.muscle]
                 found[slug] = max(found.get(slug, 0.0), float(share.weight))
         credit[entry.exercise_id] = found
-    totals = {region.slug: 0.0 for region in BODY_REGIONS}
+    totals = {region.slug: 0.0 for region in REGIONS}
     for item in observations:
         if start <= item.performed_on <= end and volume_exclusion(item) is None:
             for slug, weight in credit.get(item.key.exercise_id, {}).items():

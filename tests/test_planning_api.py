@@ -37,7 +37,7 @@ UPPER_B = {
 
 @pytest.fixture
 def catalog(client: TestClient, run_seed: Callable[[], int]) -> dict[str, dict]:
-    assert run_seed() == 57
+    assert run_seed() == 60
     found = client.get(f"{API}/exercises", params={"limit": 200}).json()
     return {item["canonical_name"]: item for item in found}
 

@@ -301,4 +301,12 @@ test.describe('user guide', () => {
     await expect(page.locator('.loading')).toHaveCount(0)
     await capture(page, testInfo, 'body-measurements')
   })
+
+  test('settings', async ({ page }, testInfo) => {
+    await page.goto('/#/settings')
+    await expect(page.getByRole('heading', { name: 'All your data in one file', exact: true })).toBeVisible()
+    await expect(page.locator('.loading')).toHaveCount(0)
+    await resize(page, testInfo, await page.evaluate(() => document.documentElement.scrollHeight))
+    await capture(page, testInfo, 'settings')
+  })
 })

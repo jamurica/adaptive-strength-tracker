@@ -4,11 +4,12 @@
 
 ### Completions on the PC · 2026-12-25
 
-Migration `0007_settings` adds a table; no existing row changes (DECISIONS 084).
+Migration `0007_settings` adds a table; no existing row changes (DECISIONS 084). Migration `0008_obliques` adds a muscle and assigns it to two exercises of the catalog (DECISIONS 087). Run `python -m ast_app.seed` afterwards for three new exercises.
 
 - **Settings** is a new page: the usual number of exercises and sets of a proposal, the limits of the muscle map, the age of a body measurement that still counts, and all your repetition ranges in one list. An empty field follows the default or `.env`, as before.
 - **Names remembered from notes** are listed on the same page. Point one to another exercise or forget it; only later imports change (DECISIONS 085).
 - **All your data in one file**: export everything you entered and import it in another AST, with a table of what would be added before anything is stored (DECISIONS 086). The CSV files stay as they are.
+- **Obliques** are a muscle of their own, with a region on the muscle map (`ast-muscle-map-v2`) and three new exercises: Cable Woodchop, Dumbbell Side Bend and Russian Twist. The two leg raises of the catalog count for them by half, also in the past. No other number changes, and the proposals stay as they were (DECISIONS 087).
 - API: `GET /transfer/data.json`, `POST /transfer/data/preview` and `POST /transfer/data`.
 
 ### Names, Next workout and a shortcut · 2026-12-25

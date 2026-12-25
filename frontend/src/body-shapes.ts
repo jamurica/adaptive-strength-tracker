@@ -6,8 +6,8 @@ export const bodyViews = ['front', 'back'] as const
 export type BodyView = (typeof bodyViews)[number]
 
 export const bodyRegions = [
-  'chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'abdominals', 'lats', 'upper_back',
-  'traps_neck', 'lower_back', 'glutes', 'quadriceps', 'hamstrings', 'adductors', 'calves',
+  'chest', 'shoulders', 'biceps', 'triceps', 'forearms', 'abdominals', 'obliques', 'lats',
+  'upper_back', 'traps_neck', 'lower_back', 'glutes', 'quadriceps', 'hamstrings', 'adductors', 'calves',
 ] as const
 export type BodyRegion = (typeof bodyRegions)[number]
 
@@ -37,6 +37,7 @@ export const regionShapes: Record<BodyView, readonly RegionShape[]> = {
     { region: 'biceps', path: upperArm },
     { region: 'forearms', path: forearm },
     { region: 'abdominals', path: 'M1.25 119 C10 123 19 123.5 27 121 C29 139 28 160 26 179 C22 194 11 208 1.25 214 Z' },
+    { region: 'obliques', path: 'M30 121.5 C36 120 42.5 117 46.8 112.5 C47.3 132 42.5 148 38.6 163.5 C37.4 175 39.5 186 43 195.5 C36 194.5 29 197.5 23.5 202 C26 195 28 186.5 28.8 179.5 C31 161 32 140 30 121.5 Z' },
     { region: 'quadriceps', path: 'M16 215 C23 203 33 196 44 199 C50 219 50 246 45 271 C43 282 40 291 37 298 C31 303 23 302 18 297 C20 270 19 240 16 215 Z' },
     { region: 'adductors', path: 'M3.5 219 C7 218 10.5 216 13.5 213 C17 238 18 262 16.5 285 C11 268 6 244 3.5 219 Z' },
   ],

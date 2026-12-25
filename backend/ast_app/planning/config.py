@@ -44,6 +44,11 @@ BASIC_EXERCISES = (
     "dumbbell-standing-calf-raise",
 )
 
+# The regions of the map that share the training of the week. The obliques have no share (DECISIONS
+# 087): one would take from every other region. The map shows them all the same.
+WITHOUT_SHARE = ("obliques",)
+PLAN_REGIONS = tuple(region for region in BODY_REGIONS if region.slug not in WITHOUT_SHARE)
+
 # Lower weights for regions trained mostly indirectly (decision 3).
 HYBRID_WEIGHTS = (
     ("chest", 1.0),
@@ -121,7 +126,7 @@ SKELETON = (
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlanConfig:
     version: str = "ast-plan-v2"
-    regions: tuple[BodyRegion, ...] = BODY_REGIONS
+    regions: tuple[BodyRegion, ...] = PLAN_REGIONS
     region_weights: tuple[tuple[str, float], ...] = HYBRID_WEIGHTS
     # Muscles that give no credit to their map region: hip flexors belong to the quadriceps region
     # on the map, but a leg raise does not train the quadriceps.

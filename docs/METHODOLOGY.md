@@ -184,13 +184,15 @@ The dashboard repeats a few of these values, computed by the same rules (`overvi
 - the five muscles with the most weighted sets in the last 28 days, with their direct sets;
 - the latest session of the three most recently trained comparison keys within 365 days, with its best load (measured) and best e1RM (estimated).
 
-## V0.2c muscle map (rules `ast-muscle-map-v1`)
+## V0.2c muscle map (rules `ast-muscle-map-v2`)
 
-The map shows weighted sets per week for 15 body regions. Which sets count, the assignment weights and the handling of missing assignments are those of "Which sets count toward volume" and "Weekly volume per muscle" above. The calculation is in `muscle_map.py`, and the regions and limits are in `MuscleMapConfig` (`model.py`).
+`ast-muscle-map-v2` (2026-12-25, DECISIONS 087) differs from `ast-muscle-map-v1` only in the added region for the obliques. No other region has other muscles or another value.
+
+The map shows weighted sets per week for 16 body regions. Which sets count, the assignment weights and the handling of missing assignments are those of "Which sets count toward volume" and "Weekly volume per muscle" above. The calculation is in `muscle_map.py`, and the regions and limits are in `MuscleMapConfig` (`model.py`).
 
 ### Regions
 
-Every muscle of the 21-entry vocabulary belongs to exactly one region:
+Every muscle of the 22-entry vocabulary belongs to exactly one region:
 
 | Region | Muscles |
 | --- | --- |
@@ -198,9 +200,9 @@ Every muscle of the 21-entry vocabulary belongs to exactly one region:
 | Traps and neck | trapezius, neck |
 | Glutes | glutes, abductors |
 | Quadriceps | quadriceps, hip flexors |
-| Chest, biceps, triceps, forearms, abdominals, lats, upper back, lower back, hamstrings, adductors, calves | one muscle each |
+| Chest, biceps, triceps, forearms, abdominals, obliques, lats, upper back, lower back, hamstrings, adductors, calves | one muscle each |
 
-The vocabulary has no obliques. The map therefore has no region for them, and the side of the trunk is a neutral part of the drawing. It does not mean that the obliques were not trained.
+The obliques count where an exercise moves the trunk against a load: as the primary muscle in Cable Woodchop, Dumbbell Side Bend and Russian Twist, and as a secondary one in the two leg raises of the catalog. Where the trunk only holds still, as in a push-up, a squat or a one-sided row, they are not assigned, so a low value does not mean that they did nothing.
 
 ### Value of a region
 
@@ -482,7 +484,7 @@ AST proposes which exercises to train in the next workout, in which order and wi
 
 **Size.** The medians of exercises and of sets per exercise in the last 8 workouts, or 5 × 3 with fewer than 3 workouts. The usual sets are at most 8, the limit of one region. Both can be overridden.
 
-**Need of a region.** Each of the 15 map regions has a weekly target: its share of the priority weights (1.0; 0.25 for forearms, traps and neck, lower back and adductors) of the owner's usual weekly sets × 2 credits. Exposure `u` is half the last 28 days and half the last 7 days, each against the target. The next set is worth weight × e^(−2u). Hip flexors give no credit to the quadriceps here.
+**Need of a region.** The obliques have no share (DECISIONS 087): their sets are on the map, but decide nothing here. Each of the 15 other map regions has a weekly target: its share of the priority weights (1.0; 0.25 for forearms, traps and neck, lower back and adductors) of the owner's usual weekly sets × 2 credits. Exposure `u` is half the last 28 days and half the last 7 days, each against the target. The next set is worth weight × e^(−2u). Hip flexors give no credit to the quadriceps here.
 
 **Skeleton** (user decision). A workout contains, in this order of priority:
 

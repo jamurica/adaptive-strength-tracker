@@ -2,7 +2,7 @@
 
 ## Catalog and interface assets
 
-- AST ships an original local starter exercise catalog with common English names, descriptive muscle tags and aliases. The seed records its provenance. The catalog has 57 exercises, all authored for AST: the first 30 since V0.1, 26 more added on 2026-12-21 from a list the user wrote for AST (presses, flies, pulldowns, rows, a shrug, curls, triceps extensions and a leg raise), and Dumbbell Standing Calf Raise on 2026-12-24. No third-party dataset was used. Each exercise's ID is derived from its slug, so slugs never change. Fixtures and Playwright sessions are synthetic. Interface icons are supplied by the installed Lucide package under its upstream license. [Lucide license](https://github.com/lucide-icons/lucide/blob/main/LICENSE)
+- AST ships an original local starter exercise catalog with common English names, descriptive muscle tags and aliases. The seed records its provenance. The catalog has 60 exercises, all authored for AST: the first 30 since V0.1, 26 more added on 2026-12-21 from a list the user wrote for AST (presses, flies, pulldowns, rows, a shrug, curls, triceps extensions and a leg raise), Dumbbell Standing Calf Raise on 2026-12-24, and three exercises for the obliques on 2026-12-25. Where the obliques are assigned follows the common description of each exercise, not a dataset or a measurement. No third-party dataset was used. Each exercise's ID is derived from its slug, so slugs never change. Fixtures and Playwright sessions are synthetic. Interface icons are supplied by the installed Lucide package under its upstream license. [Lucide license](https://github.com/lucide-icons/lucide/blob/main/LICENSE)
 - Free Exercise DB publishes exercise JSON and referenced image paths with a repository Unlicense. Review the pinned data snapshot, duplicate names, schema and individual image provenance before redistribution. AST includes no assets or exercise records from that source. [Dataset](https://github.com/yuhonas/free-exercise-db) · [Repository license](https://github.com/yuhonas/free-exercise-db/blob/main/LICENSE.md)
 
 ## Chart library (V0.2b)
@@ -20,7 +20,7 @@ Chart accessibility follows WCAG 2.2 success criterion 1.4.1, Use of Color: colo
 
 ## Muscle map figure (V0.2c)
 
-The figure in `frontend/src/body-shapes.ts` is an original AST drawing, written by hand as SVG paths on 2026-12-20 (by Claude, approved by the user). No third-party drawing, anatomy atlas, icon set or component was copied or traced, so no external license applies. It is deliberately schematic: 15 regions, not individual muscles, and not an anatomical reference. The level colors were chosen for AST and checked for color-vision deficiencies and contrast. As for the charts, color is never the only channel (WCAG 1.4.1).
+The figure in `frontend/src/body-shapes.ts` is an original AST drawing, written by hand as SVG paths on 2026-12-20 (by Claude, approved by the user). No third-party drawing, anatomy atlas, icon set or component was copied or traced, so no external license applies. The region for the obliques was added the same way on 2026-12-25. It is deliberately schematic: 16 regions, not individual muscles, and not an anatomical reference. The level colors were chosen for AST and checked for color-vision deficiencies and contrast. As for the charts, color is never the only channel (WCAG 1.4.1).
 
 ## Muscle vocabulary (V0.1.1)
 
@@ -38,7 +38,7 @@ The AST muscle vocabulary in migration 0002 is an original list of 21 English na
 | `lower back` | `spinal_erectors` |
 | `traps` | `trapezius` |
 | Other 12 values | Same slug |
-| (none) | AST adds `rotator_cuff` and `hip_flexors`. |
+| (none) | AST adds `rotator_cuff` and `hip_flexors`, and since migration 0008 `obliques`. |
 
 A full free-exercise-db import is out of scope until V0.2b or later (see [ROADMAP.md](ROADMAP.md)).
 - wger documents a public exercise API with filters and pagination. It lists separate terms for application code and data, with Creative Commons terms attached to individual entries. Inspect per-entry metadata and translations and separately confirm each image's author and terms before import. [wger source and licensing](https://github.com/wger-project/wger#license) · [API documentation](https://github.com/wger-project/docs/blob/master/docs/api/api.rst)
