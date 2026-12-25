@@ -1213,7 +1213,7 @@ User decisions with the fixes: default range 5–8 also for Barbell Back Squat a
 ### Integration and the working database (user request, 2026-12-22)
 
 - **Commits and merge:** `35518f2` (fixes) and `7c1109c` (replay report regenerated on `35518f2`, two runs identical apart from the commit line). `main` fast-forwarded from `57bea76` to `7c1109c` and pushed to `origin/main`; `feat/v0.3-progression` deleted (it was never pushed).
-- **Working database** (`.ast-local/ast.sqlite3`, no API or dev server running, `AST_DATABASE_URL` unset): before, `0002_v011`, 35 workouts, `integrity_check` ok. `scripts/backup_db.py --to G:\backup_repo\ast` wrote `ast-backup-20261222-001221.sqlite3` (471,040 bytes, integrity ok); opened read-only, it shows `0002_v011` and 35 workouts. `alembic upgrade head` gave `0003_v03 (head)`; after it: 35 workouts, `integrity_check` ok, `foreign_key_check` empty, the four new tables empty.
+- **Working database** (`.ast-local/ast.sqlite3`, no API or dev server running, `AST_DATABASE_URL` unset): before, `0002_v011`, 35 workouts, `integrity_check` ok. `scripts/backup_db.py --to <backup folder>` wrote `ast-backup-20261222-001221.sqlite3` (471,040 bytes, integrity ok); opened read-only, it shows `0002_v011` and 35 workouts. `alembic upgrade head` gave `0003_v03 (head)`; after it: 35 workouts, `integrity_check` ok, `foreign_key_check` empty, the four new tables empty.
 - **Replay of the working database:** the first run failed with `TypeError: '<' not supported between instances of 'ComparisonKey'`. The real history has two groups of one exercise without a device that differ only in execution; `replay()` sorted keys by exercise and equipment and then compared the keys themselves. The report's per-group label also lacked the execution, so such groups would have shared a label and been ordered by hash. Fixed on `main` in the working tree, **not committed**: sorting by `key_order`, the execution in the label, and a regression test (`test_groups_differing_only_in_execution_are_replayed_apart`). The committed demo report predates the label change, so it must be regenerated with the fix. With the fix the replay ran read-only (SHA-256 of the database unchanged) and wrote `.ast-local/progression-replay-own.md` (Git-ignored, not committed). Its figures stay out of the repository.
 
 | Command (2026-12-22, fix in the working tree) | Result |
@@ -1245,7 +1245,7 @@ At the user's request, set through the API and not in code. The endpoint is `/ap
 | Step | Result |
 | --- | --- |
 | Processes and ports | No uvicorn or Vite process; ports 8000, 8410 and 5173 free; `AST_DATABASE_URL` unset |
-| `scripts/backup_db.py --to G:\backup_repo\ast --keep 8` | `ast-backup-20261222-010003.sqlite3`, 544,768 bytes, integrity ok. Opened read-only: `0003_v03`, 35 workouts, no ranges |
+| `scripts/backup_db.py --to <backup folder> --keep 8` | `ast-backup-20261222-010003.sqlite3`, 544,768 bytes, integrity ok. Opened read-only: `0003_v03`, 35 workouts, no ranges |
 | uvicorn on `127.0.0.1:8410` against `.ast-local/ast.sqlite3`; `PUT …/rep-ranges/{id}` `{"rep_min":10,"rep_max":15}` for Dumbbell Lateral Raise, Reverse Pec Deck, Cable Face Pull and Machine Standing Calf Raise | 200 each; `GET /api/v1/progression/rep-ranges` lists the four at 10–15. The server tree was stopped with `taskkill /T /F` and no process or listener was left |
 | Read-only check of the working database | `integrity_check` ok, `foreign_key_check` empty, 35 workouts, exactly those 4 ranges |
 
@@ -1432,7 +1432,7 @@ The full verification above ran after the last change, so nothing written before
 
 ### Next executable step
 
-A review of `020c389..feat/v0.3.1-quick-entry`, then a merge only at the user's request (no push without it). Before using 0.3.1 with the working database, the user backs it up (`scripts/backup_db.py --to G:\backup_repo\ast --keep 8`) and runs `alembic upgrade head` to `0004_v031`; `start.ps1` refuses to start until then.
+A review of `020c389..feat/v0.3.1-quick-entry`, then a merge only at the user's request (no push without it). Before using 0.3.1 with the working database, the user backs it up (`scripts/backup_db.py --to <backup folder> --keep 8`) and runs `alembic upgrade head` to `0004_v031`; `start.ps1` refuses to start until then.
 
 ## Stage 6 · V0.3.1 · review and fixes · verified · 2026-12-22
 
@@ -1530,7 +1530,7 @@ Screenshots in `docs/images` were not regenerated: the review fixes change no la
 
 The detailed outputs, which hold personal data, are in `.ast-local/` (`aliases-dry-run-20261222.txt`, `aliases-applied-20261222.txt`, `d1-dry-20261222.txt`, `d1-applied-20261222.txt`, `acceptance-after-fixes-20261222.txt`, and the review report with its section "Po poprawkach"). Only counts are recorded here.
 
-1. No API or frontend was running, and `AST_DATABASE_URL` was unset. Backup with `scripts/backup_db.py --to G:\backup_repo\ast --keep 8`: `ast-backup-20261222-154116.sqlite3`, integrity ok, with the same counts as the working database (`0003_v03`, 35 workouts, 187 entries, 496 sets, 4 repetition ranges, 1 user).
+1. No API or frontend was running, and `AST_DATABASE_URL` was unset. Backup with `scripts/backup_db.py --to <backup folder> --keep 8`: `ast-backup-20261222-154116.sqlite3`, integrity ok, with the same counts as the working database (`0003_v03`, 35 workouts, 187 entries, 496 sets, 4 repetition ranges, 1 user).
 2. `alembic upgrade head` gave `0004_v031`. Afterwards integrity was ok, there were 0 foreign-key violations and 0 aliases.
 3. `scripts/backfill_personal_aliases.py` dry run: 72 new aliases, 0 already remembered, 2 names already given by the catalog, 0 conflicts. With `--apply`, 72 aliases were stored. (A first dry run showed the earlier rule, which kept set text in some names; the rule was changed to the parser's split before anything was written.)
 4. D1 through the API: uvicorn on 127.0.0.1:8410, `GET` then `PUT /api/v1/workouts/{id}` with the stored revision, 200, revision 1 → 2. Only the one set named by D1 changed, from 11 to 12 repetitions. Its weight, RIR 0, failure and the set note were kept. The server was stopped and the port freed.
@@ -2216,7 +2216,7 @@ On the scratch copy (made on 2026-12-24 with `scripts/backup_db.py`, migrated to
 1. `git merge --ff-only feat/v0.4-goal-forecasting` on `main` (`c256a34` → `7c9060b`), `git push origin main`. CI "Verify" run 17 for `7c9060bf…` (push to `main`, 09:40:40–09:44:31 UTC): **success**, read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`; `gh` is not installed). The local branch `feat/v0.4-goal-forecasting` was deleted (it was never on origin). `backup/v0.4-before-scrub` stays local only (decision 11).
 2. Working database, with no server listening on 8000, 5173 or 8799 and `AST_DATABASE_URL` unset:
    - before: `0004_v031`, `integrity_check` ok, `foreign_key_check` empty, 35 workouts;
-   - `scripts/backup_db.py --to G:\backup_repo\ast --keep 8` wrote `ast-backup-20261224-105005.sqlite3` (585,728 bytes, integrity ok) and deleted the oldest copy, so 8 remain; the copy opened read-only shows `0004_v031`, 35 workouts, no foreign-key violation;
+   - `scripts/backup_db.py --to <backup folder> --keep 8` wrote `ast-backup-20261224-105005.sqlite3` (585,728 bytes, integrity ok) and deleted the oldest copy, so 8 remain; the copy opened read-only shows `0004_v031`, 35 workouts, no foreign-key violation;
    - `alembic upgrade head` → `0005_v04 (head)`;
    - after: `0005_v04`, `integrity_check` ok, `foreign_key_check` empty; the row count of every existing table is unchanged (35 workouts); `goals` and `goal_forecast_snapshots` exist and are empty. No goal was created.
 3. The scratchpad folder `review-v04` with the review's copies of the user's database (four copies and the rerun copy) was deleted. The other databases under `.ast-local` are synthetic test databases of earlier sessions, Git-ignored and left alone.
@@ -2265,7 +2265,7 @@ General rules: work without supervision; do not wait for decisions, choose the s
 
 **Stage B** (only if all of stage A passes):
 1. Merge `feat/v0.4-goal-forecasting` into `main` by fast-forward, push `main`, delete the branch, check CI (workflow "Verify"). If CI fails, do not do point 2.
-2. Back up the user's working database with `scripts/backup_db.py --to G:\backup_repo\ast --keep 8` (integrity check), then `alembic upgrade head` to `0005_v04`. Check `integrity_check`, `foreign_key_check` and row counts before and after (35 workouts unless the user added some). Create no goals in it. No API or dev server may run on it meanwhile; `AST_DATABASE_URL` unset.
+2. Back up the user's working database with `scripts/backup_db.py --to <backup folder> --keep 8` (integrity check), then `alembic upgrade head` to `0005_v04`. Check `integrity_check`, `foreign_key_check` and row counts before and after (35 workouts unless the user added some). Create no goals in it. No API or dev server may run on it meanwhile; `AST_DATABASE_URL` unset.
 3. Delete the `review-v04` folder from the session's scratchpad (it holds copies of the user's database). The folder is in this session's scratchpad; a new session will not have it. Then check for any other copies made during the review.
 
 **Stage C:** a Polish user guide in `.ast-local/USER_GUIDE.pl.md`, based on `docs/USER_GUIDE.md`, with a section on goals. Button names stay in English, as in the app. Do not commit.
@@ -2675,3 +2675,25 @@ VERIFIED on 2026-12-24, on the final code:
 | Alembic on a scratch database: upgrade, check, seed (57, then 0), downgrade to base, upgrade | clean |
 | Playwright, whole suite | desktop 42 passed; mobile 39 passed and 3 skipped; iPhone in WebKit 40 passed and 2 skipped |
 | 30 deliberate faults in copies | each fails a test; the one about unexpected errors only after a test was added |
+
+## Second copy on the user's computer · 2026-12-25
+
+### Stage B: the second copy on the user's computer (2026-12-25), VERIFIED
+
+| Check | Result |
+| --- | --- |
+| `Get-Partition`, `Get-Disk` | The database and the folder of the copies are on two different physical disks |
+| `.env` | Did not exist. Created with one line, `AST_BACKUP_FOLDER`; ignored by Git |
+| `copy` | Exit code 0, the copy read back and checked |
+| `restore` to a temporary file | Exit code 0. The numbers of rows are equal in every table, and so is the content of all 24 tables. The file was deleted |
+| New scheduled task "AST copy in a second place" | Every day at 20:30, started later when missed. Run once by the scheduler: result 0, a new copy in the folder |
+| The present weekly task and the working database | Unchanged: the exported task and the hash of the database are the same before and after |
+
+The weekly task keeps its copies on the same disk as the database, so only the new one protects against the failure of that disk. Both are in the same PC: neither protects against theft, fire or malware. The window that shows a failure was not seen on the screen, because nothing failed.
+
+## Housekeeping moved from the handoff · 2026-12-25
+
+- **Housekeeping, 2026-12-24 (user request):**
+  - `docs/v0.4-plan-draft` deleted on origin. Its tip `1385f67` is an ancestor of `main`. The local branch was deleted later the same day.
+  - The local branch `backup/v0.4-before-scrub` and `refs/original/` deleted. The branch differed from its rewritten twin `5b14660` only in the 7 lines removed on purpose.
+  - The finished stages moved to handoff-archive.md. A script checked that the archive body equals the old file line for line; the only later addition is the note that the 11 decisions are accepted.

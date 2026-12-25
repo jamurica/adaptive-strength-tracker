@@ -8,6 +8,7 @@
 - `copy` reads the new copy back and checks it before it deletes those older than 30 days, so the last good copy always stays. A failure ends with a message, exit code 1 and, for a scheduled task, a window.
 - `restore` writes the newest copy to a new file and checks integrity, foreign keys, the schema version, the rows of every table and the age of the newest entry. The working database is only read.
 - A database of another training log, such as the demo, is refused. A full disk leaves no half file, and an unexpected error of a scheduled task is shown too, without the data in it.
+- The README and the user guide start with the usual way of working: the proposal before a workout, the notebook import or quick entry after it. **Train** is an option. The phone, a server and accounts are postponed (DECISIONS 078).
 - The user guide has the steps and the commands for Task Scheduler. `backup_db.py` and tasks that use it are unchanged. No migration and no new dependency.
 
 ### 0.6.0a1 · Workout screen (V0.6a) · 2026-12-24

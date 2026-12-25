@@ -2,6 +2,8 @@
 
 Adaptive Strength Tracker (AST) is a local strength-training journal and a portfolio project for reproducible training analytics. Its eventual core is an explainable, adaptive recommendation engine with recorded inputs, algorithm versions and outcomes. The roadmap gates implementation and verification by release.
 
+**Main use** (user decision, 2026-12-25, DECISIONS 078): an application for the PC. Before a workout the user looks up the proposal, and after it enters the results with the notebook import or quick entry. The workout screen is an option. A phone, a server, sign-in and accounts are postponed by the user, not removed.
+
 ## V0.1 · Workout Tracker
 
 - Start, save, reopen, finalize, edit, delete and copy a workout. Record a local training date, name, notes and optional sleep, energy, mood, soreness and discomfort. History provides a chronological list and calendar navigation. The dashboard summarizes recorded workouts and sets.
@@ -45,6 +47,8 @@ Goal forecasts assess measurability, starting point, required change and observe
 
 ### Multiple users (V0.6)
 
+**Postponed by the user** (2026-12-25, DECISIONS 078): sign-in, accounts and everything below that needs them, in V0.6c, V0.6d and V0.6e. The owner rule for personal data applies now, as before.
+
 - **Requirement:** AST supports separate user profiles. Each user sees and changes only their own data. That covers workouts with their exercises, sets and readiness, body measurements, equipment, gyms, records and every analytics result, dashboard figure, CSV export and import derived from them. Requests for another user's record behave as if it did not exist. Sign-in and sessions arrive in V0.6c. Until then, every table with user data carries `user_id`, and every query on personal data is limited to the owner (DECISIONS 039).
 - **Decided for V0.6** (user decisions, 2026-12-24, DECISIONS 073; details in [plans/V0.6.md](plans/V0.6.md)):
   - **Catalog:** one shared catalog that only the administrator edits, plus private exercises that work at once for their owner and can be suggested for sharing. Another person's private exercise behaves as if it did not exist.
@@ -56,7 +60,7 @@ Goal forecasts assess measurability, starting point, required change and observe
 
 ### Workout screen (V0.6a)
 
-- A screen for a phone at the gym that logs one set at a time, beside the full form. A workout starts from an accepted proposal, the last workout or an empty one.
+- An option beside the main use: a screen at the size of a phone that logs one set at a time. For now it runs only on the PC. A workout starts from an accepted proposal, the last workout or an empty one.
 - A set exists only after it is saved by the person. A skipped RIR stays empty.
 - Entries of a started workout survive a reload, a closed tab and a lost connection, and are sent when the connection returns. Sending again creates nothing twice. When the workout was changed elsewhere, AST shows both versions and asks.
 - The screen always says where the workout is saved.
@@ -64,7 +68,7 @@ Goal forecasts assess measurability, starting point, required change and observe
 ## Nonfunctional requirements
 
 - Modular monolith, typed REST/OpenAPI, Alembic migrations and referential integrity. Retain raw observations, provenance, nulls and stable identities. Keep business logic reusable by analytics and a later PWA. Use SQLite locally and maintain a PostgreSQL migration path.
-- Local one-person operation until V0.6c, with personal data already owner-scoped (see "Multiple users (V0.6)"). Keep secrets, databases and exports private. Require authenticated and authorized access before public availability. Use no paid dependency or mandatory service.
+- Local one-person operation until the postponed V0.6c, with personal data already owner-scoped (see "Multiple users (V0.6)"). Keep secrets, databases and exports private. Require authenticated and authorized access before public availability. Use no paid dependency or mandatory service.
 - English code, documentation and initial UI with centralized copy for localization. Responsive keyboard-accessible entry with meaningful labels, visible focus, contrast and readable activity feedback. Dashboard figures must derive from saved records.
 - Keep versioned experiments reproducible and synthetic data clearly labeled. See [METHODOLOGY.md](METHODOLOGY.md) and [research](../research/README.md).
 - Use pytest, frontend checks, Playwright and local CI-compatible commands. Maintain status, handoff and architectural decisions after each logical stage.
@@ -75,4 +79,4 @@ V0.1 covers migration, restart persistence, draft and completed sessions, failed
 
 ## Scope boundaries
 
-Wearables, a rest timer and video technique analysis are outside the project. So is offline operation, with one deliberate exception: a workout that has been started on the workout screen continues without a connection (DECISIONS 073). PWA installation is scheduled for V0.6. A later optional LLM interface may explain results from the analytics engine. Core operation is deterministic and independent of an AI service.
+Wearables, a rest timer and video technique analysis are outside the project. So is offline operation, with one deliberate exception: a workout that has been started on the workout screen continues without a connection (DECISIONS 073). PWA installation is postponed with V0.6c (DECISIONS 078). A later optional LLM interface may explain results from the analytics engine. Core operation is deterministic and independent of an AI service.

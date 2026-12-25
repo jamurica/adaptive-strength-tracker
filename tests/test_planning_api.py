@@ -464,6 +464,32 @@ def test_the_first_workout_after_a_proposal_gives_its_outcome(
     assert get(client, f"{SAVED}/{saved['id']}")["outcome"] is None
 
 
+def test_the_usual_way_from_a_proposal_to_pasted_notes_and_the_next_proposal(
+    client: TestClient, settings: Settings, history: list[dict]
+) -> None:
+    """The main use (DECISIONS 078): look the proposal up, train with a notebook, paste the notes."""
+    saved = save(client, exercises=5, accept=True)
+    set_saved(settings, saved, DAY)
+    lines = {
+        item["group"]["exercise_name"]: "8, 8, 7"
+        if item["group"]["loading_convention"] == "bodyweight"
+        else "40x8, 40x8, 40x7"
+        for item in saved["items"][:-1]
+    }
+    day = DAY + timedelta(days=1)
+    notes = "\n".join([f"{day:%d.%m} Synthetic gym", *(f"{a}: {b}" for a, b in lines.items())])
+    text = {"text": notes, "year": day.year, "today": (day + timedelta(days=1)).isoformat()}
+    assert post(client, "/notebook/preview", text)["can_import"] is True
+    assert post(client, "/notebook/import", text, 201)
+
+    shown = get(client, f"{SAVED}/{saved['id']}")
+    assert shown["outcome"]["performed_on"] == day.isoformat()
+    assert (shown["outcome"]["trained"], shown["outcome"]["not_trained"]) == (4, 1)
+    result = get(client, NEXT, as_of=(day + timedelta(days=2)).isoformat())
+    assert result["proposal"]["id"] is None
+    assert "workouts_changed" in result["regenerated"]
+
+
 def test_a_workout_entered_late_counts_by_its_date_not_by_its_entry(
     client: TestClient, settings: Settings, catalog: dict[str, dict], history: list[dict]
 ) -> None:
