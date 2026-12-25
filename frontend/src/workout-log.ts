@@ -95,7 +95,7 @@ function readinessOf(value: Readiness | null): Readiness | null {
 }
 
 /** The recorded part of a workout, in a fixed order, from the device or from the server. */
-export function workoutBody(workout: LoggedWorkout | Workout): WorkoutInput {
+export function workoutBody(workout: WorkoutInput): WorkoutInput {
   return {
     title: workout.title.trim(),
     performed_on: workout.performed_on,
@@ -125,7 +125,7 @@ export function workoutBody(workout: LoggedWorkout | Workout): WorkoutInput {
   }
 }
 
-export const contentKey = (workout: LoggedWorkout | Workout): string => JSON.stringify(workoutBody(workout))
+export const contentKey = (workout: WorkoutInput): string => JSON.stringify(workoutBody(workout))
 
 /**
  * A short stand-in for a `contentKey` that was sent. Hours without a connection leave many of them, and

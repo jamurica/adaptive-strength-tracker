@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Exercise, Workout } from '../src/types'
 import { muscleInputs, muscleRows } from '../src/muscle-draft'
-import { createDraft, emptySet, newExercise, workoutInput } from '../src/workout-draft'
+import { createDraft, emptySet, hasChanges, newExercise, workoutInput } from '../src/workout-draft'
 
 // Synthetic observations used to test serialization and editing.
 const exercise: Exercise = {
@@ -90,6 +90,26 @@ describe('workout editor payload', () => {
       id: 'row-id', exercise_id: 'known-id', original_name: 'Former movement', discomfort: 0,
       sets: [{ id: 'set-id', weight_kg: null, rir: 1.5, muscular_failure: false }],
     })
+  })
+})
+
+describe('unsaved changes', () => {
+  it('are found by content, so a change that was undone is none', () => {
+    const initial = createDraft()
+    expect(hasChanges(initial, initial)).toBe(false)
+    const added = { ...initial, exercises: [newExercise(exercise, 'press')] }
+    expect(hasChanges(added, initial)).toBe(true)
+    expect(hasChanges({ ...added, exercises: [] }, initial)).toBe(false)
+    expect(hasChanges({ ...initial, title: 'Other' }, initial)).toBe(true)
+  })
+
+  it('give a new entry one identity for all attempts to save it', () => {
+    const draft = createDraft()
+    draft.exercises = [{ ...newExercise(exercise, 'press'), sets: [{ ...emptySet(), weight_kg: '40', repetitions: '8' }] }]
+    const [first, second] = [workoutInput(draft, 'draft'), workoutInput(draft, 'completed')]
+    expect(first.exercises[0].id).toBeTruthy()
+    expect(second.exercises[0].id).toBe(first.exercises[0].id)
+    expect(second.exercises[0].sets[0].id).toBe(first.exercises[0].sets[0].id)
   })
 })
 

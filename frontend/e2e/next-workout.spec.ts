@@ -72,6 +72,10 @@ class Log {
     this.created.push((await response.json() as { id: string }).id)
   }
 
+  last() {
+    return this.created[this.created.length - 1]
+  }
+
   async clean() {
     for (const id of this.created) await this.request.delete(`${API}/workouts/${id}`)
   }
@@ -232,7 +236,10 @@ test('one click accepts and prints, and the actions stay in sight', async ({ pag
   const day = dates(testInfo, 7)
   const label = runLabel(testInfo)
   await page.addInitScript(() => {
-    window.print = () => { document.documentElement.dataset.printed = document.querySelector('.print-sheet h1')!.textContent! }
+    window.print = () => {
+      const shown = (selector: string) => document.querySelector(selector)!.textContent!
+      document.documentElement.dataset.printed = `${shown('.print-sheet h1')} · ${shown('.plan-actions .action-badge')}`
+    }
   })
   const log = await Log.open(page.request)
   try {
@@ -242,7 +249,7 @@ test('one click accepts and prints, and the actions stay in sight', async ({ pag
     await openPage(page, day(14), '5')
     const list = page.getByRole('region', { name: 'Proposed exercises' })
     await page.getByRole('button', { name: 'Accept and print' }).click()
-    await expect(page.locator('html')).toHaveAttribute('data-printed', `Next workout · ${shownDate(day(14))}`)
+    await expect(page.locator('html')).toHaveAttribute('data-printed', `Next workout · ${shownDate(day(14))} · Accepted`)
     await expect(list.locator('.action-badge')).toHaveText('Accepted')
     const print = page.getByRole('button', { name: 'Print', exact: true })
     if (testInfo.project.name !== 'desktop') return
@@ -256,6 +263,14 @@ test('one click accepts and prints, and the actions stay in sight', async ({ pag
     await expect(item.getByRole('heading', { level: 3 }).getByRole('link')).toBeFocused()
     await expect(print).toBeInViewport()
     await expect(page.locator('.notification')).toBeInViewport()
+
+    // A forgotten workout of an earlier day gives a new proposal, and the result says so.
+    await log.add(`Synthetic forgotten day (${label})`, day(1), dayB)
+    await page.goto(`/#/history/saved/${log.last()}`)
+    const result = page.getByRole('region', { name: 'After this workout', exact: true })
+    await expect(result).toContainText('No saved proposal was waiting for this workout.')
+    await expect(result).toContainText('You accepted another proposal before this workout was entered.')
+    await expect(result).toContainText('nothing earlier to compare with: Barbell Romanian Deadlift (no equipment recorded)')
   } finally {
     await log.clean()
   }

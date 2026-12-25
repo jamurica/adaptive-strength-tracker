@@ -6,7 +6,7 @@ import { Dashboard } from './dashboard'
 import { EquipmentPage } from './equipment'
 import { TrainingHistory } from './history'
 import { messages } from './messages'
-import { links, staysOnPage } from './navigation'
+import { askAtLink, links, staysOnPage } from './navigation'
 import { PageBoundary } from './page-boundary'
 import { RecordsPage } from './records'
 import { TrainPage } from './train'
@@ -57,7 +57,11 @@ const navigation = [
 function subscribeToRoute(change: () => void) {
   const follow = (event: HashChangeEvent) => { if (!staysOnPage(event)) change() }
   window.addEventListener('hashchange', follow)
-  return () => window.removeEventListener('hashchange', follow)
+  document.addEventListener('click', askAtLink)
+  return () => {
+    window.removeEventListener('hashchange', follow)
+    document.removeEventListener('click', askAtLink)
+  }
 }
 
 function currentRoute() {

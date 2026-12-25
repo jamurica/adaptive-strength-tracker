@@ -97,6 +97,9 @@ export function TrainingHistory({ notify, saved = [] }: { notify: (message: stri
   const [importing, setImporting] = useState(false)
   const [deleting, setDeleting] = useState<WorkoutSummary | null>(null)
 
+  // A result of a workout deleted in the list below would say what is not true any more.
+  const known = workouts.latest
+  const shown = known ? saved.filter((id) => known.some((row) => row.id === id)) : saved
   const matchingStatus = (workouts.data ?? []).filter((row) => !status || row.status === status)
   const visible = matchingStatus.filter(({ performed_on: day }) => view === 'calendar'
     ? selected ? day === selected : day.startsWith(dateKey(date).slice(0, 7))
@@ -110,7 +113,7 @@ export function TrainingHistory({ notify, saved = [] }: { notify: (message: stri
         <a className="button secondary" href={csvExportUrl('workouts')} download><Download size={17} aria-hidden="true" />{copy.exportCsv}</a>
         <a className="button primary" href={links.workoutNew}><Plus size={18} aria-hidden="true" />{messages.startWorkout}</a>
       </PageHeader>
-      {saved.length > 0 && <WorkoutResult ids={saved} />}
+      {shown.length > 0 && <WorkoutResult key={shown.join()} ids={shown} />}
       <ResourceFeedback {...workouts} />
       <Feedback text={action.error} error />
       {workouts.data && (

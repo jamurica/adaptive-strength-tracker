@@ -84,6 +84,18 @@ export function chooseWorkout(
   return { ...choices, workouts: { ...choices.workouts, [index]: { ...current, ...change } } }
 }
 
+/**
+ * After an import without an answer the workouts may be stored already. A tick made before that must not
+ * import them again, so the next preview decides, and it leaves out what the history has.
+ */
+export function withoutTicks(choices: NotebookChoices): NotebookChoices {
+  const workouts = Object.fromEntries(Object.entries(choices.workouts).map(([index, choice]) => {
+    const { include, ...rest } = choice
+    return [index, include === false ? choice : rest]
+  }))
+  return { ...choices, workouts }
+}
+
 /** A set in canonical words, as in the notation guide: 80 kg × 8 · RIR 1 · failure · drop · note “belt”. */
 export function setText(set: ParsedSet, convention: LoadingConvention): string {
   const parts = [copy.times(loadText(set.weight_kg, convention), set.repetitions)]

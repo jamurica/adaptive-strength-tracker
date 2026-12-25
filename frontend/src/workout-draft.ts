@@ -98,6 +98,13 @@ export function withEquipment(exercise: ExerciseDraft, equipment: Equipment | nu
   }
 }
 
+/** Whether the form holds something else than `initial`. A change that was undone is none. */
+export function hasChanges(draft: WorkoutDraft, initial: WorkoutDraft): boolean {
+  if (draft === initial) return false
+  const content = (value: WorkoutDraft) => JSON.stringify(workoutInput(value, 'draft'))
+  return content(draft) !== content(initial)
+}
+
 export function createDraft(workout?: Workout): WorkoutDraft {
   if (!workout) {
     return {
@@ -137,7 +144,8 @@ export function workoutInput(draft: WorkoutDraft, status: WorkoutStatus): Workou
     notes: draft.notes || null,
     readiness: Object.values(draft.readiness).some((value) => value !== null) ? draft.readiness : null,
     exercises: draft.exercises.map((exercise) => ({
-      id: exercise.id,
+      // A new entry keeps the identity it has in the form, so that a repeated request is recognized.
+      id: exercise.id ?? exercise.key,
       exercise_id: exercise.exercise_id,
       equipment_id: exercise.equipment_id,
       original_name: exercise.original_name,
@@ -146,7 +154,7 @@ export function workoutInput(draft: WorkoutDraft, status: WorkoutStatus): Workou
       notes: exercise.notes || null,
       discomfort: exercise.discomfort,
       sets: exercise.sets.map((set) => ({
-        id: set.id,
+        id: set.id ?? set.key,
         set_type: set.set_type,
         status: set.status,
         weight_kg: exercise.loading_convention === 'bodyweight' ? null : nullableNumber(set.weight_kg),

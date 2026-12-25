@@ -72,7 +72,7 @@ describe('notation format', () => {
       defaultConvention: 'total', defaultExecution: 'bilateral', notes: null, discomfort: null, sets: rows.slice(0, 1),
     }]
     expect(workoutInput(draft, 'completed').exercises[0].sets).toEqual([{
-      id: undefined, set_type: 'working', status: 'completed', weight_kg: 80, repetitions: 8, rir: 0,
+      id: draft.exercises[0].sets[0].key, set_type: 'working', status: 'completed', weight_kg: 80, repetitions: 8, rir: 0,
       muscular_failure: true, notes: '8.5 reps; belt',
     }])
   })

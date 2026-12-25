@@ -132,7 +132,7 @@ The full form below takes a whole workout after training. To paste a whole page 
 7. **Exercise discomfort (0–5)** is optional. Leave it blank when you did not record it, and enter 0 for none. A value of 2 or more holds that exercise's next target ([section 14](#14-see-the-targets-of-all-exercises)).
 8. Select **Save draft** to finish later, or **Finish workout** to record it as complete. Only completed workouts count in records and analytics. After **Finish workout** you see [what the workout changed](#after-this-workout).
 
-If you leave the form with unsaved entries, AST asks first.
+If you leave the form with unsaved entries, AST asks first. Saving works only with the buttons, so **Enter** in a field never saves a half-finished workout. If AST does not answer, your entries stay in the form: save again, and the workout is still recorded once. You can write a decimal as `72.5` or `72,5`.
 
 [![Workout editor with quick entry, synthetic demo data](images/workout-editor-desktop.png)](images/workout-editor-desktop.png)
 
@@ -141,7 +141,7 @@ If you leave the form with unsaved entries, AST asks first.
 **Quick entry**, below the sets of each exercise, reads the short notation of a paper notebook. For example, `70, 75x9, 80x8(!)` means 70 kg and 75 kg for 9 repetitions, then 80 kg for 8 repetitions at RIR 1.
 
 - As you type, the preview shows each set, and either "3 sets ready to add." or the problems to fix. Nothing is guessed: ambiguous text such as `80x8x3` is reported, with the way to write it, and no set is added.
-- **Add 3 sets** (or **Ctrl+Enter**) appends the sets to the exercise. They are saved with the workout, so save it afterwards. While sets are typed but not added, the workout cannot be saved, so none of them gets lost.
+- **Add 3 sets** (or **Ctrl+Enter**) appends the sets to the exercise. They are saved with the workout, so save it afterwards. You can press **Ctrl+Enter** before the preview appears; the sets are added when it does. While sets are typed but not added, the workout cannot be saved, so none of them gets lost.
 - `(3)` repeats a set three times, `(X)` marks a failed last repetition, `r2` is RIR 2, and other text in parentheses is a note on the set.
 
 **Without the mouse:** type part of the exercise's name and press **Enter**, type the sets and press **Ctrl+Enter**, then press **Tab** to search for the next exercise.
@@ -235,10 +235,10 @@ After you finish a workout in the full form or import one, **History** opens wit
 [![After this workout, synthetic demo data](images/workout-result-desktop.png)](images/workout-result-desktop.png)
 
 - **Your proposal:** which exercises of the accepted proposal you trained, substituted or left out, and what you added.
-- **New records:** the values this workout improved, each with the previous value and its date. The most telling ones are shown; the exercise's name leads to [all its records](#9-records-and-the-strength-chart). An exercise without an earlier comparable result cannot improve anything, so it is only named.
-- **What next:** the next workout, which already takes this one into account.
+- **New records:** the values this workout improved, each with the previous value and its date. The most telling ones are shown; the exercise's name leads to [all its records](#9-records-and-the-strength-chart). An exercise without an earlier comparable result cannot improve anything, so it is only named, with its equipment: results with other equipment are not compared ([section 9](#9-records-and-the-strength-chart)).
+- **What next:** the next workout, which already takes this one into account. If you had accepted another proposal before you entered this workout, for example one for tomorrow while yesterday's workout was missing, the panel says that this one is new.
 
-After an import of several workouts, the panel covers the last three. Later changes of your history also change the panel, because it is calculated each time it opens.
+A workout with an earlier date shows only records that still stand today. After an import of several workouts, the panel covers the last three. Later changes of your history also change the panel, because it is calculated each time it opens.
 
 ## 7. The exercise library, aliases and administration
 

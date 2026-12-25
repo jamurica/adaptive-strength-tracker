@@ -320,12 +320,21 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
   // A decision removes the button that made it. The focus then goes to what replaced it, not to the top.
   const section = useRef<HTMLElement>(null)
   const focusNext = useRef<string | null>(null)
+  const printNext = useRef(false)
+  const isStored = Boolean(proposal?.id)
   useEffect(() => {
-    if (busy || focusNext.current === null) return
-    const target = section.current?.querySelector<HTMLElement>(focusNext.current)
-    focusNext.current = null
-    if (document.activeElement === document.body) target?.focus()
-  }, [busy])
+    if (busy) return
+    if (focusNext.current !== null) {
+      const target = section.current?.querySelector<HTMLElement>(focusNext.current)
+      focusNext.current = null
+      if (document.activeElement === document.body) target?.focus()
+    }
+    if (printNext.current) {
+      printNext.current = false
+      // Only now the page shows the stored proposal, which is the one to compare the workout with.
+      if (isStored) window.print()
+    }
+  }, [busy, isStored])
 
   const refresh = () => { resource.refresh(); saved.refresh() }
   const change = (shown: WorkoutProposal, value: Partial<PlanChoice>) => setChoice(withChoice(choice, shown, value))
@@ -357,9 +366,8 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
     void action.run(() => decide(() => accept(shown)), () => {
       notify(copy.accepted)
       focusNext.current = '.plan-actions .button'
+      printNext.current = print
       refresh()
-      // The sheet is on the page already, with the same exercises as the stored proposal.
-      if (print) window.print()
     })
   }
 

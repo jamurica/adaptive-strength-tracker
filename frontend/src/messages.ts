@@ -398,8 +398,10 @@ export const messages = {
     // "Heaviest load: 72.5 kg, before 70 kg on Dec 21, 2026"
     record: (label: string, value: string, before: string, date: string) => `${label}: ${value}, before ${before} on ${date}`,
     allRecords: (exercise: string) => `All records of ${exercise}`,
-    firstTime: (names: string) => `First results, nothing to compare with yet: ${names}.`,
+    firstTime: (names: string) => `First results, nothing earlier to compare with: ${names}.`,
+    firstOf: (exercise: string, equipment: string | null) => `${exercise} (${equipment ?? 'no equipment recorded'})`,
     next: 'What next',
+    replaced: 'You accepted another proposal before this workout was entered. This is a new one: check it and accept it again.',
     openNext: 'Open the next workout',
   },
   train: {

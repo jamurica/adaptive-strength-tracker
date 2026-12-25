@@ -37,9 +37,20 @@ export function navigate(href: string) {
   window.location.hash = href
 }
 
+/** Asks before a link is followed, so that staying leaves nothing in the history of the browser. */
+export function askAtLink(event: MouseEvent) {
+  if (leaveQuestion === null || event.defaultPrevented || event.button !== 0) return
+  // With one of these keys the link opens elsewhere, and this page stays.
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#"]') : null
+  if (!link || link.hash === window.location.hash) return
+  if (window.confirm(leaveQuestion)) leaveQuestion = null
+  else event.preventDefault()
+}
+
 /**
- * Asks before a link or the Back button leaves unsaved entries. The address has changed by then, so
- * staying puts the former one back, which fires no further event.
+ * Asks before the Back button or a typed address leaves unsaved entries. The address has changed by
+ * then, so staying puts the former one back, which fires no further event.
  */
 export function staysOnPage(event: Pick<HashChangeEvent, 'oldURL'>): boolean {
   if (leaveQuestion === null) return false

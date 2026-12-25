@@ -5,7 +5,7 @@ import { NARROW, usePreview } from './hooks'
 import { messages } from './messages'
 import { draftSets, issueText, loadText, previewStatus, setTypeText } from './notation-format'
 import type { LoadingConvention, NotationSetsResult } from './types'
-import { Feedback } from './ui'
+import { ResourceFeedback } from './ui'
 import type { SetDraft } from './workout-draft'
 
 const copy = messages.workout.quickEntry
@@ -21,6 +21,7 @@ export function QuickEntry({ convention, onAdd, onWaiting, autoFocus = false }: 
   autoFocus?: boolean
 }) {
   const field = useRef<HTMLTextAreaElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
   const [text, setText] = useState('')
   const [added, setAdded] = useState<number | null>(null)
   const hintId = useId()
@@ -31,6 +32,8 @@ export function QuickEntry({ convention, onAdd, onWaiting, autoFocus = false }: 
   const sets = result && !result.has_errors ? result.sets : []
   const ready = sets.length > 0
   const waiting = body !== null
+  // Ctrl+Enter pressed before the preview was read. The sets are added as soon as it is.
+  const wanted = useRef(false)
   useEffect(() => { field.current?.setCustomValidity(waiting ? copy.notAdded : '') }, [waiting])
 
   // The sets just added push the field out of sight.
@@ -40,6 +43,7 @@ export function QuickEntry({ convention, onAdd, onWaiting, autoFocus = false }: 
 
   function change(value: string) {
     setText(value)
+    wanted.current = false
     if (Boolean(value.trim()) !== waiting) onWaiting(!waiting)
   }
 
@@ -49,13 +53,20 @@ export function QuickEntry({ convention, onAdd, onWaiting, autoFocus = false }: 
     setAdded(sets.length)
     change('')
     // The button is disabled now and would lose the focus. A phone would open its keyboard.
-    if (!window.matchMedia(NARROW).matches) field.current?.focus()
+    if (document.activeElement === button.current && !window.matchMedia(NARROW).matches) field.current?.focus()
   }
+
+  useEffect(() => {
+    if (!wanted.current || preview.pending) return
+    wanted.current = false
+    add()
+  })
 
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
       event.preventDefault()
-      add()
+      if (preview.pending) wanted.current = true
+      else add()
     }
   }
 
@@ -71,7 +82,7 @@ export function QuickEntry({ convention, onAdd, onWaiting, autoFocus = false }: 
         {body === null ? (added === null ? '' : copy.added(added))
           : preview.pending ? copy.reading : result ? previewStatus(result) : ''}
       </p>
-      <Feedback text={preview.error} error />
+      {preview.error !== null && <ResourceFeedback {...preview} />}
       {result && result.issues.length > 0 && (
         <ul className="notation-issues">
           {result.issues.map((issue, index) => (
@@ -109,7 +120,7 @@ export function QuickEntry({ convention, onAdd, onWaiting, autoFocus = false }: 
           </table>
         </div>
       )}
-      <button type="button" className="button secondary" disabled={!ready} onClick={add}>
+      <button ref={button} type="button" className="button secondary" disabled={!ready} onClick={add}>
         <Plus size={17} aria-hidden="true" />{copy.add(sets.length)}
       </button>
     </div>

@@ -14,7 +14,9 @@ const copy = messages.result
 function NewRecords({ data }: { data: WorkoutRecords }) {
   const improved = data.exercises.map((entry) => ({ ...entry, headline: headlineRecords(entry.records) }))
     .filter((entry) => entry.headline.length > 0)
-  const first = [...new Set(data.exercises.filter((entry) => entry.first_time).map((entry) => entry.exercise_name))]
+  // The same exercise with other equipment has its own results, so the equipment is named too.
+  const first = data.exercises.filter((entry) => entry.first_time)
+    .map((entry) => copy.firstOf(entry.exercise_name, entry.group.equipment_name))
   return (
     <>
       <h4>{copy.records}</h4>
@@ -72,7 +74,9 @@ function OneResult({ id, proposals }: { id: string; proposals: WorkoutProposal[]
 
 /** What the workouts just saved changed, and what comes next. Everything is read, nothing is stored. */
 export function WorkoutResult({ ids }: { ids: string[] }) {
-  const proposals = useResource<WorkoutProposal[]>('/planning/proposals?limit=20')
+  const proposals = useResource<WorkoutProposal[]>('/planning/proposals?limit=100')
+  const waiting = proposals.data?.some((item) =>
+    (item.status === 'accepted' || item.status === 'modified') && item.outcome === null) ?? false
   const headingId = useId()
   const nextId = useId()
   return (
@@ -83,7 +87,7 @@ export function WorkoutResult({ ids }: { ids: string[] }) {
           {ids.map((id) => <OneResult key={id} id={id} proposals={proposals.data} />)}
           {proposals.error && <ResourceFeedback {...proposals} />}
         </div>
-        <NextWorkoutSummary headingId={nextId} title={copy.next} open={copy.openNext} primary />
+        <NextWorkoutSummary headingId={nextId} title={copy.next} replaced={waiting} open={copy.openNext} primary />
       </div>
     </section>
   )

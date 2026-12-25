@@ -8,9 +8,11 @@ import type { NextWorkoutData } from './types'
 import { ResourceFeedback } from './ui'
 
 /** The next workout at a glance: its exercises with their targets, and the way to the whole proposal. */
-export function NextWorkoutSummary({ headingId, title, open, primary }: {
+export function NextWorkoutSummary({ headingId, title, replaced = false, open, primary }: {
   headingId: string
   title?: string
+  /** An accepted proposal still waits, but the page may show a new one instead of it. */
+  replaced?: boolean
   open: string
   primary: boolean
 }) {
@@ -22,6 +24,7 @@ export function NextWorkoutSummary({ headingId, title, open, primary }: {
       {!proposal && <ResourceFeedback {...resource} />}
       {proposal && title && <p>{formatDate(proposal.as_of)}</p>}
       {proposal?.status && <p>{planLabels.status[proposal.status]}</p>}
+      {proposal && replaced && proposal.id === null && <p>{messages.result.replaced}</p>}
       {proposal && (proposal.items.length === 0 ? <p>{messages.planning.empty}</p> : (
         <ol>
           {proposal.items.map((item) => (

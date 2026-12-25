@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
 import {
   NEW_EXERCISE, chooseEquipment, chooseName, chooseWorkout, exerciseText, groupKey, groupValues, inputStatus,
-  nameValue, noChoices, rememberName, requestBody, setText, statusLines, validYear,
+  nameValue, noChoices, rememberName, requestBody, setText, statusLines, validYear, withoutTicks,
 } from '../src/notebook-format'
 import type { NotebookEquipmentGroup, NotebookExercisePreview, NotebookName, NotebookPreview, ParsedSet } from '../src/types'
 
@@ -66,6 +66,15 @@ describe('notebook choices', () => {
       { index: 0, title: 'Synthetic push day', performed_on: '2026-12-15' },
       { index: 1, include: true },
     ])
+  })
+
+  it('forgets a tick after an import without an answer, but not what was left out', () => {
+    let choices = chooseWorkout(noChoices(), 0, { include: true })
+    choices = chooseWorkout(choices, 0, { title: 'Synthetic title' })
+    choices = chooseWorkout(choices, 1, { include: false })
+    expect(withoutTicks(choices).workouts).toEqual({
+      0: { index: 0, title: 'Synthetic title' }, 1: { index: 1, include: false },
+    })
   })
 
   it('shows a choice at once, before the next preview confirms it', () => {

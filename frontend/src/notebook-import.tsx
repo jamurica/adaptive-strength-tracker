@@ -8,14 +8,15 @@ import { links, navigate } from './navigation'
 import { issueText } from './notation-format'
 import {
   NEW_EXERCISE, chooseEquipment, chooseName, chooseWorkout, exerciseText, groupKey, groupValues, inputStatus,
-  nameValue, noChoices, rememberName, requestBody, setText, statusLines,
+  nameValue, noChoices, rememberName, requestBody, setText, statusLines, withoutTicks,
 } from './notebook-format'
 import type { NotebookChoices } from './notebook-format'
 import type {
   Equipment, Exercise, Execution, LoadingConvention, NotationIssue, NotebookEquipmentGroup, NotebookImportResult,
   NotebookName, NotebookPreview, NotebookWorkoutPreview,
 } from './types'
-import { Feedback, Options, PageHeader } from './ui'
+import { Feedback, Options, PageHeader, ResourceFeedback } from './ui'
+import { isUnanswered } from './workout-save'
 
 const copy = messages.notebook
 /** Whole notebooks are imported too; the results of the last workouts are enough then. */
@@ -255,7 +256,15 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
   function importNotebook() {
     if (!ready || body === null) return
     void action.run(
-      () => write<NotebookImportResult>('/notebook/import', 'POST', body),
+      async () => {
+        try {
+          return await write<NotebookImportResult>('/notebook/import', 'POST', body)
+        } catch (error) {
+          if (isUnanswered(error)) setChoices(withoutTicks)
+          preview.refresh()
+          throw error
+        }
+      },
       (imported) => {
         const shown = imported.workout_ids.slice(-SHOWN_RESULTS)
         const rest = imported.workouts > shown.length ? ` ${copy.lastShown(shown.length)}` : ''
@@ -289,7 +298,7 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
       </section>
 
       {narrow && statusText}
-      <Feedback text={preview.error} error />
+      {preview.error !== null && <ResourceFeedback {...preview} />}
 
       {result && (
         <>

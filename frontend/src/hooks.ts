@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { errorMessage, read, write } from './api'
 import { messages } from './messages'
 import { askBeforeLeaving } from './navigation'
@@ -53,6 +53,7 @@ export function usePreview<T>(path: string, body: unknown, delay = 0) {
   const key = body === null ? null : JSON.stringify(body)
   const [result, setResult] = useState<(Resource<T> & { key: string }) | null>(null)
   const [latest, setLatest] = useState<T | null>(null)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     if (key === null) return
@@ -72,7 +73,7 @@ export function usePreview<T>(path: string, body: unknown, delay = 0) {
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [path, key, delay])
+  }, [path, key, delay, attempt])
 
   const current = result?.key === key ? result : null
   return {
@@ -80,6 +81,11 @@ export function usePreview<T>(path: string, body: unknown, delay = 0) {
     latest: key === null ? null : current?.data ?? latest,
     error: current?.error ?? null,
     pending: key !== null && current === null,
+    /** Asks again for the same body: after an error, or when the stored data may have changed. */
+    refresh: () => {
+      setResult(null)
+      setAttempt((value) => value + 1)
+    },
   }
 }
 
@@ -118,9 +124,17 @@ export function useMediaQuery(query: string): boolean {
 export function useAction() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The button is disabled meanwhile and loses the focus. After a failure it is needed again.
+  const button = useRef<Element | null>(null)
+  useEffect(() => {
+    if (pending || button.current === null) return
+    if (error !== null && document.activeElement === document.body && button.current instanceof HTMLElement) button.current.focus()
+    button.current = null
+  }, [pending, error])
 
   async function run<T>(action: () => Promise<T>, onSuccess: (value: T) => void) {
     if (pending) return
+    button.current = document.activeElement
     setPending(true)
     setError(null)
     try {

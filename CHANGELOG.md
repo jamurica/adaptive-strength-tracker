@@ -15,6 +15,15 @@ Fixes from the [audit of convenience](docs/ux-audit.md) (DECISIONS 079). No migr
 - AST asks before it discards an unsaved workout or import text.
 - The message about a stopped tracker names `start.ps1`. Pages have their own titles, and AST has an icon in the browser tab.
 
+Fixes from the independent review (DECISIONS 080):
+
+- Fixed: the mouse wheel over a number field changed its value while the page was scrolled, and a browser in English turned `72,5` into 725. Both could store a wrong load.
+- Fixed: when the answer to a save was lost, saving again recorded the workout or the import twice.
+- **Ctrl+Enter** works before the preview appears. **Enter** in a field no longer saves a draft and closes the form.
+- A value that is out of range in a folded section opens the section instead of stopping the save in silence.
+- AST asks about unsaved entries only when something would be lost, and staying on the page leaves no trace in the browser's history.
+- **After this workout** names the equipment of first results, says when an accepted proposal no longer applies, and leaves out a workout deleted below it. **Accept and print** prints the stored proposal.
+
 ### 0.6.0a2 · Backup in a second place (V0.6b) · 2026-12-24
 
 - Added `scripts/offsite_backup.py`: checked copies of the database in another folder (a second disk or a folder synchronized with a cloud), in storage compatible with S3, or in both ([plan](docs/plans/V0.6.md), section 16, DECISIONS 077).

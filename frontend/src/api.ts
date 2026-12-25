@@ -26,6 +26,14 @@ function getErrorMessage(body: unknown): string {
   return [...new Set(issues)].join(' ') || messages.requestError
 }
 
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
 async function send<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response
   try {
@@ -35,10 +43,10 @@ async function send<T>(path: string, options?: RequestInit): Promise<T> {
     throw new Error(messages.connectionError)
   }
   if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null)
-    // Without a readable answer behind the frontend's proxy, the API itself has stopped.
-    const stopped = response.status >= 500 && body === null
-    throw new ApiError(stopped ? messages.connectionError : getErrorMessage(body), response.status)
+    const text = await response.text().catch(() => '')
+    // This is how the frontend's proxy answers when the API behind it has stopped.
+    const stopped = response.status >= 500 && !text.trim()
+    throw new ApiError(stopped ? messages.connectionError : getErrorMessage(parsed(text)), response.status)
   }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>

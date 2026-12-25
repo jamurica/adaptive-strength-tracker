@@ -1,6 +1,6 @@
 import { Plus, Search, Trash2 } from 'lucide-react'
-import { useId, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useId, useMemo, useState } from 'react'
+import type { FormEvent, KeyboardEvent } from 'react'
 import { write } from './api'
 import { EquipmentDialog } from './equipment'
 import { NARROW, useAction, useResource, useUnsavedEntries } from './hooks'
@@ -9,8 +9,9 @@ import { links, navigate } from './navigation'
 import { QuickEntry } from './quick-entry'
 import type { Equipment, Exercise, Readiness, Workout, WorkoutStatus } from './types'
 import { Feedback, Options, PageHeader, ResourceFeedback } from './ui'
-import { createDraft, emptySet, newExercise, withEquipment, workoutInput } from './workout-draft'
+import { createDraft, emptySet, hasChanges, newExercise, withEquipment, workoutInput } from './workout-draft'
 import type { ExerciseDraft, SetDraft } from './workout-draft'
+import { saveTarget, saveWorkout } from './workout-save'
 import { matchingEntries } from './workout-store'
 import type { CatalogEntry } from './workout-store'
 
@@ -260,7 +261,9 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
   const equipment = useResource<Equipment[]>('/equipment')
   const action = useAction()
   const completed = workout?.status === 'completed'
-  useUnsavedEntries(draft !== initial || waiting.length > 0)
+  const [target] = useState(() => saveTarget(workout))
+  const changed = useMemo(() => hasChanges(draft, initial), [draft, initial])
+  useUnsavedEntries(changed || waiting.length > 0)
 
   function updateExercise(key: string, handler: (exercise: ExerciseDraft) => ExerciseDraft) {
     setDraft((current) => ({ ...current, exercises: current.exercises.map((exercise) => exercise.key === key ? handler(exercise) : exercise) }))
@@ -284,9 +287,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
     const status: WorkoutStatus = completed || submitter?.getAttribute('value') === 'completed' ? 'completed' : 'draft'
     const payload = workoutInput(draft, status)
     void action.run(
-      () => workout
-        ? write<Workout>(`/workouts/${workout.id}`, 'PUT', { ...payload, revision: workout.revision })
-        : write<Workout>('/workouts', 'POST', payload),
+      () => saveWorkout(target, payload),
       (saved) => {
         notify(copy.saved(saved.title))
         // A workout that has just been completed shows what it changed.
@@ -295,13 +296,18 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
     )
   }
 
+  // The browser would press the first button: a draft in the middle of an entry, and the form is gone.
+  function keyDown(event: KeyboardEvent) {
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault()
+  }
+
   return (
     <>
       <PageHeader title={workout ? messages.editWorkout : messages.startWorkout}>
         {workout && <span className={`status-pill ${workout.status}`}>{labels.workoutStatus[workout.status]}</span>}
         <a className="button secondary" href={links.history}>{messages.backToHistory}</a>
       </PageHeader>
-      <form className="workout-form" onSubmit={save}>
+      <form className="workout-form" onSubmit={save} onKeyDown={keyDown}>
         <fieldset className="workout-fields" disabled={action.pending}>
           <section className="panel editor-section">
             <h2>{copy.overview}</h2>
