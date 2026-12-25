@@ -4,8 +4,6 @@ import { ownExercise, removeWorkouts, runLabel, runSlot } from './isolation'
 
 // Synthetic gyms: the gym is chosen once for a workout, and the equipment used there is suggested or asked about.
 const API = '/api/v1'
-const BENCH = 'Barbell Bench Press'
-const SQUAT = 'Barbell Back Squat'
 
 interface Device { id: string; name: string; gym_id: string }
 interface Saved { id: string; title: string; revision: number; exercises: { equipment_id: string | null; loading_convention: string }[] }
@@ -18,7 +16,10 @@ test.afterEach(async ({ request }, testInfo) => {
     title.endsWith(`, ${runLabel(testInfo)})`) || performed_on.startsWith(String(pastYear(testInfo))))
 })
 
-/** Two gyms. The bench press was done on two benches in the first one, everything else on one device. */
+/**
+ * Two gyms. The bench press was done on two benches in the first one, everything else on one device. Both
+ * exercises are the test's own: later entries of other tests without equipment would stop the suggestions.
+ */
 async function twoGyms(page: Page, testInfo: TestInfo, use: string) {
   const label = `${use}, ${runLabel(testInfo)}`
   const names = { north: `Synthetic North (${label})`, south: `Synthetic South (${label})` }
@@ -27,8 +28,8 @@ async function twoGyms(page: Page, testInfo: TestInfo, use: string) {
     expect(response.status(), await response.text()).toBe(201)
     return await response.json() as T
   }
-  const catalog = await (await page.request.get(`${API}/exercises`, { params: { limit: 200 } })).json() as { id: string; canonical_name: string }[]
-  const exercise = (name: string) => catalog.find((item) => item.canonical_name === name)!.id
+  const bench = await ownExercise(page.request, testInfo, `${use} bench`)
+  const squat = await ownExercise(page.request, testInfo, `${use} squat`)
   const device = (name: string, gym: string, loading_convention: string) =>
     post<Device>('/equipment', { name: `${name} (${label})`, gym_name: gym, loading_convention, execution: 'bilateral' })
   const benchA = await device('Bench A', names.north, 'total')
@@ -36,18 +37,18 @@ async function twoGyms(page: Page, testInfo: TestInfo, use: string) {
   const rack = await device('Rack', names.north, 'total')
   const southBench = await device('South bench', names.south, 'total')
   const year = pastYear(testInfo)
-  const done = (day: number, name: string, equipment: Device) => post('/workouts', {
+  const done = (day: number, exercise_id: string, equipment: Device) => post('/workouts', {
     title: `Synthetic gym day (${label})`, performed_on: `${year}-03-0${day}`, status: 'completed',
     exercises: [{
-      exercise_id: exercise(name), equipment_id: equipment.id, loading_convention: 'total', execution: 'bilateral',
+      exercise_id, equipment_id: equipment.id, loading_convention: 'total', execution: 'bilateral',
       sets: [{ set_type: 'working', status: 'completed', weight_kg: 60, repetitions: 5 }],
     }],
   })
-  await done(1, BENCH, benchA)
-  await done(2, BENCH, benchB)
-  await done(3, SQUAT, rack)
-  await done(4, BENCH, southBench)
-  return { ...names, benchA, benchB, rack, southBench, year, label }
+  await done(1, bench.id, benchA)
+  await done(2, bench.id, benchB)
+  await done(3, squat.id, rack)
+  await done(4, bench.id, southBench)
+  return { ...names, bench: bench.name, squat: squat.name, benchA, benchB, rack, southBench, year, label }
 }
 
 const gym = (page: Page) => page.getByRole('combobox', { name: 'Gym', exact: true })
@@ -75,48 +76,48 @@ async function saved(page: Page, title: string) {
 }
 
 test('the gym fills in the equipment, asks when there were several, and keeps an own choice', async ({ page }, testInfo) => {
-  const { north, south, benchA, rack, label } = await twoGyms(page, testInfo, 'form')
+  const { north, south, bench, squat, benchA, rack, label } = await twoGyms(page, testInfo, 'form')
   const title = `Synthetic gym workout (${label})`
   await page.goto('/#/workouts/new')
   await page.getByLabel('Workout name', { exact: true }).fill(title)
   await gym(page).selectOption({ label: north })
 
   // One device at this gym: filled in, marked, and with its place first in the list.
-  await pick(page, SQUAT)
-  await expect(equipment(page, SQUAT)).toHaveValue(rack.id)
-  await expect(card(page, SQUAT)).toContainText('Suggested')
-  await expect(equipment(page, SQUAT).locator('optgroup').first()).toHaveAttribute('label', north)
-  await typeSets(page, SQUAT, '100x5(2)')
+  await pick(page, squat)
+  await expect(equipment(page, squat)).toHaveValue(rack.id)
+  await expect(card(page, squat)).toContainText('Suggested')
+  await expect(equipment(page, squat).locator('optgroup').first()).toHaveAttribute('label', north)
+  await typeSets(page, squat, '100x5(2)')
 
   // Two devices: a question, the last used first. Unanswered it stops finishing, but not a draft.
-  await pick(page, BENCH)
-  await expect(equipment(page, BENCH)).toHaveValue('')
+  await pick(page, bench)
+  await expect(equipment(page, bench)).toHaveValue('')
   const answers = question(page, north).getByRole('button')
   await expect(answers).toHaveCount(3)
   await expect(answers.nth(0)).toContainText('Bench B')
   await expect(answers.nth(1)).toContainText('Bench A')
   if (testInfo.project.name === 'desktop') await expect(answers.nth(0)).toBeFocused()
-  await typeSets(page, BENCH, '80x8, 7')
+  await typeSets(page, bench, '80x8, 7')
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText(`Choose the equipment for ${BENCH} first`)
+  await expect(page.getByRole('alert')).toContainText(`Choose the equipment for ${bench} first`)
   await expect(answers.nth(0)).toBeFocused()
 
   // The sets were typed as total load. Bench B is loaded per side, which the answer and the hint say.
   await expect(answers.nth(0)).toContainText('Per side')
   await answers.nth(0).click()
   await expect(question(page, north)).toHaveCount(0)
-  await expect(card(page, BENCH)).toContainText('the sets were entered as “Total load”')
-  await equipment(page, BENCH).selectOption(benchA.id)
-  await expect(card(page, BENCH)).not.toContainText('were entered as')
+  await expect(card(page, bench)).toContainText('the sets were entered as “Total load”')
+  await equipment(page, bench).selectOption(benchA.id)
+  await expect(card(page, bench)).not.toContainText('were entered as')
 
   // Another gym: the suggestion goes, the own choice stays and says where it is.
   await gym(page).selectOption({ label: south })
-  await expect(equipment(page, SQUAT)).toHaveValue('')
-  await expect(card(page, SQUAT)).toContainText('No equipment recorded for this exercise')
-  await expect(equipment(page, BENCH)).toHaveValue(benchA.id)
-  await expect(card(page, BENCH)).toContainText(`This equipment is at ${north}, not at ${south}.`)
+  await expect(equipment(page, squat)).toHaveValue('')
+  await expect(card(page, squat)).toContainText('No equipment recorded for this exercise')
+  await expect(equipment(page, bench)).toHaveValue(benchA.id)
+  await expect(card(page, bench)).toContainText(`This equipment is at ${north}, not at ${south}.`)
   await gym(page).selectOption({ label: north })
-  await expect(equipment(page, SQUAT)).toHaveValue(rack.id)
+  await expect(equipment(page, squat)).toHaveValue(rack.id)
 
   await page.getByRole('button', { name: 'Finish workout', exact: true }).click()
   await expect(page.getByRole('region', { name: 'After this workout', exact: true })).toBeVisible()
@@ -127,7 +128,7 @@ test('the gym fills in the equipment, asks when there were several, and keeps an
   await page.goto(`/#/workouts/${stored.id}`)
   await expect(gym(page).locator('option:checked')).toHaveText(north)
   await gym(page).selectOption({ label: south })
-  await expect(equipment(page, SQUAT)).toHaveValue(rack.id)
+  await expect(equipment(page, squat)).toHaveValue(rack.id)
   await expect(question(page, south)).toHaveCount(0)
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page).toHaveURL(/#\/history$/)
@@ -135,14 +136,14 @@ test('the gym fills in the equipment, asks when there were several, and keeps an
 })
 
 test('an unanswered question does not stop a draft, and an old entry without equipment is left alone', async ({ page }, testInfo) => {
-  const { north, south, label } = await twoGyms(page, testInfo, 'draft')
+  const { north, south, bench, label } = await twoGyms(page, testInfo, 'draft')
   const title = `Synthetic open question (${label})`
   await page.goto('/#/workouts/new')
   await page.getByLabel('Workout name', { exact: true }).fill(title)
   // Without a gym nothing is suggested or asked.
-  await pick(page, BENCH)
+  await pick(page, bench)
   await expect(page.locator('.equipment-question')).toHaveCount(0)
-  await typeSets(page, BENCH, '80x8')
+  await typeSets(page, bench, '80x8')
   await gym(page).selectOption({ label: north })
   await expect(question(page, north)).toBeVisible()
   await page.getByRole('button', { name: 'Save draft', exact: true }).click()
@@ -158,16 +159,16 @@ test('an unanswered question does not stop a draft, and an old entry without equ
   await expect(page.getByRole('region', { name: 'After this workout', exact: true })).toBeVisible()
   await page.goto(`/#/workouts/${draft.id}`)
   await gym(page).selectOption({ label: south })
-  await expect(equipment(page, BENCH)).toHaveValue('')
+  await expect(equipment(page, bench)).toHaveValue('')
   await expect(page.locator('.equipment-question')).toHaveCount(0)
 })
 
 test('the import takes one gym for the text and waits for the answers', async ({ page }, testInfo) => {
-  const { north, south, benchA, rack, southBench, year } = await twoGyms(page, testInfo, 'import')
+  const { north, south, bench, squat, benchA, rack, southBench, year } = await twoGyms(page, testInfo, 'import')
   await page.goto('/#/history/notebook')
   await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill(String(year))
   await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill([
-    '05.06', 'Bench press 80x8, 7', 'Back squat 100x5', '06.06 Synthetic push day', 'Bench press 82.5x5',
+    '05.06', `${bench} 80x8, 7`, `${squat} 100x5`, '06.06 Synthetic push day', `${bench} 82.5x5`,
   ].join('\n'))
   const run = page.locator('.notebook-actions button')
   await expect(run).toHaveText('Import 2 workouts')
@@ -176,7 +177,7 @@ test('the import takes one gym for the text and waits for the answers', async ({
   await gym(page).first().selectOption({ label: north })
   await expect(page.getByText('Equipment to choose for 1 exercise.', { exact: true })).toBeVisible()
   await expect(run).toBeDisabled()
-  await expect(page.getByRole('combobox', { name: `Equipment for Back squat · ${north}`, exact: true })).toHaveValue(rack.id)
+  await expect(page.getByRole('combobox', { name: `Equipment for ${squat} · ${north}`, exact: true })).toHaveValue(rack.id)
   await question(page, north).getByRole('button', { name: /^Bench A/ }).click()
   await expect(question(page, north).getByRole('button', { name: /^Bench A/ })).toHaveAttribute('aria-pressed', 'true')
   await expect(run).toBeEnabled()
@@ -185,7 +186,7 @@ test('the import takes one gym for the text and waits for the answers', async ({
   const second = page.locator('.notebook-workout').nth(1)
   await expect(second).toContainText('“Synthetic push day” on the date line is none of your gyms')
   await second.getByRole('combobox', { name: 'Gym', exact: true }).selectOption({ label: south })
-  await expect(page.getByRole('combobox', { name: `Equipment for Bench press · ${south}`, exact: true })).toHaveValue(southBench.id)
+  await expect(page.getByRole('combobox', { name: `Equipment for ${bench} · ${south}`, exact: true })).toHaveValue(southBench.id)
   await expect(second.getByRole('heading', { level: 3 })).toContainText('Synthetic push day')
 
   await expect(run).toBeEnabled()
@@ -286,24 +287,24 @@ test('the import offers the only equipment and says what it changes', async ({ p
 })
 
 test('the gym and its question stay while the equipment is read again', async ({ page }, testInfo) => {
-  const { north } = await twoGyms(page, testInfo, 'reload')
+  const { north, bench, squat } = await twoGyms(page, testInfo, 'reload')
   await page.goto('/#/workouts/new')
   await gym(page).selectOption({ label: north })
-  await pick(page, BENCH)
+  await pick(page, bench)
   await expect(question(page, north)).toBeVisible()
-  await pick(page, SQUAT)
+  await pick(page, squat)
   let release = () => {}
   const held = new Promise<void>((resolve) => { release = resolve })
   await page.route('**/api/v1/equipment', async (route) => {
     if (route.request().method() === 'GET') await held
     await route.continue()
   })
-  await card(page, SQUAT).getByRole('button', { name: 'Add equipment', exact: true }).click()
+  await card(page, squat).getByRole('button', { name: 'Add equipment', exact: true }).click()
   await page.getByRole('dialog').getByLabel('Name', { exact: true }).fill(`Synthetic new rack (${runLabel(testInfo)})`)
   await page.getByRole('button', { name: 'Save equipment', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(gym(page).locator('option:checked')).toHaveText(north)
   await expect(question(page, north)).toBeVisible()
   release()
-  await expect(card(page, SQUAT)).toContainText('This starts a separate comparison group')
+  await expect(card(page, squat)).toContainText('This starts a separate comparison group')
 })
