@@ -8,7 +8,7 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Train** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Next:** the audit of convenience on the PC, then the additions chosen from it, V0.5b and the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 28 for `f26d2c6` (V0.6b) on `main` succeeded, both jobs (`verify` in 8 min 19 s, `iphone` in 3 min 50 s beside it).
+- **CI:** "Verify" run 29 for `76e448d` (stage C) on `main` succeeded, both jobs (`verify` in 8 min 39 s, `iphone` in 3 min 22 s beside it). Run 28 for `f26d2c6` (V0.6b) succeeded too.
 - **Working database** `.ast-local/ast.sqlite3`: at `0006_v05a` with 57 catalog exercises, no goals and no saved proposal (2026-12-24, after a checked backup). Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
@@ -41,7 +41,7 @@ No test covered the usual way from one end to the other, so `tests/test_planning
 | Alembic on a scratch database: upgrade, check, seed (57, then 0) | clean |
 | Playwright, desktop and mobile | 42 passed; 39 passed and 3 skipped |
 | Playwright, iPhone in WebKit | 40 passed and 2 skipped, on the fourth attempt, see below |
-| Links in the documents | 282, none broken |
+| Links in the documents | 284, none broken |
 
 **The iPhone suite depends on a free processor.** Three earlier runs each lost 1 to 4 tests, mostly other ones each time, all by a time limit. Other work on the PC kept the processor at 92 % then. The same suite passed in 2.7 minutes instead of 5 to 8 when the load had fallen below 55 %. The application code is the one of `f26d2c6`, which passed here and in CI. The tooltip test of the muscle map needs the pointer to cross a gap in 300 ms; it passed 16 of 16 repetitions. No test was changed.
 
