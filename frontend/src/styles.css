@@ -231,10 +231,18 @@ select {
 .notation-issues li.warning { color: #f0d7a4; background: #3b3222; border-color: #6b5a3a; }
 .quick-entry-table td:last-child { white-space: normal; min-width: 8rem; }
 .editor-section > .field-grid, .readiness-section > .field-grid { max-width: 45rem; }
+.workout-form .editor-section > .field-grid { max-width: 58rem; }
 .exercise-editor { border-color: #465e40; }
 .exercise-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: .75rem 1.5rem; }
 .equipment-picker { display: flex; align-items: flex-end; flex-wrap: wrap; gap: .5rem .75rem; flex: 1 1 20rem; min-width: 0; }
 .equipment-picker label { flex: 1 1 11rem; max-width: 24rem; }
+.equipment-hint, .equipment-question { flex-basis: 100%; color: var(--muted); }
+.equipment-question { display: grid; gap: .5rem; }
+.equipment-question p { font-weight: 650; }
+.equipment-question.unanswered { border: 1px solid #7a6644; border-radius: .625rem; padding: .625rem .75rem; color: inherit; }
+.equipment-question .button { white-space: normal; text-align: left; }
+.equipment-question .button[aria-pressed="true"] { background: #33452c; border-color: var(--accent); color: var(--accent-strong); }
+.gym-field .hint { color: var(--muted); margin-top: .25rem; }
 .exercise-discomfort { flex: 0 1 20rem; }
 .exercise-discomfort .hint { color: var(--muted); margin-top: .25rem; }
 .editor-details { border-top: 1px solid var(--line); padding-top: .625rem; }
@@ -490,13 +498,18 @@ select {
 .notebook-panel > .hint { color: var(--muted); max-width: 52rem; }
 .notebook-input textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .notebook-year { max-width: 9rem; }
+.notebook-context { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem 1.5rem; }
+.notebook-context > div { flex: 1 1 16rem; max-width: 26rem; }
+.notebook-context .hint { margin-top: .25rem; }
 .notebook-status { display: grid; gap: .25rem; font-weight: 650; }
 .notebook-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .75rem 1.5rem; }
 .notebook-actions .notebook-status { flex: 1; font-size: .9375rem; }
 .notebook-name .button[aria-pressed="true"] { background: #33452c; border-color: var(--accent); color: var(--accent-strong); }
 .notebook-list { display: grid; gap: .75rem; padding: 0; margin: 0; list-style: none; }
 .notebook-name, .notebook-equipment { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--line); border-radius: .625rem; }
-.notebook-name.unresolved { border-color: #7a6644; }
+.notebook-name.unresolved, .notebook-equipment.unresolved { border-color: #7a6644; }
+/* The row has its own border. */
+.notebook-equipment .equipment-question { border: 0; padding: 0; }
 .notebook-name > label, .notebook-search { max-width: 34rem; }
 .notebook-name-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
 .match-pill { display: inline-block; padding: .125rem .625rem; border-radius: 100vw; font-size: .8125rem; font-weight: 650; background: #2a342c; color: #e4e9e3; }
@@ -612,7 +625,7 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   .plan-actions { position: sticky; top: 0; z-index: 4; margin-inline: -1.25rem; padding: .625rem 1.25rem; background: var(--surface); border-bottom: 1px solid var(--line); }
   .plan-actions .action-badge { margin-left: auto; }
   .notebook-actions { position: sticky; bottom: 0; z-index: 4; padding-block: .75rem; background: #101311; border-top: 1px solid var(--line); }
-  .notebook-equipment { grid-template-columns: 12rem minmax(0, 1fr); align-items: center; }
+  .notebook-equipment:not(.with-question) { grid-template-columns: 12rem minmax(0, 1fr); align-items: center; }
   /* Below the navigation, where it covers nothing of the page. */
   .notification { position: fixed; left: .875rem; bottom: 1rem; z-index: 10; width: 12.75rem; align-items: flex-start; font-size: .9375rem; box-shadow: 0 12px 30px #000a; }
 }

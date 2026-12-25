@@ -103,7 +103,7 @@ Speed was not the worst problem. Three faults cost data or left a question open:
 
 ## Proposals, not implemented
 
-These change the layout of whole pages, touch earlier decisions or need the user's choice.
+These change the layout of whole pages, touch earlier decisions or need the user's choice. The user chose A and B; they are [implemented](#proposals-a-and-b-implemented). C to G are not.
 
 | # | Proposal | Why | What to consider |
 | --- | --- | --- | --- |
@@ -115,4 +115,22 @@ These change the layout of whole pages, touch earlier decisions or need the user
 | F | A shortcut on the desktop for `start.ps1` | Starting AST needs a PowerShell window | Changes the user's computer, so only at the user's request |
 | G | Dates in messages from the server in the same form as on the page | One message says 2026-12-22, the page says Dec 22, 2026 | Small, but affects every server message with a date |
 
-A and B are the most useful next steps: A for quick entry, B for reliable records and targets.
+A and B were the most useful next steps: A for quick entry, B for reliable records and targets.
+
+## Proposals A and B, implemented
+
+2026-12-25, branch `feat/entry-rows-and-gym` ([plan](plans/PC-entry-rows-and-gym.md), DECISIONS 081). Both columns were measured on the same day with the operator of this audit, on fresh demo data at 1366 × 768. "Before" is `main` after the review of the audit. It gave the times of the audit again, 31.0 s and 87.4 s, so the numbers can be compared.
+
+| Workout of 5 exercises with 15 sets, until it is saved | Clicks | Window heights scrolled | Time |
+| --- | --- | --- | --- |
+| Import, gym on the date line | 4 → 4 | 2.7 → 2.7 | 31.0 s → 31.1 s |
+| Import, no gym in the text, with equipment | 12 → 6 | 2.7 → 2.7 | 55.7 s → 36.3 s |
+| Quick entry, without equipment | 3 → 3 | 0.6 → 0.6 | 87.4 s → 87.3 s |
+| Quick entry, with equipment | 15 → 5 | 0.6 → 0.6 | 122.4 s → 92.6 s |
+| All 15 sets checked in the form, 2 corrected | 3 → 3 | 21.8 → 11.9 | 71.2 s → 54.5 s |
+
+- **The audit left out the equipment.** Its 87 s for quick entry gave results without equipment, in a comparison group of their own. The same with equipment took 122 s and takes 93 s now, still under the goal of 120 s.
+- The keys did not change (129 for quick entry, 2 for the import, 6 for the corrections).
+- "With equipment" means 4 of the 5 exercises; the demo history has none for the fifth. Every exercise with a question would add one click, about 2.7 s.
+- **Height at 1366 × 768:** three sets 762 → 192 pixels, one exercise with three sets 1,441 → 805 pixels.
+- Checking all sets counts 1 s for each set, the same before and after.

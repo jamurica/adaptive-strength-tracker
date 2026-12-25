@@ -88,6 +88,7 @@ def test_catalog_names_and_aliases_are_recognized(
         "errors": 0,
         "warnings": 0,
         "unresolved_names": 0,
+        "equipment_questions": 0,
         "same_date": 0,
     }
     assert result["can_import"] is True

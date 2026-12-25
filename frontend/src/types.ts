@@ -99,6 +99,14 @@ export interface Equipment extends EquipmentInput {
   gym_id: string | null
 }
 
+/** What was used for an exercise at a gym, the last used first. `equipment_id` is the only one, else null. */
+export interface EquipmentSuggestion {
+  exercise_id: string
+  gym_id: string
+  equipment_id: string | null
+  used: { equipment_id: string; last_used_on: string }[]
+}
+
 export interface SetInput {
   id?: string
   set_type: SetType
@@ -215,12 +223,15 @@ export interface NotebookWorkoutChoice {
   performed_on?: string
   title?: string
   include?: boolean
+  /** Null means no gym. Left out, the date line or the choice for the whole text counts. */
+  gym_id?: string | null
 }
 
 export interface NotebookInput {
   text: string
   year: number
   today: string
+  gym_id: string | null
   names: NotebookNameChoice[]
   equipment: NotebookEquipmentChoice[]
   workouts: NotebookWorkoutChoice[]
@@ -245,12 +256,16 @@ export interface NotebookEquipmentGroup {
   name: string
   key: string
   gym: string | null
+  gym_id: string | null
   exercise_id: string | null
   equipment_id: string | null
   equipment_name: string | null
   loading_convention: LoadingConvention
   execution: Execution
   suggested: boolean
+  /** Several were used at this gym, and none is chosen yet. */
+  ask: boolean
+  used: { id: string; name: string; last_used_on: string }[]
 }
 
 export interface NotebookExercisePreview {
@@ -278,6 +293,9 @@ export interface NotebookWorkoutPreview {
   title: string
   default_title: string
   gym: string | null
+  gym_id: string | null
+  /** What the date line says after the date: a gym, or something else. */
+  written_gym: string | null
   include: boolean
   duplicate: 'existing' | 'paste' | null
   /** Stored workouts on this date, when this one is not a duplicate of one of them. */
@@ -294,6 +312,7 @@ export interface NotebookSummary {
   errors: number
   warnings: number
   unresolved_names: number
+  equipment_questions: number
   same_date: number
 }
 

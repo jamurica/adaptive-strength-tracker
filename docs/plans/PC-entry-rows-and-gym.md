@@ -53,7 +53,29 @@
 - Unit and API tests for the rule, the owner, the import and the draft; browser tests on desktop and mobile. The iPhone suite runs in CI only.
 - axe-core on the workout form and the import. Screenshots at 1366, 1920 and 390 pixels are viewed.
 - Clicks, keys, scrolling and time are measured with the method of the audit and compared with its results.
-- History without equipment is only described: how to add the equipment safely (section below, written with the results).
+- History without equipment is only described: how to add the equipment safely ([below](#history-without-equipment)).
+
+## Results
+
+Times and clicks are in the [audit](../ux-audit.md#proposals-a-and-b-implemented), checks in [HANDOFF.md](../HANDOFF.md).
+
+## History without equipment
+
+Nothing here is implemented, and AST never fills old entries in by itself. Sets without equipment are a comparison group of their own, so their records, targets and progress do not count together with sets on known equipment.
+
+**Why not automatically.** The entry does not say which device it was, nor at which gym. The device used most later is only a guess, and a wrong one joins two series that cannot be compared. A target would then start from a load of another machine. Unknown is better than wrong.
+
+**A few workouts, by hand.** Open the workout, choose the equipment in each exercise and save. The loads, their convention and the identity of the workout stay. AST says so when the equipment is loaded in another way than the sets were entered; then leave the entry alone or check it first.
+
+**Many workouts: a script, if the user wants it.** Proposed after the example of `scripts/backfill_personal_aliases.py`:
+
+1. A backup first (`scripts/backup_db.py`), and a dry run that only lists the entries without equipment: exercise, first and last date, number of workouts and sets, convention and execution.
+2. The user writes the answers: this exercise, from this date to that one, on this equipment. There is no answer by default and no suggestion from later workouts.
+3. The script changes only entries of this owner that still have no equipment, whose convention and execution are the ones of the chosen equipment. Everything else is listed and left alone.
+4. It runs in one transaction with `--apply` and writes a list of the changed entries, so the change can be undone. Loads, repetitions, names and dates do not change.
+5. Afterwards records and targets are computed again by themselves. Goals and saved targets that belong to the group without equipment have to be checked by hand, because their history moves away.
+
+It should be tried on a copy of the database first.
 
 ## Commits
 

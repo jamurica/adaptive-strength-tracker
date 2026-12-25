@@ -2,12 +2,15 @@ import { Search, Upload } from 'lucide-react'
 import { useId, useState } from 'react'
 import { write } from './api'
 import { dateKey, formatDate } from './dates'
+import { gymsOf } from './gym-equipment'
+import type { GymOption } from './gym-equipment'
+import { EquipmentOptions, EquipmentQuestion } from './gym-fields'
 import { NARROW, useAction, useMediaQuery, usePreview, useResource, useUnsavedEntries } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
 import { issueText } from './notation-format'
 import {
-  NEW_EXERCISE, chooseEquipment, chooseName, chooseWorkout, exerciseText, groupKey, groupValues, inputStatus,
+  NEW_EXERCISE, chooseEquipment, chooseGym, chooseName, chooseWorkout, chooseWorkoutGym, exerciseText, groupKey, groupValues, inputStatus,
   nameValue, noChoices, rememberName, requestBody, setText, statusLines, withoutTicks,
 } from './notebook-format'
 import type { NotebookChoices } from './notebook-format'
@@ -19,8 +22,11 @@ import { Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 import { isUnanswered } from './workout-save'
 
 const copy = messages.notebook
+const gymCopy = messages.gym
 /** Whole notebooks are imported too; the results of the last workouts are enough then. */
 const SHOWN_RESULTS = 3
+/** The question names the likely equipment; the list has everything. */
+const SHOWN_ANSWERS = 4
 
 function Issues({ issues }: { issues: NotationIssue[] }) {
   if (!issues.length) return null
@@ -122,18 +128,28 @@ function EquipmentRow({ group, equipment, choices, onChange }: {
   const label = copy.groupLabel(group.name, group.gym)
   // The user's choice shows at once, before the next preview confirms it.
   const values = groupValues(group, choices)
+  const gym = group.gym_id && group.gym ? { id: group.gym_id, name: group.gym } : null
+  const answered = values.asking ? undefined : values.equipment_id
   return (
-    <li className="notebook-equipment">
+    <li className={`notebook-equipment ${group.used.length > 1 ? 'with-question' : ''} ${values.asking ? 'unresolved' : ''}`}>
       <div className="notebook-name-heading">
         <strong>{label}</strong>
-        {group.suggested && group.equipment_id && <span className="match-pill catalog">{copy.suggested}</span>}
+        {group.suggested && group.equipment_id && <span className="match-pill catalog">{gymCopy.suggested}</span>}
+        {gym && !group.used.length && !values.equipment_id && <span className="muted">{gymCopy.neverUsedShort}</span>}
       </div>
+      {group.used.length > 1 && (
+        <EquipmentQuestion question={gymCopy.question(group.gym ?? '')} value={answered}
+          options={group.used.slice(0, SHOWN_ANSWERS).map((item) => ({
+            id: item.id, text: gymCopy.lastUsed(item.name, formatDate(item.last_used_on)),
+          }))}
+          onAnswer={(id) => onChange(chooseEquipment(choices, group, { equipment_id: id }))} />
+      )}
       <div className="notebook-equipment-fields">
         <label>{copy.columns.equipment}
           <select value={values.equipment_id ?? ''} aria-label={copy.equipmentFor(label)}
             onChange={(event) => onChange(chooseEquipment(choices, group, { equipment_id: event.currentTarget.value || null }))}>
-            <option value="">{copy.noEquipment}</option>
-            {equipment.map((item) => <option key={item.id} value={item.id}>{item.name}{item.gym_name ? ` · ${item.gym_name}` : ''}</option>)}
+            <option value="">{values.asking ? gymCopy.choose : gymCopy.noEquipment}</option>
+            <EquipmentOptions equipment={equipment} gym={gym} />
           </select>
         </label>
         <label>{copy.columns.convention}
@@ -153,8 +169,9 @@ function EquipmentRow({ group, equipment, choices, onChange }: {
   )
 }
 
-function WorkoutCard({ workout, names, choices, onChange }: {
+function WorkoutCard({ workout, gyms, names, choices, onChange }: {
   workout: NotebookWorkoutPreview
+  gyms: GymOption[]
   names: Map<string, NotebookName>
   choices: NotebookChoices
   onChange: (choices: NotebookChoices) => void
@@ -163,6 +180,8 @@ function WorkoutCard({ workout, names, choices, onChange }: {
   const heading = workout.performed_on ? copy.workoutLabel(workout.title, formatDate(workout.performed_on)) : workout.title
   const choice = choices.workouts[workout.index]
   const include = choice?.include ?? workout.include
+  const gymId = choice?.gym_id === undefined ? workout.gym_id : choice.gym_id
+  const unknownText = gyms.length > 0 && gymId === null && choice?.gym_id === undefined ? workout.written_gym : null
   return (
     <article className={`panel notebook-workout ${include ? '' : 'excluded'}`} aria-labelledby={headingId}>
       <header className="notebook-workout-heading">
@@ -184,7 +203,17 @@ function WorkoutCard({ workout, names, choices, onChange }: {
           <input value={choice?.title ?? workout.title} maxLength={120}
             onChange={(event) => onChange(chooseWorkout(choices, workout.index, { title: event.currentTarget.value }))} />
         </label>
+        {gyms.length > 0 && (
+          <label>{gymCopy.label}
+            <select value={gymId ?? ''} onChange={(event) =>
+              onChange(chooseWorkoutGym(choices, workout, gyms.find((item) => item.id === event.currentTarget.value) ?? null))}>
+              <option value="">{gymCopy.noGym}</option>
+              {gyms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+        )}
       </div>
+      {unknownText && <p className="muted">{gymCopy.unknownText(unknownText)}</p>}
       {workout.written_on && workout.written_on !== workout.performed_on && (
         <p className="muted">{copy.written(formatDate(workout.written_on))}</p>
       )}
@@ -222,7 +251,9 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
   const [picked, setPicked] = useState<Record<string, string>>({})
   const textHintId = useId()
   const yearHintId = useId()
+  const gymHintId = useId()
   const equipment = useResource<Equipment[]>('/equipment')
+  const gyms = gymsOf(equipment.data ?? [])
   const action = useAction()
   const body = requestBody(text, year, dateKey(new Date()), choices)
   const preview = usePreview<NotebookPreview>('/notebook/preview', body, 400)
@@ -238,6 +269,9 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
   const isRecognized = (name: NotebookName) => name.matched_exercise_id !== null
   const toConfirm = result?.names.filter((name) => !isRecognized(name)) ?? []
   const recognized = result?.names.filter(isRecognized) ?? []
+  // Questions first, also once they are answered, so that nothing moves under the pointer.
+  const asks = (group: NotebookEquipmentGroup) => group.used.length > 1
+  const groups = [...(result?.equipment.filter(asks) ?? []), ...(result?.equipment.filter((group) => !asks(group)) ?? [])]
   const nameRow = (name: NotebookName) => (
     <NameRow key={name.key} name={name} choices={choices} picked={picked} onChange={setChoices}
       onPick={(exercise) => {
@@ -290,11 +324,27 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
             }} />
         </label>
         <p id={textHintId} className="hint">{copy.hint}</p>
-        <label className="notebook-year">{copy.year}
-          <input type="number" inputMode="numeric" min="1900" max="2100" step="1" value={year}
-            aria-describedby={yearHintId} onChange={(event) => setYear(event.currentTarget.value)} />
-        </label>
-        <p id={yearHintId} className="hint">{copy.yearHint}</p>
+        <div className="notebook-context">
+          {gyms.length > 0 && (
+            <div>
+              <label>{gymCopy.label}
+                <select value={choices.gym_id ?? ''} aria-describedby={gymHintId} onChange={(event) =>
+                  setChoices(chooseGym(choices, result?.workouts ?? [], gyms.find((item) => item.id === event.currentTarget.value) ?? null))}>
+                  <option value="">{gymCopy.none}</option>
+                  {gyms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+              <p id={gymHintId} className="hint">{gymCopy.textHint}</p>
+            </div>
+          )}
+          <div>
+            <label className="notebook-year">{copy.year}
+              <input type="number" inputMode="numeric" min="1900" max="2100" step="1" value={year}
+                aria-describedby={yearHintId} onChange={(event) => setYear(event.currentTarget.value)} />
+            </label>
+            <p id={yearHintId} className="hint">{copy.yearHint}</p>
+          </div>
+        </div>
       </section>
 
       {narrow && statusText}
@@ -321,12 +371,12 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
               )}
             </section>
           )}
-          {result.equipment.length > 0 && (
+          {groups.length > 0 && (
             <section className="panel notebook-panel">
               <h2>{copy.equipment}</h2>
               <p className="hint">{copy.equipmentHint}</p>
               <ul className="notebook-list" aria-label={copy.equipmentTable}>
-                {result.equipment.map((group) => (
+                {groups.map((group) => (
                   <EquipmentRow key={groupKey(group)} group={group} equipment={equipment.data ?? []}
                     choices={choices} onChange={setChoices} />
                 ))}
@@ -337,7 +387,7 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
             <section className="notebook-workouts">
               <h2>{copy.workouts}</h2>
               {result.workouts.map((workout) => (
-                <WorkoutCard key={workout.index} workout={workout} names={names} choices={choices} onChange={setChoices} />
+                <WorkoutCard key={workout.index} workout={workout} gyms={gyms} names={names} choices={choices} onChange={setChoices} />
               ))}
             </section>
           )}

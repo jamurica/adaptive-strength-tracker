@@ -8,7 +8,7 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Train** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Next:** the user's review of `feat/entry-rows-and-gym` (proposals A and B of the [audit](ux-audit.md)), then V0.5b and the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 29 for `76e448d` (stage C) on `main` succeeded, both jobs (`verify` in 8 min 39 s, `iphone` in 3 min 22 s beside it). Run 28 for `f26d2c6` (V0.6b) succeeded too.
+- **CI:** "Verify" run 32 for `e2d5107` on `main` succeeded, both jobs (`verify` in 9 min 42 s, `iphone` in 3 min 52 s beside it). Run 31 for `21dd09d` (the reviewed audit) was stopped by the limit of 15 minutes for `verify`: installing Chromium took 6 minutes instead of 16 seconds. No step had failed, and its `iphone` job succeeded.
 - **Working database** `.ast-local/ast.sqlite3`: at `0006_v05a` with 57 catalog exercises, no goals and no saved proposal (2026-12-24, after a checked backup). Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
@@ -20,9 +20,29 @@ The task: Proposals A and B of [ux-audit.md](ux-audit.md#proposals-not-implement
 
 **Part A, one row for each set: done, VERIFIED 2026-12-25.** Three sets take 192 pixels instead of 762 at 1366 × 768, one exercise 805 instead of 1,441. New: `set-rows.tsx`, `set-rows.spec.ts` (2 tests). ESLint, `tsc`, build: clean. Vitest: 190 passed. Playwright on desktop and mobile, eight parts at the same time: 105 passed, 5 skipped. axe-core on the form at 1366 and 390 pixels: no violation. Screenshots viewed at 1366, 1000 and 390 pixels. No change of the backend.
 
-**A test of stage A was wrong:** "one click accepts and prints…" (`next-workout.spec.ts`) expected that no saved proposal was waiting, but tests before it leave theirs behind. It passed alone and fails in a whole run. The expectation is removed; the program was right.
+**A test of stage A was wrong:** "one click accepts and prints…" (`next-workout.spec.ts`) expected that no saved proposal was waiting, but tests before it leave theirs behind. It passed alone and fails in a whole run. The expectation is removed (`e2d5107` on `main`); the program was right.
 
-**Part B, a gym for the whole workout: next.**
+**Part B, a gym for the whole workout: done, VERIFIED 2026-12-25.** New: `GET /equipment/suggestions`, `gym_id` in the notebook import, `gym-equipment.ts`, `gym-fields.tsx`, `test_equipment_suggestions.py` (4 tests), `gym.spec.ts` (3 tests). No migration and no new dependency.
+
+- `pytest`, six groups at the same time: 1145 passed; the four files with later changes or documents were repeated: 118 passed. `pip check`, `ruff check`, `ruff format --check`: clean. Alembic on a scratch database: `upgrade head` and `check` clean.
+- ESLint, `tsc`, build: clean. Vitest: 196 passed.
+- Playwright as in CI, one run with one database for each device: desktop 58 passed, mobile 53 passed and 5 skipped. An earlier run in groups found that the new tests left workouts behind that changed what **Train** fills in; they delete them now. The iPhone suite has not run on this branch: it runs in CI, which starts only on `main` and on pull requests.
+- axe-core on the form and the import with a gym: no violation. Screenshots viewed at 1366, 1280 and 390 pixels.
+- Times and clicks: [ux-audit.md](ux-audit.md#proposals-a-and-b-implemented). With equipment, quick entry takes 93 s instead of 122 s and 5 clicks instead of 15; the import without a gym in the text 36 s instead of 56 s.
+- History without equipment is only [described](plans/PC-entry-rows-and-gym.md#history-without-equipment). The user's database was not opened.
+
+**Checklist for the review of `feat/entry-rows-and-gym`:**
+
+1. **Rows:** no set is lost or doubled by **Enter**, **Add set** and removing; **Enter** never removes a set in which something was typed, also a planned one of a draft.
+2. **Rows:** each field can be reached by keyboard at 1366 pixels, between 900 and 1100 pixels and on a phone; a filled type, status, failure or note is never hidden.
+3. **Gym:** a suggestion is made only for one device in completed workouts of this owner; drafts, equipment without a gym and other gyms do not count.
+4. **Gym:** changing it never touches an own choice or a finished workout; saving an old workout unchanged stores the same exercises.
+5. **Questions:** **Finish workout** and the import wait, a draft does not; "No equipment" is accepted; the message leads to the question.
+6. **Loading:** equipment chosen after the sets never changes their convention, and the form says so when it differs.
+7. **Import:** the order "this workout, date line, whole text"; the default title; words on the date line that are no gym; an own choice of equipment after a change of the gym; one answer for several workouts.
+8. **Same rule** in the form and the import, also after a merge of two exercises in the catalog.
+9. **Owner:** another owner's gym gives the same 404 as an unknown one; no foreign equipment in the suggestions.
+10. **Comparison groups** and their rules are unchanged; the change of 057 (no more "last used") is what the user wants.
 
 ## Environment
 
@@ -52,4 +72,4 @@ The task: Proposals A and B of [ux-audit.md](ux-audit.md#proposals-not-implement
 
 ## Next executable step
 
-Part B of the plan above, then the user's review of `feat/entry-rows-and-gym`. No merge and no push before it.
+The user reviews `feat/entry-rows-and-gym` with the checklist above. After that, at the user's request: merge to `main`, push, delete the branch, check the CI (also the iPhone job) and move the section above to the archive.

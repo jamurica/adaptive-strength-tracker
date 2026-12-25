@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
 import {
-  NEW_EXERCISE, chooseEquipment, chooseName, chooseWorkout, exerciseText, groupKey, groupValues, inputStatus,
+  NEW_EXERCISE, chooseEquipment, chooseGym, chooseName, chooseWorkout, chooseWorkoutGym, exerciseText, groupKey, groupValues, inputStatus,
   nameValue, noChoices, rememberName, requestBody, setText, statusLines, validYear, withoutTicks,
 } from '../src/notebook-format'
-import type { NotebookEquipmentGroup, NotebookExercisePreview, NotebookName, NotebookPreview, ParsedSet } from '../src/types'
+import type {
+  NotebookEquipmentGroup, NotebookExercisePreview, NotebookName, NotebookPreview, NotebookWorkoutPreview, ParsedSet,
+} from '../src/types'
 
 const name: NotebookName = {
   key: 'bench pres', name: 'Bench pres', match: 'uncertain', matched_exercise_id: null, matched_exercise_name: null,
@@ -12,8 +14,16 @@ const name: NotebookName = {
 }
 
 const group: NotebookEquipmentGroup = {
-  name: 'Bench pres', key: 'bench pres', gym: 'Synthetic North', exercise_id: null, equipment_id: null,
-  equipment_name: null, loading_convention: 'total', execution: 'bilateral', suggested: true,
+  name: 'Bench pres', key: 'bench pres', gym: 'Synthetic North', gym_id: 'north', exercise_id: null, equipment_id: null,
+  equipment_name: null, loading_convention: 'total', execution: 'bilateral', suggested: true, ask: false, used: [],
+}
+
+function workout(index: number, changes: Partial<NotebookWorkoutPreview> = {}): NotebookWorkoutPreview {
+  return {
+    index, line: 1, written_on: null, performed_on: null, title: '', default_title: '', gym: null, gym_id: null,
+    written_gym: null, include: true, duplicate: null, same_date: 0, issues: [],
+    exercises: [{ key: 'bench pres' } as NotebookExercisePreview], ...changes,
+  }
 }
 
 function set(changes: Partial<ParsedSet> = {}): ParsedSet {
@@ -29,7 +39,7 @@ describe('notebook choices', () => {
     expect(requestBody('10.12\nBench 80x8', '26', '2026-12-20', noChoices())).toBeNull()
     expect(requestBody('10.12\nBench 80x8', '1800', '2026-12-20', noChoices())).toBeNull()
     expect(requestBody('10.12\nBench 80x8', '2026', '2026-12-20', noChoices())).toEqual({
-      text: '10.12\nBench 80x8', year: 2026, today: '2026-12-20', names: [], equipment: [], workouts: [],
+      text: '10.12\nBench 80x8', year: 2026, today: '2026-12-20', gym_id: null, names: [], equipment: [], workouts: [],
     })
   })
 
@@ -68,6 +78,28 @@ describe('notebook choices', () => {
     ])
   })
 
+  it('gives the gym to the workouts that name none, and takes the own equipment along', () => {
+    const north = { id: 'north', name: 'Synthetic North' }
+    const south = { id: 'south', name: 'Synthetic South' }
+    const written = workout(1, { gym: south.name, gym_id: south.id, written_gym: south.name })
+    let choices = chooseEquipment(noChoices(), { ...group, gym: null }, { equipment_id: 'own' })
+    choices = chooseGym(choices, [workout(0), written], north)
+    expect(requestBody('text', '2026', '2026-12-20', choices)).toMatchObject({ gym_id: 'north', workouts: [] })
+    expect(choices.equipment[groupKey(group)]).toEqual({ name: 'bench pres', gym: 'Synthetic North', equipment_id: 'own' })
+    expect(Object.keys(choices.equipment)).toHaveLength(2)
+
+    // A choice for one workout, also for none, is not touched by a later one for the whole text.
+    choices = chooseWorkoutGym(choices, workout(0, { gym: north.name, gym_id: north.id }), null)
+    expect(choices.workouts[0]).toEqual({ index: 0, gym_id: null })
+    choices = chooseGym(choices, [workout(0), written], south)
+    expect(choices.gym_id).toBe('south')
+    expect(choices.workouts[0]).toEqual({ index: 0, gym_id: null })
+    expect(choices.equipment[groupKey({ ...group, gym: south.name })]).toBeUndefined()
+    // What was chosen at a gym before stays there.
+    const first = chooseEquipment(choices, { ...group, gym: south.name }, { equipment_id: 'south device' })
+    expect(chooseWorkoutGym(first, workout(0), south).equipment[groupKey({ ...group, gym: south.name })].equipment_id).toBe('south device')
+  })
+
   it('forgets a tick after an import without an answer, but not what was left out', () => {
     let choices = chooseWorkout(noChoices(), 0, { include: true })
     choices = chooseWorkout(choices, 0, { title: 'Synthetic title' })
@@ -80,14 +112,19 @@ describe('notebook choices', () => {
   it('shows a choice at once, before the next preview confirms it', () => {
     const suggested = { ...group, equipment_id: 'device-1', loading_convention: 'per_side' as const }
     expect(groupValues(suggested, noChoices())).toEqual({
-      equipment_id: 'device-1', loading_convention: 'per_side', execution: 'bilateral',
+      equipment_id: 'device-1', loading_convention: 'per_side', execution: 'bilateral', asking: false,
     })
     let choices = chooseEquipment(noChoices(), suggested, { equipment_id: null })
     expect(groupValues(suggested, choices).equipment_id).toBeNull()
     choices = chooseEquipment(choices, suggested, { execution: 'unilateral' })
     expect(groupValues(suggested, choices)).toEqual({
-      equipment_id: null, loading_convention: 'per_side', execution: 'unilateral',
+      equipment_id: null, loading_convention: 'per_side', execution: 'unilateral', asking: false,
     })
+    // "No equipment" answers a question, the loading alone does not.
+    const question = { ...group, ask: true }
+    expect(groupValues(question, noChoices()).asking).toBe(true)
+    expect(groupValues(question, chooseEquipment(noChoices(), question, { loading_convention: 'total' })).asking).toBe(true)
+    expect(groupValues(question, chooseEquipment(noChoices(), question, { equipment_id: null })).asking).toBe(false)
     // A choice of only the convention keeps the suggested equipment.
     const convention = chooseEquipment(noChoices(), suggested, { loading_convention: 'total' })
     expect(groupValues(suggested, convention).equipment_id).toBe('device-1')
@@ -121,18 +158,21 @@ describe('notebook preview text', () => {
   it('summarizes what blocks the import, or that it is ready', () => {
     const preview = {
       summary: {
-        workouts: 3, included: 2, exercises: 5, sets: 14, errors: 1, warnings: 2, unresolved_names: 1, same_date: 1,
+        workouts: 3, included: 2, exercises: 5, sets: 14, errors: 1, warnings: 2, unresolved_names: 1, equipment_questions: 2,
+        same_date: 1,
       },
     } as NotebookPreview
     expect(statusLines(preview)).toEqual([
       '3 workouts found, 2 to import with 5 exercises and 14 sets.',
-      '1 problem to fix and 1 name to confirm.',
+      '1 problem to fix, 1 name to confirm, and equipment to choose for 2 exercises.',
       '1 workout to import on a date that already has a workout in your history.',
       '2 warnings: shown at its workout, nothing blocked.',
     ])
     const ready = {
-      summary: { ...preview.summary, workouts: 1, included: 1, errors: 0, warnings: 0, unresolved_names: 0, same_date: 0 },
+      summary: { ...preview.summary, workouts: 1, included: 1, errors: 0, warnings: 0, unresolved_names: 0, equipment_questions: 0, same_date: 0 },
     }
+    const asking = { summary: { ...ready.summary, equipment_questions: 1 } }
+    expect(statusLines(asking as NotebookPreview)[1]).toBe('Equipment to choose for 1 exercise.')
     expect(statusLines(ready as NotebookPreview)).toEqual([
       '1 workout found, 1 to import with 5 exercises and 14 sets.',
       'Ready to import.',

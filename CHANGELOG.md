@@ -8,6 +8,10 @@ Proposals A and B of the [audit](docs/ux-audit.md#proposals-not-implemented) ([p
 
 - The workout form shows each set in one row with all its fields. Three sets take 192 pixels instead of 762. In a narrow window the rarer fields are folded, but a filled one is always shown.
 - **Enter** in a set goes on to the next one, adds a set after the last, and leaves an empty last set for the next exercise.
+- **Gym** is chosen once for a workout, in the form and in the notebook import. The equipment you always used there for an exercise is filled in and marked. If you used several, AST asks, and finishing or importing waits for the answer. The gym is not stored, and old entries do not change.
+- Changed: with several devices at a gym, the import used to take the last one. Now it asks, too.
+- The import names words on a date line that are none of your gyms, and each workout there has its own **Gym**.
+- API: `GET /equipment/suggestions`, and `gym_id` for the text and for each workout in the notebook import.
 
 ### Convenience on the PC · 2026-12-25
 

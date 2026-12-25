@@ -3,12 +3,16 @@ import { useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent, Ref } from 'react'
 import { write } from './api'
 import { EquipmentDialog } from './equipment'
+import { formatDate } from './dates'
+import { atGym, gymsOf, loadingDifference, savedGym, usedAt } from './gym-equipment'
+import type { GymOption, UsedEquipment } from './gym-equipment'
+import { EquipmentOptions, EquipmentQuestion } from './gym-fields'
 import { NARROW, useAction, useResource, useUnsavedEntries } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
 import { QuickEntry } from './quick-entry'
 import { SetRows } from './set-rows'
-import type { Equipment, Exercise, Readiness, Workout, WorkoutStatus } from './types'
+import type { Equipment, EquipmentSuggestion, Exercise, Readiness, Workout, WorkoutStatus } from './types'
 import { Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 import { createDraft, hasChanges, newExercise, withEquipment, workoutInput } from './workout-draft'
 import type { ExerciseDraft } from './workout-draft'
@@ -18,6 +22,9 @@ import type { CatalogEntry } from './workout-store'
 
 const copy = messages.workout
 const equipmentCopy = messages.equipmentPage
+const gymCopy = messages.gym
+/** The question names the likely equipment; the list has everything. */
+const SHOWN_ANSWERS = 4
 
 /** `offline` lists the exercises kept on the device. They are used only when the server does not answer. */
 export function ExercisePicker({ onPick, offline = [], enterPicks = false, field }: {
@@ -94,9 +101,12 @@ export function ExercisePicker({ onPick, offline = [], enterPicks = false, field
 }
 
 function ExerciseEditor({
-  exercise, equipment, focusEntry, onChange, onRemove, onAddEquipment, onWaiting, onDone,
+  exercise, equipment, gym, used, focusEntry, onChange, onRemove, onAddEquipment, onWaiting, onDone,
 }: {
   exercise: ExerciseDraft
+  gym: GymOption | null
+  /** What was used for this exercise at the gym, the last used first. */
+  used: UsedEquipment[]
   focusEntry: boolean
   onWaiting: (waiting: boolean) => void
   /** The last set is entered: on to the next exercise. */
@@ -108,8 +118,26 @@ function ExerciseEditor({
 }) {
   const savedEquipment = exercise.equipment_id && !equipment.some((item) => item.id === exercise.equipment_id)
   const discomfortHintId = useId()
+  const equipmentHintId = useId()
+  const section = useRef<HTMLElement>(null)
+  const chosen = equipment.find((item) => item.id === exercise.equipment_id)
+  const asking = gym !== null && exercise.equipmentChoice === 'open' && used.length > 0
+  const difference = chosen && loadingDifference(exercise, chosen)
+  const hint = difference ? gymCopy.loadsDiffer(difference.equipment, difference.entered)
+    : gym === null || asking ? null
+      : exercise.equipmentChoice === 'suggested' ? gymCopy.onlyOne(gym.name)
+        : exercise.equipmentChoice === 'open' ? gymCopy.neverUsed(gym.name)
+          : chosen?.gym_name && chosen.gym_id !== gym.id ? gymCopy.elsewhere(chosen.gym_name, gym.name) : null
+
+  function answer(id: string | null) {
+    onChange(withEquipment(exercise, equipment.find((item) => item.id === id) ?? null))
+    // The buttons go, and the sets come next. A phone would open its keyboard over the exercise.
+    const next = exercise.sets.length || window.matchMedia(NARROW).matches ? '.equipment-picker select' : '.quick-entry textarea'
+    section.current?.querySelector<HTMLElement>(next)?.focus()
+  }
+
   return (
-    <section className="panel exercise-editor">
+    <section className="panel exercise-editor" ref={section}>
       <header className="panel-heading">
         <div>
           <h3>{exercise.exercise_name}</h3>
@@ -124,14 +152,26 @@ function ExerciseEditor({
       <div className="exercise-head">
         <div className="equipment-picker">
           <label>{messages.equipment}
-            <select value={exercise.equipment_id ?? ''} onChange={(event) =>
+            <select value={exercise.equipment_id ?? ''} aria-describedby={hint ? equipmentHintId : undefined} onChange={(event) =>
               onChange(withEquipment(exercise, equipment.find((item) => item.id === event.currentTarget.value) ?? null))}>
               <option value="">{copy.noEquipment}</option>
               {savedEquipment && <option value={exercise.equipment_id!}>{copy.previousEquipment(exercise.equipment_name ?? messages.unknown)}</option>}
-              {equipment.map((item) => <option key={item.id} value={item.id}>{item.name}{item.gym_name ? ` · ${item.gym_name}` : ''}</option>)}
+              <EquipmentOptions equipment={equipment} gym={gym} />
             </select>
           </label>
           <button type="button" className="button secondary" onClick={onAddEquipment}><Plus size={17} aria-hidden="true" />{equipmentCopy.add}</button>
+          {asking && (
+            <EquipmentQuestion question={gymCopy.question(gym.name)} autoFocus={focusEntry} onAnswer={answer}
+              options={used.slice(0, SHOWN_ANSWERS).map(({ equipment: item, last_used_on }) => ({
+                id: item.id,
+                text: gymCopy.lastUsed(item.name, formatDate(last_used_on), loadingDifference(exercise, item)?.equipment),
+              }))} />
+          )}
+          {hint && (
+            <p id={equipmentHintId} className="hint equipment-hint">
+              {exercise.equipmentChoice === 'suggested' && <span className="match-pill catalog">{gymCopy.suggested}</span>} {hint}
+            </p>
+          )}
         </div>
         <div className="exercise-discomfort">
           <label>{copy.exerciseDiscomfort}
@@ -166,7 +206,7 @@ function ExerciseEditor({
       </details>
       <SetRows sets={exercise.sets} convention={exercise.loading_convention} onDone={onDone}
         onChange={(sets) => onChange({ ...exercise, sets })} />
-      <QuickEntry convention={exercise.loading_convention} autoFocus={focusEntry} onWaiting={onWaiting}
+      <QuickEntry convention={exercise.loading_convention} autoFocus={focusEntry && !asking} onWaiting={onWaiting}
         onAdd={(sets) => onChange({ ...exercise, sets: [...exercise.sets, ...sets] })} />
     </section>
   )
@@ -189,6 +229,19 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
   const search = useRef<HTMLInputElement>(null)
   const [addingEquipment, setAddingEquipment] = useState<string | null>(null)
   const equipment = useResource<Equipment[]>('/equipment')
+  const suggestions = useResource<EquipmentSuggestion[]>('/equipment/suggestions')
+  const devices = equipment.data ?? []
+  const history = suggestions.data ?? []
+  const gyms = gymsOf(devices)
+  // Undefined until the user chooses: a saved workout then shows the gym of its equipment.
+  const [chosenGym, setChosenGym] = useState<string | null>()
+  const gymId = chosenGym === undefined ? savedGym(initial.exercises, devices) : chosenGym
+  const gym = (suggestions.data && gyms.find((item) => item.id === gymId)) ?? null
+  const gymHintId = useId()
+  const form = useRef<HTMLFormElement>(null)
+  const [stopped, setStopped] = useState(false)
+  const usedHere = (exercise: ExerciseDraft) => usedAt(exercise, gym?.id ?? null, history, devices)
+  const unanswered = draft.exercises.find((exercise) => exercise.equipmentChoice === 'open' && usedHere(exercise).length > 0)
   const action = useAction()
   const completed = workout?.status === 'completed'
   const [target] = useState(() => saveTarget(workout))
@@ -199,8 +252,13 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
     setDraft((current) => ({ ...current, exercises: current.exercises.map((exercise) => exercise.key === key ? handler(exercise) : exercise) }))
   }
 
+  function chooseGym(id: string | null) {
+    setChosenGym(id)
+    setDraft((current) => ({ ...current, exercises: current.exercises.map((exercise) => atGym(exercise, id, history, devices)) }))
+  }
+
   function addExercise(exercise: CatalogEntry, name: string) {
-    const entry = newExercise(exercise, name)
+    const entry = atGym(newExercise(exercise, name), gym?.id ?? null, history, devices)
     // On a phone the focus would open the keyboard over the exercise.
     setPicked(window.matchMedia(NARROW).matches ? null : entry.key)
     setDraft((current) => ({ ...current, exercises: [...current.exercises, entry] }))
@@ -217,6 +275,13 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
     event.preventDefault()
     const submitter = (event.nativeEvent as SubmitEvent).submitter
     const status: WorkoutStatus = completed || submitter?.getAttribute('value') === 'completed' ? 'completed' : 'draft'
+    // Finished without the answer, the results would silently go to the group without equipment.
+    if (status === 'completed' && unanswered) {
+      setStopped(true)
+      form.current?.querySelector<HTMLElement>('.equipment-question.unanswered button')?.focus()
+      return
+    }
+    setStopped(false)
     const payload = workoutInput(draft, status)
     void action.run(
       () => saveWorkout(target, payload),
@@ -239,7 +304,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
         {workout && <span className={`status-pill ${workout.status}`}>{labels.workoutStatus[workout.status]}</span>}
         <a className="button secondary" href={links.history}>{messages.backToHistory}</a>
       </PageHeader>
-      <form className="workout-form" onSubmit={save} onKeyDown={keyDown}>
+      <form ref={form} className="workout-form" onSubmit={save} onKeyDown={keyDown}>
         <fieldset className="workout-fields" disabled={action.pending}>
           <section className="panel editor-section">
             <h2>{copy.overview}</h2>
@@ -250,7 +315,20 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
               <label>{copy.date}
                 <input type="date" required value={draft.performed_on} onChange={(event) => setDraft({ ...draft, performed_on: event.currentTarget.value })} />
               </label>
+              {gyms.length > 0 && (
+                <div className="gym-field">
+                  <label>{gymCopy.label}
+                    <select value={gym?.id ?? ''} aria-describedby={gymHintId} disabled={!suggestions.data}
+                      onChange={(event) => chooseGym(event.currentTarget.value || null)}>
+                      <option value="">{gymCopy.none}</option>
+                      {gyms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </label>
+                  <p id={gymHintId} className="hint">{gymCopy.formHint}</p>
+                </div>
+              )}
             </div>
+            {suggestions.error !== null && <ResourceFeedback {...suggestions} />}
             <details className="editor-details readiness-section">
               <summary>{copy.readiness}</summary>
               <div className="field-grid">
@@ -271,7 +349,8 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
           </section>
           {draft.exercises.length > 0 && <ResourceFeedback {...equipment} />}
           {draft.exercises.map((exercise) => (
-            <ExerciseEditor key={exercise.key} exercise={exercise} equipment={equipment.data ?? []} focusEntry={exercise.key === picked}
+            <ExerciseEditor key={exercise.key} exercise={exercise} equipment={devices} gym={gym} used={usedHere(exercise)}
+              focusEntry={exercise.key === picked}
               onChange={(updated) => updateExercise(exercise.key, () => updated)}
               onRemove={() => removeExercise(exercise.key)}
               onWaiting={(value) => setWaiting((current) => value ? [...current, exercise.key] : current.filter((key) => key !== exercise.key))}
@@ -285,7 +364,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
             {draft.exercises.length === 0 && <p className="muted empty-copy">{copy.empty}</p>}
           </section>
         </fieldset>
-        <Feedback text={action.error} error />
+        <Feedback text={stopped && unanswered ? gymCopy.answerFirst(unanswered.exercise_name) : action.error} error />
         <div className="workout-save actions end">
           {!completed && <button className="button secondary" value="draft" type="submit" disabled={action.pending}>{messages.saveDraft}</button>}
           <button className="button primary" value="completed" type="submit" disabled={action.pending}>
@@ -293,7 +372,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
           </button>
         </div>
       </form>
-      {addingEquipment && <EquipmentDialog onClose={() => setAddingEquipment(null)} onSave={(item) => {
+      {addingEquipment && <EquipmentDialog gym={gym?.name} onClose={() => setAddingEquipment(null)} onSave={(item) => {
         updateExercise(addingEquipment, (exercise) => withEquipment(exercise, item))
         notify(equipmentCopy.saved(item.name))
         setAddingEquipment(null)

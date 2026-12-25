@@ -8,12 +8,17 @@ names in one transaction, or nothing when a blocking issue or an unresolved name
 Names are matched in this order: the owner's personal alias, then an exact catalog name or alias,
 then catalog candidates (uncertain, to be confirmed), else unrecognized. Mechanical ratios are
 never applied: a recorded load stays the number written in the notebook.
+
+The gym of a workout is chosen for it, or named on its date line, or chosen for the whole text. It
+only helps to find the equipment and is not stored. Equipment is suggested by the rule of
+``ast_app.equipment``: the only device used for the exercise at that gym; several are a question that
+blocks the import until it is answered.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Annotated, Literal, Self
 from uuid import UUID
@@ -21,7 +26,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field, StringConstraints, ValidationError, model_validator
 from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session, selectinload
 
 from ast_app import catalog, workouts
 from ast_app.database import get_session
@@ -34,9 +39,14 @@ from ast_app.domain import (
     normalize_name,
     personal_name_key,
 )
-from ast_app.equipment import find_equipment
+from ast_app.equipment import (
+    UsedEquipment,
+    find_equipment,
+    suggested_equipment,
+    used_equipment,
+)
 from ast_app.identity import CurrentUserId
-from ast_app.models import Equipment, Exercise, UserExerciseAlias, Workout, WorkoutExercise
+from ast_app.models import Equipment, Exercise, Gym, UserExerciseAlias, Workout
 from ast_app.notation import (
     CONVENTION_DEPENDENT,
     DEFAULT_TITLE,
@@ -72,7 +82,7 @@ CANDIDATES = 3
 # least this (rapidfuzz WRatio, 0–100) to be offered as a candidate.
 FUZZY_CANDIDATE_SCORE = 80
 DATE_ISSUES = frozenset({IssueCode.FUTURE_DATE, IssueCode.INVALID_DATE})
-NOT_IMPORTABLE = "Resolve the errors and the names in the preview before importing."
+NOT_IMPORTABLE = "Resolve the errors, names and equipment in the preview before importing."
 NOTHING_INCLUDED = "No workout is included: tick at least one workout to import it."
 IMPORT_NOTE = "Imported from a notebook."
 
@@ -119,12 +129,16 @@ class WorkoutChoice(APIModel):
     performed_on: CalendarDate | None = None
     title: Name | None = None
     include: bool | None = None
+    # Given, also as null for no gym, it replaces what the date line and the whole text say.
+    gym_id: UUID | None = None
 
 
 class NotebookInput(APIModel):
     text: NotebookText
     year: Annotated[int, Field(strict=True, ge=1900, le=2100)]
     today: CalendarDate | None = None
+    # The gym of every workout whose date line names none.
+    gym_id: UUID | None = None
     names: list[NameChoice] = Field(default_factory=list)
     equipment: list[EquipmentChoice] = Field(default_factory=list)
     workouts: list[WorkoutChoice] = Field(default_factory=list)
@@ -162,16 +176,26 @@ class EquipmentOptionRead(APIModel):
     execution: Execution
 
 
+class UsedEquipmentRead(APIModel):
+    id: UUID
+    name: str
+    last_used_on: date
+
+
 class EquipmentGroupRead(APIModel):
     name: str
     key: str
     gym: str | None
+    gym_id: UUID | None
     exercise_id: UUID | None
     equipment_id: UUID | None
     equipment_name: str | None
     loading_convention: LoadingConvention
     execution: Execution
     suggested: bool
+    # Several devices were used at this gym, so the user has to say which one it was.
+    ask: bool
+    used: list[UsedEquipmentRead]
 
 
 class ExercisePreview(APIModel):
@@ -198,7 +222,11 @@ class WorkoutPreview(APIModel):
     performed_on: date | None
     title: str
     default_title: str
+    # The gym that equipment is suggested for: its name, and its ID when it is a known gym.
     gym: str | None
+    gym_id: UUID | None
+    # What the date line says after the date, a gym or something else.
+    written_gym: str | None
     include: bool
     duplicate: Duplicate | None
     # The owner's stored workouts on this date, when this one is not a duplicate of one of them.
@@ -215,6 +243,7 @@ class SummaryRead(APIModel):
     errors: int
     warnings: int
     unresolved_names: int
+    equipment_questions: int
     # Included workouts on a date that already has another workout.
     same_date: int
 
@@ -239,6 +268,18 @@ class NotebookImportResult(APIModel):
 
 
 # Plan ------------------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class WorkoutGym:
+    """The gym of a workout. A name on the date line can be unknown, or no gym at all."""
+
+    name: str | None = None
+    known: Gym | None = None
+
+    @property
+    def id(self) -> str | None:
+        return self.known.id if self.known is not None else None
 
 
 @dataclass
@@ -267,12 +308,14 @@ class NamePlan:
 class GroupPlan:
     name: str
     key: str
-    gym: str | None
+    gym: WorkoutGym
     exercise: Exercise | None
     equipment: Equipment | None
     loading_convention: LoadingConvention
     execution: Execution
     suggested: bool
+    ask: bool
+    used: list[UsedEquipment]
 
 
 @dataclass
@@ -293,6 +336,7 @@ class ExercisePlan:
 class WorkoutPlan:
     index: int
     source: NotebookWorkout
+    gym: WorkoutGym
     performed_on: date | None
     title: str
     include: bool = True
@@ -336,9 +380,22 @@ class Plan:
         keys = {exercise.name.key for workout in self.included for exercise in workout.exercises}
         return [self.names[key] for key in sorted(keys) if not self.names[key].resolved]
 
+    def questions(self) -> set[tuple[str, str]]:
+        return {
+            (exercise.group.key, gym_key(exercise.group.gym.name))
+            for workout in self.included
+            for exercise in workout.exercises
+            if exercise.group.ask
+        }
+
     @property
     def can_import(self) -> bool:
-        return bool(self.included) and not self.blocking() and not self.unresolved()
+        return (
+            bool(self.included)
+            and not self.blocking()
+            and not self.unresolved()
+            and not self.questions()
+        )
 
 
 def name_key(exercise: NotebookExercise) -> str:
@@ -462,41 +519,42 @@ def plan_names(
     return plans
 
 
-def last_used_equipment(
-    session: Session, exercise_ids: set[str], *, user_id: str
-) -> dict[str, list[Equipment]]:
-    """The owner's equipment per exercise, most recently used first."""
-    if not exercise_ids:
-        return {}
-    rows = session.execute(
-        select(WorkoutExercise.exercise_id, Equipment)
-        .join(Workout, WorkoutExercise.workout_id == Workout.id)
-        .join(Equipment, WorkoutExercise.equipment_id == Equipment.id)
-        .where(
-            Workout.user_id == user_id,
-            Equipment.user_id == user_id,
-            WorkoutExercise.exercise_id.in_(exercise_ids),
-        )
-        .options(joinedload(Equipment.gym))
-        .order_by(Workout.performed_on.desc(), Workout.created_at.desc(), WorkoutExercise.position)
-    )
-    used: dict[str, list[Equipment]] = {}
-    for exercise_id, device in rows:
-        devices = used.setdefault(exercise_id, [])
-        if device not in devices:
-            devices.append(device)
-    return used
+def plan_gyms(
+    session: Session,
+    sources: list[NotebookWorkout],
+    choices: dict[int, WorkoutChoice],
+    default_id: UUID | None,
+    *,
+    user_id: str,
+) -> list[WorkoutGym]:
+    """The gym of each workout: chosen for it, else on its date line, else for the whole text."""
+    gyms = list(session.scalars(select(Gym).where(Gym.user_id == user_id)))
+    by_id = {gym.id: gym for gym in gyms}
+    by_name = {gym.normalized_name: gym for gym in gyms}
 
+    def chosen(gym_id: UUID | None) -> WorkoutGym:
+        if gym_id is None:
+            return WorkoutGym()
+        gym = by_id.get(str(gym_id))
+        if gym is None:
+            raise HTTPException(404, "Gym not found.")
+        return WorkoutGym(gym.name, gym)
 
-def suggested_equipment(history: list[Equipment], gym: str | None) -> Equipment | None:
-    """The last equipment used at the gym named on the date line; without a gym name, none."""
-    if not gym:
-        return None
-    wanted = gym_key(gym)
-    return next(
-        (device for device in history if device.gym and device.gym.normalized_name == wanted),
-        None,
-    )
+    def written(name: str) -> WorkoutGym:
+        gym = by_name.get(gym_key(name))
+        return WorkoutGym(name) if gym is None else WorkoutGym(gym.name, gym)
+
+    default = chosen(default_id)
+    result = []
+    for index, source in enumerate(sources):
+        choice = choices.get(index)
+        if choice is not None and "gym_id" in choice.model_fields_set:
+            result.append(chosen(choice.gym_id))
+        elif source.gym:
+            result.append(written(source.gym))
+        else:
+            result.append(default)
+    return result
 
 
 def known(value: str | None) -> str | None:
@@ -505,7 +563,7 @@ def known(value: str | None) -> str | None:
 
 def plan_groups(
     session: Session,
-    pairs: list[tuple[NotebookExercise, NotebookWorkout]],
+    pairs: list[tuple[NotebookExercise, WorkoutGym]],
     names: dict[str, NamePlan],
     choices: list[EquipmentChoice],
     *,
@@ -513,19 +571,21 @@ def plan_groups(
 ) -> dict[tuple[str, str], GroupPlan]:
     by_key = {(personal_name_key(choice.name), gym_key(choice.gym)): choice for choice in choices}
     exercise_ids = {plan.chosen.id for plan in names.values() if plan.chosen is not None}
-    history = last_used_equipment(session, exercise_ids, user_id=user_id)
+    history = used_equipment(session, user_id=user_id, exercise_ids=exercise_ids)
     groups: dict[tuple[str, str], GroupPlan] = {}
-    for source, workout in pairs:
-        key = (name_key(source), gym_key(workout.gym))
+    for source, gym in pairs:
+        key = (name_key(source), gym_key(gym.name))
         if key in groups:
             continue
         name = names[key[0]]
         exercise = name.chosen
         choice = by_key.get(key)
         suggested = True
-        device = suggested_equipment(history.get(exercise.id, []) if exercise else [], workout.gym)
+        used = history.get((exercise.id, gym.id), []) if exercise and gym.id else []
+        device = suggested_equipment(used)
+        ask = device is None and bool(used)
         if choice is not None and "equipment_id" in choice.model_fields_set:
-            suggested = False
+            suggested = ask = False
             device = None
             if choice.equipment_id is not None:
                 device = find_equipment(session, choice.equipment_id, user_id=user_id)
@@ -543,12 +603,14 @@ def plan_groups(
         groups[key] = GroupPlan(
             name=name.name,
             key=key[0],
-            gym=workout.gym,
+            gym=gym,
             exercise=exercise,
             equipment=device,
             loading_convention=LoadingConvention(convention),
             execution=Execution(execution),
             suggested=suggested,
+            ask=ask,
+            used=used,
         )
     return groups
 
@@ -630,7 +692,12 @@ def build_plan(session: Session, payload: NotebookInput, *, user_id: str) -> Pla
     document = parse_notebook(payload.text, year=payload.year, today=today)
     choices = {choice.index: choice for choice in payload.workouts}
     spans = workout_spans(payload.text, document.workouts)
-    pairs = [(source, workout) for workout in document.workouts for source in workout.exercises]
+    gyms = plan_gyms(session, document.workouts, choices, payload.gym_id, user_id=user_id)
+    pairs = [
+        (source, gym)
+        for workout, gym in zip(document.workouts, gyms, strict=True)
+        for source in workout.exercises
+    ]
     names = plan_names(session, (source for source, _ in pairs), payload.names, user_id=user_id)
     groups = plan_groups(session, pairs, names, payload.equipment, user_id=user_id)
 
@@ -645,7 +712,7 @@ def build_plan(session: Session, payload: NotebookInput, *, user_id: str) -> Pla
         if not (issue.code in DATE_ISSUES and issue.line in overridden)
     ]
     plans: list[WorkoutPlan] = []
-    for index, source in enumerate(document.workouts):
+    for index, (source, gym) in enumerate(zip(document.workouts, gyms, strict=True)):
         choice = choices.get(index)
         performed_on = source.performed_on
         if choice is not None and choice.performed_on is not None:
@@ -653,11 +720,11 @@ def build_plan(session: Session, payload: NotebookInput, *, user_id: str) -> Pla
             if performed_on > today:
                 token = performed_on.isoformat()
                 document_issues.append(date_issue(IssueCode.FUTURE_DATE, source.line, token))
-        title = (choice.title if choice and choice.title else None) or default_title(source)
-        plan = WorkoutPlan(index, source, performed_on, title)
+        title = (choice.title if choice and choice.title else None) or default_title(source, gym)
+        plan = WorkoutPlan(index, source, gym, performed_on, title)
         for exercise in source.exercises:
             name = names[name_key(exercise)]
-            group = groups[(name.key, gym_key(source.gym))]
+            group = groups[(name.key, gym_key(gym.name))]
             parsed = exercise_sets(exercise, group.loading_convention)
             issues = parsed.issues
             if not name.resolved:
@@ -684,9 +751,10 @@ def build_plan(session: Session, payload: NotebookInput, *, user_id: str) -> Pla
     return Plan(plans, names, groups, outside)
 
 
-def default_title(source: NotebookWorkout) -> str:
-    """The gym name, else "Notebook workout" with the written date."""
-    return source.default_title[:NAME_MAX_LENGTH].strip() or DEFAULT_TITLE
+def default_title(source: NotebookWorkout, gym: WorkoutGym) -> str:
+    """What the date line names, else the chosen gym, else "Notebook workout" with the date."""
+    named = source if source.gym else replace(source, gym=gym.name)
+    return named.default_title[:NAME_MAX_LENGTH].strip() or DEFAULT_TITLE
 
 
 # Responses -------------------------------------------------------------------------------------
@@ -717,13 +785,21 @@ def group_read(group: GroupPlan) -> EquipmentGroupRead:
     return EquipmentGroupRead(
         name=group.name,
         key=group.key,
-        gym=group.gym,
+        gym=group.gym.name,
+        gym_id=group.gym.id,
         exercise_id=group.exercise.id if group.exercise else None,
         equipment_id=group.equipment.id if group.equipment else None,
         equipment_name=group.equipment.name if group.equipment else None,
         loading_convention=group.loading_convention,
         execution=group.execution,
         suggested=group.suggested,
+        ask=group.ask,
+        used=[
+            UsedEquipmentRead(
+                id=item.equipment.id, name=item.equipment.name, last_used_on=item.last_used_on
+            )
+            for item in group.used
+        ],
     )
 
 
@@ -754,8 +830,10 @@ def workout_preview(plan: WorkoutPlan) -> WorkoutPreview:
         written_on=plan.source.performed_on,
         performed_on=plan.performed_on,
         title=plan.title,
-        default_title=default_title(plan.source),
-        gym=plan.source.gym,
+        default_title=default_title(plan.source, plan.gym),
+        gym=plan.gym.name,
+        gym_id=plan.gym.id,
+        written_gym=plan.source.gym,
         include=plan.include,
         duplicate=plan.duplicate,
         same_date=plan.same_date,
@@ -789,6 +867,7 @@ def preview_response(plan: Plan) -> NotebookPreview:
             errors=len(plan.blocking()),
             warnings=sum(issue.severity == Severity.WARNING for issue in every_issue),
             unresolved_names=len(plan.unresolved()),
+            equipment_questions=len(plan.questions()),
             same_date=sum(workout.same_date > 0 for workout in included),
         ),
         can_import=plan.can_import,

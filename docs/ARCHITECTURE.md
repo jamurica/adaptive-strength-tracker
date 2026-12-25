@@ -13,6 +13,7 @@ The notebook notation (V0.3.1, DECISIONS 054–058) has one parser for both of i
   - `issues.py` holds the issue codes with their severity.
   - `render.py` writes the canonical text that the examples of [NOTEBOOK_NOTATION.md](NOTEBOOK_NOTATION.md) are compared with in `tests/test_notation_guide.py`.
 - `notation_api.py` serves quick entry. It reads the text it is given and nothing stored, so it is the one unscoped addition.
+- `equipment.py` holds the one rule for suggested equipment: `used_equipment` reads the owner's completed workouts by exercise and gym, and `suggested_equipment` gives the device when it is the only one. `GET /equipment/suggestions` (the form) and `notebook.py` (the import) both use it. In the browser, `gym-equipment.ts` applies the answer to the draft, and `gym-fields.tsx` has the question and the list of equipment for both pages. The gym itself is never stored (DECISIONS 081).
 - `notebook.py` serves the notebook import. It is owner-scoped: it matches names, applies the user's choices, finds duplicates and imports in one transaction.
 - In the browser:
   - `quick-entry.tsx` sits in each exercise of the workout editor and appends parsed sets to the draft.
@@ -86,6 +87,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | PUT /exercises/{id}/muscles | `ExerciseMusclesUpdate` | Updated `Exercise` |
 | GET /muscles | | `Muscle[]` vocabulary in display order |
 | GET /equipment | | `Equipment[]` |
+| GET /equipment/suggestions | | `{exercise_id, gym_id, equipment_id, used: {equipment_id, last_used_on}[]}[]` for every exercise and gym of the completed workouts, the last used first. `equipment_id` is the only device, or null for a question |
 | POST /equipment | `EquipmentInput` | 201 `Equipment` |
 | PUT /equipment/{id} | `EquipmentInput` | Updated `Equipment` |
 | GET /workouts | | `WorkoutSummary[]`, newest training day first |
@@ -235,18 +237,19 @@ The planning endpoints (`next_workout.py`, V0.5a) return one shape for live and 
 
 The notation endpoints (V0.3.1) share `IssueRead` (`code`, `severity` `error` or `warning`, an English `message`, `token`, `start`, `end`, and `line` and `column` in a notebook) and `ParsedSetRead` (`set_type`, `status` always `completed`, `weight_kg`, `repetitions`, `rir`, `muscular_failure`, `notes`, `start`, `end`). The issue codes are listed in `notation/issues.py`, and a test checks that `frontend/src/types.ts` lists the same ones.
 - **`NotebookInput`:**
+  - `gym_id` is optional: the gym of every workout whose date line names none.
   - The text is at most 200,000 characters. `year` (1900–2100) is the year of dates written without one. `today` is optional and defaults to the server's date.
   - `names[]`: `{name, exercise_id?, new, remember}`. A name is matched by its key: `personal_name_key` (`domain.py`), the catalog normalization that also folds `ł` and other letters without a decomposition. `new` asks for a provisional exercise and is refused for a name the catalog gives.
   - `equipment[]`: `{name, gym, equipment_id?, loading_convention?, execution?}`. A field that is left out keeps the suggestion; an `equipment_id` of null means no equipment.
-  - `workouts[]`: `{index, performed_on?, title?, include?}`.
-  - Another owner's equipment, an unknown exercise or unknown equipment gives 404.
+  - `workouts[]`: `{index, performed_on?, title?, include?, gym_id?}`. A `gym_id` goes before the date line and the gym of the text; null means no gym.
+  - Another owner's equipment or gym, an unknown exercise, unknown equipment or an unknown gym gives 404.
 - **`NotebookPreview`:**
   - `names[]`: `key`, `name`, `match` (`personal_alias`, `catalog`, `uncertain` with up to 3 `candidates`, or `unrecognized`), `matched_exercise_id` and `matched_exercise_name`, the chosen `exercise_id` and `exercise_name`, `new`, `remember`, `resolved` and the number of `exercises`. A candidate shares a word or prefix with the name, or has a WRatio score of at least 80 (`FUZZY_CANDIDATE_SCORE`).
-  - `equipment[]`: one per name and gym, with the equipment, convention and execution that will be used, and `suggested` while the user has not changed them. Equipment is suggested only from the owner's history at the gym named on the date line; without a gym name none is suggested.
-  - `workouts[]`: `index`, `line`, `written_on`, `performed_on`, `title`, `default_title` (the gym, else "Notebook workout DD.MM.YYYY"), `gym`, `include`, `duplicate` (`existing`, `paste` or null), `same_date` (the owner's stored workouts on that date, when this one is not their duplicate), `issues` and `exercises[]`. Each exercise has its original name, exercise, equipment, convention, execution, superset note, `drop_set`, `superset`, sets and issues. While a name is unresolved, the issues that depend on the convention (`CONVENTION_DEPENDENT` in `notation/issues.py`) are left out.
-  - `issues[]` outside any workout, the `summary` (workouts, included, exercises, sets, blocking errors, warnings, unresolved names, included workouts on a date that already has one) and `can_import`.
+  - `equipment[]`: one per name and gym, with the equipment, convention and execution that will be used, `suggested` while the user has not changed them, `gym` and `gym_id` (null for words that are no known gym), `used` (the devices used there, the last used first) and `ask` while several were used and none is chosen. Without a gym none is suggested.
+  - `workouts[]`: `index`, `line`, `written_on`, `performed_on`, `title`, `default_title` (the words on the date line, else the chosen gym, else "Notebook workout DD.MM.YYYY"), `gym`, `gym_id`, `written_gym` (the words on the date line), `include`, `duplicate` (`existing`, `paste` or null), `same_date` (the owner's stored workouts on that date, when this one is not their duplicate), `issues` and `exercises[]`. Each exercise has its original name, exercise, equipment, convention, execution, superset note, `drop_set`, `superset`, sets and issues. While a name is unresolved, the issues that depend on the convention (`CONVENTION_DEPENDENT` in `notation/issues.py`) are left out.
+  - `issues[]` outside any workout, the `summary` (workouts, included, exercises, sets, blocking errors, warnings, unresolved names, open questions about equipment, included workouts on a date that already has one) and `can_import`.
 - **`NotebookImportResult`:** `workouts`, `skipped`, `exercises`, `sets`, `new_exercises`, `remembered_names` and `workout_ids`. Each imported workout has the note "Imported from a notebook."
-- **Import refusals (422):** blocking errors or unresolved names; no workout included; or a workout the stored model refuses, with its date, line, field and message.
+- **Import refusals (422):** blocking errors, unresolved names or open questions about equipment; no workout included; or a workout the stored model refuses, with its date, line, field and message.
 
 `Dashboard` contains `completed_workouts`, `draft_workouts`, `logged_sets`, `recent_workouts: WorkoutSummary[]` and `weekly_activity: {week_start, workouts}[]`. Logged sets count attempted sets in completed workouts. Weekly activity covers eight Monday-start weeks including the `as_of` date.
 

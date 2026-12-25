@@ -68,7 +68,7 @@ describe('notation format', () => {
     const draft = createDraft()
     draft.exercises = [{
       key: 'entry', exercise_id: 'exercise-id', exercise_name: 'Synthetic press', equipment_id: null,
-      equipment_name: null, original_name: null, loading_convention: 'total', execution: 'bilateral',
+      equipment_name: null, equipmentChoice: 'open', original_name: null, loading_convention: 'total', execution: 'bilateral',
       defaultConvention: 'total', defaultExecution: 'bilateral', notes: null, discomfort: null, sets: rows.slice(0, 1),
     }]
     expect(workoutInput(draft, 'completed').exercises[0].sets).toEqual([{

@@ -208,6 +208,7 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
     return [
         ("/workouts", {}),
         ("/equipment", {}),
+        ("/equipment/suggestions", {}),
         ("/body-measurements", {}),
         ("/dashboard", {"as_of": AS_OF}),
         *per_exercise,
@@ -288,7 +289,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 57
+    assert len(scoped) == 58
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -654,6 +655,17 @@ def test_notebook_import_uses_only_the_owners_names_equipment_and_workouts(
             json={"text": text, "year": 2026, "today": AS_OF, "equipment": choice},
         )
         assert (response.status_code, response.json()) == (404, {"detail": "Equipment not found."})
+        # Another owner's gym is not told apart from one that does not exist.
+        for gym_id in (foreign.equipment["gym_id"], str(uuid4())):
+            for fields in ({"gym_id": gym_id}, {"workouts": [{"index": 0, "gym_id": gym_id}]}):
+                response = viewer.client.post(
+                    f"{API}/notebook/{path}",
+                    json={"text": text, "year": 2026, "today": AS_OF, **fields},
+                )
+                assert (response.status_code, response.json()) == (
+                    404,
+                    {"detail": "Gym not found."},
+                )
     assert [item["id"] for item in viewer.get("/workouts")] == [viewer.workout["id"]]
 
 

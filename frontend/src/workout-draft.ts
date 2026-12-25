@@ -16,6 +16,8 @@ export interface ExerciseDraft {
   exercise_name: string
   equipment_id: string | null
   equipment_name: string | null
+  /** Who chose the equipment: nobody yet, the history at the gym, or the user ("none" is a choice too). */
+  equipmentChoice: 'open' | 'suggested' | 'own'
   original_name: string | null
   loading_convention: LoadingConvention
   execution: Execution
@@ -81,6 +83,7 @@ export function newExercise(exercise: PickedExercise, typedName: string): Exerci
     exercise_name: exercise.canonical_name,
     equipment_id: null,
     equipment_name: null,
+    equipmentChoice: 'open',
     original_name: wasEntered ? enteredName : exercise.canonical_name,
     loading_convention: exercise.loading_convention,
     execution: exercise.execution,
@@ -92,15 +95,21 @@ export function newExercise(exercise: PickedExercise, typedName: string): Exerci
   }
 }
 
+/** The user's choice. The loads already typed keep the convention they were typed with. */
 export function withEquipment(exercise: ExerciseDraft, equipment: Equipment | null): ExerciseDraft {
-  const next = {
+  const next: ExerciseDraft = {
     ...exercise,
+    equipmentChoice: 'own',
     equipment_id: equipment?.id ?? null,
     equipment_name: equipment?.name ?? null,
   }
   if (exercise.sets.length) return next
+  return { ...next, ...loadingWith(exercise, equipment) }
+}
+
+/** How loads are meant with this equipment: as it says, else as usual for the exercise. */
+export function loadingWith(exercise: ExerciseDraft, equipment: Equipment | null) {
   return {
-    ...next,
     loading_convention: equipment && equipment.loading_convention !== 'unknown'
       ? equipment.loading_convention : exercise.defaultConvention,
     execution: equipment && equipment.execution !== 'unknown'
@@ -133,6 +142,8 @@ export function createDraft(workout?: Workout): WorkoutDraft {
     exercises: workout.exercises.map((exercise) => ({
       ...exercise,
       key: exercise.id,
+      // A finished workout is never asked about. A draft may still wait for an answer.
+      equipmentChoice: exercise.equipment_id === null && workout.status !== 'completed' ? 'open' : 'own',
       defaultConvention: exercise.loading_convention,
       defaultExecution: exercise.execution,
       sets: exercise.sets.map((set) => ({

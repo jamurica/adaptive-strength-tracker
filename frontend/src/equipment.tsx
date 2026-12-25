@@ -23,9 +23,11 @@ const emptyEquipment: EquipmentInput = {
 }
 
 export function EquipmentDialog({
-  existing, onClose, onSave,
+  existing, gym = null, onClose, onSave,
 }: {
   existing?: Equipment
+  /** The gym to begin with for new equipment. */
+  gym?: string | null
   onClose: () => void
   onSave: (equipment: Equipment) => void
 }) {
@@ -40,7 +42,7 @@ export function EquipmentDialog({
     available_loads_kg: existing.available_loads_kg,
     loading_convention: existing.loading_convention,
     execution: existing.execution,
-  } : emptyEquipment)
+  } : { ...emptyEquipment, gym_name: gym })
   const [loads, setLoads] = useState(() => values.available_loads_kg.join(', '))
   const [validation, setValidation] = useState<string | null>(null)
   const action = useAction()

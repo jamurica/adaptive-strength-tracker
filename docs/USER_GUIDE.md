@@ -112,7 +112,7 @@ Equipment records describe the bar, machine or dumbbells you use, so that result
 
 [![Equipment page, synthetic demo data](images/equipment-desktop.png)](images/equipment-desktop.png)
 
-Select the pencil on a card to edit it. You can also add equipment from the workout editor with **Add equipment** next to an exercise.
+With the gym filled in, AST can suggest the right equipment when you enter a workout ([section 4](#the-gym-of-a-workout)). Select the pencil on a card to edit it. You can also add equipment from the workout editor with **Add equipment** next to an exercise.
 
 The weight you log is always kept exactly as you entered it, with its convention. **Mechanical ratio** only records a known ratio of a machine; AST does not convert loads with it.
 
@@ -121,10 +121,10 @@ The weight you log is always kept exactly as you entered it, with its convention
 The full form below takes a whole workout after training. To paste a whole page of notes instead, see [section 5](#5-import-pages-of-a-paper-notebook). The [workout screen](#log-set-by-set-the-workout-screen) is an option for logging one set after another while you train.
 
 1. Select **Start workout** on the dashboard or in **History**. On a phone-sized screen **Log set by set**, the workout screen, comes first.
-2. Enter a **Workout name** and the **Training date**. **Readiness and notes** holds optional sleep, energy, mood, soreness and discomfort values and notes for the whole workout.
+2. Enter a **Workout name** and the **Training date**, and choose the **Gym** ([below](#the-gym-of-a-workout)). **Readiness and notes** holds optional sleep, energy, mood, soreness and discomfort values and notes for the whole workout.
 3. Under **Exercises**, type into **Search exercises**, for example `bench`. Small typing errors still find the exercise. Select it in the results, or press **Enter** to take the first one. The search for the next exercise is below the ones you added.
    - If the exercise is not in the catalog, select **Add unrecognized exercise "…"**. It is logged under the name you typed and waits for review in **Administration** ([section 7](#7-the-exercise-library-aliases-and-administration)).
-4. In the exercise, choose the **Equipment**. Its loading convention and execution are copied to the exercise; you can change them under **Loading and exercise details**.
+4. In the exercise, check the **Equipment** or choose it. Its loading convention and execution are copied to the exercise; you can change them under **Loading and exercise details**.
 5. Enter the sets. Either:
    - type them in **Quick entry**, as described below, or
    - select **Add set** and fill in the row: **Weight (kg)**, **Reps** and **RIR** (repetitions in reserve, in steps of 0.5; leave it blank when you did not estimate it).
@@ -135,6 +135,24 @@ The full form below takes a whole workout after training. To paste a whole page 
 If you leave the form with unsaved entries, AST asks first. Saving works only with the buttons, so **Enter** in a field never saves a half-finished workout. If AST does not answer, your entries stay in the form: save again, and the workout is still recorded once. You can write a decimal as `72.5` or `72,5`.
 
 [![Workout editor with quick entry, synthetic demo data](images/workout-editor-desktop.png)](images/workout-editor-desktop.png)
+
+### The gym of a workout
+
+Choose the **Gym** once, and AST fills in the equipment of each exercise from your finished workouts there:
+
+| At this gym you did the exercise | What you see |
+| --- | --- |
+| Always on the same equipment | It is filled in and marked **Suggested** |
+| On several | "Which equipment did you use at …?" with a button for each, the last used first, and **No equipment** |
+| Never with recorded equipment | A note. The equipment of the gym is first in the list |
+
+- You can always choose something else in **Equipment**. If you change the gym, suggestions follow it, and what you chose yourself stays.
+- **Finish workout** waits until the questions are answered, because results without equipment are compared separately. **Save draft** does not wait.
+- If you choose the equipment after typing the sets, their loads keep their meaning. AST says so when the equipment is loaded another way, for example per side.
+- The gym only helps to find the equipment and is not stored with the workout. A saved workout shows the gym of its equipment, and choosing another one there changes nothing in it.
+- **Gym** appears when at least one piece of your equipment has a gym ([section 3](#3-register-your-equipment)).
+
+**Old workouts without equipment** stay as they are. To add it to one, open the workout, choose the **Equipment** in each exercise and select **Save changes**. Its sets then belong to that equipment, so records and targets of both groups can change. Do it only where you are sure, and [make a backup](../README.md#back-up-your-database) first if there are many.
 
 ### Quick entry
 
@@ -200,18 +218,19 @@ If you keep a paper notebook, you can type or paste many workouts at once.
 
 1. Select **Import notebook** on the dashboard or in **History**.
 2. Paste the text into **Notebook text**. A date line such as `12.03` or `12.03 Gym name` starts each workout, followed by one exercise per line with its sets in the [notebook notation](NOTEBOOK_NOTATION.md#a-notebook-with-many-workouts). Lines without sets, such as `Bike 10 min`, are skipped with a warning.
-3. Check the **Year**. Dates are written without one, so this year is used, and a date earlier in the calendar than the one before it moves to the next year. A date after today is reported.
+3. Choose the **Gym** if the date lines do not name it. It counts for every workout without a gym on its date line, works as if its name were written there, and is optional.
+4. Check the **Year**. Dates are written without one, so this year is used, and a date earlier in the calendar than the one before it moves to the next year. A date after today is reported.
 
 The preview below the text shows what will be imported. A line at the bottom of the window sums it up, for example "1 workout found, 1 to import with 2 exercises and 6 sets.", and says what still blocks the import.
 
 [![Notebook import preview, synthetic text](images/notebook-import-desktop.png)](images/notebook-import-desktop.png)
 
-4. **Exercise names**: each name in the text is matched to the catalog and marked **Remembered**, **Recognized**, **Uncertain** or **Unrecognized**. For each name that is not recognized, select one of the likely exercises, choose it in the list, search the catalog below it, or choose **New provisional exercise**. Tick **Remember** to have the name recognized in your next import. Recognized names are folded into one line; open it to check or change them.
-5. **Equipment and loading**: choose the equipment, loading convention and execution for each exercise. When the date line names a gym, the equipment you last used there for that exercise is suggested; without a gym name nothing is suggested. Loads are kept as written.
-6. **Workouts**: check each workout's date, title and sets. A workout's title is the gym name from its date line, or "Notebook workout" with the date. Untick **Import this workout** to leave one out.
+5. **Exercise names**: each name in the text is matched to the catalog and marked **Remembered**, **Recognized**, **Uncertain** or **Unrecognized**. For each name that is not recognized, select one of the likely exercises, choose it in the list, search the catalog below it, or choose **New provisional exercise**. Tick **Remember** to have the name recognized in your next import. Recognized names are folded into one line; open it to check or change them.
+6. **Equipment and loading**: check the equipment, loading convention and execution of each exercise. With a gym, AST suggests or asks [as in the form](#the-gym-of-a-workout), and one answer counts for every workout at that gym in the text. The import waits for the answers. Without a gym nothing is suggested. Loads are kept as written.
+7. **Workouts**: check each workout's date, title, gym and sets. A workout's title is what its date line says, else the gym, else "Notebook workout" with the date. If the words on the date line are none of your gyms, for example "Push day", AST says so and you can choose the gym there. Untick **Import this workout** to leave one out.
    - A workout already in your history with the same date and sets is left out unless you include it, so pasting the same page twice adds nothing unnoticed.
    - A different workout on a date that already has one is marked; both are kept if you import it.
-7. When the preview says "Ready to import.", select **Import N workouts**. Everything is written at once, or nothing is if an error occurs. Imported workouts carry the note "Imported from a notebook." You then see [what they changed](#after-this-workout).
+8. When the preview says "Ready to import.", select **Import N workouts**. Everything is written at once, or nothing is if an error occurs. Imported workouts carry the note "Imported from a notebook." You then see [what they changed](#after-this-workout).
 
 The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the-import-preview) explains the messages. If you used AST before version 0.3.1, the README shows how to [remember the names of the workouts you already logged](../README.md#upgrade-a-v03-database).
 

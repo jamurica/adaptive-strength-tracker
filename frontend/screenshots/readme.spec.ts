@@ -52,7 +52,7 @@ test('workout editor', async ({ page }, testInfo) => {
   const response = await page.request.get('/api/v1/workouts')
   const workouts = await response.json() as { id: string; title: string; status: string }[]
   const workout = workouts.find((item) => item.status === 'completed' && item.title.endsWith('Upper A'))!
-  await resize(page, testInfo, 1360)
+  await resize(page, testInfo, 1660)
   await page.goto(`/#/workouts/${workout.id}`)
   const heading = page.getByRole('heading', { name: 'Barbell Bench Press', exact: true })
   await expect(heading).toBeVisible()
@@ -62,14 +62,14 @@ test('workout editor', async ({ page }, testInfo) => {
   await expect(editor.getByRole('region', { name: 'Quick entry preview', exact: true })).toBeVisible()
   const quickEntry = editor.locator('.quick-entry')
   if (testInfo.project.name === 'mobile') await scrollTo(quickEntry)
-  // On desktop, end the window just below quick entry, with the last recorded sets above it.
+  // On desktop, end the window just below quick entry, with the gym and the recorded sets above it.
   else await quickEntry.evaluate((element) => window.scrollTo(0, element.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 32))
   await capture(page, testInfo, 'workout-editor')
 })
 
 // A synthetic page of notebook text, dated within the demo history and unlike any demo workout.
 const notebookText = [
-  '08.12 Synthetic North Gym',
+  '08.12 Synthetic demo gym',
   'Bench press: 80x8, 82.5x6(!), 6(X)',
   'Incline DB pres 30x10(2), 9 r1',
   'Superset {',
@@ -92,6 +92,9 @@ test('notebook import', async ({ page }, testInfo) => {
   await expect(page.getByText('2 workouts found, 2 to import with 7 exercises and 16 sets.', { exact: true })).toBeVisible()
   // Confirm the uncertain name with its first suggestion; the unrecognized one is left to confirm.
   await page.getByRole('button', { name: / for “Incline DB pres”$/ }).first().click()
+  await expect(page.getByText('1 name to confirm.', { exact: true })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Gym', exact: true }).first().selectOption({ label: 'Synthetic demo gym' })
+  await expect(page.locator('.notebook-workout').nth(1).getByRole('heading', { level: 3 })).toContainText('Synthetic demo gym')
   await expect(page.getByText('1 name to confirm.', { exact: true })).toBeVisible()
   await expect(page.locator('.notebook-workout')).toHaveCount(2)
   await resize(page, testInfo, Math.min(2400, await page.evaluate(() => document.documentElement.scrollHeight)))

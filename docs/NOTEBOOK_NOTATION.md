@@ -449,7 +449,7 @@ error weight_missing: x8
 
 ### Workouts and exercises
 
-A line with a date `DD.MM` starts a workout. A gym name may follow the date. It becomes the default title of the workout, and the preview suggests equipment you used at that gym. Without a gym name the title is "Notebook workout" with the date, and no equipment is suggested. Each exercise has its own line: a name, then its sets. A colon or a dash between them is optional.
+A line with a date `DD.MM` starts a workout. A gym name may follow the date. It becomes the default title of the workout, and the preview suggests equipment you used at that gym. Without a gym name you can choose the gym in the preview; without either, the title is "Notebook workout" with the date, and no equipment is suggested. Each exercise has its own line: a name, then its sets. A colon or a dash between them is optional.
 
 ```notebook year=2026 today=2026-12-22
 12.03 City Gym
@@ -757,7 +757,7 @@ Workout 2026-03-20
 These steps happen after the text is read. They are described in [README.md](../README.md):
 
 - **Names:** each name is matched to the catalog. A name is *recognized* when it equals an exercise name, a catalog alias or one of your remembered names. It is *uncertain* when it only resembles one, and *unrecognized* otherwise. Uncertain and unrecognized names need your choice: a suggested exercise, one found by searching the catalog, or a new provisional exercise. With **Remember**, ticked by default after a choice, the name is recognized in your next import (marked *Remembered*). Remembered names belong to you only and do not change the shared catalog.
-- **Equipment and convention:** choose them for each exercise and gym. When the date line names a gym, AST suggests the equipment you last used for the exercise at that gym. Without a gym name it suggests nothing. It never converts loads with a mechanical ratio.
+- **Equipment and convention:** check them for each exercise and gym. The gym is on the date line or chosen in the preview. If you always used the same equipment for the exercise there, AST suggests it. If you used several, it asks and the import waits. Without a gym it suggests nothing. It never converts loads with a mechanical ratio.
 - **Uncertain names:** a name is offered a catalog exercise only when the two are clearly similar.
 - **Errors that depend on the convention**, such as a weight without repetitions, are shown once the name is resolved, because the convention follows the chosen exercise.
 - **Duplicates:** a workout with the same date and the same exercises, weights and repetitions as one you already have, or as another in the same text, is not imported unless you tick it. RIR and notes are not compared. A different workout on a date that already has one is imported, with a notice.

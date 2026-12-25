@@ -1,8 +1,9 @@
+import type { GymOption } from './gym-equipment'
 import { messages } from './messages'
 import { loadText } from './notation-format'
 import type {
   LoadingConvention, NotebookEquipmentChoice, NotebookEquipmentGroup, NotebookExercisePreview, NotebookInput,
-  NotebookName, NotebookNameChoice, NotebookPreview, NotebookWorkoutChoice, ParsedSet,
+  NotebookName, NotebookNameChoice, NotebookPreview, NotebookWorkoutChoice, NotebookWorkoutPreview, ParsedSet,
 } from './types'
 
 const copy = messages.notebook
@@ -12,13 +13,15 @@ export const NEW_EXERCISE = '__new'
 
 /** The user's choices in the preview, keyed so that a new preview of the same text keeps them. */
 export interface NotebookChoices {
+  /** The gym of the workouts whose date line names none. */
+  gym_id: string | null
   names: Record<string, NotebookNameChoice>
   equipment: Record<string, NotebookEquipmentChoice>
   workouts: Record<number, NotebookWorkoutChoice>
 }
 
 export function noChoices(): NotebookChoices {
-  return { names: {}, equipment: {}, workouts: {} }
+  return { gym_id: null, names: {}, equipment: {}, workouts: {} }
 }
 
 export function groupKey(group: Pick<NotebookEquipmentGroup, 'key' | 'gym'>): string {
@@ -38,6 +41,7 @@ export function requestBody(text: string, year: string, today: string, choices: 
     text,
     year: Number(year),
     today,
+    gym_id: choices.gym_id,
     names: Object.values(choices.names),
     equipment: Object.values(choices.equipment),
     // A title being typed may be blank for a moment; the server keeps the default title then.
@@ -84,6 +88,30 @@ export function chooseWorkout(
   return { ...choices, workouts: { ...choices.workouts, [index]: { ...current, ...change } } }
 }
 
+/** The user's own equipment goes with its workouts to another gym, as in the workout form. */
+function carryEquipment(choices: NotebookChoices, workouts: NotebookWorkoutPreview[], gym: GymOption | null): NotebookChoices {
+  const equipment = { ...choices.equipment }
+  for (const workout of workouts) {
+    for (const { key } of workout.exercises) {
+      const own = choices.equipment[groupKey({ key, gym: workout.gym })]
+      const target = groupKey({ key, gym: gym?.name ?? null })
+      if (own && !(target in equipment)) equipment[target] = { ...own, gym: gym?.name ?? null }
+    }
+  }
+  return { ...choices, equipment }
+}
+
+/** The gym of every workout that has none on its date line and no choice of its own. */
+export function chooseGym(choices: NotebookChoices, workouts: NotebookWorkoutPreview[], gym: GymOption | null): NotebookChoices {
+  const moved = workouts.filter((workout) => !workout.written_gym && choices.workouts[workout.index]?.gym_id === undefined)
+  return { ...carryEquipment(choices, moved, gym), gym_id: gym?.id ?? null }
+}
+
+/** The gym of one workout. Null is a choice too: no gym. */
+export function chooseWorkoutGym(choices: NotebookChoices, workout: NotebookWorkoutPreview, gym: GymOption | null): NotebookChoices {
+  return chooseWorkout(carryEquipment(choices, [workout], gym), workout.index, { gym_id: gym?.id ?? null })
+}
+
 /**
  * After an import without an answer the workouts may be stored already. A tick made before that must not
  * import them again, so the next preview decides, and it leaves out what the history has.
@@ -117,7 +145,8 @@ export function exerciseText(exercise: NotebookExercisePreview, name: NotebookNa
 export function statusLines(preview: NotebookPreview): string[] {
   const { summary } = preview
   const lines = [copy.summary(summary.workouts, summary.included, summary.exercises, summary.sets)]
-  if (summary.errors || summary.unresolved_names) lines.push(copy.blocking(summary.errors, summary.unresolved_names))
+  const { errors, unresolved_names: names, equipment_questions: equipment } = summary
+  if (errors || names || equipment) lines.push(copy.blocking(errors, names, equipment))
   else if (summary.included === 0) lines.push(copy.nothingIncluded)
   else lines.push(copy.ready)
   if (summary.same_date) lines.push(copy.sameDateSummary(summary.same_date))
@@ -137,6 +166,8 @@ export function groupValues(group: NotebookEquipmentGroup, choices: NotebookChoi
   const choice = choices.equipment[groupKey(group)]
   return {
     equipment_id: choice && 'equipment_id' in choice ? choice.equipment_id ?? null : group.equipment_id,
+    /** Several were used at the gym, and the user has not said which one it was. */
+    asking: group.ask && !(choice && 'equipment_id' in choice),
     loading_convention: choice?.loading_convention ?? group.loading_convention,
     execution: choice?.execution ?? group.execution,
   }

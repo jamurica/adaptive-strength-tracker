@@ -1,12 +1,16 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { runLabel } from './isolation'
+import { removeWorkouts, runLabel } from './isolation'
 
 // Synthetic workouts: one set in one row of the workout form.
 const row = (page: Page, number: number) => page.getByRole('group', { name: `Set ${number}`, exact: true })
 const weight = (page: Page, number: number) => row(page, number).getByRole('spinbutton', { name: 'Weight (kg)', exact: true })
 const reps = (page: Page, number: number) => row(page, number).getByRole('spinbutton', { name: 'Reps', exact: true })
 const search = (page: Page) => page.getByLabel('Search exercises', { exact: true })
+
+test.afterEach(async ({ request }, testInfo) => {
+  await removeWorkouts(request, ({ title }) => title === `Synthetic rows (${runLabel(testInfo)})`)
+})
 
 async function pick(page: Page, typed: string, name: string) {
   await search(page).fill(typed)

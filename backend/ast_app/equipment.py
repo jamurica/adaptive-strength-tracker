@@ -1,15 +1,18 @@
+from collections.abc import Collection
+from dataclasses import dataclass
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from ast_app.database import get_session
-from ast_app.domain import normalize_name
+from ast_app.domain import WorkoutStatus, normalize_name
 from ast_app.identity import CurrentUserId
-from ast_app.models import Equipment, Gym
-from ast_app.schemas import EquipmentInput, EquipmentRead
+from ast_app.models import Equipment, Gym, Workout, WorkoutExercise
+from ast_app.schemas import EquipmentInput, EquipmentRead, EquipmentSuggestion, EquipmentUse
 
 router = APIRouter(tags=["Equipment"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
@@ -73,6 +76,76 @@ def create_equipment(
     session.add(instance)
     session.flush()
     return instance
+
+
+@dataclass(frozen=True)
+class UsedEquipment:
+    equipment: Equipment
+    last_used_on: date
+
+
+def used_equipment(
+    session: Session, *, user_id: str, exercise_ids: Collection[str] | None = None
+) -> dict[tuple[str, str], list[UsedEquipment]]:
+    """The equipment of the owner's completed workouts by exercise and gym, the last used first.
+
+    A workout has no gym of its own, so equipment without a gym belongs to no history here.
+    """
+    last_used_on = func.max(Workout.performed_on)
+    query = (
+        select(WorkoutExercise.exercise_id, WorkoutExercise.equipment_id, last_used_on)
+        .join(Workout, WorkoutExercise.workout_id == Workout.id)
+        .join(Equipment, WorkoutExercise.equipment_id == Equipment.id)
+        .where(
+            Workout.user_id == user_id,
+            Workout.status == WorkoutStatus.COMPLETED,
+            Equipment.user_id == user_id,
+            Equipment.gym_id.is_not(None),
+        )
+        .group_by(WorkoutExercise.exercise_id, WorkoutExercise.equipment_id)
+        .order_by(last_used_on.desc(), func.max(Workout.created_at).desc(), Equipment.id)
+    )
+    if exercise_ids is not None:
+        query = query.where(WorkoutExercise.exercise_id.in_(exercise_ids))
+    rows = session.execute(query).all()
+    devices = {
+        device.id: device
+        for device in session.scalars(
+            select(Equipment)
+            .where(Equipment.user_id == user_id, Equipment.id.in_({row[1] for row in rows}))
+            .options(joinedload(Equipment.gym))
+        )
+    }
+    used: dict[tuple[str, str], list[UsedEquipment]] = {}
+    for exercise_id, equipment_id, day in rows:
+        device = devices[equipment_id]
+        used.setdefault((exercise_id, device.gym_id), []).append(UsedEquipment(device, day))
+    return used
+
+
+def suggested_equipment(used: list[UsedEquipment]) -> Equipment | None:
+    """The only equipment used for the exercise at the gym. Several are a question, not a guess."""
+    return used[0].equipment if len(used) == 1 else None
+
+
+@router.get("/equipment/suggestions")
+def list_suggestions(session: DatabaseSession, user_id: CurrentUserId) -> list[EquipmentSuggestion]:
+    """The equipment to suggest for each exercise at each gym. The notebook import has the same rule."""
+    result = []
+    for (exercise_id, gym_id), used in used_equipment(session, user_id=user_id).items():
+        device = suggested_equipment(used)
+        result.append(
+            EquipmentSuggestion(
+                exercise_id=exercise_id,
+                gym_id=gym_id,
+                equipment_id=device.id if device is not None else None,
+                used=[
+                    EquipmentUse(equipment_id=item.equipment.id, last_used_on=item.last_used_on)
+                    for item in used
+                ],
+            )
+        )
+    return result
 
 
 @router.get("/equipment")

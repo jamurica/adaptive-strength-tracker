@@ -231,6 +231,21 @@ class EquipmentRead(EquipmentInput):
     gym_id: UUID | None
 
 
+class EquipmentUse(APIModel):
+    equipment_id: UUID
+    last_used_on: date
+
+
+class EquipmentSuggestion(APIModel):
+    """What was used for an exercise at a gym. One device is suggested; several are a question."""
+
+    exercise_id: UUID
+    gym_id: UUID
+    equipment_id: UUID | None
+    # Everything used there, the last used first.
+    used: list[EquipmentUse]
+
+
 class ReadinessInput(APIModel):
     sleep_hours: Annotated[float, Field(strict=True, ge=0, le=24)] | None = None
     energy: ScaleRating | None = None
