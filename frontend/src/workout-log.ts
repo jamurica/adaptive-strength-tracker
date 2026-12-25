@@ -386,7 +386,7 @@ export function exerciseFromGroup({ group }: PlannedExercise): NewExercise {
   }
 }
 
-/** Equipment sets the convention and execution only while the exercise has no set, as in the full form. */
+/** Equipment sets the convention and execution only while the exercise has no set, as in the workout form. */
 export function chooseEquipment(
   doc: DeviceWorkout, entryId: string, equipment: Equipment | null, extra: Pick<ExercisePlan, 'previous' | 'steps'>,
 ): DeviceWorkout {

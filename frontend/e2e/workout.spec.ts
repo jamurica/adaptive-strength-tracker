@@ -36,7 +36,7 @@ test('logs, edits, copies and transfers a synthetic workout', async ({ page }, t
   await expect(page.getByText(equipmentName, { exact: true })).toBeVisible()
 
   await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
-  await page.getByRole('link', { name: 'Start workout', exact: true }).click()
+  await page.getByRole('link', { name: 'Enter workout', exact: true }).click()
   await page.getByLabel('Workout name', { exact: true }).fill(title)
   await page.getByLabel('Search exercises', { exact: true }).fill('barbell bench')
   await page.getByRole('button', { name: benchName, exact: true }).click()

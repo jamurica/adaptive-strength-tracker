@@ -178,7 +178,7 @@ export function NextSessionPage({ notify }: { notify: (text: string) => void }) 
   return (
     <>
       <div className="screen-only next-session">
-        <PageHeader title={messages.planning.title}>
+        <PageHeader title={messages.planning.title} tabs={<PlanningTabs current={links.progression} />}>
           <a className="button secondary" href={links.progressionHistory}>
             <History size={18} aria-hidden="true" />{copy.historyLink}
           </a>
@@ -186,7 +186,6 @@ export function NextSessionPage({ notify }: { notify: (text: string) => void }) 
             <Printer size={18} aria-hidden="true" />{copy.print}
           </button>
         </PageHeader>
-        <PlanningTabs current={links.progression} />
         <p className="muted page-intro">{copy.intro} {copy.whatToTrain}</p>
         <div className="panel history-controls">
           <label>{copy.asOf}

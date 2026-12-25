@@ -161,7 +161,8 @@ export const messages = {
   missingPage: 'Page unavailable',
   backToDashboard: 'Back to dashboard',
   backToHistory: 'Back to history',
-  startWorkout: 'Start workout',
+  /** The form for a workout that is over. The other way is `train.title`; both names are the same on every page. */
+  enterWorkout: 'Enter workout',
   editWorkout: 'Edit workout',
   trainingHistory: 'Training history',
   newWorkoutName: 'Strength workout',
@@ -439,8 +440,8 @@ export const messages = {
     openNext: 'Open the next workout',
   },
   train: {
-    title: 'Train',
-    intro: 'Log a workout set by set. Every set is kept on this device first and then sent to the tracker.',
+    title: 'Log set by set',
+    intro: 'For the time in the gym: one exercise at a time. Every set is kept on this device first and then sent to the tracker.',
     start: 'Start a workout',
     inProgress: 'On this device',
     continue: 'Continue',
@@ -448,7 +449,7 @@ export const messages = {
     sets: (value: number) => count(value, 'set'),
     proposal: {
       title: 'Accepted proposal',
-      start: 'Start this workout',
+      start: 'Start the proposed workout',
       none: 'No accepted proposal is waiting. Accept one on the page Next workout to start it here.',
       open: 'Open Next workout',
       started: 'This proposal is already started on this device.',
@@ -461,10 +462,9 @@ export const messages = {
       hint: 'Its exercises, sets and loads become the plan. RIR, discomfort and notes are not copied.',
     },
     empty: { title: 'Empty workout', start: 'Start empty', hint: 'Add exercises as you go.' },
-    fullForm: 'To enter a whole workout at once, use the',
-    fullFormLink: 'full form',
+    finishedAlready: 'Is the workout over? Then use',
 
-    leave: 'Leave the workout screen',
+    leave: 'Back to Log set by set',
     progress: (position: number, total: number) => `${position} of ${total}`,
     noExercises: 'Add the first exercise to start logging.',
     target: 'Target',
@@ -523,8 +523,8 @@ export const messages = {
     options: 'Workout',
     keepAwake: 'Keep the screen on',
     keepAwakeUnavailable: 'This browser cannot keep the screen on.',
-    openForm: 'Open in the full form',
-    openFormLater: 'The full form can open this workout once it is on the server.',
+    openForm: 'Open in the workout form',
+    openFormLater: 'The workout form can open this workout once it is on the server.',
     discard: 'Discard workout',
     discardWarning: 'This deletes the workout with all its sets from this device and from the server.',
     discardElsewhere: 'This deletes the workout from this device. It belongs to another training log; what that log already has stays there.',
@@ -564,7 +564,7 @@ export const messages = {
 
     conflict: {
       title: 'Two versions of this workout',
-      intro: 'The workout was changed on the server, for example in the full form or on another device, while this device had entries of its own. Nothing is overwritten until you choose.',
+      intro: 'The workout was changed on the server, for example in the workout form or on another device, while this device had entries of its own. Nothing is overwritten until you choose.',
       deleted: 'This workout was deleted on the server, but this device has entries that were never sent.',
       device: 'This device',
       server: 'Server',
@@ -581,7 +581,6 @@ export const messages = {
       dropDevice: 'Delete it here too',
       hint: 'The other version is replaced.',
     },
-    openHere: 'Log set by set',
     notFound: 'This workout is neither on this device nor on the server.',
     pageFailed: 'This page could not be loaded',
     pageFailedHint: 'Check the connection and load it again. Workouts on this device are safe.',
@@ -1144,8 +1143,8 @@ export const messages = {
   },
   planning: {
     title: 'Next workout',
-    intro: 'What to train next: a short list of exercises for one workout, chosen from what you trained recently and what fell behind.',
-    difference: 'All targets is the other half: it gives the target (load, sets and repetitions) of every exercise you train, without choosing among them. Loads and repetitions here come from it; the number of sets follows the size of this workout.',
+    intro: 'What to train next, from what you trained recently and what fell behind.',
+    difference: 'All targets shows every exercise you train, without choosing among them.',
     tabs: 'Next workout views',
     workoutTab: 'Proposed workout',
     targetsTab: 'All targets',
@@ -1153,15 +1152,16 @@ export const messages = {
     date: 'Workout date',
     gym: 'Gym',
     anyGym: 'Any gym',
-    anyGymHint: 'Without a gym, the proposal uses your own exercises and basic ones with a barbell, dumbbells or body weight.',
+    anyGymHint: 'Any gym: your own exercises and basic ones with a barbell, dumbbells or body weight.',
     exercises: 'Exercises',
     sets: 'Sets per exercise',
     usual: (value: number | null) => value === null ? 'Usual' : `Usual (${value})`,
     sizeUsual: (workouts: number, rate: string) =>
-      `Usual size: the median of your last ${count(workouts, 'workout')}, at about ${rate} a week.`,
+      `Usual size: the median of your last ${count(workouts, 'workout')}, about ${rate} a week.`,
     sizeDefault: 'Fewer than 3 workouts so far, so the usual size is 5 exercises of 3 sets.',
     gymTypes: {
       summary: (gym: string) => `Equipment at ${gym}`,
+      none: '(no list saved yet)',
       assumed: 'No list saved yet: barbell, dumbbell and body weight are assumed. Tick what the gym has.',
       saved: 'The proposal uses exercises for these types of equipment.',
       devices: (value: number) => `Exercises you logged on the ${count(value, 'registered device')} of this gym are always included.`,
@@ -1205,6 +1205,7 @@ export const messages = {
     substituteHint: 'A swap accepts the workout with that change. Each substitute has its own target; no load is carried over.',
     regenerated: {
       title: 'Why this is a new proposal',
+      short: 'This is a new proposal. Below it you see why, and what changed.',
       reasons: {
         workouts_changed: 'Your logged workouts changed.',
         gym_changed: 'The gym or its equipment changed.',

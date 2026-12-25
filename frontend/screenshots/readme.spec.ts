@@ -189,12 +189,12 @@ test('workout screen', async ({ page }, testInfo) => {
   await page.route('**/planning/next-workout', (route) => route.continue({ url: `${route.request().url()}?as_of=${day}` }))
   await openNextWorkout(page)
   await page.getByRole('button', { name: 'Accept', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Start this workout' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Log set by set' })).toBeVisible()
   const [proposal] = await (await page.request.get('/api/v1/planning/proposals?limit=1')).json() as { id: string }[]
   let workout = ''
   try {
     await page.goto('/#/train')
-    const start = page.getByRole('button', { name: 'Start this workout' })
+    const start = page.getByRole('button', { name: 'Start the proposed workout' })
     await expect(start).toBeVisible()
     if (testInfo.project.name === 'mobile') await scrollTo(page.getByRole('heading', { name: 'Start a workout' }))
     await capture(page, testInfo, 'train')

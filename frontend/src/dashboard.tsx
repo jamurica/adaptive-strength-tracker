@@ -139,12 +139,12 @@ export function Dashboard() {
   const narrow = useMediaQuery(NARROW)
   const fullForm = (
     <a key="form" className="button secondary" href={links.workoutNew}>
-      <Plus size={20} aria-hidden="true" />{messages.startWorkout}
+      <Plus size={20} aria-hidden="true" />{messages.enterWorkout}
     </a>
   )
   const setBySet = (
     <a key="sets" className={`button ${narrow ? 'primary' : 'secondary'}`} href={links.train}>
-      <Timer size={20} aria-hidden="true" />{messages.train.openHere}
+      <Timer size={20} aria-hidden="true" />{messages.train.title}
     </a>
   )
   const notebook = (

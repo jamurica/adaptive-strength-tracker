@@ -49,6 +49,7 @@ main:focus { outline: none; }
 .skip-link:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: .25rem 0 .5rem; }
+.page-heading > .view-tabs { margin-right: auto; }
 .page-intro { max-width: 48rem; margin-bottom: 1rem; }
 /* A page with a separate print sheet: the part for the screen is spaced as main is. */
 .screen-only { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
@@ -465,8 +466,12 @@ select {
 .print-sheet { display: none; }
 
 /* Next workout (V0.5a). */
-.plan-controls > .hint { flex: 1 1 100%; max-width: 52rem; }
-.plan-gym { padding: .875rem; }
+.plan-intro { margin-bottom: .25rem; }
+.plan-controls { gap: .625rem .75rem; }
+.plan-controls > .plan-gym-choice { flex-grow: 2; max-width: 20rem; }
+.plan-controls > .hint { flex: 1 1 100%; }
+.plan-controls:has(.plan-gym) > .hint { flex: 1 1 14rem; }
+.plan-gym[open] { flex: 1 1 100%; }
 .plan-gym summary { width: fit-content; cursor: pointer; color: var(--accent-strong); font-weight: 650; }
 .plan-gym form { display: grid; gap: .75rem; padding-top: .75rem; }
 .plan-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: .25rem .75rem; max-width: 45rem; }
@@ -477,6 +482,7 @@ select {
 .plan-substitutes { list-style: none; padding: 0; display: grid; gap: .5rem; }
 .plan-substitutes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; }
 .plan-substitutes .plan-line { display: block; font-size: .875rem; color: var(--muted); }
+.plan-group { flex-basis: 100%; order: 1; }
 .plan-swapped { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .plan-changes h3 { font-size: .9375rem; }
 
@@ -636,6 +642,21 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   .notebook-equipment > :is(.equipment-offer, .comparison-note) { grid-column: 1 / -1; }
   /* Below the navigation, where it covers nothing of the page. */
   .notification { position: fixed; left: .875rem; bottom: 1rem; z-index: 10; width: 12.75rem; align-items: flex-start; font-size: .9375rem; box-shadow: 0 12px 30px #000a; }
+}
+
+/* A proposed exercise beside its reasons and substitutes, so that most of a workout fits in a window. */
+@media (min-width: 75rem) {
+  .plan-item { gap: .25rem; padding: .625rem 0; }
+  .plan-item .plan-group { flex: 1; order: 0; font-size: .875rem; }
+  .plan-item > .target-lines { grid-template-columns: minmax(0, 10fr) minmax(0, 8fr) minmax(0, 15fr); grid-template-rows: auto 1fr; gap: .25rem 1.25rem; }
+  .plan-item > .target-lines > div { grid-column: 1; align-content: start; grid-template-columns: 4rem minmax(0, 1fr); }
+  .plan-item > .target-lines > :is(.plan-why, .plan-others) { grid-column: 2; grid-row: 1 / span 2; grid-template-columns: minmax(0, 1fr); }
+  .plan-item > .target-lines > .plan-others { grid-column: 3; }
+  .plan-item > .target-lines > :is(.plan-why, .plan-others) > dd { grid-column: 1; }
+  .plan-item .plan-reasons, .plan-item .plan-substitutes { font-size: .875rem; }
+  .plan-item .plan-substitutes { gap: .375rem; }
+  .plan-item .plan-substitutes li { flex-wrap: nowrap; }
+  .plan-item .plan-substitutes .button { flex-shrink: 0; min-height: 2.25rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

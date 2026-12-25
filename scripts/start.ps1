@@ -7,6 +7,9 @@ Starts the API (uvicorn) and the frontend (Vite) in this console, waits until bo
 opens the tracker in the default browser. Ctrl+C stops both, and so does closing the window.
 When either server stops on its own, the other one is stopped too.
 
+When AST runs already on these ports, the script only opens it, so a second click on the desktop
+shortcut (scripts\create_shortcut.ps1) does no harm.
+
 The script runs no migration and changes no data. It uses the database of your settings
 (AST_DATABASE_URL, .env or .ast-local\ast.sqlite3). Run the setup steps of the README first.
 
@@ -74,11 +77,27 @@ function Test-Answers([string]$Url) {
     }
 }
 
+# AST itself on the port of the frontend, with its API behind it. Another program is not opened.
+function Test-AlreadyRunning {
+    try {
+        $page = Invoke-WebRequest -Uri $clientUrl -UseBasicParsing -TimeoutSec 5
+        return $page.Content -match '<title>Adaptive Strength Tracker</title>' -and (Test-Answers "${clientUrl}api/v1/health")
+    } catch {
+        return $false
+    }
+}
+
 function Stop-Server($Process, [string]$Name) {
     if ($null -eq $Process -or $Process.HasExited) { return }
     # The virtual environment's python.exe is a launcher with a child process, so stop the tree.
     & taskkill.exe /PID $Process.Id /T /F 2>&1 | Out-Null
     Write-Host "Stopped the $Name."
+}
+
+if (-not $Check -and (Test-PortInUse $ClientPort) -and (Test-AlreadyRunning)) {
+    Write-Host "The tracker is already running at $clientUrl" -ForegroundColor Green
+    if (-not $NoBrowser) { Start-Process $clientUrl }
+    exit 0
 }
 
 $problems = @()

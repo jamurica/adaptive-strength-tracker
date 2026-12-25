@@ -1,4 +1,4 @@
-import { Check, FileText, Play, Printer, Repeat2, Save, X } from 'lucide-react'
+import { Check, FileText, Printer, Repeat2, Save, Timer, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
@@ -50,8 +50,8 @@ function GymEquipment({ gym, onSaved }: { gym: PlanGym; onSaved: (gym: PlanGym) 
   }
 
   return (
-    <details className="panel plan-gym" open={gym.assumed}>
-      <summary>{text.summary(gym.name)}</summary>
+    <details className="plan-gym">
+      <summary>{text.summary(gym.name)}{gym.assumed && ` ${text.none}`}</summary>
       <form onSubmit={submit} aria-label={text.summary(gym.name)}>
         <p className="muted">
           {gym.assumed ? text.assumed : text.saved}{gym.devices > 0 && ` ${text.devices(gym.devices)}`}
@@ -94,9 +94,9 @@ function ItemRow({ item, position, disabled, onSwap }: {
     <li className="target-row plan-item" aria-label={copy.itemLabel(position, name)}>
       <div className="target-heading">
         <h3>{position}. <a className="text-link" href={links.progress(item.group.exercise_id)}>{name}</a></h3>
+        <p className="muted plan-group">{groupTitle(item.group)}</p>
         <span className="plan-place">{planLabels.place[item.place]}</span>
       </div>
-      <p className="muted">{groupTitle(item.group)}</p>
       <dl className="target-lines">
         {warmUps && <div><dt>{copy.warmUp}</dt><dd>{warmUps}</dd></div>}
         <div>
@@ -104,7 +104,7 @@ function ItemRow({ item, position, disabled, onSwap }: {
           <dd><strong>{plannedLine(item)}</strong></dd>
           {aim && <dd>{aim}</dd>}
         </div>
-        <div>
+        <div className="plan-why">
           <dt>{copy.why}</dt>
           <dd>
             <ul className="plan-reasons">
@@ -112,7 +112,7 @@ function ItemRow({ item, position, disabled, onSwap }: {
             </ul>
           </dd>
         </div>
-        <div>
+        <div className="plan-others">
           <dt>{copy.substitutes}</dt>
           <dd>
             {item.substitutes.length === 0 && <span className="muted">{copy.noSubstitutes}</span>}
@@ -122,7 +122,7 @@ function ItemRow({ item, position, disabled, onSwap }: {
                   <span>
                     <strong>{found.group.exercise_name}</strong>
                     {found.other_equipment && <span className="muted"> · {copy.otherEquipment}</span>}
-                    <span className="plan-line">{plannedLine(found)}</span>
+                    <span className="plan-line">{plannedLine(found, true)}</span>
                   </span>
                   <button type="button" className="button secondary small" disabled={disabled}
                     aria-label={copy.useLabel(found.group.exercise_name, name)}
@@ -384,9 +384,8 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
   return (
     <>
       <div className="screen-only next-workout">
-        <PageHeader title={copy.title} />
-        <PlanningTabs current={links.nextWorkout} />
-        <p className="muted page-intro">{copy.intro} {copy.difference}</p>
+        <PageHeader title={copy.title} tabs={<PlanningTabs current={links.nextWorkout} />} />
+        <p className="muted plan-intro">{copy.intro} {copy.difference}</p>
 
         {proposal && (
           <section className="panel history-controls plan-controls" aria-label={copy.controls}>
@@ -394,7 +393,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
               <input type="date" value={choice.asOf ?? proposal.as_of}
                 onChange={(event) => change(proposal, { asOf: event.currentTarget.value || null })} />
             </label>
-            <label>{copy.gym}
+            <label className="plan-gym-choice">{copy.gym}
               <select value={proposal.gym?.id ?? 'any'} onChange={(event) => change(proposal, { gym: event.currentTarget.value })}>
                 <option value="any">{copy.anyGym}</option>
                 {gyms.latest?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -420,38 +419,23 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
                 : copy.sizeDefault}
               {!proposal.gym && ` ${copy.anyGymHint}`}
             </p>
-          </section>
-        )}
-        {gym && (
-          <GymEquipment key={`${gym.id}-${gym.equipment_types.join()}-${gym.assumed}`} gym={gym} onSaved={(value) => {
-            notify(copy.gymTypes.done(value.name))
-            gyms.refresh()
-            resource.refresh()
-          }} />
-        )}
-        {!data && <ResourceFeedback {...resource} />}
-        <Feedback text={action.error ?? starting.error} error />
-
-        {data && data.regenerated.length > 0 && (
-          <section className="panel editor-section plan-changes" aria-label={copy.regenerated.title}>
-            <h2>{copy.regenerated.title}</h2>
-            <ul className="plan-reasons">
-              {data.regenerated.map((item) => <li key={item}>{copy.regenerated.reasons[item]}</li>)}
-            </ul>
-            {changes.length > 0 && (
-              <>
-                <h3>{copy.regenerated.changes}</h3>
-                <ul className="plan-reasons">{changes.map((line) => <li key={line}>{line}</li>)}</ul>
-              </>
+            {gym && (
+              <GymEquipment key={`${gym.id}-${gym.equipment_types.join()}-${gym.assumed}`} gym={gym} onSaved={(value) => {
+                notify(copy.gymTypes.done(value.name))
+                gyms.refresh()
+                resource.refresh()
+              }} />
             )}
           </section>
         )}
+        {!data && <ResourceFeedback {...resource} />}
+        <Feedback text={action.error ?? starting.error} error />
 
         {proposal && proposal.items.length === 0 && <div className="panel empty-state"><p>{copy.empty}</p></div>}
         {proposal && proposal.items.length > 0 && (
           <section ref={section} className="panel editor-section target-section" aria-label={copy.itemsLabel} aria-busy={busy}>
             <h2>{copy.statusFor(formatDate(proposal.as_of))}{proposal.gym && ` · ${proposal.gym.name}`}</h2>
-            {proposal.id && <p className="muted">{copy.waiting}</p>}
+            {data && data.regenerated.length > 0 && <p className="muted">{copy.regenerated.short}</p>}
             {/* In sight all the time, because a swap is made far below. */}
             <div className="actions plan-actions">
               {isAccepted(proposal) && (
@@ -462,7 +446,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
               {isAccepted(proposal) && (
                 <button type="button" className={`button ${narrow ? 'primary' : 'secondary'}`} disabled={busy || starting.pending}
                   onClick={() => starting.start((context) => fromProposal(proposal, context))}>
-                  <Play size={18} aria-hidden="true" />{messages.train.proposal.start}
+                  <Timer size={18} aria-hidden="true" />{messages.train.title}
                 </button>
               )}
               {(proposal.status === null || proposal.status === 'proposed') && (
@@ -499,7 +483,21 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
                 }} />
               ))}
             </ol>
-            <p className="hint">{copy.substituteHint}</p>
+            <p className="hint">{proposal.id && `${copy.waiting} `}{copy.substituteHint}</p>
+          </section>
+        )}
+        {data && data.regenerated.length > 0 && (
+          <section className="panel editor-section plan-changes" aria-label={copy.regenerated.title}>
+            <h2>{copy.regenerated.title}</h2>
+            <ul className="plan-reasons">
+              {data.regenerated.map((item) => <li key={item}>{copy.regenerated.reasons[item]}</li>)}
+            </ul>
+            {changes.length > 0 && (
+              <>
+                <h3>{copy.regenerated.changes}</h3>
+                <ul className="plan-reasons">{changes.map((line) => <li key={line}>{line}</li>)}</ul>
+              </>
+            )}
           </section>
         )}
         {proposal && proposal.notes.length > 0 && (

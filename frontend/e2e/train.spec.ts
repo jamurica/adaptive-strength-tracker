@@ -77,7 +77,7 @@ async function addWorkout(request: APIRequestContext, title: string, day: string
   return (await response.json() as { id: string }).id
 }
 
-/** Saves the workout as the full form or another device would. */
+/** Saves the workout as the workout form or another device would. */
 async function editOnServer(request: APIRequestContext, id: string, change: (workout: StoredWorkout) => void) {
   const { revision, ...workout } = await stored(request, id)
   change({ ...workout, revision })
@@ -124,9 +124,9 @@ test('an accepted proposal becomes a workout set by set', async ({ page }, testI
     await expect(card.getByText('No accepted proposal is waiting.')).toBeVisible()
     await card.getByRole('link', { name: 'Open Next workout' }).click()
     await expect(page.getByRole('region', { name: 'Proposed exercises' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Start this workout' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Log set by set' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Accept', exact: true }).click()
-    const start = page.getByRole('button', { name: 'Start this workout' })
+    const start = page.getByRole('button', { name: 'Log set by set' })
     await expect(start).toBeVisible()
     const proposal = (await (await page.request.get(`${API}/planning/proposals?limit=1`)).json() as {
       id: string; items: { group: { exercise_name: string }; load_kg: number | null; target_reps: number; sets: number }[]
@@ -439,7 +439,7 @@ test('a workout deleted elsewhere is a question while the device has unsent sets
   }
 })
 
-test('the full form and the screen work on the same workout', async ({ page }, testInfo) => {
+test('the workout form and the screen work on the same workout', async ({ page }, testInfo) => {
   const title = `Synthetic shared draft (${runLabel(testInfo)})`
   const created: string[] = []
   try {
@@ -453,7 +453,7 @@ test('the full form and the screen work on the same workout', async ({ page }, t
     await expectPhoneLayout(page)
 
     await page.getByText('Workout', { exact: true }).click()
-    await page.getByRole('link', { name: 'Open in the full form' }).click()
+    await page.getByRole('link', { name: 'Open in the workout form' }).click()
     const reps = page.getByRole('spinbutton', { name: 'Reps', exact: true })
     await expect(reps).toHaveCount(2)
     await reps.nth(1).fill('5')
@@ -625,7 +625,7 @@ test('a workout opened on one day and trained on another belongs to the second',
   }
 })
 
-test('Train forgets a workout that the full form finished', async ({ page }) => {
+test('the list of workouts on this device forgets a workout that the workout form finished', async ({ page }) => {
   const id = await startEmpty(page)
   try {
     await enter(page, '60', '10')
@@ -645,8 +645,8 @@ test('Train forgets a workout that the full form finished', async ({ page }) => 
 test('the dashboard leads a phone to the workout screen and a desktop to the proposal and the notebook', async ({ page }) => {
   await page.goto('/#/')
   const links = page.locator('.workout-hero .button')
-  const narrow = ['Log set by set', 'Start workout', 'Import notebook', 'Open and print']
-  const wide = ['Open and print', 'Import notebook', 'Start workout', 'Log set by set']
+  const narrow = ['Log set by set', 'Enter workout', 'Import notebook', 'Open and print']
+  const wide = ['Open and print', 'Import notebook', 'Enter workout', 'Log set by set']
   const main = page.locator('.workout-hero .button.primary')
   const phone = page.viewportSize()!.width < 896
   await expect(links).toHaveText(phone ? narrow : wide)
@@ -673,7 +673,7 @@ test('wrong values are explained, and a started workout can be discarded', async
   await page.getByText('Workout', { exact: true }).click()
   await page.getByRole('button', { name: 'Discard workout', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Discard workout', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Train', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Log set by set', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'On this device' })).toHaveCount(0)
   expect((await page.request.get(`${API}/workouts/${id}`)).status()).toBe(404)
 })

@@ -103,7 +103,7 @@ Speed was not the worst problem. Three faults cost data or left a question open:
 
 ## Proposals, not implemented
 
-These change the layout of whole pages, touch earlier decisions or need the user's choice. The user chose A and B; they are [implemented](#proposals-a-and-b-implemented). C to G are not.
+These change the layout of whole pages, touch earlier decisions or need the user's choice. The user chose A and B first, then D, E and F. All five are implemented ([A and B](#proposals-a-and-b-implemented), [D, E and F](#proposals-d-e-and-f-implemented)). C and G are postponed by the user.
 
 | # | Proposal | Why | What to consider |
 | --- | --- | --- | --- |
@@ -134,3 +134,30 @@ A and B were the most useful next steps: A for quick entry, B for reliable recor
 - "With equipment" means 4 of the 5 exercises; the demo history has none for the fifth. Every exercise with a question would add one click, about 2.7 s.
 - **Height at 1366 × 768:** three sets 762 → 192 pixels, one exercise with three sets 1,441 → 805 pixels.
 - Checking all sets counts 1 s for each set, the same before and after.
+
+## Proposals D, E and F, implemented
+
+2026-12-25, branch `feat/pc-names-proposal-shortcut` (DECISIONS 083). The table gives the names in use now; the texts above keep the names of the time.
+
+| Until now | Now | Where |
+| --- | --- | --- |
+| Start workout, "the full form" | **Enter workout**, "the workout form" | Dashboard, History, title of the form, link on the page Log set by set |
+| Train, Log set by set, Start this workout | **Log set by set** | Navigation, dashboard, a draft in History, an accepted proposal, title of the page |
+| Start this workout, on the page Train | **Start the proposed workout** | Beside **Repeat the last workout** and **Start empty** |
+
+**Next workout at 1366 × 768**, fresh demo data with a proposal of 4 exercises, in pixels from the top of the page:
+
+| What | Before | Now |
+| --- | --- | --- |
+| The proposal starts, any gym | 483 | 312 |
+| The proposal starts, a gym without a saved list of equipment | 805, below the window | 315 |
+| The first two exercises with reasons and substitutes end, any gym | 1,246 | 769 |
+| One exercise takes about | 300 | 160 |
+
+- The introduction is one line, and the tabs are beside the title, also on **All targets**.
+- The list of a gym's equipment is one line in the settings until it is opened. It says when no list is saved.
+- Why a proposal is new is said in one line above the exercises and in full below them.
+- From a window 1,200 pixels wide, the target, the reasons and the substitutes of an exercise are beside each other. Narrower windows and phones keep the order below each other.
+- axe-core finds no violation at 1366, 1920, 1024 and 390 pixels; nothing is wider than the window.
+
+**The shortcut** (`scripts/create_shortcut.ps1`) starts `start.ps1` with the icon of AST. Another click while AST runs opens it in the browser instead of an error about a port in use. Starting takes no PowerShell command any more.

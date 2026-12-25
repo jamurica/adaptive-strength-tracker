@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Names, Next workout and a shortcut · 2026-12-25
+
+Proposals D, E and F of the [audit](docs/ux-audit.md#proposals-d-e-and-f-implemented) (DECISIONS 083). No migration and no new dependency.
+
+- **Enter workout** is the name of the form for a workout that is over, and **Log set by set** of the screen for the time between two sets, on every page. Until now they were called Start workout, full form, Train and Start this workout.
+- **Next workout** shows the proposal at once: at 1366 × 768 the first two exercises are in the window with their reasons and substitutes. The settings are one row, a gym's equipment opens by a click, and the reasons for a new proposal are below it.
+- `scripts/create_shortcut.ps1` puts a shortcut with the icon of AST on the desktop.
+- `start.ps1` opens AST when it runs already, instead of reporting a port in use.
+
 ### Additions on the PC · 2026-12-25
 
 Proposals A and B of the [audit](docs/ux-audit.md#proposals-not-implemented) ([plan](docs/plans/PC-entry-rows-and-gym.md), DECISIONS 081). No migration and no new dependency.

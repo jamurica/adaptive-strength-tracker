@@ -1,6 +1,6 @@
 # Adaptive Strength Tracker
 
-AST is a local strength-training journal and a foundation for explainable adaptive progression. It runs on your PC: before a workout it proposes what to train, and after it you enter the results, for example from a paper notebook. Version 0.6.0a2 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. Sets can be typed in a short [notebook notation](docs/NOTEBOOK_NOTATION.md), one exercise at a time or as whole pasted notebook pages. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods, and suggests a target for the next session of each exercise, with its reasons, which can be printed and compared with what you then did. It proposes the exercises of your next workout from what you trained recently, with a reason and substitutes for each. Goals for one exercise show the best measured set, the remaining difference, the pace so far and two simple forecasts with how wrong such forecasts were in your own history, never a probability of success. An optional page, **Train**, logs one set at a time during a workout. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
+AST is a local strength-training journal and a foundation for explainable adaptive progression. It runs on your PC: before a workout it proposes what to train, and after it you enter the results, for example from a paper notebook. Version 0.6.0a2 covers the complete logging workflow from exercise and equipment selection to saved sets, calendar history and CSV transfer. Sets can be typed in a short [notebook notation](docs/NOTEBOOK_NOTATION.md), one exercise at a time or as whole pasted notebook pages. It also shows personal records, strength estimates and a strength chart for each exercise, weekly volume per muscle, a muscle map and a comparison of two periods, and suggests a target for the next session of each exercise, with its reasons, which can be printed and compared with what you then did. It proposes the exercises of your next workout from what you trained recently, with a reason and substitutes for each. Goals for one exercise show the best measured set, the remaining difference, the pace so far and two simple forecasts with how wrong such forecasts were in your own history, never a probability of success. An optional page, **Log set by set**, logs one set at a time during a workout. The [roadmap](docs/ROADMAP.md) covers strength estimation, muscle analytics, recommendations and goal forecasting.
 
 The [user guide](docs/USER_GUIDE.md) walks through every task step by step: installing and starting AST, logging and importing workouts, the exercise library, equipment, records, analytics, the next workout, next-session targets, goals, CSV transfer and backups.
 
@@ -8,7 +8,7 @@ The [user guide](docs/USER_GUIDE.md) walks through every task step by step: inst
 
 1. **Before the workout** open **Next workout**. AST proposes the exercises with targets, reasons and substitutes. Change what you want and select **Accept and print**, or copy the workout into your notebook.
 2. **Train,** and write down what you did.
-3. **After the workout** enter it: **Import notebook** reads typed or pasted notebook text, and **Start workout** with **Quick entry** takes one exercise after another. AST then shows how it compares with the accepted proposal, your new records and what comes next, and the next proposal follows from it.
+3. **After the workout** enter it: **Import notebook** reads typed or pasted notebook text, and **Enter workout** with **Quick entry** takes one exercise after another. AST then shows how it compares with the accepted proposal, your new records and what comes next, and the next proposal follows from it.
 
 The user guide has the same steps [in more detail](docs/USER_GUIDE.md#the-usual-way-before-and-after-a-workout). A phone, a server and accounts are [postponed](docs/ROADMAP.md#postponed-by-the-user): AST answers only on the computer it runs on.
 
@@ -92,7 +92,13 @@ After the setup above, one script starts both servers in one window, waits until
 .\scripts\start.ps1
 ```
 
-If PowerShell refuses to run scripts on your computer, run `powershell -ExecutionPolicy Bypass -File scripts\start.ps1` instead; it changes no system setting. Press Ctrl+C or close the window to stop both servers. If either server stops, the script stops the other one too.
+If PowerShell refuses to run scripts on your computer, run `powershell -ExecutionPolicy Bypass -File scripts\start.ps1` instead; it changes no system setting. Press Ctrl+C or close the window to stop both servers. If either server stops, the script stops the other one too. When AST runs already, the script only opens it.
+
+To start AST with a double click, create a shortcut on your desktop once:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\create_shortcut.ps1
+```
 
 Before starting, the script checks that the database file exists and is at the newest migration. A missing file is reported, never created. A database that is not migrated stops the script, which tells you to back up the database and run `alembic upgrade head`; it never migrates on its own. The environment variables it sets for the servers are restored when it ends. Options:
 - `-ApiPort` and `-ClientPort` choose other ports (defaults 8000 and 5173).
@@ -109,7 +115,7 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 .\.venv\Scripts\python.exe -m uvicorn ast_app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. A workout started on **Train** in the demo stays with the demo and is never sent to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](research/demo-data.md).
+Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. A workout started on **Log set by set** in the demo stays with the demo and is never sent to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](research/demo-data.md).
 
 ### Upgrade a V0.4 database
 
@@ -188,7 +194,7 @@ The task runs under your account and only while you are signed in, so it needs n
 
 ## Log a session
 
-Register your equipment in **Equipment**. After a workout, **Import notebook** on the dashboard takes whole pasted pages in the [notebook notation](docs/NOTEBOOK_NOTATION.md). Or select **Start workout**, choose an exercise and its equipment, and enter each set's actual weight and repetitions, with RIR when you estimated it; **Quick entry** takes the same notation for one exercise. Save a draft or finish the workout. If you prefer to log while you train, the optional page **Train** takes one set after another, also from an accepted proposal. Records, the strength chart, **Analytics**, **Next workout** and **Next session** are then calculated from your history.
+Register your equipment in **Equipment**. After a workout, **Import notebook** on the dashboard takes whole pasted pages in the [notebook notation](docs/NOTEBOOK_NOTATION.md). Or select **Enter workout**, choose an exercise and its equipment, and enter each set's actual weight and repetitions, with RIR when you estimated it; **Quick entry** takes the same notation for one exercise. Save a draft or finish the workout. If you prefer to log while you train, the optional page **Log set by set** takes one set after another, also from an accepted proposal. Records, the strength chart, **Analytics**, **Next workout** and **Next session** are then calculated from your history.
 
 The [user guide](docs/USER_GUIDE.md) describes each step and page: [logging a workout](docs/USER_GUIDE.md#4-log-a-workout), [notebook import](docs/USER_GUIDE.md#5-import-pages-of-a-paper-notebook), [records and the strength chart](docs/USER_GUIDE.md#9-records-and-the-strength-chart) (what is measured and what is estimated), [muscle volume](docs/USER_GUIDE.md#10-muscle-volume), [the muscle map](docs/USER_GUIDE.md#11-the-muscle-map), [period comparison](docs/USER_GUIDE.md#12-compare-two-periods), [the next workout](docs/USER_GUIDE.md#13-choose-the-next-workout), [next-session targets](docs/USER_GUIDE.md#14-see-the-targets-of-all-exercises) and [goals](docs/USER_GUIDE.md#15-set-goals-and-follow-their-forecasts). To replay the next-session rules or the goal forecasts over your own history read-only, see [research/README.md](research/README.md).
 

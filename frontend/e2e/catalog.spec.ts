@@ -10,7 +10,7 @@ test('reviews a logged provisional exercise and resolves its new alias', async (
   const search = page.getByRole('searchbox', { name: 'Search exercises', exact: true })
 
   await page.goto('/')
-  await page.getByRole('link', { name: 'Start workout', exact: true }).click()
+  await page.getByRole('link', { name: 'Enter workout', exact: true }).click()
   await page.getByRole('textbox', { name: 'Workout name', exact: true }).fill(title)
   await search.fill(original)
   await page.getByRole('button', { name: `Add unrecognized exercise “${original}”`, exact: true }).click()

@@ -318,7 +318,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
 
   return (
     <>
-      <PageHeader title={workout ? messages.editWorkout : messages.startWorkout}>
+      <PageHeader title={workout ? messages.editWorkout : messages.enterWorkout}>
         {workout && <span className={`status-pill ${workout.status}`}>{labels.workoutStatus[workout.status]}</span>}
         <a className="button secondary" href={links.history}>{messages.backToHistory}</a>
       </PageHeader>

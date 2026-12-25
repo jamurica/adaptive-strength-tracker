@@ -133,7 +133,7 @@ test('a typed number stays as typed, and a refused one is shown', async ({ page 
 test('AST asks only when something would be lost, and staying changes nothing', async ({ page }) => {
   await page.goto('/#/goals')
   await page.goto('/#/')
-  await page.getByRole('link', { name: 'Start workout', exact: true }).click()
+  await page.getByRole('link', { name: 'Enter workout', exact: true }).click()
   let questions = 0
   let leave = false
   page.on('dialog', (dialog) => {
@@ -153,7 +153,7 @@ test('AST asks only when something would be lost, and staying changes nothing', 
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible()
   expect(questions).toBe(2)
 
-  await page.getByRole('link', { name: 'Start workout', exact: true }).click()
+  await page.getByRole('link', { name: 'Enter workout', exact: true }).click()
   await name.fill('Synthetic question')
   await name.fill(typed)
   await main.getByRole('link', { name: 'Goals', exact: true }).click()

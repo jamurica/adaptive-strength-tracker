@@ -22,7 +22,7 @@ test('a workout typed on the keyboard is saved with its result', async ({ page }
   // A day of its own, later than the sets of other tests, so that the record belongs to this workout.
   const day = `${2700 + runSlot(testInfo)}-05-12`
   await page.goto('/#/')
-  await page.getByRole('link', { name: 'Start workout', exact: true }).click()
+  await page.getByRole('link', { name: 'Enter workout', exact: true }).click()
   await page.getByLabel('Workout name', { exact: true }).fill(title)
   await page.getByLabel('Training date', { exact: true }).fill(day)
 
@@ -109,7 +109,7 @@ test('an uncertain name is confirmed with one click', async ({ page }) => {
 
 test('unsaved entries are not lost by a link or the Back button', async ({ page }) => {
   await page.goto('/#/')
-  await page.getByRole('link', { name: 'Start workout', exact: true }).click()
+  await page.getByRole('link', { name: 'Enter workout', exact: true }).click()
   const name = page.getByLabel('Workout name', { exact: true })
   await name.fill('Synthetic unsaved workout')
   const questions: string[] = []

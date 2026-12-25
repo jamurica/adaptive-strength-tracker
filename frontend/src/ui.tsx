@@ -4,11 +4,12 @@ import type { ReactNode } from 'react'
 import { usePageTitle } from './hooks'
 import { messages } from './messages'
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHeader({ title, tabs, children }: { title: string; tabs?: ReactNode; children?: ReactNode }) {
   usePageTitle(title)
   return (
     <header className="page-heading">
       <h1>{title}</h1>
+      {tabs}
       {children && <div className="actions">{children}</div>}
     </header>
   )

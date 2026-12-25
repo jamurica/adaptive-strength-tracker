@@ -57,7 +57,7 @@ function StartedWorkout({ doc }: { doc: DeviceWorkout }) {
 
 export function TrainPage() {
   const started = useDeviceWorkouts()
-  // One of them may have been finished or deleted a moment ago in the full form or the history.
+  // One of them may have been finished or deleted a moment ago in the workout form or the history.
   useEffect(() => workoutSender.wake(), [])
   const next = useResource<NextWorkoutData>('/planning/next-workout')
   const history = useResource<WorkoutSummary[]>('/workouts')
@@ -127,7 +127,7 @@ export function TrainPage() {
               onClick={() => action.start(() => emptyWorkout(), contextDuringWorkout)}>{copy.empty.start}</button>
           </section>
         </div>}
-        <p className="hint">{copy.fullForm} <a className="text-link" href={links.workoutNew}>{copy.fullFormLink}</a>.</p>
+        <p className="hint">{copy.finishedAlready} <a className="text-link" href={links.workoutNew}>{messages.enterWorkout}</a>.</p>
       </section>
     </>
   )

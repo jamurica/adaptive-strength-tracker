@@ -111,7 +111,7 @@ export function TrainingHistory({ notify, saved = [] }: { notify: (message: stri
         <a className="button secondary" href={links.notebookImport}><NotebookPen size={17} aria-hidden="true" />{copy.importNotebook}</a>
         <button className="button secondary" onClick={() => setImporting(true)}><Upload size={17} aria-hidden="true" />{copy.importCsv}</button>
         <a className="button secondary" href={csvExportUrl('workouts')} download><Download size={17} aria-hidden="true" />{copy.exportCsv}</a>
-        <a className="button primary" href={links.workoutNew}><Plus size={18} aria-hidden="true" />{messages.startWorkout}</a>
+        <a className="button primary" href={links.workoutNew}><Plus size={18} aria-hidden="true" />{messages.enterWorkout}</a>
       </PageHeader>
       {shown.length > 0 && <WorkoutResult key={shown.join()} ids={shown} />}
       <ResourceFeedback {...workouts} />
@@ -169,7 +169,7 @@ export function TrainingHistory({ notify, saved = [] }: { notify: (message: stri
                   </div>
                   <div className="actions">
                     {row.status === 'draft' && (
-                      <a className="button secondary small" href={links.trainWorkout(row.id)}><Timer size={15} aria-hidden="true" />{messages.train.openHere}</a>
+                      <a className="button secondary small" href={links.trainWorkout(row.id)}><Timer size={15} aria-hidden="true" />{messages.train.title}</a>
                     )}
                     <a className="button secondary small" href={links.workout(row.id)}><Pencil size={15} aria-hidden="true" />{copy.edit}</a>
                     <button className="button secondary small" disabled={action.pending}

@@ -77,7 +77,7 @@ class ScriptedServer implements WorkoutApi {
     if (!this.workouts.delete(id)) throw new ApiError('Workout not found.', 404)
   })
 
-  /** Somebody else saves the workout, for example in the full form. */
+  /** Somebody else saves the workout, for example in the workout form. */
   edit(change: (workout: Workout) => void) {
     const workout = this.workouts.get('w')!
     change(workout)

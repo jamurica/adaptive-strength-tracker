@@ -30,7 +30,7 @@ export async function ownExercise(request: APIRequestContext, testInfo: TestInfo
   return { name, id: (await response.json() as { id: string }).id }
 }
 
-/** Deletes workouts of a test that would be a history for the tests after it, such as a load filled in on Train. */
+/** Deletes workouts of a test that would be a history for the tests after it, such as a load filled in on the workout screen. */
 export async function removeWorkouts(request: APIRequestContext, mine: (workout: { title: string; performed_on: string }) => boolean) {
   const all = await (await request.get('/api/v1/workouts')).json() as { id: string; title: string; performed_on: string }[]
   for (const workout of all.filter(mine)) await request.delete(`/api/v1/workouts/${workout.id}`)

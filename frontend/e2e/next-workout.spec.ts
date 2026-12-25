@@ -111,7 +111,7 @@ test('a proposal is changed, accepted, printed and compared with the workout', a
     const tabs = page.getByRole('navigation', { name: 'Next workout views' })
     await expect(main.getByRole('link', { name: 'Next session' })).toHaveCount(0)
     await expect(tabs.getByRole('link', { name: 'Proposed workout' })).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByText('What to train next: a short list of exercises')).toContainText('without choosing among them')
+    await expect(page.getByText('What to train next, from what you trained recently')).toContainText('without choosing among them')
     await tabs.getByRole('link', { name: 'All targets' }).click()
     await expect(page).toHaveURL(/#\/progression$/)
     await expect(tabs.getByRole('link', { name: 'All targets' })).toHaveAttribute('aria-current', 'page')
@@ -296,6 +296,14 @@ test('a gym limits the exercises and a rejection is kept with its reason', async
     const list = page.getByRole('region', { name: 'Proposed exercises' })
     await page.getByRole('combobox', { name: 'Gym', exact: true }).selectOption({ label: gymName })
     await expect(list.getByRole('heading', { level: 2 })).toHaveText(`Workout for ${shownDate(day(14))} · ${gymName}`)
+    // Everything above the proposal is short, also at a gym without a saved list of equipment.
+    if (testInfo.project.name === 'desktop') {
+      await page.setViewportSize({ width: 1366, height: 768 })
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await expect(list.locator('.plan-item').first()).toBeInViewport({ ratio: 1 })
+      await expect(list.locator('.plan-item').nth(1).getByRole('heading', { level: 3 })).toBeInViewport({ ratio: 1 })
+    }
+    await page.getByText(`Equipment at ${gymName} (no list saved yet)`, { exact: true }).click()
     const equipment = page.getByRole('form', { name: `Equipment at ${gymName}` })
     await expect(equipment).toContainText('No list saved yet')
     await expect(equipment).toContainText('Exercises you logged on the 1 registered device of this gym are always included.')
