@@ -2790,3 +2790,58 @@ Checked without a finding: a double click on **Finish workout**, **Import** and 
 - ESLint, `tsc`, build: clean. Vitest: 188 passed (7 new).
 - Playwright, six parts at the same time: desktop and mobile 101 passed, 5 skipped. New: `entry-safety.spec.ts` (5 tests). One test of `next-workout.spec.ts` was extended afterwards and repeated on both. The iPhone suite runs in CI only.
 - Number fields were tried in Chrome in English and in Polish. In Polish the comma worked before too; the wheel changed the value in both.
+
+## Additions on the PC: rows of sets and a gym, with their review (2026-12-25)
+
+The section of the handoff, unchanged. The branch `feat/entry-rows-and-gym` was fast-forwarded into `main` as `905968f`.
+
+### Stage A, review (2026-12-25), before any change of the code
+
+VERIFIED on a temporary copy of the user's database (read-only source, its hash is unchanged): 122 responses (records and strength of every exercise, targets, next workout, stagnation, volume, map, overview, dashboard, goals) are identical on `main` and on the branch. An import without a gym asks nothing, blocks nothing and adds every entry to a group that existed; no group is new, no target and no record moves.
+
+| # | Finding | Severity |
+| --- | --- | --- |
+| 1 | A suggestion can start a new group: equipment whose loading differs from the one it was recorded with is filled in with the new loading | P2 |
+| 2 | A suggestion moves an exercise out of the group without equipment without a word, also when the later and more numerous entries are there. On the copy that is so for every suggestion | P2 |
+| 3 | Nothing says that the chosen equipment starts a separate group, or how many entries stay behind: form, import and **Train** | P2 |
+| 4 | One device can be a question that blocks finishing (sets typed with another loading, or a draft opened again). The user wants the question for two or more | P2 |
+| 5 | **Enter** removes the last set when only an incomplete number is typed in it ("-", "8e") | P3 |
+| 6 | While the list of equipment is read again after **Add equipment**, the gym and the open questions disappear, and finishing is not stopped | P3 |
+| 7 | The hint of **Gym** in the import promises it for every date line without a gym, but one with other words is left out on purpose | P3 |
+
+**All seven are fixed (DECISIONS 082), VERIFIED 2026-12-25.** A device is filled in only when that goes on with a comparison group; otherwise it is offered with a button. One device is never a question. The form, the import and **Train** say before saving that a separate group starts, with the number of earlier entries. `GET /equipment/suggestions` became `GET /equipment/history`. No migration.
+
+- `pytest`, eight groups at the same time: 1148 passed. `pip check`, `ruff check`, `ruff format --check`, Alembic `upgrade head` and `check` on a scratch database: clean. ESLint, `tsc`: clean. Vitest: 201 passed.
+- Playwright as in CI, one run with one database for each device: desktop 62 passed, mobile 57 passed and 5 skipped, no failure. The first run had two failures on each device: two tests used an exercise shared with others, whose later entries have no equipment, so nothing is filled in any more. They have exercises of their own now (`ownExercise` in `e2e/isolation.ts`).
+- Trials on a temporary copy of the user's database, through the API and the form: without a gym no question, no offer and no message; with the gym both exercises that have a device there are offered it and stay without equipment, because their later entries have none; an own choice for an exercise without equipment names the number of its earlier entries. After finishing, the number of groups is the same (48). The 122 responses are identical to `main` with the fixes, too. axe-core on the form at 1366 and 390 pixels: no violation. Screenshots viewed.
+- **Left for the user:** a draft opened again shows the gym of its equipment, and then the question counts as if the gym had been chosen.
+
+Checked without a finding: set rows from 320 to 1920 pixels (every field reachable, a filled one shown, no overflow, axe-core clean), a decimal comma, the order of gyms in the import, the title, owner scoping, merged exercises, saving an old workout unchanged.
+
+### The reviewed stage
+
+**Part A, one row for each set: done, VERIFIED 2026-12-25.** Three sets take 192 pixels instead of 762 at 1366 × 768, one exercise 805 instead of 1,441. New: `set-rows.tsx`, `set-rows.spec.ts` (2 tests). ESLint, `tsc`, build: clean. Vitest: 190 passed. Playwright on desktop and mobile, eight parts at the same time: 105 passed, 5 skipped. axe-core on the form at 1366 and 390 pixels: no violation. Screenshots viewed at 1366, 1000 and 390 pixels. No change of the backend.
+
+**A test of stage A was wrong:** "one click accepts and prints…" (`next-workout.spec.ts`) expected that no saved proposal was waiting, but tests before it leave theirs behind. It passed alone and fails in a whole run. The expectation is removed (`e2d5107` on `main`); the program was right.
+
+**Part B, a gym for the whole workout: done, VERIFIED 2026-12-25.** New: `GET /equipment/suggestions`, `gym_id` in the notebook import, `gym-equipment.ts`, `gym-fields.tsx`, `test_equipment_suggestions.py` (4 tests), `gym.spec.ts` (3 tests). No migration and no new dependency.
+
+- `pytest`, six groups at the same time: 1145 passed; the four files with later changes or documents were repeated: 118 passed. `pip check`, `ruff check`, `ruff format --check`: clean. Alembic on a scratch database: `upgrade head` and `check` clean.
+- ESLint, `tsc`, build: clean. Vitest: 196 passed.
+- Playwright as in CI, one run with one database for each device: desktop 58 passed, mobile 53 passed and 5 skipped. An earlier run in groups found that the new tests left workouts behind that changed what **Train** fills in; they delete them now. The iPhone suite has not run on this branch: it runs in CI, which starts only on `main` and on pull requests.
+- axe-core on the form and the import with a gym: no violation. Screenshots viewed at 1366, 1280 and 390 pixels.
+- Times and clicks: [ux-audit.md](ux-audit.md#proposals-a-and-b-implemented). With equipment, quick entry takes 93 s instead of 122 s and 5 clicks instead of 15; the import without a gym in the text 36 s instead of 56 s.
+- History without equipment is only [described](plans/PC-entry-rows-and-gym.md#history-without-equipment). The user's database was not opened.
+
+**Checklist for the review of `feat/entry-rows-and-gym`:**
+
+1. **Rows:** no set is lost or doubled by **Enter**, **Add set** and removing; **Enter** never removes a set in which something was typed, also a planned one of a draft.
+2. **Rows:** each field can be reached by keyboard at 1366 pixels, between 900 and 1100 pixels and on a phone; a filled type, status, failure or note is never hidden.
+3. **Gym:** a suggestion is made only for one device in completed workouts of this owner; drafts, equipment without a gym and other gyms do not count.
+4. **Gym:** changing it never touches an own choice or a finished workout; saving an old workout unchanged stores the same exercises.
+5. **Questions:** **Finish workout** and the import wait, a draft does not; "No equipment" is accepted; the message leads to the question.
+6. **Loading:** equipment chosen after the sets never changes their convention, and the form says so when it differs.
+7. **Import:** the order "this workout, date line, whole text"; the default title; words on the date line that are no gym; an own choice of equipment after a change of the gym; one answer for several workouts.
+8. **Same rule** in the form and the import, also after a merge of two exercises in the catalog.
+9. **Owner:** another owner's gym gives the same 404 as an unknown one; no foreign equipment in the suggestions.
+10. **Comparison groups** and their rules are unchanged; the change of 057 (no more "last used") is what the user wants.
