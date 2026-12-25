@@ -142,3 +142,44 @@ test('remembered names are listed, pointed to another exercise and forgotten', a
   expect(asked).toBe(false)
   await removeWorkouts(request, (workout) => workout.performed_on.startsWith('2093-'))
 })
+
+test('everything goes out in one file, and an import says first what it would add', async ({ page, request }, testInfo) => {
+  const measured = `${2200 + 2 * testInfo.config.projects.findIndex((project) => project.name === testInfo.project.name)}-05-0${1 + testInfo.retry}`
+  const created = await request.post('/api/v1/body-measurements', { data: { measured_on: measured, body_mass_kg: 77 } })
+  expect(created.status(), await created.text()).toBe(201)
+  const { id } = await created.json() as { id: string }
+
+  await page.goto('/#/settings')
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Export everything' }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('ast-data.json')
+  const file = testInfo.outputPath('ast-data.json')
+  await download.saveAs(file)
+
+  await page.getByRole('button', { name: 'Import a file' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Import all data' })
+  const confirm = dialog.getByRole('button', { name: 'Import', exact: true })
+  await expect(confirm).toBeDisabled()
+  await dialog.getByLabel('Data file (.json)').setInputFiles(file)
+  await expect(dialog.getByText('Everything in this file is here already.')).toBeVisible()
+  await expect(confirm).toBeDisabled()
+
+  // What was deleted since the export comes back, and only that.
+  expect((await request.delete(`/api/v1/body-measurements/${id}`)).status()).toBe(204)
+  await dialog.getByLabel('Data file (.json)').setInputFiles([])
+  await dialog.getByLabel('Data file (.json)').setInputFiles(file)
+  const row = dialog.getByRole('row').filter({ hasText: 'Body measurements' })
+  await expect(row.getByRole('cell').nth(1)).toHaveText('1')
+  expect((await request.get('/api/v1/body-measurements')).ok()).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await confirm.click()
+  await expect(page.getByText('Imported: body measurements 1.')).toBeVisible()
+  const all = await (await request.get('/api/v1/body-measurements')).json() as { id: string }[]
+  expect(all.map((item) => item.id)).toContain(id)
+  expect((await request.delete(`/api/v1/body-measurements/${id}`)).status()).toBe(204)
+
+  await page.getByRole('button', { name: 'Import a file' }).click()
+  await dialog.getByLabel('Data file (.json)').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await expect(dialog.getByRole('alert')).toHaveText('This is not a file of the export of all data.')
+})

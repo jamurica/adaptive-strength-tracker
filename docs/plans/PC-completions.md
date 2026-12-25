@@ -47,7 +47,7 @@
 
 **Import**
 
-- Everything in one transaction, or nothing.
+- Everything in one transaction, or nothing. The preview does the same and takes it back.
 - A row that exists already for the owner is left alone and counted as skipped, as in the CSV import. Nothing is overwritten and nothing is deleted.
 - Rows that mean the same under another identity are matched: the exercise by its catalog name, a gym and equipment by name, a body measurement by date, a range by exercise, a remembered name by its text. The references follow.
 - An identity that belongs to somebody else gives 409, as in the CSV import.

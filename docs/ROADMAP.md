@@ -35,20 +35,20 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 ## Out of scope after V0.5a
 
 - More than one workout ahead, weekly plans and automatic changes of a plan.
-- Proposals and equipment types of gyms in the CSV export; the SQLite backup covers them.
+- ~~Proposals and equipment types of gyms in the export~~ (done on 2026-12-25 with a file of its own, DECISIONS 086).
 - The region balance of the proposal on the muscle map. The page has a table and links to the map.
 
 ## Out of scope after V0.4
 
 - Any probability, likelihood or odds of reaching a goal, and wording that implies one.
-- Goals in CSV export and import (D14); the SQLite backup covers them.
+- ~~Goals in export and import (D14)~~ (done on 2026-12-25 with a file of its own, DECISIONS 086).
 - A trend forecast for repetition goals: the walk-forward and its gate cover only the e1RM series (`trend_not_validated`).
 - State-space, Monte Carlo, Bayesian, hierarchical or regularized personal models, and parameters tuned per user (V1.0).
 - Goals across several comparison groups, and automatic plan changes from a goal or from stagnation.
 
 ## Out of scope after V0.3.1
 
-- ~~Managing remembered notebook names (personal aliases) in the interface~~ (done on 2026-12-25, DECISIONS 085), and personal aliases in CSV export and import.
+- ~~Managing remembered notebook names (personal aliases) in the interface~~ (done on 2026-12-25, DECISIONS 085), ~~and in export and import~~ (DECISIONS 086).
 - Supersets as a field of the data model. They are the order of exercises plus a note.
 - Automatic conversion between loading conventions or by mechanical ratio during an import.
 - Importing photos or scans of a notebook. The import reads typed or pasted text.
@@ -59,7 +59,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 - Updates between sets during a session (the targets are reviewed before training, DECISIONS 011).
 - A fatigue model and deloads (V0.5, deferred until there is data), and training profiles (V0.5b).
 - Any LLM integration (V1.0, optional).
-- Saved targets and repetition ranges in CSV export and import.
+- ~~Saved targets and repetition ranges in export and import~~ (done on 2026-12-25 with a file of its own, DECISIONS 086).
 - Default repetition ranges for more exercises: bench press, back squat and deadlift default to 5–8 and every other exercise to 8–10 (DECISIONS 053). A personal range covers the rest.
 
 ## Out of scope after V0.2c

@@ -291,7 +291,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 63
+    assert len(scoped) == 66
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:

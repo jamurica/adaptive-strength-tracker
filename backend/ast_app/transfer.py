@@ -21,7 +21,7 @@ from ast_app.models import BodyMeasurement, Equipment, Workout
 from ast_app.schemas import BodyMeasurementInput, EquipmentInput, NameInput, WorkoutInput
 
 router = APIRouter(prefix="/transfer", tags=["Data transfer"])
-MAX_CSV_BYTES = 20 * 1024 * 1024
+MAX_FILE_BYTES = 20 * 1024 * 1024
 # Export writes v2. Import accepts v1 (V0.1, integer RIR) and v2 (exercise discomfort, RIR in
 # 0.5 steps). The header row identifies the version and every row repeats it.
 CSV_VERSION = "2"
@@ -285,13 +285,14 @@ def require_unique(identifier: str, seen_ids: set[str], field_name: str) -> None
     seen_ids.add(identifier)
 
 
+def invalid_message(error: ValidationError) -> str:
+    first = error.errors(include_input=False)[0]
+    path = ".".join(str(part) for part in first["loc"])
+    return f"{path} is invalid. {first['msg']}" if path else first["msg"]
+
+
 def invalid_csv(line: int, error: Exception) -> HTTPException:
-    if isinstance(error, ValidationError):
-        first = error.errors(include_input=False)[0]
-        path = ".".join(str(part) for part in first["loc"])
-        message = f"{path} is invalid. {first['msg']}" if path else first["msg"]
-    else:
-        message = str(error)
+    message = invalid_message(error) if isinstance(error, ValidationError) else str(error)
     return HTTPException(status_code=422, detail=f"CSV line {line}. {message}")
 
 
@@ -578,16 +579,19 @@ def csv_attachment(content: str, filename: str) -> Response:
     )
 
 
-async def read_csv_body(request: Request) -> bytes:
-    media_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
-    if media_type != "text/csv":
-        raise HTTPException(415, "Send the CSV as text/csv.")
+async def read_file_body(request: Request, media_type: str, wrong_type: str) -> bytes:
+    if request.headers.get("content-type", "").partition(";")[0].strip().lower() != media_type:
+        raise HTTPException(415, wrong_type)
     content = bytearray()
     async for chunk in request.stream():
-        if len(content) + len(chunk) > MAX_CSV_BYTES:
-            raise HTTPException(413, "CSV files can be up to 20 MiB.")
+        if len(content) + len(chunk) > MAX_FILE_BYTES:
+            raise HTTPException(413, "Files can be up to 20 MiB.")
         content.extend(chunk)
     return bytes(content)
+
+
+async def read_csv_body(request: Request) -> bytes:
+    return await read_file_body(request, "text/csv", "Send the CSV as text/csv.")
 
 
 @router.get("/workouts.csv", response_class=Response, responses=CSV_RESPONSE)

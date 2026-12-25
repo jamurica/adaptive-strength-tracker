@@ -21,7 +21,7 @@ from ast_app.hosting import (
 )
 from ast_app.main import create_app
 from ast_app.models import LOCAL_USER_ID
-from ast_app.transfer import MAX_CSV_BYTES
+from ast_app.transfer import MAX_FILE_BYTES
 from fastapi import Header, HTTPException
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
@@ -422,7 +422,7 @@ def test_a_body_that_is_too_large_is_refused_before_the_sign_in(hosted: TestClie
     csv = {**WRITING, "Content-Type": "text/csv"}
     file = f"{API}/transfer/workouts.csv"
     assert hosted.post(file, content=large, headers=csv).status_code == 422
-    announced = {**csv, "Content-Length": str(MAX_CSV_BYTES + 1)}
+    announced = {**csv, "Content-Length": str(MAX_FILE_BYTES + 1)}
     assert hosted.post(file, content=b"", headers=announced).status_code == 413
 
 

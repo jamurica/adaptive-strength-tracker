@@ -25,7 +25,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ast_app.config import Settings
 from ast_app.database import database_url
-from ast_app.transfer import MAX_CSV_BYTES
+from ast_app.transfer import MAX_FILE_BYTES
 
 Identify = Callable[..., str]
 
@@ -229,8 +229,8 @@ class LimitedBodies:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        # The endpoints of the CSV files check the same limit and explain it.
-        limit = MAX_CSV_BYTES if scope["path"].startswith(self.files) else MAX_BODY_BYTES
+        # The endpoints of the files check the same limit and explain it.
+        limit = MAX_FILE_BYTES if scope["path"].startswith(self.files) else MAX_BODY_BYTES
         detail = f"The request is larger than {limit // 1024 // 1024} MB."
         announced = Headers(scope=scope).get("content-length", "0")
         if not announced.isdecimal() or int(announced) > limit:

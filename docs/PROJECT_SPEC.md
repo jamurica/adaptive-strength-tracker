@@ -11,7 +11,7 @@ Adaptive Strength Tracker (AST) is a local strength-training journal and a portf
 - Administration can approve provisional exercises with corrected metadata, add or delete aliases and merge explicitly selected duplicates. A merge moves workout references and preserves the submitted name and set observations. The starter catalog can be seeded repeatedly without intentionally overwriting local edits.
 - Register equipment independently of exercises. A record can identify a gym, manufacturer, model, equipment type, loading convention, bilateral or unilateral execution, known mechanical ratio and available loads or increments. Use the actual entered weight and its recorded convention for history. Derived effective load, when introduced, is a separate quantity.
 - A workout has ordered exercises and each exercise has ordered sets. Log kg, repetitions, nullable RIR, set type, attempt status, independent muscular failure flag and notes. Support warm-up, working, back-off, drop, AMRAP and failed-attempt types. Preserve completed repetitions before a failed attempt. Use null external load for bodyweight-only exercises and explicit added-load and assistance conventions.
-- Export and import a versioned UTF-8 CSV using stable IDs. Include drafts and recorded metadata, skip existing workout IDs and roll back invalid imports. The schema and API are described in [ARCHITECTURE.md](ARCHITECTURE.md).
+- Export and import a versioned UTF-8 CSV using stable IDs. Include drafts and recorded metadata, skip existing workout IDs and roll back invalid imports. One JSON file holds all data of one owner (DECISIONS 086). The schema and API are described in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Product modules and future behavior
 

@@ -922,6 +922,21 @@ export interface RememberedName {
   updated_at: string
 }
 
+/** One table of the file with everything. `present` rows are here already and stay as they are. */
+export interface DataTableResult {
+  table: string
+  rows: number
+  added: number
+  present: number
+}
+
+export interface DataImportResult {
+  exported_at: string
+  tables: DataTableResult[]
+  /** Exercises whose muscles in the file differ from those in the library here, which stay. */
+  other_muscles: string[]
+}
+
 // V0.4 goal forecasting (rules ast-forecast-v1). Nothing here is a probability.
 
 export type GoalType = 'load_for_reps' | 'reps_at_load'

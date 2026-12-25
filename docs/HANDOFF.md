@@ -37,7 +37,8 @@ Plan: [plans/PC-completions.md](plans/PC-completions.md). One commit for each po
 
 - **Point 1, Settings: done** (DECISIONS 084). Migration `0007_settings`, `user_settings.py`, GET and PUT `/settings`, the page `#/settings`, tests on both sides. Checks on 2026-12-25: 1180 pytest, 207 Vitest, Ruff, ESLint, TypeScript; Playwright for settings, Next workout, the map and progression on both devices.
 - **Point 2, remembered names: done** (DECISIONS 085). `remembered_names.py` with GET, PUT and DELETE `/notebook/names`, the list on Settings and a link from the import. No migration. 1188 pytest, 208 Vitest; Playwright for settings and the import on both devices.
-- **Point 3, everything in one file; point 4, obliques:** not started.
+- **Point 3, everything in one file: done** (DECISIONS 086). `data_file.py`, "AST data" v1, export, preview and import on Settings. No migration. 1241 pytest (53 new), 210 Vitest, Ruff, ESLint, TypeScript; Playwright for settings on both devices. On demo data (451 KiB) the import takes about 1.2 s. On a temporary copy of the user's database: exported (282 KiB), imported into an empty database with the catalog, exported again with the same rows; all 122 API responses are the same, and a second import adds nothing.
+- **Point 4, obliques:** in progress.
 
 ## Environment
 
@@ -56,7 +57,6 @@ Plan: [plans/PC-completions.md](plans/PC-completions.md). One commit for each po
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Not in any export:** personal aliases, saved targets, repetition ranges and goals (ROADMAP, "Out of scope"); point 3 of stage C.
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation) are not tested and can become stale.
 
 ## Open decisions
@@ -67,5 +67,5 @@ Plan: [plans/PC-completions.md](plans/PC-completions.md). One commit for each po
 
 ## Next executable step
 
-1. Stage C, point 3 on `feat/pc-completions`, as in the plan. No merge and no push.
+1. Stage C, point 4 on `feat/pc-completions`, as in the plan. No merge and no push.
 2. At the end switch the working copy back to `main`: the user's database is at `0006_v05a`, and `start.ps1` refuses to start code with a newer migration.

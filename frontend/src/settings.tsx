@@ -2,6 +2,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { write } from './api'
+import { DataFile } from './data-file'
 import { useAction, useResource, useUnsavedEntries } from './hooks'
 import { messages } from './messages'
 import { exerciseCounts, setCounts } from './planning-format'
@@ -194,14 +195,20 @@ function RepRanges({ notify }: { notify: Notify }) {
 
 export function SettingsPage({ notify, atNames = false }: { notify: Notify; atNames?: boolean }) {
   const settings = useResource<SettingsRead>('/settings')
+  // An import can bring ranges and names, so the lists are read again.
+  const [imports, setImports] = useState(0)
   return (
     <>
       <PageHeader title={copy.title} />
       <p className="muted page-intro">{copy.intro}</p>
       <ResourceFeedback {...settings} />
       {settings.data && <ValuesForm settings={settings.data} notify={notify} />}
-      <RepRanges notify={notify} />
-      <RememberedNames notify={notify} focused={atNames} />
+      <RepRanges key={`ranges-${imports}`} notify={notify} />
+      <RememberedNames key={`names-${imports}`} notify={notify} focused={atNames && imports === 0} />
+      <DataFile notify={notify} onImport={() => {
+        setImports((value) => value + 1)
+        settings.refresh()
+      }} />
     </>
   )
 }

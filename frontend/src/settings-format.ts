@@ -1,5 +1,5 @@
 import { messages } from './messages'
-import type { RememberedName, SettingsRead, SettingsValues } from './types'
+import type { DataImportResult, DataTableResult, RememberedName, SettingsRead, SettingsValues } from './types'
 
 const copy = messages.settings
 
@@ -55,3 +55,21 @@ export function namesMatching(names: RememberedName[], query: string): Remembere
     return words.every((word) => text.includes(word))
   })
 }
+
+export type DataLine = DataTableResult & { label: string }
+
+/**
+ * The lines of an import that say something to the owner. Parts of other lines, such as the
+ * readiness of a workout, are left out, and so is what the file does not hold.
+ */
+export function dataLines(result: DataImportResult): DataLine[] {
+  const labels: Record<string, string> = copy.data.tables
+  const found = new Map(result.tables.map((item) => [item.table, item]))
+  return Object.entries(labels).flatMap(([table, label]) => {
+    const item = found.get(table)
+    return item && item.rows > 0 ? [{ ...item, label }] : []
+  })
+}
+
+/** Every added row counts, also of a table without a line. */
+export const addedRows = (result: DataImportResult) => result.tables.reduce((sum, item) => sum + item.added, 0)

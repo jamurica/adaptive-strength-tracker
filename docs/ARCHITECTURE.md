@@ -151,6 +151,9 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | POST /transfer/workouts.csv | UTF-8 `text/csv` body, AST CSV v1 or v2 | `{created, skipped}` workout counts |
 | GET /transfer/body-measurements.csv | | AST body CSV v1 attachment |
 | POST /transfer/body-measurements.csv | UTF-8 `text/csv` body, AST body CSV v1 | `{created, skipped}` measurement counts, or 409 when a date already has a different measurement |
+| GET /transfer/data.json | | Everything of the owner, "AST data" v1, as a JSON attachment |
+| POST /transfer/data/preview | `application/json` body, AST data v1 | `DataImportResult`: `exported_at`, `tables` (each with `table`, `rows`, `added`, `present`), `other_muscles` (exercises whose muscles differ here). Writes nothing |
+| POST /transfer/data | the same | The same result, stored. 422 for a wrong file with the table and the row, 409 for another owner's identity or for other rules under a known version |
 
 `ExerciseInput` contains `canonical_name`, `category`, `movement_pattern`, `equipment_type`, `mechanics`, `execution`, `loading_convention`, optional `description` and `muscles: MuscleAssignmentInput[]`. The two taxonomy strings are user-editable. `mechanics` is `compound`, `isolation` or `unknown`. `MuscleAssignmentInput` is `{muscle, role, weight}`: a vocabulary slug, `primary` or `secondary`, and an optional weight in (0, 1] that defaults to 1.0 or 0.5 by role. Each muscle appears at most once per exercise. An unknown slug returns 422. `Exercise` adds `id`, `aliases: {id, name}[]`, `status: active | pending`, `source`, `muscles: {muscle, name, group, role, weight}[]` (primary first, then by position) and `unmapped_muscle_labels: {label, role, reason}[]`, where `reason` is `ambiguous`, `unrecognized` or `duplicate`. A merged exercise is excluded from search. `ExerciseRequest` has `id`, `exercise_id`, `original_name`, `status: pending | approved | merged`, `resolved_exercise_id`, `created_at` and `resolved_at`.
 
@@ -285,6 +288,17 @@ Export writes v2. Import detects the version from the exact header row, and ever
 ## AST body CSV v1
 
 Body measurements transfer in their own file (DECISIONS 031), not in AST CSV v2. The header is `version, measurement_id, measured_on, body_mass_kg, neck_cm, chest_cm, waist_cm, hips_cm, arm_cm, thigh_cm, calf_cm, notes` (`BODY_CSV_FIELDS` in the transfer module), and every row has version `1`. Export writes one row per measurement, oldest date first. Import applies the same rules as the workout CSV: UTF-8 with optional BOM, ASCII numeric cells, spreadsheet escapes reversed, validation by `BodyMeasurementInput`, at most 20 MiB and one transaction. Known measurement IDs are skipped. A repeated ID or date within the file returns 422 with its line. A different measurement on a date that already has one returns 409 with its line, and nothing is imported.
+
+## AST data v1
+
+`data_file.py` writes and reads one JSON file with everything of one owner (DECISIONS 086): `format`, `version`, `made_by` (the version of AST), `exported_at` and `tables`, a list of rows for each table. It is separate from the CSV files, which stay as they are.
+
+- `PERSONAL` lists the tables with the owner's rows, parents before children. `SHARED` lists what these rows point to: the exercises they use with names and muscles, and the rules versions. `NOT_IN_FILE` and `LEFT_OUT` name every table and column that is left out, with the reason. `tests/test_data_file.py` compares them with the tables of the database: **a new table must be added to one of the lists**.
+- The columns come from the models. An owner is not in the file; the rows go to whoever imports them. A muscle is written as its slug.
+- The import runs in one transaction: read and check the cells, the references inside the file and the limits of the forms; match with what is here; insert; read the targets and proposals back. The preview does the same and rolls back.
+- A row is here already when its identity is, or its twin: a gym or equipment by name, a measurement by date, a range by exercise, a remembered name by its text. Rows that belong to it are skipped with it, except the equipment types of a gym that has no list yet. Exercises are matched by identity, then by name; a merged one stands for its target. Later references follow, also inside stored documents.
+- An exercise that is not here is added with its aliases and muscles. One that waits for a review gets its request again.
+- The limit is 20 MiB, as for the CSV files. A workout with five exercises takes about 6 KiB, so the limit is near 3,000 workouts.
 
 ## Migrations
 

@@ -23,7 +23,7 @@ This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a2, f
 13. [Choose the next workout](#13-choose-the-next-workout)
 14. [See the targets of all exercises](#14-see-the-targets-of-all-exercises)
 15. [Set goals and follow their forecasts](#15-set-goals-and-follow-their-forecasts)
-16. [Move data with CSV files](#16-move-data-with-csv-files)
+16. [Move or export your data](#16-move-or-export-your-data)
 17. [Back up and restore the database](#17-back-up-and-restore-the-database)
 18. [Try AST with demo data](#18-try-ast-with-demo-data)
 19. [Settings](#19-settings)
@@ -547,17 +547,31 @@ The stagnation state describes an exercise group over the last 8 weeks:
 - **Not assessed**, with the reason: fewer than 6 sessions in 8 weeks, a recent change of repetitions, a recent break, no recent session, no session 4 to 8 weeks ago to compare with, or sessions that vary by more than 10% from one to the next. With that much variation a stall cannot be told from noise.
 - Otherwise **Not stalled**, with what holds: a new best within the last 6 sessions, or a level that rose by more than the usual variation.
 
-## 16. Move data with CSV files
+## 16. Move or export your data
 
-CSV files move your history between AST databases, for example to a new computer. They are not a full backup, and goals are not in them: use [section 17](#17-back-up-and-restore-the-database) for that.
+One file holds everything you entered, for example for a new computer. The CSV files hold only workouts or only body measurements, for a spreadsheet. None of them replaces a backup, which also has the whole library: see [section 17](#17-back-up-and-restore-the-database).
 
-### Workouts
+### Everything in one file
+
+1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names and your settings, with the exercises they use.
+2. In the other AST, open the same place, select **Import a file** and choose the file. A table shows what it holds, how much of it would be added and how much is here already. Nothing is stored yet.
+3. Select **Import**. Everything is added, or nothing if something in the file is wrong.
+
+Good to know:
+
+- An import only adds. What is there already stays as it is, also when the file has other values. The same file a second time adds nothing.
+- Exercises, gyms and equipment are recognized by their names, so your history joins the ones that are there.
+- An exercise that is there keeps its muscles. If they differ from the file, the table names the exercise, because its muscle volume can differ.
+- A workout that you log set by set and have not saved yet is only on that device, so it is not in the file. Exercises you never used are not in it either.
+- Install the same or a newer version of AST on the other computer first.
+
+### Workouts as CSV
 
 - **History** → **Export CSV** downloads every workout, including drafts, with its exercises, sets and the equipment those workouts use (AST CSV v2).
 - **History** → **Import CSV** reads such a file (v1 or v2, up to 20 MiB). Workouts whose ID already exists are skipped, so importing the same file twice adds nothing: the second import reports "0 workouts imported". If any row is invalid, nothing is imported. Exercises the target database does not know wait for review in **Administration**.
-- The file does not contain body measurements, catalog edits (aliases, muscle assignments), equipment that no workout uses, saved targets or repetition ranges.
+- The file does not contain body measurements, catalog edits (aliases, muscle assignments), equipment that no workout uses, goals, saved targets or repetition ranges. The one file above has them.
 
-### Body measurements
+### Body measurements as CSV
 
 Body measurements have their own file: **Body measurements** → **Export CSV** and **Import CSV**. Known measurements are skipped, and the whole file is refused if a row is invalid or a date already has a different measurement. Transfer both files to reproduce records of bodyweight exercises.
 
@@ -691,5 +705,7 @@ The demo also has five synthetic goals: active goals for the bench press (a sing
 **Repetition ranges** lists the exercises with a range of your own. **Add a range** finds an exercise and asks for the lowest and highest number of repetitions; the pencil changes a range, and the bin returns the exercise to its default. These are the same ranges as under **Why this target** in [section 14](#14-see-the-targets-of-all-exercises).
 
 **Names remembered from notes** lists every name for which you ticked **Remember** in an [import of a notebook](#5-import-pages-of-a-paper-notebook), with its exercise. The pencil points a name to another exercise, and the bin forgets it. Both apply to your next import; workouts that are saved keep their exercises. When the library knows the name as another exercise, the line says so, because without your choice the import takes that one.
+
+**All your data in one file** exports everything you entered and imports such a file: see [section 16](#16-move-or-export-your-data).
 
 If you have set limits in the file `.env`, they stay the default until you give your own value here.

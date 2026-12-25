@@ -444,6 +444,7 @@ select {
 .settings-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; border-top: 1px solid var(--line); padding-block: .375rem; }
 .settings-list strong, .settings-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .settings-name { display: grid; }
+.settings-text { max-width: 48rem; }
 .settings-search { width: 100%; max-width: 24rem; }
 #settings-names:focus { outline: none; }
 .range-editor { display: grid; gap: .5rem; padding-top: .5rem; border-top: 1px solid var(--line); }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
-import { defaultText, limitsProblem, namesMatching, sameDraft, settingsDraft, settingsInput } from '../src/settings-format'
-import type { RememberedName, SettingsRead, SettingsValues } from '../src/types'
+import { addedRows, dataLines, defaultText, limitsProblem, namesMatching, sameDraft, settingsDraft, settingsInput } from '../src/settings-format'
+import type { DataImportResult, RememberedName, SettingsRead, SettingsValues } from '../src/types'
 
 const unset: SettingsValues = {
   muscle_map_moderate_from: null, muscle_map_high_above: null, body_mass_max_age_days: null,
@@ -56,5 +56,29 @@ describe('remembered names', () => {
     expect(found('  BENCH synth ')).toEqual(['Synthetic press'])
     expect(found('cable')).toEqual(['Synthetic row'])
     expect(found('cable press')).toEqual([])
+  })
+})
+
+describe('the file with everything', () => {
+  const result: DataImportResult = {
+    exported_at: '2026-12-25T10:00:00Z',
+    other_muscles: [],
+    tables: [
+      { table: 'exercises', rows: 3, added: 0, present: 3 },
+      { table: 'gyms', rows: 0, added: 0, present: 0 },
+      { table: 'workouts', rows: 2, added: 1, present: 1 },
+      { table: 'readiness_logs', rows: 1, added: 1, present: 0 },
+      { table: 'a_later_table', rows: 1, added: 1, present: 0 },
+    ],
+  }
+
+  it('shows what the owner knows and leaves out empty lines and parts', () => {
+    expect(dataLines(result).map((line) => [line.label, line.rows, line.added, line.present])).toEqual([
+      ['Workouts', 2, 1, 1], ['Exercises of the library', 3, 0, 3],
+    ])
+  })
+
+  it('counts every added row, also one without a line', () => {
+    expect(addedRows(result)).toBe(3)
   })
 })

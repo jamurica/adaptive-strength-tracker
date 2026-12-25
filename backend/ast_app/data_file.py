@@ -1,0 +1,816 @@
+"""Everything of one owner in one JSON file, "AST data" version 1 (DECISIONS 086).
+
+``PERSONAL`` and ``SHARED`` list the tables of the file. Export and import both follow them, and
+the columns come from the models, so a new column is in the file by itself. A test compares the lists
+with the tables of the database: a new table must be added here, or to ``NOT_IN_FILE`` with a reason.
+
+The import adds and never changes: a row that is here already stays as it is, with everything that
+belongs to it. The whole file is read and checked before anything is written, the rows are written in
+one transaction, and at the end the saved targets and proposals are read back the way the pages read
+them. A preview does all of it and writes nothing.
+"""
+
+import hashlib
+import json
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
+from math import isfinite
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import ValidationError
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    ColumnElement,
+    Date,
+    Float,
+    Integer,
+    String,
+    Table,
+    Text,
+    and_,
+    insert,
+    select,
+)
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
+
+from ast_app import __version__, catalog, goals, next_workout, progression
+from ast_app.config import Settings
+from ast_app.database import get_session
+from ast_app.domain import ExerciseStatus, RequestStatus, normalize_name, personal_name_key
+from ast_app.goals import GoalInput
+from ast_app.identity import CurrentUserId
+from ast_app.models import (
+    Base,
+    Exercise,
+    ExerciseRequest,
+    PlanProposal,
+    Recommendation,
+    UTCDateTime,
+)
+from ast_app.progression import RepRangeInput
+from ast_app.schemas import (
+    NOTE_MAX_LENGTH,
+    APIModel,
+    BodyMeasurementInput,
+    EquipmentInput,
+    ExerciseInput,
+    NameInput,
+    WorkoutInput,
+)
+from ast_app.transfer import invalid_message, read_file_body
+from ast_app.user_settings import OwnerSettings, SettingsInput
+
+router = APIRouter(prefix="/transfer", tags=["Data transfer"])
+DatabaseSession = Annotated[Session, Depends(get_session)]
+
+FORMAT = "AST data"
+VERSION = 1
+MEDIA_TYPE = "application/json"
+MAX_INTEGER = 2**31 - 1
+FILE_REQUEST_BODY = {
+    "requestBody": {"required": True, "content": {MEDIA_TYPE: {"schema": {"type": "object"}}}}
+}
+
+type Row = dict[str, Any]
+type Rows = dict[str, list[Row]]
+type Key = tuple[Any, ...]
+
+
+# What is in the file.
+
+
+@dataclass(frozen=True)
+class Personal:
+    """A table with the owner's rows, in the order in which rows can point to earlier ones."""
+
+    name: str
+    # The column that points to the row this one belongs to. Without one, the row has a user_id.
+    parent: str | None = None
+    # Columns that make a row of another identity the same thing, such as a gym of the same name.
+    twin: tuple[str, ...] = ()
+    # Rows that also join an older parent that has none of them yet.
+    fills: bool = False
+
+
+PERSONAL = (
+    Personal("user_settings"),
+    Personal("gyms", twin=("normalized_name",)),
+    Personal("gym_equipment_types", parent="gym_id", fills=True),
+    Personal("equipment", twin=("gym_id", "normalized_name")),
+    Personal("workouts"),
+    Personal("readiness_logs", parent="workout_id"),
+    Personal("workout_exercises", parent="workout_id"),
+    Personal("workout_sets", parent="workout_exercise_id"),
+    Personal("body_measurements", twin=("measured_on",)),
+    Personal("user_exercise_aliases", twin=("normalized_name",)),
+    Personal("progression_rep_ranges", twin=("exercise_id",)),
+    Personal("goals"),
+    Personal("goal_forecast_snapshots", parent="goal_id"),
+    Personal("recommendations"),
+    Personal("recommendation_outcomes", parent="recommendation_id"),
+    Personal("plan_proposals"),
+    Personal("plan_proposal_items", parent="proposal_id"),
+)
+# Rows of the shared library and of the rules that the owner's rows point to.
+SHARED = ("exercises", "exercise_aliases", "exercise_muscles", "model_versions")
+TABLE_ORDER = (*SHARED, *(item.name for item in PERSONAL))
+
+NOT_IN_FILE = {
+    "users": "The rows go to the owner who imports them.",
+    "muscles": "The migrations own the vocabulary. The file names muscles by their slug.",
+    "exercise_requests": "Made again for an imported exercise that still waits for a review.",
+}
+# Columns that the file leaves out, with what the import puts there.
+LEFT_OUT = {
+    "user_id": "the owner who imports",
+    "normalized_name": "made from the name",
+    "muscle_id": "the slug of the muscle, as `muscle`",
+    "unmapped_muscle_labels": "nothing: labels of V0.1 wait for a review where they are",
+}
+NAME_KEYS: dict[str, Callable[[str], str]] = {
+    "gyms": normalize_name,
+    "equipment": normalize_name,
+    "exercise_aliases": normalize_name,
+    "user_exercise_aliases": personal_name_key,
+}
+
+TABLES: dict[str, Table] = {name: Base.metadata.tables[name] for name in TABLE_ORDER}
+BY_NAME = {item.name: item for item in PERSONAL}
+
+
+def file_columns(name: str) -> dict[str, Column]:
+    return {item.name: item for item in TABLES[name].columns if item.name not in LEFT_OUT}
+
+
+def reference(column: Column) -> str | None:
+    """The table that a column points to."""
+    return next((key.column.table.name for key in column.foreign_keys), None)
+
+
+def is_identity(column: Column) -> bool:
+    return isinstance(column.type, String) and column.type.length == 36
+
+
+def identity_columns(name: str) -> tuple[str, ...]:
+    """The primary key as the file has it. The settings have one row for the owner."""
+    return tuple(
+        "muscle" if item.name == "muscle_id" else item.name
+        for item in TABLES[name].primary_key.columns
+        if item.name != "user_id"
+    )
+
+
+def identity_of(name: str, row: Row) -> Key:
+    return tuple(row[column] for column in identity_columns(name))
+
+
+# Export.
+
+
+def owned(name: str, user_id: str) -> ColumnElement[bool]:
+    table, parent = TABLES[name], BY_NAME[name].parent
+    if parent is None:
+        return table.c.user_id == user_id
+    target = reference(table.c[parent])
+    assert target is not None
+    return table.c[parent].in_(select(TABLES[target].c.id).where(owned(target, user_id)))
+
+
+def written(value: Any) -> Any:
+    return value.isoformat() if isinstance(value, (date, datetime)) else value
+
+
+def read_rows(session: Session, name: str, where: ColumnElement[bool]) -> list[Row]:
+    table = TABLES[name]
+    order = [
+        table.c[column]
+        for column in ("performed_on", "measured_on", "created_at", "position", "version")
+        if column in table.c
+    ]
+    found = session.execute(
+        select(*(table.c[column] for column in file_columns(name)))
+        .where(where)
+        .order_by(*order, *table.primary_key.columns)
+    )
+    return [{key: written(value) for key, value in row._mapping.items()} for row in found]
+
+
+def identities_in(value: Any) -> Iterator[str]:
+    """Every text in a stored document that can be an identity."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from identities_in(key)
+            yield from identities_in(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from identities_in(item)
+    elif isinstance(value, str) and len(value) == 36:
+        yield value
+
+
+def used_exercises(session: Session, rows: Rows) -> set[str]:
+    """The exercises that the rows name, also inside stored documents, and what they became."""
+    named = {
+        text for items in rows.values() for row in items for text in identities_in([*row.values()])
+    }
+    became = dict(session.execute(select(Exercise.id, Exercise.merged_into_id)).tuples().all())
+    used: set[str] = set()
+    waiting = [item for item in named if item in became]
+    while waiting:
+        current = waiting.pop()
+        if current not in used:
+            used.add(current)
+            if (target := became[current]) is not None:
+                waiting.append(target)
+    return used
+
+
+def export_tables(session: Session, *, user_id: str) -> Rows:
+    rows: Rows = {
+        item.name: read_rows(session, item.name, owned(item.name, user_id)) for item in PERSONAL
+    }
+    for item in PERSONAL:
+        # The database does not check that a workout and its equipment have one owner. A device of
+        # somebody else is left out, as in the CSV export.
+        for column in file_columns(item.name).values():
+            target = reference(column)
+            if column.nullable and target in rows:
+                known = {row["id"] for row in rows[target]}
+                for row in rows[item.name]:
+                    if row[column.name] not in known:
+                        row[column.name] = None
+    exercises = used_exercises(session, rows)
+    versions = {
+        row["model_version_id"] for name in rows for row in rows[name] if "model_version_id" in row
+    }
+    library = TABLES["exercises"], TABLES["exercise_aliases"], TABLES["exercise_muscles"]
+    muscles = Base.metadata.tables["muscles"]
+    slugs = dict(session.execute(select(muscles.c.id, muscles.c.slug)).tuples().all())
+    shared: Rows = {
+        "exercises": read_rows(session, "exercises", library[0].c.id.in_(exercises)),
+        "exercise_aliases": read_rows(
+            session, "exercise_aliases", library[1].c.exercise_id.in_(exercises)
+        ),
+        "exercise_muscles": [
+            {
+                ("muscle" if key == "muscle_id" else key): slugs[value]
+                if key == "muscle_id"
+                else value
+                for key, value in row._mapping.items()
+            }
+            for row in session.execute(
+                select(library[2])
+                .where(library[2].c.exercise_id.in_(exercises))
+                .order_by(library[2].c.exercise_id, library[2].c.role, library[2].c.position)
+            )
+        ],
+        "model_versions": read_rows(
+            session, "model_versions", TABLES["model_versions"].c.id.in_(versions)
+        ),
+    }
+    return shared | rows
+
+
+def export_file(session: Session, *, user_id: str) -> str:
+    """One line for each row, so that two files can be compared."""
+    head = {
+        "format": FORMAT,
+        "version": VERSION,
+        "made_by": __version__,
+        "exported_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    lines = [f"  {json.dumps(key)}: {json.dumps(value)}," for key, value in head.items()]
+    tables = []
+    for name, rows in export_tables(session, user_id=user_id).items():
+        texts = [json.dumps(row, ensure_ascii=False, allow_nan=False) for row in rows]
+        content = ",\n".join(f"      {text}" for text in texts)
+        tables.append(f'    "{name}": [\n{content}\n    ]' if texts else f'    "{name}": []')
+    return "{\n" + "\n".join(lines) + '\n  "tables": {\n' + ",\n".join(tables) + "\n  }\n}\n"
+
+
+# Reading and checking a file, without the database.
+
+
+def refused(name: str, number: int, message: str) -> HTTPException:
+    return HTTPException(422, f"{name}, row {number}: {message}")
+
+
+def unreadable(message: str) -> HTTPException:
+    return HTTPException(422, message)
+
+
+def typed(column: Column, value: Any) -> Any:
+    """A JSON value as the Python value of its column. Raises ValueError."""
+    if value is None:
+        if not column.nullable:
+            raise ValueError("a value is missing.")
+        return None
+    kind = column.type
+    if isinstance(kind, JSON):
+        return value
+    if isinstance(kind, Boolean):
+        if isinstance(value, bool):
+            return value
+        raise ValueError("must be true or false.")
+    if isinstance(kind, (Integer, Float)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+            raise ValueError("must be a number.")
+        if abs(value) > MAX_INTEGER:
+            raise ValueError("is too large.")
+        if isinstance(kind, Integer) and not isinstance(value, int):
+            raise ValueError("must be a whole number.")
+        return value if isinstance(kind, Integer) else float(value)
+    if not isinstance(value, str):
+        raise ValueError("must be a text.")
+    if isinstance(kind, UTCDateTime):
+        moment = datetime.fromisoformat(value)
+        if moment.tzinfo is None:
+            raise ValueError("must be a time with a zone.")
+        return moment.astimezone(UTC)
+    if isinstance(kind, Date):
+        day = date.fromisoformat(value)
+        if day.isoformat() != value:
+            raise ValueError("must be a date as YYYY-MM-DD.")
+        return day
+    if is_identity(column):
+        return str(UUID(value))
+    limit = NOTE_MAX_LENGTH if isinstance(kind, Text) else getattr(kind, "length", None)
+    if limit is not None and len(value) > limit:
+        raise ValueError(f"is longer than {limit} characters.")
+    return value
+
+
+def read_table(name: str, values: Any) -> list[Row]:
+    if not isinstance(values, list):
+        raise unreadable(f"{name} must be a list of rows.")
+    columns: dict[str, Column] = file_columns(name)
+    if name == "exercise_muscles":
+        columns["muscle"] = Base.metadata.tables["muscles"].c.slug
+    rows = []
+    seen: set[Key] = set()
+    for number, value in enumerate(values, start=1):
+        if not isinstance(value, dict):
+            raise refused(name, number, "is no row.")
+        if unknown := sorted(set(value) - set(columns)):
+            raise refused(name, number, f"{unknown[0]} is unknown. {NEWER}")
+        row = {}
+        for key, column in columns.items():
+            default = column.default
+            fallback = default.arg if default is not None and default.is_scalar else None
+            if key not in value and not column.nullable and fallback is None:
+                raise refused(name, number, f"{key} is missing.")
+            try:
+                row[key] = typed(column, value.get(key, fallback))
+            except (ValueError, OverflowError) as error:
+                raise refused(name, number, f"{key} {error}") from error
+        identity = identity_of(name, row)
+        if identity in seen:
+            raise refused(name, number, "appears twice.")
+        seen.add(identity)
+        rows.append(row)
+    return rows
+
+
+NEWER = "The file may come from a newer version of AST. Update AST first."
+
+
+def no_constant(text: str) -> None:
+    raise ValueError(f"{text} is not a number.")
+
+
+def read_file(content: bytes) -> tuple[Rows, datetime]:
+    try:
+        data = json.loads(content.decode("utf-8-sig"), parse_constant=no_constant)
+    except (ValueError, RecursionError) as error:
+        raise unreadable("This is not a JSON file.") from error
+    if not isinstance(data, dict) or data.get("format") != FORMAT:
+        raise unreadable("This is not a file of the export of all data.")
+    if data.get("version") != VERSION:
+        raise unreadable(f"This file has another version. {NEWER}")
+    tables = data.get("tables")
+    if not isinstance(tables, dict):
+        raise unreadable("The file has no tables.")
+    if unknown := sorted(set(tables) - set(TABLE_ORDER)):
+        raise unreadable(f"The table {unknown[0]} is unknown. {NEWER}")
+    try:
+        exported_at = datetime.fromisoformat(data["exported_at"]).astimezone(UTC)
+    except (KeyError, TypeError, ValueError, OverflowError) as error:
+        raise unreadable("The time of the export cannot be read.") from error
+    rows = {name: read_table(name, tables.get(name, [])) for name in TABLE_ORDER}
+    check_references(rows)
+    check_contents(rows)
+    return rows, exported_at
+
+
+def check_references(rows: Rows) -> None:
+    known = {name: {row["id"] for row in items if "id" in row} for name, items in rows.items()}
+    for name, items in rows.items():
+        for column in file_columns(name).values():
+            target = reference(column)
+            if target is None:
+                continue
+            for number, row in enumerate(items, start=1):
+                if row[column.name] is not None and row[column.name] not in known[target]:
+                    raise refused(
+                        name, number, f"{column.name} points to a row that is not in the file."
+                    )
+
+
+def by_parent(rows: list[Row], column: str) -> dict[str, list[Row]]:
+    found: dict[str, list[Row]] = defaultdict(list)
+    for row in rows:
+        found[row[column]].append(row)
+    return found
+
+
+def fields_of(model: type[APIModel], row: Row) -> Row:
+    return {name: row[name] for name in model.model_fields if name in row}
+
+
+def exercise_input(row: Row, muscles: list[Row]) -> ExerciseInput:
+    assignments = sorted(muscles, key=lambda item: (item["role"], item["position"]))
+    return ExerciseInput.model_validate(
+        fields_of(ExerciseInput, row)
+        | {
+            "muscles": [
+                {name: item[name] for name in ("muscle", "role", "weight")} for item in assignments
+            ]
+        }
+    )
+
+
+def check_contents(rows: Rows) -> None:
+    """The limits of the forms. What they keep as text is taken as they keep it, without spaces."""
+    muscles = by_parent(rows["exercise_muscles"], "exercise_id")
+    entries = by_parent(rows["workout_exercises"], "workout_id")
+    sets = by_parent(rows["workout_sets"], "workout_exercise_id")
+    readiness = by_parent(rows["readiness_logs"], "workout_id")
+
+    def workout_input(row: Row) -> WorkoutInput:
+        def ordered(items: list[Row]) -> list[Row]:
+            return sorted(items, key=lambda item: item["position"])
+
+        def without(item: Row, *names: str) -> Row:
+            return {key: value for key, value in item.items() if key not in names}
+
+        [state] = readiness.get(row["id"]) or [None]
+        return WorkoutInput.model_validate(
+            {name: row[name] for name in ("title", "performed_on", "status", "notes")}
+            | {
+                "readiness": without(state, "workout_id") if state else None,
+                "exercises": [
+                    without(entry, "workout_id", "position")
+                    | {
+                        "sets": [
+                            without(item, "workout_exercise_id", "position")
+                            for item in ordered(sets.get(entry["id"], []))
+                        ]
+                    }
+                    for entry in ordered(entries.get(row["id"], []))
+                ],
+            }
+        )
+
+    def simple(model: type[APIModel]) -> Callable[[Row], APIModel]:
+        return lambda row: model.model_validate(fields_of(model, row))
+
+    # The names that the form cleans, taken over into the row that is stored.
+    checks: dict[str, tuple[Callable[[Row], APIModel], tuple[str, ...]]] = {
+        "exercises": (
+            lambda row: exercise_input(row, muscles.get(row["id"], [])),
+            ("canonical_name",),
+        ),
+        "exercise_aliases": (simple(NameInput), ("name",)),
+        "user_settings": (simple(SettingsInput), ()),
+        "gyms": (simple(NameInput), ("name",)),
+        "equipment": (
+            simple(EquipmentInput),
+            ("name", "manufacturer", "model", "available_loads_kg"),
+        ),
+        "workouts": (workout_input, ("title",)),
+        "body_measurements": (simple(BodyMeasurementInput), ()),
+        "user_exercise_aliases": (simple(NameInput), ("name",)),
+        "progression_rep_ranges": (simple(RepRangeInput), ()),
+        "goals": (simple(GoalInput), ()),
+    }
+    for name, (check, cleaned) in checks.items():
+        for number, row in enumerate(rows[name], start=1):
+            try:
+                payload = check(row)
+            except ValidationError as error:
+                raise refused(name, number, invalid_message(error)) from error
+            row.update({column: getattr(payload, column) for column in cleaned})
+            if (key := NAME_KEYS.get(name)) is not None:
+                row["normalized_name"] = key(row["name"])
+    for number, row in enumerate(rows["model_versions"], start=1):
+        text = json.dumps(row["config"], sort_keys=True, separators=(",", ":"))
+        if hashlib.sha256(text.encode("utf-8")).hexdigest() != row["config_hash"]:
+            raise refused("model_versions", number, "the rules do not match their checksum.")
+
+
+# Import.
+
+
+class TableResult(APIModel):
+    table: str
+    rows: int
+    added: int
+    # Here already: under the same identity, or the same thing under another one.
+    present: int
+
+
+class DataImportResult(APIModel):
+    exported_at: datetime
+    tables: list[TableResult]
+    # Exercises of the file whose muscles differ from those in the library here, which stay.
+    other_muscles: list[str]
+
+
+def rules_here() -> dict[str, str]:
+    configs = (progression.CONFIG, goals.CONFIG, next_workout.CONFIG)
+    return {config.version: config.payload_hash() for config in configs}
+
+
+@dataclass
+class DataImport:
+    session: Session
+    settings: Settings
+    user_id: str
+    rows: Rows
+    added: Counter[str] = field(default_factory=Counter)
+    # The identity here for each identity of the file.
+    here: dict[str, dict[str, str]] = field(default_factory=lambda: defaultdict(dict))
+    new: dict[str, set[Key]] = field(default_factory=lambda: defaultdict(set))
+    # Identities that differ here, for the references inside stored documents.
+    moved: dict[str, str] = field(default_factory=dict)
+    other_muscles: list[str] = field(default_factory=list)
+
+    def run(self) -> list[TableResult]:
+        self.add_exercises()
+        self.add_rules()
+        for item in PERSONAL:
+            self.add_table(item)
+        self.read_back()
+        return [
+            TableResult(
+                table=name,
+                rows=len(self.rows[name]),
+                added=self.added[name],
+                present=len(self.rows[name]) - self.added[name],
+            )
+            for name in TABLE_ORDER
+        ]
+
+    def keep(self, name: str, old: str, new: str) -> None:
+        self.here[name][old] = new
+        if old != new:
+            self.moved[old] = new
+
+    # The shared library and the rules.
+
+    def add_exercises(self) -> None:
+        """An exercise is the one of the same identity or name. Only an unknown one is added."""
+        muscles = by_parent(self.rows["exercise_muscles"], "exercise_id")
+        aliases = by_parent(self.rows["exercise_aliases"], "exercise_id")
+        merged = {row["id"]: row for row in self.rows["exercises"] if row["merged_into_id"]}
+        for number, row in enumerate(self.rows["exercises"], start=1):
+            if row["id"] in merged:
+                continue
+            found = catalog.resolve_exercise(self.session, row["id"])
+            if found is None and (
+                exact := catalog.find_exact_exercise(self.session, row["canonical_name"])
+            ):
+                found = catalog.resolve_exercise(self.session, exact.id)
+            mine = muscles.get(row["id"], [])
+            if found is None:
+                if row["status"] not in (ExerciseStatus.ACTIVE, ExerciseStatus.PENDING):
+                    raise refused("exercises", number, "status is invalid.")
+                found = self.add_exercise(
+                    row, exercise_input(row, mine), aliases.get(row["id"], [])
+                )
+            elif {(item["muscle"], item["role"], item["weight"]) for item in mine} != {
+                (item.muscle.slug, item.role, item.weight) for item in found.muscle_assignments
+            }:
+                self.other_muscles.append(found.canonical_name)
+            self.keep("exercises", row["id"], found.id)
+        for identity, row in merged.items():
+            # A merged exercise stands for what it became. It is not made again.
+            target, steps = row, 0
+            while target["id"] in merged and steps <= len(merged):
+                target, steps = self.exercise_row(target["merged_into_id"]), steps + 1
+            if target["id"] in merged:
+                raise unreadable("The merged exercises of the file point to each other.")
+            self.keep("exercises", identity, self.here["exercises"][target["id"]])
+
+    def exercise_row(self, identity: str) -> Row:
+        return next(row for row in self.rows["exercises"] if row["id"] == identity)
+
+    def add_exercise(self, row: Row, payload: ExerciseInput, aliases: list[Row]) -> Exercise:
+        exercise = catalog.create_exercise(
+            self.session,
+            payload,
+            exercise_id=row["id"],
+            status=ExerciseStatus(row["status"]),
+            source=row["source"],
+        )
+        exercise.created_at = row["created_at"]
+        self.added["exercises"] += 1
+        self.added["exercise_aliases"] += 1
+        self.added["exercise_muscles"] += len(payload.muscles)
+        for alias in aliases:
+            if catalog.find_exact_exercise(self.session, alias["name"]) is None:
+                exercise.aliases.append(catalog.make_alias(alias["name"], is_canonical=False))
+                self.added["exercise_aliases"] += 1
+                self.session.flush()
+        if exercise.status == ExerciseStatus.PENDING:
+            self.session.add(
+                ExerciseRequest(
+                    exercise_id=exercise.id,
+                    original_name=payload.canonical_name,
+                    status=RequestStatus.PENDING,
+                )
+            )
+        self.session.flush()
+        return exercise
+
+    def add_rules(self) -> None:
+        table = TABLES["model_versions"]
+        current = rules_here()
+        for number, row in enumerate(self.rows["model_versions"], start=1):
+            found = self.session.execute(
+                select(table.c.id, table.c.config_hash).where(table.c.version == row["version"])
+            ).one_or_none()
+            known = found.config_hash if found else current.get(row["version"], row["config_hash"])
+            if known != row["config_hash"]:
+                raise HTTPException(
+                    409, f"The rules {row['version']} are different here, so nothing is imported."
+                )
+            if found is None:
+                self.insert("model_versions", number, row)
+            self.keep("model_versions", row["id"], found.id if found else row["id"])
+
+    # The owner's rows.
+
+    def add_table(self, item: Personal) -> None:
+        table = TABLES[item.name]
+        parents = reference(table.c[item.parent]) if item.parent else None
+        # Older parents that have rows here already.
+        filled = set(self.session.scalars(select(table.c[item.parent]))) if item.fills else set()
+        for number, source in enumerate(self.rows[item.name], start=1):
+            row = self.translated(item.name, source)
+            if "user_id" in table.c:
+                row["user_id"] = self.user_id
+            if parents is not None and (source[item.parent],) not in self.new[parents]:
+                # The parent was here before this file. What belongs to it stays as it is.
+                if not item.fills or row[item.parent] in filled:
+                    continue
+            here = self.existing(item, row)
+            if here is None:
+                self.insert(item.name, number, row)
+                self.new[item.name].add(identity_of(item.name, source))
+            if "id" in table.c:
+                self.keep(item.name, source["id"], here or row["id"])
+
+    def translated(self, name: str, source: Row) -> Row:
+        """The row with the identities of this database, also inside its documents."""
+        row = dict(source)
+        for key, value in source.items():
+            column = TABLES[name].c.get(key)
+            target = reference(column) if column is not None else None
+            if value is None or column is None:
+                continue
+            if target is not None:
+                # A child of an older parent is left out below, so its parent has no place here.
+                row[key] = self.here[target].get(value, value)
+            elif isinstance(column.type, JSON):
+                row[key] = self.with_moved(value)
+        return row
+
+    def with_moved(self, value: Any) -> Any:
+        if not self.moved:
+            return value
+        if isinstance(value, dict):
+            return {self.moved.get(key, key): self.with_moved(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [self.with_moved(item) for item in value]
+        return self.moved.get(value, value) if isinstance(value, str) else value
+
+    def existing(self, item: Personal, row: Row) -> str | None:
+        """The identity here of a row that needs no place, or None for a new one."""
+        table = TABLES[item.name]
+        keys = table.primary_key.columns
+        found = self.session.execute(
+            select(table).where(and_(*(column == row[column.name] for column in keys)))
+        ).one_or_none()
+        if found is not None:
+            if item.parent is not None or found._mapping["user_id"] != self.user_id:
+                # Of another owner, or a part of something else. The message tells neither apart.
+                raise HTTPException(409, f"An imported identity in {item.name} is unavailable.")
+            return found._mapping[keys[0].name]
+        if not item.twin:
+            return None
+        return self.session.scalar(
+            select(table.c.id).where(
+                table.c.user_id == self.user_id, *(table.c[name] == row[name] for name in item.twin)
+            )
+        )
+
+    def insert(self, name: str, number: int, row: Row) -> None:
+        try:
+            self.session.execute(insert(TABLES[name]).values(**row))
+        except IntegrityError as error:
+            raise refused(name, number, f"the database refuses it ({error.orig}).") from error
+        self.added[name] += 1
+
+    def read_back(self) -> None:
+        """Reads the saved targets and proposals as the pages do, so that no page breaks later."""
+        session, user_id = self.session, self.user_id
+        try:
+            planner = next_workout.Planner(session, self.settings, user_id)
+            proposals = session.scalars(
+                select(PlanProposal).where(PlanProposal.user_id == user_id)
+            ).all()
+            next_workout.saved_read(planner, proposals)
+            for row in proposals:
+                next_workout.stored_basis(row)
+                next_workout.stored_request(row)
+                if not isinstance(row.inputs["gym_types"], list):
+                    raise TypeError("gym_types")
+            targets = session.scalars(
+                select(Recommendation).where(Recommendation.user_id == user_id)
+            ).all()
+            progression.recommendations_read(
+                session,
+                targets,
+                user_id=user_id,
+                observations=progression.owner_observations(session, user_id=user_id),
+                detail=True,
+            )
+        except (LookupError, TypeError, ValueError, AttributeError) as error:
+            raise unreadable(
+                "A saved target or proposal in this file cannot be read, so nothing is imported."
+            ) from error
+
+
+def import_file(
+    session: Session, settings: Settings, content: bytes, user_id: str, *, write: bool
+) -> DataImportResult:
+    rows, exported_at = read_file(content)
+    session.rollback()
+    with session.begin() as transaction:
+        run = DataImport(session, settings, user_id, rows)
+        tables = run.run()
+        if not write:
+            transaction.rollback()
+    return DataImportResult(
+        exported_at=exported_at,
+        tables=tables,
+        other_muscles=sorted(run.other_muscles, key=str.casefold),
+    )
+
+
+# Endpoints.
+
+
+@router.get("/data.json", response_class=Response, responses={200: {"content": {MEDIA_TYPE: {}}}})
+def export_data(session: DatabaseSession, user_id: CurrentUserId) -> Response:
+    """Everything of the owner, "AST data" version 1."""
+    return Response(
+        export_file(session, user_id=user_id),
+        media_type=MEDIA_TYPE,
+        headers={
+            "Content-Disposition": 'attachment; filename="ast-data.json"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+async def read_data_body(request: Request) -> bytes:
+    return await read_file_body(request, MEDIA_TYPE, "Send the file as application/json.")
+
+
+@router.post("/data/preview", openapi_extra=FILE_REQUEST_BODY)
+async def preview_data(
+    request: Request, session: DatabaseSession, settings: OwnerSettings, user_id: CurrentUserId
+) -> DataImportResult:
+    """What an import would add. The file is checked as in the import, and nothing is stored."""
+    content = await read_data_body(request)
+    return await run_in_threadpool(import_file, session, settings, content, user_id, write=False)
+
+
+@router.post("/data", openapi_extra=FILE_REQUEST_BODY)
+async def import_data(
+    request: Request, session: DatabaseSession, settings: OwnerSettings, user_id: CurrentUserId
+) -> DataImportResult:
+    """Add what is not here yet, in one transaction. Nothing that is here changes."""
+    content = await read_data_body(request)
+    return await run_in_threadpool(import_file, session, settings, content, user_id, write=True)

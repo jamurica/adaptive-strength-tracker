@@ -82,6 +82,14 @@ export function uploadCsv<T>(kind: TransferKind, file: File): Promise<T> {
   return send<T>(transferPaths[kind], { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: file })
 }
 
+/** Everything of the owner in one file, "AST data" version 1. */
+export const dataExportUrl = `${apiPrefix}/transfer/data.json`
+
+export function uploadData<T>(file: File, step: 'preview' | 'import'): Promise<T> {
+  const path = step === 'preview' ? '/transfer/data/preview' : '/transfer/data'
+  return send<T>(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: file })
+}
+
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : messages.requestError
 }
