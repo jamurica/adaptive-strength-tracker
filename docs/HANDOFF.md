@@ -7,7 +7,7 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Release:** 0.6.0a2 on `main`: the workout screen (V0.6a) and the backup in a second place (V0.6b), both after an independent review ([plans/V0.6.md](plans/V0.6.md), sections 14 and 16; DECISIONS 074, 076, 077). No migration since 0.5.0a1.
 - **On `main` too:** checkpoint 1 of V0.6c, hosted mode as a setting that cannot be started without a sign-in (section 15, DECISIONS 075).
 - **Next:** stages B and C of the table below.
-- **CI:** "Verify" run 26 for `640745c` (V0.6a) on `main` succeeded: `verify` in 6 min 18 s and `iphone` in 3 min 18 s, side by side, as long as before WebKit. Run 27 for `f6676d6` (hosted mode, checkpoint 1) succeeded too, both jobs.
+- **CI:** "Verify" run 28 for `f26d2c6` (V0.6b) on `main` succeeded, both jobs (`verify` in 8 min 19 s, `iphone` in 3 min 50 s beside it).
 - **Working database** `.ast-local/ast.sqlite3`: at `0006_v05a` with 57 catalog exercises, no goals and no saved proposal (2026-12-24, after a checked backup). Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 - **Housekeeping, 2026-12-24 (user request):**
@@ -22,7 +22,7 @@ The current state only. Finished stages, with their commands, findings and resul
 | Stage | Content | State |
 | --- | --- | --- |
 | A | Independent review of V0.6b. In particular: a damaged or incomplete copy, no space, a folder that is not available, deleting old copies (never the only good one), a restore that never overwrites an existing database, no keys and no data in logs. Fix P1, P2 and unambiguous P3 with tests. If the full verification passes: merge into `main`, push, delete the merged branch, check CI | Done, merged into `main` and pushed |
-| B | Only after a successful stage A: switch the second copy on for the user, on another local disk than the database, because they have no cloud disk. Check with `Get-Partition` and `Get-Disk` that the two disks are different and report it (if they are one disk, still switch it on and say clearly that it does not protect against a disk failure). Folder `AST-Backups` in the user's profile, created, and `AST_BACKUP_FOLDER` added to `.env` without a change of other entries. Run `copy`, then `restore` to a temporary file, compare the numbers of rows with the user's database, delete the temporary file. Add a new scheduled task, every day at 20:30, started later when missed; run it once and check the result 0. The present weekly task is not changed | Not started |
+| B | Only after a successful stage A: switch the second copy on for the user, on another local disk than the database, because they have no cloud disk. Check with `Get-Partition` and `Get-Disk` that the two disks are different and report it (if they are one disk, still switch it on and say clearly that it does not protect against a disk failure). Folder `AST-Backups` in the user's profile, created, and `AST_BACKUP_FOLDER` added to `.env` without a change of other entries. Run `copy`, then `restore` to a temporary file, compare the numbers of rows with the user's database, delete the temporary file. Add a new scheduled task, every day at 20:30, started later when missed; run it once and check the result 0. The present weekly task is not changed | Done. Results below |
 | C | Documentation on `main`: the rest of V0.6c, V0.6d and V0.6e as "postponed by the user" in ROADMAP, PROJECT_SPEC, PROJECT_STATUS, DECISIONS and V0.6.md. New order: an audit of convenience on the PC, additions on the PC, V0.5b, then the stages that wait for data. README and USER_GUIDE describe the main flow: the proposal before the workout, the notebook import or quick entry after it. **Train** stays as an option, hosted mode on `main` stays switched off. Verification, commit, push, CI | Not started |
 
 ### Stage A: done
@@ -30,6 +30,19 @@ The current state only. Finished stages, with their commands, findings and resul
 The findings (B1 to B7, no P1; all fixed) and the results are in the [archive](handoff-archive.md), "V0.6b · Backup in a second place". Choices: DECISIONS 077.
 
 **Known limits:** the copy is read back through Windows, which may answer from its memory and not from the disk. Copies are not encrypted. Real storage compatible with S3 was not tried, because it needs an account.
+
+### Stage B: the second copy on the user's computer (2026-12-25), VERIFIED
+
+| Check | Result |
+| --- | --- |
+| `Get-Partition`, `Get-Disk` | The database and the folder of the copies are on two different physical disks |
+| `.env` | Did not exist. Created with one line, `AST_BACKUP_FOLDER`; ignored by Git |
+| `copy` | Exit code 0, the copy read back and checked |
+| `restore` to a temporary file | Exit code 0. The numbers of rows are equal in every table, and so is the content of all 24 tables. The file was deleted |
+| New scheduled task "AST copy in a second place" | Every day at 20:30, started later when missed. Run once by the scheduler: result 0, a new copy in the folder |
+| The present weekly task and the working database | Unchanged: the exported task and the hash of the database are the same before and after |
+
+The weekly task keeps its copies on the same disk as the database, so only the new one protects against the failure of that disk. Both are in the same PC: neither protects against theft, fire or malware. The window that shows a failure was not seen on the screen, because nothing failed.
 
 **Consequences of `ast-plan-v2` for the user to know:** a workout of 4 or fewer exercises has no calf raise unless another place is empty, as with abdominals. A workout dated before the day a proposal was saved is never compared with it.
 
@@ -62,4 +75,4 @@ The findings (B1 to B7, no P1; all fixed) and the results are in the [archive](h
 
 ## Next executable step
 
-Stage B: switch the second copy on for the user (table above). Then stage C, the documentation of the new order.
+Stage C: the documentation of the new order (table above).
