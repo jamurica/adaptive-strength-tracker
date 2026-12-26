@@ -2910,7 +2910,7 @@ An independent review of `77a168d..6f903a7` with the checklist above, first with
 - Settings: values outside the limits, NaN, one limit of the map alone and unknown keys are refused; own value before `.env` before the default, and a choice on **Next workout** before all.
 - Round trips after the fixes: demo data (1,710 rows) and the copy (1,060 rows) into an empty database and into each other. All 17 tables with personal data are the same in the empty one, a second import adds nothing, and in the database with other data no row changed or went.
 - Damaged files (cut, wrong UTF-8, infinity, deep nesting, wrong dates, double rows, missing parts, foreign JSON, other versions): 422, nothing stored.
-- 1267 pytest in nine groups, 210 Vitest, Ruff check and format, ESLint, `tsc`, build, `pip check`; Alembic on a scratch database up, `check`, down to `0006_v05a`, up, down to base, up; seed 60, then 0. Playwright in four parts with a database each: 141 passed, 5 skipped. axe-core on the import dialog at 1366 and 390 pixels: no violation, nothing to scroll sideways, no error in the console.
+- 1267 pytest in nine groups, 210 Vitest, Ruff check and format, ESLint, `tsc`, build, `pip check`; Alembic on a scratch database up, `check`, down to `0006_v05a`, up, down to base, up; seed 60, then 0. Playwright in four parts with a database each: 131 passed, 5 skipped (corrected later: 141 was written here first, because `next-workout.spec.ts` ran in two of the four parts and was counted twice). axe-core on the import dialog at 1366 and 390 pixels: no violation, nothing to scroll sideways, no error in the console.
 - **CI:** "Verify" run 35 for `e4f0ff2` on `main`: both jobs succeeded, `verify` in 11 min 47 s and `iphone` in 4 min 17 s.
 - **Git:** `1c0f425` (dates in tests), `cbf46f8` (the draft), `0dea69b` (the import) and `e4f0ff2` (documents), fast-forward to `main` with the five commits of the completions, pushed. The branch is deleted.
 
@@ -2923,3 +2923,53 @@ At the user's request, after stage A with a green CI. AST was stopped: no listen
 - **Migration:** the same steps on the database. Integrity ok, 0 foreign key violations, `alembic check` finds nothing to do. No old row of the library is gone or changed; all tables with personal data are the same as in the backup. The 296 responses are those of the trial.
 - **Second copy** on the other disk in the new version, stored and read back. `restore --output` into a temporary file: every check passed, 25 of 25 tables and 296 of 296 responses the same as in the database.
 - **AST started with the shortcut:** the dashboard, Next workout and Settings open without an error or a failed request. Closed with Ctrl+C in its window; the file of the database has the same checksum as before the start.
+
+## Request of 2026-12-26 for stages A, B and C, as it stood in the handoff
+
+**User request, 2026-12-26, unattended: stages A, B and C, in this order.** Decisions of the user after the last stage:
+
+- **obliques** stay without a share in the proposals;
+- **a draft opened again** shows the gym of its equipment and may suggest from it, but the question about equipment stops finishing only when the user chose the gym in this opening of the form.
+
+**Rules for all stages:** repository in English, no private data and no private paths. The user's database changes only in stage B; everything else runs on demo data or on a temporary copy that is deleted at the end. The iPhone suite runs in CI only. A commit and this file after each stage. When the limit comes near: write the full text of the remaining stages here and stop.
+
+**Stage A: independent review of `feat/pc-completions`** with the checklist below, first without changing code. In particular:
+
+- export and import: nothing is lost, doubled or overwritten; a damaged, foreign or older file is refused as a whole with a clear message; an import into a database that is not empty;
+- Settings: the defaults give the same results as before, wrong values are refused, and it is clear what wins: the setting, the environment variable or the default;
+- remembered names: a change or removal does not change saved workouts;
+- the migrations in both directions, the obliques, and backups with their restore.
+
+Also build the decision about the draft. Fix P1, P2 and clear P3 with tests. Full verification, merge to `main`, push, delete the merged branch, check CI with the iPhone job.
+
+**Stage B: the user's database**, only after a successful stage A and a green CI:
+
+- make sure AST is stopped; if it runs, do not close it by force, skip stage B;
+- make a backup, check it, and try the migration on a separate copy;
+- if the row counts, records, goals and proposals agree, migrate the user's database and add the three new catalog exercises; check the integrity and compare the results before and after;
+- make a second copy in the new version on the other disk (the `.env` target) and check its restore into a temporary file;
+- start AST with the shortcut, check the dashboard and close it.
+
+At any disagreement leave the database unchanged or put the backup back, and describe it in the report.
+
+**Stage C: V0.5b · Training profiles**, branch `feat/v0.5b-profiles` from the new `main`. Read [plans/V0.5.md](plans/V0.5.md). First add the exact plan, then implement without waiting, a commit after each checkpoint:
+
+- profiles Hybrid (default), Strength, Hypertrophy and Maintenance as versioned parameter sets: region weights, default repetition ranges and number of sets, limits of the muscle map;
+- Hybrid gives exactly the results of today (a regression test: proposals, targets, map);
+- precedence: the user's settings and ranges, then the profile, then the defaults. Settings shows where each value comes from;
+- a change of the profile changes no saved proposal and no saved target. Before saving, show what will change;
+- the values are described as heuristics, with sources in SOURCES where they exist;
+- migration in both directions, owner scoping, replay and sensitivity for each profile, also on a temporary copy of the user's database, tests, demo screenshots, USER_GUIDE.
+
+Full verification with the whole Playwright suite. No merge and no push, the user's database is not migrated; a checklist for the review here.
+
+**At the end** go back to `main`, so that the shortcut works with the user's database. The report: findings, hashes, tests, CI, the state of the user's database and its copies, an example workout of each profile on demo data, decisions for the user.
+
+### Progress
+
+- **Stage A: done.** The review found no P1, 6 P2 and 5 P3; all are fixed with tests except one P3 (the source of each value on Settings), which belongs to stage C. On `main` and pushed. [Archive](handoff-archive.md), "Review of the completions"; DECISIONS 088.
+- **Stage B: done.** The user's database is at `0008_obliques` with the three new exercises. [Archive](handoff-archive.md), "The user's database at `0008_obliques`". This commit is on the local `main` only.
+- **Stage C: in progress**, on `feat/v0.5b-profiles` from `fc12e5d`. Plan: [plans/V0.5.md](plans/V0.5.md), section 9.
+  - Checkpoint 1, the plan: done, `d2e1dc0`.
+  - Checkpoints 2 and 3, rules, migration `0009_profiles`, data file and API: done in one commit. VERIFIED: 1,312 pytest cases (two of them corrected and run again); Ruff; the 63 stored results of Hybrid, which the code of `fc12e5d` writes again byte for byte; every response of `fc12e5d` and of the branch on the same databases (demo 234, temporary copy of the user's database 258): only added fields differ.
+  - Checkpoint 4, Settings, Next workout and Next session: done. VERIFIED: 217 Vitest cases, ESLint, tsc; `settings.spec.ts` and `next-workout.spec.ts` on desktop and mobile, 26 passed; axe-core and sideways scrolling on seven states of the three pages at 1366 and 390 px, no violation.
