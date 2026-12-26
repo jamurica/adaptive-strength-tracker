@@ -56,10 +56,12 @@ from ast_app.planning import (
     Problem,
     WorkoutProposal,
     build_proposal,
+    counted_sets,
     needs_own_load,
     prepare,
     reweighted,
     selection_problem,
+    typical_size,
 )
 from ast_app.planning import select as choose
 from sqlalchemy.orm import Session
@@ -96,9 +98,17 @@ class History:
     catalog: tuple[CatalogExercise, ...]
     options: Mapping[str, object] = field(default_factory=dict)
     names: Mapping[str, str] = field(default_factory=dict)
+    # The number of sets of a training profile; without one it follows the last workouts.
+    sets: int | None = None
 
     def before(self, day: date) -> list[SetObservation]:
         return [item for item in self.observations if item.performed_on < day]
+
+    def inputs(self, known: Sequence[SetObservation], day: date, config: PlanConfig) -> PlanInputs:
+        size = None
+        if self.sets is not None:
+            size = replace(typical_size(counted_sets(known, day), config), sets=self.sets)
+        return prepare(known, self.catalog, as_of=day, size=size, config=config, **self.options)
 
 
 # The exact optimum (tests and replay only).
@@ -543,7 +553,7 @@ def replay(history: History, config: PlanConfig = DEFAULT_PLAN_CONFIG) -> list[O
         if (day - days[0]).days < WARM_UP_DAYS:
             continue
         earlier = history.before(day)
-        inputs = prepare(earlier, history.catalog, as_of=day, config=config, **history.options)
+        inputs = history.inputs(earlier, day, config)
         proposal = build_proposal(inputs, previous=previous, config=config)
         optimum, _ = exact_optimum(selection_problem(inputs, config, previous=previous))
         origins.append(
@@ -678,7 +688,7 @@ def simulate(
     gap_days: int | None = None
     for number in range(workouts):
         known = [*history.observations, *done]
-        inputs = prepare(known, history.catalog, as_of=day, config=config, **history.options)
+        inputs = history.inputs(known, day, config)
         if gap_days is None:
             gap_days = max(1, round(7 / inputs.size.sessions_per_week))
         proposal = build_proposal(inputs, previous=previous, config=config)

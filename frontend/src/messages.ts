@@ -1204,7 +1204,7 @@ export const messages = {
       usual: 'Usual',
       ranges: (changed: number, trained: number) => changed === 0
         ? `No range changes among the ${count(trained, 'exercise')} you trained in the last year.`
-        : `Another range for ${changed} of the ${count(trained, 'exercise')} you trained in the last year. Their next targets work out the load again.`,
+        : `Another range for ${changed} of the ${count(trained, 'exercise')} you trained in the last year. If your last session of an exercise lies outside its new range, the next target can work out the load again; otherwise it goes on from the last load.`,
       ownRanges: (value: number) => value === 1
         ? '1 exercise keeps your own range.' : `${value} exercises keep your own range.`,
       rangeChange: (now: string, then: string) => `${now} → ${then} reps`,
