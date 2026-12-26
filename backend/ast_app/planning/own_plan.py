@@ -26,6 +26,14 @@ MIN_SHARE = Fraction(1, 2)
 # How far back "last done" looks for a module that was not trained since the plan was saved.
 EARLIER_DAYS = 365
 
+# The limits of a plan. A proposal goes up to 20 repetitions, like a range of one's own.
+MAX_MODULES = 10
+MAX_ITEMS = 12
+MAX_PLACES = 14
+MAX_SETS = 10
+MAX_REPS = 20
+MAX_LOAD_KG = 1000
+
 # The regions of the muscle map that a muscle of a plan stands for (``Likeness.trains``).
 MUSCLE_REGIONS: Mapping[PlanMuscle, tuple[str, ...]] = {
     PlanMuscle.CHEST: ("chest",),

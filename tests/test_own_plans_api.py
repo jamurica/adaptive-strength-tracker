@@ -306,6 +306,7 @@ def test_another_owner_never_sees_or_changes_a_plan(
     path = f"/plans/{mine['id']}"
     for method, address, payload in (
         ("GET", path, None),
+        ("GET", f"{path}/text", None),
         ("PUT", path, three_days(exercises, name="Synthetic theft", revision=1)),
         ("DELETE", path, None),
         ("POST", f"{path}/activate", None),

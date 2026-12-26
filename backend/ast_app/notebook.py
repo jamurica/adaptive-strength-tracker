@@ -468,6 +468,16 @@ def plan_names(
         key = name_key(source)
         spellings.setdefault(key, source.match_name or source.name)
         counts[key] = counts.get(key, 0) + 1
+    plans = match_names(session, spellings, choices, user_id=user_id)
+    for key, count in counts.items():
+        plans[key].exercises = count
+    return plans
+
+
+def match_names(
+    session: Session, spellings: dict[str, str], choices: list[NameChoice], *, user_id: str
+) -> dict[str, NamePlan]:
+    """The exercise of every name, by its key. The text of an own plan is read with it too."""
     by_key = {personal_name_key(choice.name): choice for choice in choices}
     personal = {
         alias.normalized_name: alias
@@ -521,7 +531,6 @@ def plan_names(
             remember=choice.remember if choice is not None else False,
             personal=alias,
             candidates=candidates,
-            exercises=counts[key],
         )
     return plans
 

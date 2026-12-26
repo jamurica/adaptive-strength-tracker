@@ -7,6 +7,7 @@ and a saved one is never changed (DECISIONS 093).
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Annotated, Self
 from uuid import UUID
 
@@ -29,21 +30,26 @@ from ast_app.models import (
     WorkoutExercise,
     utc_now,
 )
-from ast_app.planning.own_plan import one_round
+from ast_app.planning.own_plan import (
+    MAX_ITEMS,
+    MAX_LOAD_KG,
+    MAX_MODULES,
+    MAX_PLACES,
+    MAX_REPS,
+    MAX_SETS,
+    PlanLine,
+    PlanModule,
+    one_round,
+)
 from ast_app.schemas import APIModel, NameInput
 
 router = APIRouter(prefix="/plans", tags=["Own training plans"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
 
-MAX_MODULES = 10
-MAX_ITEMS = 12
-MAX_PLACES = 14
-MAX_SETS = 10
-
 Label = Annotated[str, StringConstraints(pattern=r"^[A-Z][0-9]?$")]
 ModuleName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
-PlanLoad = Annotated[float, Field(ge=0, le=1000, allow_inf_nan=False)]
-PlanRep = Annotated[int, Field(ge=1, le=20)]
+PlanLoad = Annotated[float, Field(ge=0, le=MAX_LOAD_KG, allow_inf_nan=False)]
+PlanRep = Annotated[int, Field(ge=1, le=MAX_REPS)]
 
 CHANGED = "The plan was changed in the meantime. Reload it and try again."
 
@@ -206,6 +212,37 @@ def module_items(module: TrainingPlanModule) -> list[TrainingPlanItem]:
             seen.add(item.exercise_id)
         found.append(item)
     return found
+
+
+def plan_modules(revision: TrainingPlanRevision) -> tuple[PlanModule, ...]:
+    """The modules of a revision for the pure rules."""
+
+    def load(value: float | None) -> Decimal | None:
+        return None if value is None else Decimal(str(value))
+
+    return tuple(
+        PlanModule(
+            label=module.label,
+            name=module.name,
+            lines=tuple(
+                PlanLine(
+                    exercise_id=item.exercise_id,
+                    muscle=PlanMuscle(item.muscle) if item.muscle else None,
+                    sets=item.sets,
+                    rep_range=(item.rep_min, item.rep_max)
+                    if item.rep_min is not None and item.rep_max is not None
+                    else None,
+                    target_load_kg=load(item.target_load_kg),
+                    start_load_kg=load(item.start_load_kg),
+                    loading_convention=LoadingConvention(item.loading_convention)
+                    if item.loading_convention
+                    else None,
+                )
+                for item in module_items(module)
+            ),
+        )
+        for module in revision.modules
+    )
 
 
 def exercise_names(session: Session, plans: Iterable[TrainingPlan]) -> dict[str, str]:
