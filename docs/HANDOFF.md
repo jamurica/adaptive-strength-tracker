@@ -7,11 +7,11 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Release:** 0.6.0a3 on `main` ([CHANGELOG](../CHANGELOG.md)): convenience on the PC, rows of sets and a gym for the workout, clear names and a desktop shortcut, Settings, remembered names, all data in one file, the obliques and the training profiles (DECISIONS 079–091). Migrations `0007_settings`, `0008_obliques` and `0009_profiles` since 0.6.0a2.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **On `main` after the release, not yet in a version:** readiness in the notes, the count of the data for the next stages at the end of Settings, and the number of working sets without RIR after an import (DECISIONS 092; [archive](handoff-archive.md), "Readiness in the notes and the count of the data"). No migration. CHANGELOG "Unreleased".
-- **In work:** stage 1 of the [own training plan](plans/own-plan.md) on `feat/own-plan` is reviewed and fixed, and goes to `main` (DECISIONS 093, 094; see "Active stage").
+- **In work:** stage 1 of the [own training plan](plans/own-plan.md) is reviewed, fixed and on `main` (DECISIONS 093, 094). The release follows (see "Active stage").
 - **Next:** the other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)). The user confirmed the conditions on 2026-12-26. **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 40 for `38eddb0` on `main`: **both jobs succeeded**, `verify` in 14 min 5 s (141 browser tests passed, 5 skipped) and `iphone` in 5 min 4 s (69 passed, 4 skipped). Runs 38 and 39 failed on the iPhone and led to that fix ([archive](handoff-archive.md)). A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). Only documents changed after `38eddb0`.
-- **Working database** `.ast-local/ast.sqlite3`: at `0009_profiles` with 60 catalog exercises since 2026-12-26, profile Hybrid (the default, no choice stored), no goals and no saved proposal. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
+- **CI:** "Verify" run 42 for `400e9ad` on `main`: both jobs succeeded (see "Active stage"). A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
+- **Working database** `.ast-local/ast.sqlite3`: at `0010_own_plans` since 2026-12-27, with 60 catalog exercises, profile Hybrid (the default, no choice stored), no goals, no saved proposal and no plan. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
 ## Environment
@@ -62,7 +62,20 @@ Each fix has a test that fails on the code before it. Not fixed, because it is r
 
 **Verification on 2026-12-27, VERIFIED:** 1561 pytest in four parts at the same time; Ruff check and format, `pip check`, ESLint, `tsc` and the build clean; Vitest 255; `0010_own_plans` up, down to `0009_profiles`, up, down to base and up on an empty scratch database, `alembic check` clean; whole Playwright in four parts, each with its own servers and database: desktop 80 passed, mobile 75 passed and 5 skipped. The job `verify` may now take 25 minutes instead of 15, because it needed 14 with fewer browser tests.
 
+**A is done:** on `main` as `400e9ad`, run 42 of "Verify" succeeded: `verify` in 15 min 39 s (155 browser tests passed, 5 skipped), `iphone` in 4 min 47 s (76 passed, 4 skipped). `feat/own-plan` and `docs/own-plan-draft` (`6a59346`) are deleted.
+
 **B · The working database, only after a green CI.** Make sure AST is stopped; if it runs, do not close it by force and skip B. Make a copy, check it and try the migration on another copy. If everything agrees, migrate the working database and compare the results before and after; workouts that the user added meanwhile are no difference. Create or switch on no plan. Make a second copy on `C:` with the new version and check its restore to a temporary file. Start AST with the shortcut, look at the dashboard and My plan, close it. At any difference leave the database as it is or restore the copy, and say so in the report.
+
+**B is done, VERIFIED on 2026-12-27:**
+
+- AST was stopped: no listener on its ports and no process of it. No workout was added since the last migration.
+- **Backup** in the folder of the weekly task: integrity ok, 0 foreign key violations, all 25 tables the same as in the database.
+- **Trial** on another copy: only the five empty tables of the plans and two empty columns are new, `alembic check` finds nothing to do. 253 answers of the code of `2a2ae01` on the old copy and of `400e9ad` on the migrated one differ only in new empty fields.
+- **Migration** to `0010_own_plans`: integrity ok, 0 foreign key violations, every row as in the backup, all 30 tables and all 253 answers as in the trial. No plan was made or switched on.
+- **Second copy** in the new version, stored and read back; restored into a temporary file it has the same 30 tables.
+- **AST started with the shortcut** in 4.5 s: the dashboard, My plan (an empty form, no saved plan), Next workout and Settings open without an error message and without a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
+
+The temporary copies of the database are deleted.
 
 **C · Version.** A new number, CHANGELOG from 0.6.0a3, README, ROADMAP and this file as things are. ROADMAP records the decision of the user that stage 2 of the plan is done at once, without waiting for a month of use. The local Polish guides in `.ast-local/` agree with the program. Verification, commit, push, CI. Then delete the temporary copies of the scratchpad and report: findings, hashes, tests, CI, the state of the database and its copies, decisions for the user.
 
