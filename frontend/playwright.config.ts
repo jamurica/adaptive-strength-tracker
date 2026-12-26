@@ -20,6 +20,8 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   workers: 1,
   retries: process.env.CI ? 1 : 0,
+  // The annotations of GitHub name the failed test and its error, also for a reader without a sign-in.
+  reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: {
     baseURL: clientOrigin,
     actionTimeout: 8000,
