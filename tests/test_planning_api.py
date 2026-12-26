@@ -233,8 +233,12 @@ def test_invalid_choices_are_refused(client: TestClient, params: dict) -> None:
 
 
 def test_a_saved_proposal_is_shown_again_with_its_size(
-    client: TestClient, settings: Settings, history: list[dict]
+    client: TestClient,
+    settings: Settings,
+    history: list[dict],
+    set_today: Callable[..., None],
 ) -> None:
+    set_today(DAY, next_workout)
     live = upcoming(client, exercises=6)["proposal"]
     saved = save(client, exercises=6, expected=ids(live))
     assert (saved["status"], saved["decided_at"]) == ("proposed", None)

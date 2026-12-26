@@ -3,9 +3,11 @@
 Synthetic history only: weekly bench sessions of 3 × 8 on one bar, the load rising 1 kg a week.
 """
 
+from collections.abc import Callable
 from datetime import date, timedelta
 
 import pytest
+from ast_app import goals
 from ast_app.config import Settings
 from ast_app.database import make_engine
 from ast_app.models import Goal, GoalForecastSnapshot, ModelVersion
@@ -80,12 +82,15 @@ def count(settings: Settings, model: type) -> int:
         engine.dispose()
 
 
-def test_a_goal_is_created_listed_and_forecast(client: TestClient, weekly: dict) -> None:
+def test_a_goal_is_created_listed_and_forecast(
+    client: TestClient, weekly: dict, set_today: Callable[..., None]
+) -> None:
+    set_today(LAST, goals)
     goal = create(client, goal_payload(weekly))
     assert goal["group"]["exercise_name"] == "Barbell Bench Press"
     assert goal["group"]["equipment_name"] == "Synthetic progression bar"
     assert (goal["status"], goal["revision"], goal["priority"]) == ("active", 1, 1)
-    assert goal["state"] in {"active", "reached"}
+    assert goal["state"] == "active"
 
     [listed] = get(client, GOALS, as_of=AS_OF)
     assert listed["id"] == goal["id"]
@@ -357,8 +362,9 @@ def test_snapshots_are_saved_listed_and_deleted_with_their_goal(
 
 
 def test_a_catalog_merge_moves_goals_to_the_surviving_exercise(
-    client: TestClient, weekly: dict
+    client: TestClient, weekly: dict, set_today: Callable[..., None]
 ) -> None:
+    set_today(LAST, goals)
     submitted = client.post(f"{API}/exercise-requests", json={"name": "Synthetic bench variant"})
     provisional = submitted.json()
     goal = create(client, goal_payload(weekly, exercise_id=provisional["id"]))

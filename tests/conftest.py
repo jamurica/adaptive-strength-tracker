@@ -1,6 +1,8 @@
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
+from datetime import date
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 from alembic import command
@@ -73,6 +75,28 @@ def other_client(settings: Settings) -> Iterator[TestClient]:
     application.dependency_overrides[current_user_id] = lambda: OTHER_USER_ID
     with TestClient(application, base_url=LOCAL_URL, client=LOCAL_CLIENT) as session:
         yield session
+
+
+@pytest.fixture
+def set_today(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+    """The given modules of AST see this day as today.
+
+    A synthetic history has fixed dates, so a view of "today" would change while the calendar goes on,
+    and a test of it would fail one day without a change of the program.
+    """
+
+    def set_day(day: date, *modules: ModuleType) -> None:
+        class FixedDate(date):
+            fromisoformat = staticmethod(date.fromisoformat)
+
+            @classmethod
+            def today(cls) -> date:
+                return day
+
+        for module in modules:
+            monkeypatch.setattr(module, "date", FixedDate)
+
+    return set_day
 
 
 @pytest.fixture
