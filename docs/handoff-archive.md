@@ -2856,3 +2856,58 @@ DECISIONS 083; measurements in [ux-audit.md](ux-audit.md#proposals-d-e-and-f-imp
 - **Checks, all run on 2026-12-25:** 1151 pytest, 201 Vitest, Ruff, ESLint and TypeScript without findings. Whole Playwright in one run on one database, as in CI: 119 passed, 5 skipped, 0 failed (6.9 min). The same run before the fix of the gym test: 1 failed, 118 passed. axe without a violation on Next workout at 1366, 1920, 1024 and 390 pixels. 25 README screenshots from demo data are new.
 - **Git:** `f925364` (the test of the gym), `3c16196` (D, E and F) and the commit of these documents, fast-forward to `main` and pushed. The branch is deleted. The result of CI follows with the next commit.
 - **CI:** run 33 for `905968f` (stage A) had failed in `verify`: one test of the gym used the bench press shared by all tests, and in CI both devices run after each other on one database. The entries of the first device without equipment stopped the suggestion on the second one, as the rule says. Run 34 for `77a168d`: `verify` succeeded in 8 min 59 s, `iphone` in 4 min 7 s.
+
+## Completions on the PC · 2026-12-25 (branch `feat/pc-completions`)
+
+Plan: [plans/PC-completions.md](plans/PC-completions.md). One commit for each point.
+
+- **Point 1, Settings: done** (DECISIONS 084). Migration `0007_settings`, `user_settings.py`, GET and PUT `/settings`, the page `#/settings`, tests on both sides. Checks on 2026-12-25: 1180 pytest, 207 Vitest, Ruff, ESLint, TypeScript; Playwright for settings, Next workout, the map and progression on both devices.
+- **Point 2, remembered names: done** (DECISIONS 085). `remembered_names.py` with GET, PUT and DELETE `/notebook/names`, the list on Settings and a link from the import. No migration. 1188 pytest, 208 Vitest; Playwright for settings and the import on both devices.
+- **Point 3, everything in one file: done** (DECISIONS 086). `data_file.py`, "AST data" v1, export, preview and import on Settings. No migration. 1241 pytest (53 new), 210 Vitest, Ruff, ESLint, TypeScript; Playwright for settings on both devices. On demo data (451 KiB) the import takes about 1.2 s. On a temporary copy of the user's database: exported (282 KiB), imported into an empty database with the catalog, exported again with the same rows; all 122 API responses are the same, and a second import adds nothing.
+- **Point 4, obliques: done** (DECISIONS 087). Migration `0008_obliques`, the region on the map, two leg raises and three new exercises in the catalog, no share in the proposals.
+  - **Comparison before and after**, 256 responses each on demo data and on a temporary copy of the user's database (volume, map, overview, targets and proposals for 16 weeks, sizes, gyms, records, goals): the only differences are the rows of the obliques, the two exercises and the version of the map. After the seed with the three new exercises nothing else changes either. The hash of `ast-plan-v2` is the same, and `research/planning_replay.py` gives the committed report again.
+  - **The copy of the user's database** goes up from `0006_v05a` and down again with the same rows in every table.
+
+**Checks of the whole branch, 2026-12-25:** 1252 pytest in seven groups, 210 Vitest, Ruff, ESLint, TypeScript, build, `pip check`; Alembic on a scratch database up, `check`, down to `0006_v05a` and to base, up; seed 60, then 0. Playwright as in CI, one run and one database for both devices: 129 passed, 5 skipped. The run before it had found that a new settings test depended on a proposal another test had accepted; the program was right, and the test no longer depends on it. axe-core on Settings, its three dialogs, the map and Next workout at 1366 and 390 pixels: no violation, nothing to scroll sideways, no error in the console. Six deliberate faults in point 4 were all found. The images of README and USER_GUIDE are new, from demo data. The iPhone suite has not run on this branch. The temporary copies of the user's database are deleted, and the original was only read.
+
+**Checklist for the review of `feat/pc-completions`:**
+
+1. **Settings:** an empty field follows `.env` or the default, as on `main`; a value of one owner never reaches another; the limits of the map are set together or not at all.
+2. **Settings:** the body-mass age reaches every page that uses body mass (records, strength, targets, proposals, goals, dashboard, workout result), and no page still reads `Settings` directly.
+3. **Size:** a choice on **Next workout** goes first, then the own default, then the medians; a waiting proposal keeps its size.
+4. **Remembered names:** a change or removal touches no saved workout; a merged exercise stands for its target; the pasted text survives the visit to the list.
+5. **File, export:** every table and column with personal data is in the file or named with a reason; no other owner's row and no user ID.
+6. **File, import:** nothing here is changed or deleted; matching by name never joins two different exercises; stored documents point to the right exercises and equipment; a broken file stores nothing; the preview and the import agree.
+7. **File, limits:** a file of 20 MiB, a damaged or foreign JSON, a file from a newer version, and the rules versions in it (shared by all owners later, V0.6c–d).
+8. **Obliques:** the migration on a database with edited, renamed and merged exercises; the downgrade; whether the assignments in the catalog are right.
+9. **Obliques:** proposals do not change, also when the history has an exercise only for the obliques.
+10. **Migrations** `0007_settings` and `0008_obliques` on a copy, before the user's database is migrated.
+
+## Review of the completions · 2026-12-26 (stage A)
+
+An independent review of `77a168d..6f903a7` with the checklist above, first without changing code, on demo data and on a temporary copy of the user's database. No P1. Rules in DECISIONS 088.
+
+| # | Severity | Finding | Result |
+| --- | --- | --- | --- |
+| 1 | P2 | A data file with missing tables (even none at all) or a missing nullable column was imported as if it were right | Refused as a whole |
+| 2 | P2 | The same workouts under other identities were doubled, for example a notebook imported on two computers and then joined by a file (20 workouts instead of 10) | Recognized by date and sets |
+| 3 | P2 | Rows with other values here, and new parts of something here, were counted as "Here already", and a later saved forecast of a goal was lost without a word | Column **Different here**; forecasts join |
+| 4 | P2 | An own exercise whose name is a second name of another exercise here joined it silently | Named in the preview |
+| 5 | P2 | A planning test depended on the date of the computer and failed from 2026-12-26 on, also on `main`; two goal tests would have followed on 2027-01-16. The program was right | Fixed dates in the tests |
+| 6 | P2 | A draft opened again counted its gym as chosen, so old questions about equipment stopped **Finish workout** | The user's decision is built |
+| 7 | P3 | Settings that were all cleared here stopped the settings of the file | Fixed, in both directions |
+| 8 | P3 | A saved forecast that is no readable object was accepted and would have broken the page of the goal | Refused |
+| 9 | P3 | A wrong message for a file with version 0, a text or no version | Fixed |
+| 10 | P3 | The API of the settings took `true` for 1 and `"3"` for 3 | Refused; heading of the data dictionary corrected too |
+| 11 | P3 | Settings shows the default of an empty field, but not whether it comes from `.env` or from AST | Part of V0.5b, where a third source follows |
+
+**No finding in:** remembered names (saved workouts do not change), owner scoping, the order own value, environment, default, the migrations, and backups of an older version (`offsite_backup.py` names the older revision and asks for the migration).
+
+**Checks, all run on 2026-12-26:**
+
+- Migration on demo data and on the copy of the user's database, up to `0008_obliques` and down to `0006_v05a`: integrity ok, 0 foreign key violations, 24 of 24 tables the same after the way back, the schema too. Upwards only the muscle, its two assignments and the empty table of settings are new.
+- `main` against the branch: 234 responses on demo data and 258 on the copy. The only differences are the rows of the obliques, the version of the map and the two new fields of the size.
+- Settings: values outside the limits, NaN, one limit of the map alone and unknown keys are refused; own value before `.env` before the default, and a choice on **Next workout** before all.
+- Round trips after the fixes: demo data (1,710 rows) and the copy (1,060 rows) into an empty database and into each other. All 17 tables with personal data are the same in the empty one, a second import adds nothing, and in the database with other data no row changed or went.
+- Damaged files (cut, wrong UTF-8, infinity, deep nesting, wrong dates, double rows, missing parts, foreign JSON, other versions): 422, nothing stored.
+- 1267 pytest in nine groups, 210 Vitest, Ruff check and format, ESLint, `tsc`, build, `pip check`; Alembic on a scratch database up, `check`, down to `0006_v05a`, up, down to base, up; seed 60, then 0. Playwright in four parts with a database each: 141 passed, 5 skipped. axe-core on the import dialog at 1366 and 390 pixels: no violation, nothing to scroll sideways, no error in the console.

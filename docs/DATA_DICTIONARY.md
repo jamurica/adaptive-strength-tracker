@@ -1,6 +1,6 @@
 # Data dictionary
 
-## Schema at revision 0007_settings
+## Schema at revision 0008_obliques
 
 Identifiers are UUIDs represented by strings in the API and relational store. Date values use ISO calendar dates. Instant values are UTC. Absent observations are null. Mass and loads use kg, circumferences use cm and sleep uses hours.
 

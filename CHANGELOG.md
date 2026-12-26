@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Review of the completions · 2026-12-26
+
+DECISIONS 088. No migration beyond the two below.
+
+- **Import of all your data:** a workout that is in both places is recognized by its date and sets and is not doubled; rows that are here with other values are counted as **Different here** instead of "Here already"; later forecasts of a goal that is here are added; an exercise that joins one with another name is named; a file with a missing part is refused. The answer of the API has `different` and `other_names`.
+- **A draft opened again** shows the gym of its equipment, and a question about equipment stops **Finish workout** only when you chose the gym in that form.
+- **Settings:** the API refuses `true` and `"3"` as numbers.
+- Three tests no longer depend on the date of the computer.
+
 ### Completions on the PC · 2026-12-25
 
 Migration `0007_settings` adds a table; no existing row changes (DECISIONS 084). Migration `0008_obliques` adds a muscle and assigns it to two exercises of the catalog (DECISIONS 087). Run `python -m ast_app.seed` afterwards for three new exercises.

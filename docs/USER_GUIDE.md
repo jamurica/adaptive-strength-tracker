@@ -164,6 +164,7 @@ Choose the **Gym** once, and AST fills in the equipment of each exercise from yo
 
 - You can always choose something else in **Equipment**. If you change the gym, suggestions follow it, and what you chose yourself stays.
 - **Finish workout** waits until the questions about several pieces of equipment are answered. **Save draft** does not wait. Without a gym AST asks nothing.
+- A draft you open again shows the gym of its equipment and can suggest from it. Its questions can stay open, unless you choose the gym yourself.
 - Results are compared only within one group: the same exercise, equipment and loading. If your choice starts a separate group, AST says so under **Equipment** before you save, with the number of earlier entries that stay behind, for example "Your 19 earlier entries of this exercise without equipment will not count together with it." A suggestion never moves an exercise to another group; only your choice does.
 - If you choose the equipment after typing the sets, their loads keep their meaning. AST says so when the equipment is loaded another way, for example per side.
 - The gym only helps to find the equipment and is not stored with the workout. A saved workout shows the gym of its equipment, and choosing another one there changes nothing in it.
@@ -556,13 +557,14 @@ One file holds everything you entered, for example for a new computer. The CSV f
 ### Everything in one file
 
 1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names and your settings, with the exercises they use.
-2. In the other AST, open the same place, select **Import a file** and choose the file. A table shows what it holds, how much of it would be added and how much is here already. Nothing is stored yet.
+2. In the other AST, open the same place, select **Import a file** and choose the file. A table shows what it holds, how much of it would be added, how much is here already and how much is here with other values. Nothing is stored yet.
 3. Select **Import**. Everything is added, or nothing if something in the file is wrong.
 
 Good to know:
 
-- An import only adds. What is there already stays as it is, also when the file has other values. The same file a second time adds nothing.
-- Exercises, gyms and equipment are recognized by their names, so your history joins the ones that are there.
+- An import only adds. What is there already stays as it is, also when the file has other values. The column **Different here** counts such rows: they stay out. The same file a second time adds nothing.
+- Exercises, gyms and equipment are recognized by their names, so your history joins the ones that are there. When an exercise joins one with another name, the table says which.
+- A workout with the same date and the same sets is the same workout, also when you entered or imported it on both computers. It is not added again.
 - An exercise that is there keeps its muscles. If they differ from the file, the table names the exercise, because its muscle volume can differ.
 - A workout that you log set by set and have not saved yet is only on that device, so it is not in the file. Exercises you never used are not in it either.
 - Install the same or a newer version of AST on the other computer first.

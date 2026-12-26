@@ -2,6 +2,8 @@
 
 2026-12-25, branch `feat/pc-completions` from `main`. The user's stage C. Four points, each with its own commit, tests and guide. No merge and no push: the user reviews first.
 
+**Reviewed and merged on 2026-12-26.** What the review changed is in [DECISIONS](../DECISIONS.md) 088: how the import counts, what counts as the same workout, and that a file must be complete.
+
 ## Rules for all points
 
 - Owner scoping (DECISIONS 039): new tables have `user_id`, every endpoint reads and writes only the owner's rows, and `tests/test_owner_scoping.py` covers each new endpoint.
