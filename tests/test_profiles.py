@@ -6,9 +6,7 @@ Hybrid must give them again.
 
 import hashlib
 import json
-import shutil
 import sqlite3
-import sys
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import date, timedelta
@@ -229,22 +227,9 @@ def test_a_profile_sets_its_values_whole() -> None:
 # The demo.
 
 
-@pytest.fixture(scope="module")
-def demo_file(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    scripts = str(Path(__file__).resolve().parents[1] / "scripts")
-    sys.path.insert(0, scripts)
-    try:
-        from seed_demo import create_demo_database
-    finally:
-        sys.path.remove(scripts)
-    path = tmp_path_factory.mktemp("profiles") / "ast-demo.sqlite3"
-    create_demo_database(path)
-    return path
-
-
 @pytest.fixture
-def database(demo_file: Path, tmp_path: Path) -> Path:
-    return Path(shutil.copy(demo_file, tmp_path / "ast-demo.sqlite3"))
+def database(demo_database: Path) -> Path:
+    return demo_database
 
 
 @pytest.fixture
@@ -495,7 +480,13 @@ def test_a_saved_proposal_stays_after_a_change_of_the_profile(
     before = stored(database, "user_settings")
     choose(demo, name)
     shown = waiting(demo)
-    assert shown == {"proposal": saved, "regenerated": [], "changes": [], "profile": name}
+    assert shown == {
+        "proposal": saved,
+        "regenerated": [],
+        "changes": [],
+        "profile": name,
+        "plan": None,
+    }
     assert get(demo, f"{SAVED}/{saved['id']}") == saved
     assert get(demo, SAVED)[0] == saved
     assert stored(database, "user_settings") == before

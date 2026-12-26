@@ -44,7 +44,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from ast_app import __version__, catalog, goals, next_workout, notebook, own_plans, progression
+from ast_app import (
+    __version__,
+    catalog,
+    goals,
+    next_workout,
+    notebook,
+    own_plans,
+    plan_proposals,
+    progression,
+)
 from ast_app.database import get_session
 from ast_app.domain import (
     ExerciseStatus,
@@ -65,6 +74,7 @@ from ast_app.models import (
     UTCDateTime,
 )
 from ast_app.own_plans import PlanContent, PlanItemInput, PlanModuleInput
+from ast_app.planning.own_workout import own_plan_rules
 from ast_app.planning.profiles import plan_rules, progression_rules
 from ast_app.progression import RepRangeInput
 from ast_app.schemas import (
@@ -669,10 +679,8 @@ class DataImportResult(APIModel):
 def rules_here() -> dict[str, str]:
     configs = [goals.CONFIG]
     for name in ProfileName:
-        configs += [
-            progression_rules(name, progression.CONFIG),
-            plan_rules(name, next_workout.CONFIG),
-        ]
+        rules = plan_rules(name, next_workout.CONFIG)
+        configs += [progression_rules(name, progression.CONFIG), rules, own_plan_rules(rules)]
     return {config.version: config.payload_hash() for config in configs}
 
 
@@ -992,6 +1000,7 @@ class DataImport:
                 next_workout.stored_profile(row)
                 if not isinstance(row.inputs["gym_types"], list):
                     raise TypeError("gym_types")
+                plan_proposals.check_stored(row)
             own_plans.list_plans(session, user_id)
             targets = session.scalars(
                 select(Recommendation).where(Recommendation.user_id == user_id)

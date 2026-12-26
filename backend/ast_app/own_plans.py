@@ -5,7 +5,7 @@ and a saved one is never changed (DECISIONS 093).
 """
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Self
@@ -369,15 +369,39 @@ def stored_content(session: Session, payload: PlanInput, *, user_id: str) -> Con
     return one_round(payload.order), modules
 
 
+def lines_of(items: Iterable[TrainingPlanItem]) -> list[Line]:
+    return [Line(**{name: getattr(item, name) for name in LINE_FIELDS}) for item in items]
+
+
 def content_of(revision: TrainingPlanRevision) -> Content:
     return tuple(revision.places), [
-        (
-            module.label,
-            module.name,
-            [Line(**{name: getattr(item, name) for name in LINE_FIELDS}) for item in module.items],
-        )
-        for module in revision.modules
+        (module.label, module.name, lines_of(module.items)) for module in revision.modules
     ]
+
+
+def content_with_exercise(
+    revision: TrainingPlanRevision, label: str, index: int, exercise_id: str
+) -> Content:
+    """The revision with another exercise on one line. The sets and the range stay.
+
+    The loads go, because they belong to the exercise that was there.
+    """
+    modules = []
+    for module in revision.modules:
+        lines = lines_of(module_items(module))
+        if module.label == label:
+            if any(line.exercise_id == exercise_id for n, line in enumerate(lines) if n != index):
+                raise HTTPException(409, f"Module {label} already has this exercise.")
+            lines[index] = replace(
+                lines[index],
+                exercise_id=exercise_id,
+                muscle=None,
+                target_load_kg=None,
+                start_load_kg=None,
+                loading_convention=None,
+            )
+        modules.append((module.label, module.name, lines))
+    return tuple(revision.places), modules
 
 
 def known_workouts(session: Session, *, user_id: str) -> tuple[date | None, list[str]]:

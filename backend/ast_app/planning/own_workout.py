@@ -133,6 +133,8 @@ class PlannedItem:
     planned: str
     item: ProposalItem
     similar: tuple[SimilarResult, ...] = ()
+    # The owner took another exercise for this workout.
+    swapped: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -166,12 +168,14 @@ def propose_module(
     *,
     kept: Mapping[str, Mapping[int, str]] | None = None,
     instead: Mapping[int, str] | None = None,
+    current: Mapping[int, str] | None = None,
     config: PlanConfig,
 ) -> ModuleWorkout:
     """The workout of a module, with a target, notes and substitutes for every line.
 
     ``inputs`` come from ``prepare`` with the rules of ``own_plan_rules`` and every exercise of
     ``named_exercises``. ``instead`` holds swaps for this workout alone, by the number of the line.
+    ``current`` holds the exercises of a saved workout, so that a swap of one leaves the others.
     """
     maker = _Maker(
         inputs=inputs,
@@ -181,7 +185,7 @@ def propose_module(
         kept=kept if kept is not None else kept_in_every_module(progress),
         config=config,
     )
-    return maker.workout(instead or {})
+    return maker.workout(instead or {}, current or {})
 
 
 @dataclass(frozen=True)
@@ -423,19 +427,32 @@ class _Maker:
 
     # The workout.
 
-    def workout(self, instead: Mapping[int, str]) -> ModuleWorkout:
+    def workout(self, instead: Mapping[int, str], current: Mapping[int, str]) -> ModuleWorkout:
         module = self.progress.revision.module(self.label)
         assert module is not None
         assigned = self.assigned()
         planned = {name for name, _kept in assigned.values()}
-        used = planned | set(instead.values())
-        items = []
-        for index, (name, kept) in assigned.items():
-            found = self.planned_item(
-                index, module.lines[index], name, kept=kept, taken=used, swap=instead.get(index)
+        fixed = {**current, **instead}
+        used = planned | set(fixed.values())
+
+        def item(index: int, taken: Collection[str], pinned: str | None) -> PlannedItem:
+            name, kept = assigned[index]
+            return self.planned_item(
+                index,
+                module.lines[index],
+                name,
+                kept=kept,
+                taken=taken,
+                swap=instead.get(index),
+                pinned=pinned,
             )
-            used.add(found.item.exercise_id)
-            items.append(found)
+
+        # The exercise of every line first, so that no line offers the one of another.
+        chosen: dict[int, str] = {}
+        for index in assigned:
+            chosen[index] = item(index, used, fixed.get(index)).item.exercise_id
+            used.add(chosen[index])
+        items = [item(index, used, chosen[index]) for index in assigned]
         empty = [line for index, line in enumerate(module.lines) if index not in assigned]
         notes = [
             reason("plan_muscle_empty", muscle=line.muscle.value)
@@ -469,10 +486,15 @@ class _Maker:
         kept: bool,
         taken: Collection[str],
         swap: str | None,
+        pinned: str | None,
     ) -> PlannedItem:
-        """The exercise of this workout: the planned one, or what stands in for it."""
+        """The exercise of this workout: the planned one, or what stands in for it.
+
+        ``pinned`` is the exercise that is already decided, by a ``swap`` of the owner or not.
+        """
         planned = self.by_id[name]
-        others = self.substitutes(planned, set(taken) - ({swap} if swap else set()))
+        wanted = swap or pinned
+        others = self.substitutes(planned, set(taken) - {wanted})
         # The choices of the line in a fixed order. A swap goes through them, "Busy" to the next.
         ring = [
             Substitute(candidate=planned, similarity=1.0, same_pattern=True, other_equipment=False),
@@ -487,14 +509,13 @@ class _Maker:
         if why is not None and len(ring) > 1:
             ring = ring[1:]
         at = 0
-        if swap is not None:
+        if wanted is not None:
             place = next(
-                (number for number, item in enumerate(ring) if item.candidate.exercise_id == swap),
-                None,
+                (n for n, item in enumerate(ring) if item.candidate.exercise_id == wanted), None
             )
             if place is None:
-                # Chosen earlier, and no longer among the best. It stays the choice of the owner.
-                other = self.by_id.get(swap)
+                # Chosen earlier, and no longer among the best. It stays the choice.
+                other = self.by_id.get(wanted)
                 if other is not None:
                     ring.insert(0, self.as_substitute(planned, other))
                     place = 0
@@ -519,6 +540,7 @@ class _Maker:
                 substitutes=tuple(ring[1:]),
             ),
             similar=self.similar(chosen) if self.first_time(chosen) else (),
+            swapped=swap is not None and chosen.exercise_id != name,
         )
 
     @staticmethod

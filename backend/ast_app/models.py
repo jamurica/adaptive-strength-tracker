@@ -933,6 +933,7 @@ class PlanProposal(CreatedAt, Base):
 
     model_version: Mapped[ModelVersion] = relationship(lazy="joined")
     gym: Mapped[Gym | None] = relationship(lazy="joined")
+    plan_revision: Mapped[TrainingPlanRevision | None] = relationship()
     items: Mapped[list[PlanProposalItem]] = relationship(
         back_populates="proposal",
         cascade="all, delete-orphan",

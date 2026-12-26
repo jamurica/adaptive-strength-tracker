@@ -1,9 +1,9 @@
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from rapidfuzz import fuzz
-from sqlalchemy import String, cast, delete, select, update
+from sqlalchemy import String, cast, delete, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from ast_app.database import get_session
@@ -290,6 +290,15 @@ def merged_substitutes(item: PlanProposalItem, source_id: str, target_id: str) -
     return list(found.values())
 
 
+def with_target(value: Any, source_id: str, target_id: str) -> Any:
+    """A stored document with one exercise in place of another."""
+    if isinstance(value, dict):
+        return {key: with_target(item, source_id, target_id) for key, item in value.items()}
+    if isinstance(value, list):
+        return [with_target(item, source_id, target_id) for item in value]
+    return target_id if value == source_id else value
+
+
 @router.post("/exercises/{source_id}/merge")
 def merge_exercise(
     source_id: UUID, payload: ExerciseMergeInput, session: DatabaseSession
@@ -352,6 +361,16 @@ def merge_exercise(
     )
     for item in session.scalars(offering):
         item.substitutes = merged_substitutes(item, source.id, target.id)
+    # A module of an own plan also names what the plan has there and similar exercises.
+    naming = select(PlanProposalItem).where(
+        or_(
+            cast(PlanProposalItem.details, String).contains(source.id),
+            cast(PlanProposalItem.reasons, String).contains(source.id),
+        )
+    )
+    for item in session.scalars(naming):
+        item.details = with_target(item.details, source.id, target.id)
+        item.reasons = with_target(item.reasons, source.id, target.id)
     # So do the lines of own plans. Two lines of one exercise then count as the first of them.
     session.execute(
         update(TrainingPlanItem)

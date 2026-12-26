@@ -6,18 +6,32 @@ pure rules of ``ast_app.planning.own_plan``. Nothing here is stored (DECISIONS 0
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from functools import cached_property
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from ast_app.domain import ProposalStatus
+from ast_app.domain import PlanMuscle, ProposalStatus
 from ast_app.models import PlanProposal, TrainingPlan, TrainingPlanRevision, Workout
-from ast_app.observation_store import load_muscle_assignments
+from ast_app.observation_store import exercise_names, load_muscle_assignments, workout_titles
 from ast_app.own_plans import plan_modules
-from ast_app.planning.own_plan import DoneWorkout, Likeness, PlanRevision, Progress, follow
+from ast_app.planning.own_plan import (
+    DecidedBy,
+    DoneWorkout,
+    Likeness,
+    PlanLine,
+    PlannedWorkout,
+    PlanRevision,
+    Progress,
+    Verdict,
+    follow,
+)
 from ast_app.planning.own_workout import kept_in_every_module
 from ast_app.planning.regions import RegionMap
+from ast_app.schemas import APIModel
 
 if TYPE_CHECKING:
     from ast_app.next_workout import Planner
@@ -131,3 +145,137 @@ def follow_plan(
         accepted=accepted,
     )
     return FollowedPlan(plan=plan, progress=progress, swapped=swapped)
+
+
+# Reading.
+
+
+class LineName(APIModel):
+    """What a line asks for: an exercise by its name, or a muscle."""
+
+    exercise_name: str | None
+    muscle: PlanMuscle | None
+
+
+class CountedWorkoutRead(APIModel):
+    workout_id: UUID
+    workout_title: str | None
+    performed_on: date
+    verdict: Verdict
+    decided_by: DecidedBy
+    # The module it counts as, or the closest one when it does not count. Null: none is close.
+    module: str | None
+    module_name: str | None
+    # Modules that fit equally. Only the owner can say which one it was.
+    choices: list[str]
+    trained: int
+    lines: int
+    missing: list[LineName]
+    # The revision of the plan that applied then.
+    revision: int
+
+
+class ModuleRead(APIModel):
+    label: str
+    name: str | None
+    last_done: date | None
+    # The module that comes after it, when it is trained now.
+    then: str
+    in_order: bool
+
+
+class SkippedRead(APIModel):
+    label: str
+    name: str | None
+    last_done: date | None
+
+
+class PlanProgressRead(APIModel):
+    plan_id: UUID
+    plan_name: str
+    revision: int
+    order: list[str]
+    # The next place in the order, and its module.
+    next_place: int
+    next: str
+    next_name: str | None
+    # The last workout that counted.
+    last: CountedWorkoutRead | None
+    skipped: list[SkippedRead]
+    # The newest workout that fits two modules equally, while nothing counted after it.
+    question: CountedWorkoutRead | None
+    # The newest workout with less than half of a module, which can be counted as done.
+    not_counted: CountedWorkoutRead | None
+    modules: list[ModuleRead]
+
+
+def counted_reads(
+    session: Session, items: list[PlannedWorkout], *, user_id: str
+) -> list[CountedWorkoutRead]:
+    titles = workout_titles(session, (item.workout.workout_id for item in items), user_id=user_id)
+    missing = {id(item): item.fit.missing if item.fit else () for item in items}
+    names = exercise_names(
+        session,
+        {line.exercise_id for lines in missing.values() for line in lines if line.exercise_id},
+    )
+
+    def line_name(line: PlanLine) -> LineName:
+        return LineName(exercise_name=names.get(line.exercise_id or ""), muscle=line.muscle)
+
+    return [
+        CountedWorkoutRead(
+            workout_id=UUID(item.workout.workout_id),
+            workout_title=titles.get(item.workout.workout_id),
+            performed_on=item.workout.performed_on,
+            verdict=item.verdict,
+            decided_by=item.decided_by,
+            module=item.fit.module.label if item.fit else None,
+            module_name=item.fit.module.name if item.fit else None,
+            choices=list(item.choices),
+            trained=len(item.fit.trained) if item.fit else 0,
+            lines=len(item.fit.module.lines) if item.fit else 0,
+            missing=[line_name(line) for line in missing[id(item)]],
+            revision=item.revision.number,
+        )
+        for item in items
+    ]
+
+
+def progress_read(session: Session, followed: FollowedPlan, *, user_id: str) -> PlanProgressRead:
+    progress, plan = followed.progress, followed.plan
+    named = [progress.last_counted, progress.question, progress.not_counted]
+    known = {
+        read.workout_id: read
+        for read in counted_reads(session, [item for item in named if item], user_id=user_id)
+    }
+    last, question, not_counted = (
+        known[UUID(item.workout.workout_id)] if item else None for item in named
+    )
+    return PlanProgressRead(
+        plan_id=plan.id,
+        plan_name=plan.name,
+        revision=plan.current.number,
+        order=list(progress.revision.places),
+        next_place=progress.next_place,
+        next=progress.next_label,
+        next_name=followed.name_of(progress.next_label),
+        last=last,
+        skipped=[
+            SkippedRead(
+                label=item.label, name=followed.name_of(item.label), last_done=item.last_done
+            )
+            for item in progress.skipped
+        ],
+        question=question,
+        not_counted=not_counted,
+        modules=[
+            ModuleRead(
+                label=module.label,
+                name=module.name,
+                last_done=progress.last_done.get(module.label),
+                then=progress.after(module.label),
+                in_order=module.label in progress.revision.places,
+            )
+            for module in progress.revision.modules
+        ],
+    )

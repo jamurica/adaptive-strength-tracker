@@ -13,14 +13,24 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ast_app import own_plans
 from ast_app.analytics import MapPeriod, VolumeLevel
 from ast_app.analytics.muscle_map import shown_value, volume_level
 from ast_app.database import get_session
 from ast_app.domain import GoalRecordStatus, LoadingConvention, ProfileName
 from ast_app.identity import CurrentUserId
 from ast_app.models import Goal
-from ast_app.next_workout import Live, Planner, Request, compute, stored_request
+from ast_app.next_workout import (
+    Live,
+    ModuleDraft,
+    Planner,
+    Request,
+    compute,
+    selected_rows,
+    stored_request,
+)
 from ast_app.observation_store import exercise_names
+from ast_app.own_plan_progress import follow_plan
 from ast_app.planning import needs_own_load
 from ast_app.progression import (
     awaiting_targets,
@@ -130,7 +140,7 @@ def level_changes(
     return found
 
 
-def items_read(live: Live, names: dict[str, str]) -> list[PreviewItemRead]:
+def items_read(live: Live | ModuleDraft, names: dict[str, str]) -> list[PreviewItemRead]:
     return [
         PreviewItemRead(
             exercise_name=names[item.exercise_id],
@@ -152,14 +162,25 @@ def preview_profile(
 ) -> ProfilePreviewRead:
     then = choices.with_profile(name)
     planner = Planner(session, choices, user_id)
-    rows = planner.rows()
+    active = own_plans.active_plan(session, user_id=user_id)
+    rows = planner.rows() if active is not None else selected_rows(planner.rows())
     waiting = bool(rows) and planner.outcome(rows[0]) is None
     # The gym and the size that Next workout starts with.
     request = stored_request(rows[0]) if waiting else Request()
     day = planner.reference_date(None)
-    lives: Sequence[Live] = [
-        compute(item, day, request, rows) for item in (planner, planner.with_profile(name))
-    ]
+    planners = (planner, planner.with_profile(name))
+    lives: Sequence[Live | ModuleDraft]
+    if active is not None:
+        # The next module of the plan that is on. A profile fills in what the plan leaves open.
+        followed = follow_plan(planner, active, rows)
+        lives = [
+            item.module_draft(
+                followed, followed.progress.next_label, as_of=day, gym_id=request.gym_id
+            )
+            for item in planners
+        ]
+    else:
+        lives = [compute(item, day, request, rows) for item in planners]
     ranges = trained_ranges(session, choices.settings, user_id=user_id)
     others = trained_ranges(session, then.settings, user_id=user_id)
     names = exercise_names(

@@ -1,3 +1,5 @@
+import shutil
+import sys
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
 from datetime import date
@@ -110,6 +112,25 @@ def run_seed(settings: Settings) -> Callable[[], int]:
             engine.dispose()
 
     return run
+
+
+@pytest.fixture(scope="session")
+def demo_file(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """The synthetic demo, made once. Tests use ``demo_database``, a copy of it."""
+    scripts = str(ROOT / "scripts")
+    sys.path.insert(0, scripts)
+    try:
+        from seed_demo import create_demo_database
+    finally:
+        sys.path.remove(scripts)
+    path = tmp_path_factory.mktemp("demo") / "ast-demo.sqlite3"
+    create_demo_database(path)
+    return path
+
+
+@pytest.fixture
+def demo_database(demo_file: Path, tmp_path: Path) -> Path:
+    return Path(shutil.copy(demo_file, tmp_path / "ast-demo.sqlite3"))
 
 
 @pytest.fixture
