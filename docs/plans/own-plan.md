@@ -52,8 +52,8 @@ Similar: the same movement pattern and mechanics, muscle weights with a cosine o
 
 AST computes it from the workouts, as it already does for proposals, and stores only the user's corrections.
 
-- An item counts as trained when the workout has its exercise, one of its substitutes, or, for a muscle line, an exercise with that main muscle.
-- A workout counts as the module with the largest share of trained items, if that share is **at least half**. With equal shares the module with more items trained as written wins over one that is covered only by substitutes.
+- An item counts as trained when the workout has its exercise, one of its substitutes, or, for a muscle line, an exercise with that main muscle. One exercise counts for one item.
+- A workout counts as the module with the largest share of trained items, if that share is **at least half**. With equal shares, the module that explains more of the workout wins, then the one with more items trained as written.
 - **If two modules still fit equally, AST asks and does not guess** (decision 4). Until the answer, the workout does not move the order. Only one thing answers the question without asking: the workout followed a proposal that the user had accepted for one of these modules.
 - Below half, the workout is outside the plan.
 - After saving or importing, AST says "Counted as module B · Change". The choice can be another module or "outside the plan", and it stays.
@@ -89,7 +89,7 @@ There is no second engine. A new function `propose_module` in `ast_app.planning`
 | --- | --- | --- |
 | Load and repetitions | V0.3 targets of the candidates | The range of the plan line; the second session from the first result |
 | Exercise for a muscle | Values of the V0.5 selection: muscle need, history, compound first | Only this line is filled. It avoids exercises named elsewhere in the plan |
-| Substitutes | `find_substitutes`: same muscles, gym, how often it is trained | At least one with a known load, where there is one |
+| Substitutes | `find_substitutes`: same muscles, gym, how often it is trained | One for the same main muscle has a known load, where there is one |
 | No history | – | The `start` load of the plan, or the last results in similar exercises (section 2) |
 | Followed or not | `workout_outcome` | Module recognition (section 3) |
 

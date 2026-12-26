@@ -115,6 +115,7 @@ def prepare(
     config: PlanConfig = DEFAULT_PLAN_CONFIG,
     progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
     strength: ModelConfig = DEFAULT_MODEL,
+    named: Collection[str] = (),
 ) -> PlanInputs:
     observations = tuple(observations)
     regions = RegionMap(config)
@@ -140,6 +141,7 @@ def prepare(
         body_mass=body_mass,
         progression=progression,
         strength=strength,
+        named=named,
     )
     return PlanInputs(
         as_of=as_of,
@@ -250,13 +252,13 @@ def _reasons(
                 days_since=state.days_since,
             )
         )
-    found.append(_load_reason(candidate))
+    found.append(load_reason(candidate))
     if candidate.exercise_id in previous:
         found.append(reason("in_previous_proposal"))
     return tuple(found)
 
 
-def _load_reason(candidate: Candidate) -> Reason:
+def load_reason(candidate: Candidate) -> Reason:
     recommendation = candidate.recommendation
     if recommendation is None or not recommendation.sessions:
         return reason("no_history_here" if candidate.logged_elsewhere else "no_history")

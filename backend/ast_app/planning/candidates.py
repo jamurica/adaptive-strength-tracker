@@ -37,6 +37,9 @@ from ast_app.domain import EquipmentType, Execution, LoadingConvention, Mechanic
 from ast_app.planning.config import Area, PlanConfig
 from ast_app.planning.regions import RegionMap, RegionState, WorkoutSize
 
+# Of an exercise without known muscles, which only an own plan can name.
+NO_REGION = ""
+NO_AREA = Area(NO_REGION, (), 1)
 # V0.3 actions whose lower number of sets the proposal keeps.
 FEWER_SETS = frozenset({Action.HOLD_DISCOMFORT, Action.DECREASE_LOAD, Action.HOLD_DECLINE})
 
@@ -182,8 +185,12 @@ def build_candidates(
     body_mass: BodyMassSeries = NO_BODY_MASS,
     progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
     strength: ModelConfig = DEFAULT_MODEL,
+    named: Collection[str] = (),
 ) -> tuple[Candidate, ...]:
-    """Every active exercise with credited muscles, ordered by ID, blocked and outside ones too."""
+    """Every active exercise with credited muscles, ordered by ID, blocked and outside ones too.
+
+    An own plan can have ``named`` an exercise whose muscles are not known. It has no main region.
+    """
     config = regions.config
     devices, user_ranges = devices or {}, user_ranges or {}
     previous_ranges = previous_ranges or {}
@@ -230,7 +237,7 @@ def build_candidates(
     found = []
     for exercise in sorted(catalog, key=lambda entry: entry.exercise_id):
         primary = regions.primary(exercise.muscles)
-        if not primary:
+        if not primary and exercise.exercise_id not in named:
             continue
         groups = history.get(exercise.exercise_id, {})
         usable = usable_groups[exercise.exercise_id]
@@ -256,15 +263,15 @@ def build_candidates(
                 strength=strength,
             )
         own = [item for sets in groups.values() for item in sets]
-        main = primary[0]
-        last_direct = states[main].last_direct
+        main = primary[0] if primary else NO_REGION
+        last_direct = states[main].last_direct if primary else None
         blocked = None
         if _discomfort_hold(own, as_of, config):
             blocked = Blocked.DISCOMFORT
         elif last_direct is not None and (as_of - last_direct).days < config.min_days_between:
             blocked = Blocked.TRAINED_RECENTLY
         found.append(
-            _candidate(
+            make_candidate(
                 exercise,
                 key,
                 recommendation,
@@ -383,7 +390,7 @@ def _source(
     return Source.BASIC if exercise.exercise_id in basic else Source.OUTSIDE
 
 
-def _candidate(
+def make_candidate(
     exercise: CatalogExercise,
     key: ComparisonKey,
     recommendation: Recommendation | None,
@@ -431,8 +438,8 @@ def _candidate(
         recent_workouts=recent_workouts,
         credits=regions.credits(exercise.muscles),
         primary=primary,
-        main_region=primary[0],
-        area=regions.area(primary),
+        main_region=primary[0] if primary else NO_REGION,
+        area=regions.area(primary) if primary else NO_AREA,
         starts=starts,
         sets=sets,
         rep_low=rep_range[0],

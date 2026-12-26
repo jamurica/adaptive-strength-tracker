@@ -566,8 +566,14 @@ def recommend_next(
     body_mass: BodyMassSeries = NO_BODY_MASS,
     config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
     strength: ModelConfig = DEFAULT_MODEL,
+    from_first: bool = False,
 ) -> Recommendation:
-    """The next-session target of one group from its observations up to as_of."""
+    """The next-session target of one group from its observations up to as_of.
+
+    With ``from_first``, a single session is enough: its result gives the load of the second one,
+    by the rule for a changed range (own plans, DECISIONS 093). From two sessions on it changes
+    nothing.
+    """
     own = [item for item in observations if item.key == key]
     if len({item.set_id for item in own}) != len(own):
         raise ValueError("Each set observation must appear once.")
@@ -593,7 +599,7 @@ def recommend_next(
         return Recommendation(
             action=Action.UNAVAILABLE, target=None, reasons=(reason("unknown_convention"),), **base
         )
-    if len(sessions) < config.min_sessions:
+    if len(sessions) < (1 if from_first else config.min_sessions):
         found = reason(
             "insufficient_sessions", sessions=len(sessions), required=config.min_sessions
         )
@@ -730,7 +736,44 @@ def _after_break(ctx: _Context, typical: int) -> Decision:
     return Action.RECALIBRATE_BREAK, choice.load_kg, low, typical
 
 
+def _from_first(ctx: _Context, typical: int, lowest: int) -> Decision:
+    """The second session of an exercise, from the only result there is."""
+    low, high = ctx.rep_range.bounds
+    if ctx.load is None:
+        aim = max(low, min(high, lowest + 1))
+        ctx.reasons.append(reason("add_reps", aim=aim, high=high, sessions_at_load=1))
+        return Action.INCREASE_REPS, None, aim, typical
+    ctx.reasons.append(reason("first_result", low=low, high=high))
+    decision = _from_estimate(ctx, typical)
+    if decision[0] != Action.INSUFFICIENT_DATA:
+        return decision
+    # No estimate, for example after more than 15 repetitions: the usual steps from the result.
+    if ctx.top(ctx.last):
+        choice = harder(ctx.scale, ctx.load, ctx.step)
+        if choice.load_kg is not None:
+            ctx.reasons.append(reason("top_reached", high=high, sets=len(ctx.last.at_load)))
+            return Action.INCREASE_LOAD, choice.load_kg, low, typical
+    aim = max(low, min(high, lowest + 1))
+    ctx.reasons.append(reason("add_reps", aim=aim, high=high, sessions_at_load=1))
+    return Action.INCREASE_REPS, ctx.load, aim, typical
+
+
+def _from_estimate(ctx: _Context, typical: int) -> Decision:
+    """The load of the last session's e1RM for the lower end of the range, with a reserve."""
+    low = ctx.rep_range.low
+    choice = ctx.estimate_load()
+    if choice is None:
+        return Action.INSUFFICIENT_DATA, None, low, typical
+    ctx.note(choice)
+    if choice.load_kg is None:
+        ctx.reasons.append(reason("no_lighter_load", load_kg=ctx.load))
+        return Action.RECALIBRATE, ctx.load, low, typical
+    return Action.RECALIBRATE, ctx.limited_rise(choice.load_kg), low, typical
+
+
 def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
+    if len(ctx.sessions) == 1:
+        return _from_first(ctx, typical, lowest)
     config = ctx.config
     last, previous = ctx.last, ctx.previous
     low, high = ctx.rep_range.bounds
@@ -740,14 +783,7 @@ def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
         recalibrate = _recalibration_reason(ctx)
         if recalibrate is not None:
             ctx.reasons.append(recalibrate)
-            choice = ctx.estimate_load()
-            if choice is None:
-                return Action.INSUFFICIENT_DATA, None, low, typical
-            ctx.note(choice)
-            if choice.load_kg is None:
-                ctx.reasons.append(reason("no_lighter_load", load_kg=ctx.load))
-                return Action.RECALIBRATE, ctx.load, low, typical
-            return Action.RECALIBRATE, ctx.limited_rise(choice.load_kg), low, typical
+            return _from_estimate(ctx, typical)
     sets_reason = reason("sets_typical", sets=typical, sessions=min(len(ctx.sessions), 3))
     if ctx.top(last):
         ctx.reasons.append(reason("top_reached", high=high, sets=len(last.at_load)))

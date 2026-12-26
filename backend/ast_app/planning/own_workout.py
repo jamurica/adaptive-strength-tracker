@@ -1,0 +1,649 @@
+"""The workout of one module of an own plan (``ast-own-plan-v1``, DECISIONS 093).
+
+There is no second engine. Loads and repetitions come from the V0.3 rules with the range of the
+line, the exercise for a muscle from the values of the V0.5 selection, and the substitutes from the
+same search as in every proposal. New is only what a plan decides: its exercises and sets stay, and
+AST adds notes. No load is invented: without history there is the ``start`` load of the plan or
+none, with the last results in similar exercises beside it.
+"""
+
+from collections import defaultdict
+from collections.abc import Collection, Mapping
+from dataclasses import dataclass, field, replace
+from datetime import date
+from decimal import Decimal
+from functools import cached_property, lru_cache
+
+from ast_app.analytics.loads import DeviceProfile
+from ast_app.analytics.model import (
+    BODY_REGIONS,
+    DEFAULT_MODEL,
+    DEFAULT_PROGRESSION_CONFIG,
+    ModelConfig,
+    ProgressionConfig,
+)
+from ast_app.analytics.observations import (
+    NO_BODY_MASS,
+    BodyMassSeries,
+    ComparisonKey,
+    SetObservation,
+)
+from ast_app.analytics.progression import (
+    Action,
+    ExerciseProfile,
+    RangeSource,
+    Reason,
+    RepRange,
+    Session,
+    build_sessions,
+    reason,
+    recommend_next,
+    resolve_rep_range,
+)
+from ast_app.domain import LoadingConvention, Mechanics, PlanMuscle
+from ast_app.planning.candidates import (
+    FEWER_SETS,
+    NO_REGION,
+    Blocked,
+    Candidate,
+    Source,
+    make_candidate,
+)
+from ast_app.planning.config import DEFAULT_PLAN_CONFIG, FREE, Area, Place, PlanConfig
+from ast_app.planning.own_plan import (
+    VERSION,
+    PlanLine,
+    Progress,
+    kept_exercises,
+    trained_as,
+)
+from ast_app.planning.proposal import (
+    PlanInputs,
+    ProposalItem,
+    WorkoutProposal,
+    load_reason,
+    selection_problem,
+)
+from ast_app.planning.regions import RegionMap
+from ast_app.planning.selection import EPSILON, Problem
+from ast_app.planning.substitutes import Substitute, find_substitutes, muscle_similarity
+
+# The place of an exercise in a workout from a plan.
+PLAN = "plan"
+# An exercise without history leaves this many repetitions.
+FIRST_RIR = Decimal(3)
+# Results of similar exercises beside an exercise without history (decision 1).
+SIMILAR_FROM = 0.8
+SIMILAR_RESULTS = 2
+# A main region trained directly this many days ago or less gets a note.
+RECENT_DAYS = 1
+
+
+@lru_cache
+def own_plan_rules(base: PlanConfig = DEFAULT_PLAN_CONFIG) -> PlanConfig:
+    """The rules of a proposal without the limits that choose a whole workout.
+
+    The plan has the skeleton, the number of exercises and their variety. The needs of the regions
+    stay as they are: the obliques, which a plan can name, still have no share of the training.
+    """
+    slugs = tuple(region.slug for region in BODY_REGIONS)
+    weights = dict(base.region_weights)
+    return replace(
+        base,
+        version=base.version.replace(DEFAULT_PLAN_CONFIG.version, VERSION),
+        regions=BODY_REGIONS,
+        region_weights=tuple((slug, weights.get(slug, 0.0)) for slug in slugs),
+        areas=(Area("any", slugs, len(slugs)),),
+        skeleton=(Place(FREE),),
+        max_region_sets=1000.0,
+        min_days_between=0,
+        variety_max=base.variety_window,
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TargetSources:
+    """What the V0.3 rules read besides the sets."""
+
+    devices: Mapping[str, DeviceProfile] = field(default_factory=dict)
+    user_ranges: Mapping[str, tuple[int, int]] = field(default_factory=dict)
+    previous_ranges: Mapping[ComparisonKey, tuple[int, int]] = field(default_factory=dict)
+    body_mass: BodyMassSeries = NO_BODY_MASS
+    progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG
+    strength: ModelConfig = DEFAULT_MODEL
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SimilarResult:
+    """The last session of a similar exercise, as it was recorded. Nothing is worked out of it."""
+
+    exercise_id: str
+    key: ComparisonKey
+    session: Session
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PlannedItem:
+    """A line of the module with the exercise of this workout."""
+
+    # The number of the line in the module.
+    index: int
+    line: PlanLine
+    # What the plan has here: the named exercise, or the one that a muscle keeps or gets.
+    planned: str
+    item: ProposalItem
+    similar: tuple[SimilarResult, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ModuleWorkout:
+    label: str
+    items: tuple[PlannedItem, ...]
+    proposal: WorkoutProposal
+
+
+def named_exercises(progress: Progress, kept: Mapping[str, Mapping[int, str]]) -> frozenset[str]:
+    """Every exercise that the plan names or a muscle line keeps."""
+    lines = (line for module in progress.revision.modules for line in module.lines)
+    named = {line.exercise_id for line in lines if line.exercise_id is not None}
+    return frozenset(named | {name for found in kept.values() for name in found.values()})
+
+
+def kept_in_every_module(
+    progress: Progress, swapped: Mapping[tuple[str, str], str] | None = None
+) -> dict[str, dict[int, str]]:
+    return {
+        module.label: kept_exercises(progress, module.label, swapped=swapped)
+        for module in progress.revision.modules
+    }
+
+
+def propose_module(
+    inputs: PlanInputs,
+    sources: TargetSources,
+    progress: Progress,
+    label: str,
+    *,
+    kept: Mapping[str, Mapping[int, str]] | None = None,
+    instead: Mapping[int, str] | None = None,
+    config: PlanConfig,
+) -> ModuleWorkout:
+    """The workout of a module, with a target, notes and substitutes for every line.
+
+    ``inputs`` come from ``prepare`` with the rules of ``own_plan_rules`` and every exercise of
+    ``named_exercises``. ``instead`` holds swaps for this workout alone, by the number of the line.
+    """
+    maker = _Maker(
+        inputs=inputs,
+        sources=sources,
+        progress=progress,
+        label=label,
+        kept=kept if kept is not None else kept_in_every_module(progress),
+        config=config,
+    )
+    return maker.workout(instead or {})
+
+
+@dataclass(frozen=True)
+class _Maker:
+    inputs: PlanInputs
+    sources: TargetSources
+    progress: Progress
+    label: str
+    kept: Mapping[str, Mapping[int, str]]
+    config: PlanConfig
+
+    @cached_property
+    def by_id(self) -> dict[str, Candidate]:
+        return {item.exercise_id: item for item in self.inputs.candidates}
+
+    @cached_property
+    def wide(self) -> Problem:
+        """Every exercise that can be trained, to compare them by value."""
+        return selection_problem(self.inputs, self.config, outside=True)
+
+    @cached_property
+    def values(self) -> dict[str, tuple[float, float]]:
+        """The value of each exercise alone, and its preference term."""
+        return {
+            item.exercise_id: (self.wide.value([index]), self.wide.terms[index])
+            for index, item in enumerate(self.wide.candidates)
+        }
+
+    @cached_property
+    def sets_of(self) -> dict[ComparisonKey, list[SetObservation]]:
+        found: dict[ComparisonKey, list[SetObservation]] = defaultdict(list)
+        for item in self.inputs.observations:
+            found[item.key].append(item)
+        return found
+
+    @cached_property
+    def trained_as(self):
+        return trained_as(self.progress)
+
+    # The exercises of the plan.
+
+    def for_muscle(
+        self, muscle: PlanMuscle, taken: Collection[str], elsewhere: Collection[str]
+    ) -> str | None:
+        """The exercise of most value for a muscle: an own one first, then a basic one.
+
+        One that another module has is taken only when nothing else is left.
+        """
+        options = [
+            item
+            for item in self.wide.candidates
+            if item.exercise_id not in taken
+            and self.progress.likeness.trains(muscle, item.exercise_id)
+        ]
+        order = [Source.HISTORY, Source.BASIC, Source.OUTSIDE]
+        ranked = sorted(
+            options,
+            key=lambda item: (
+                item.exercise_id in elsewhere,
+                order.index(item.source),
+                -round(self.values[item.exercise_id][0], 9),
+                item.exercise_id,
+            ),
+        )
+        return ranked[0].exercise_id if ranked else None
+
+    def assigned(self) -> dict[int, tuple[str, bool]]:
+        """The exercise of each line of the module, and whether a muscle line kept it.
+
+        The muscle lines of every module are filled in the order of the plan, so that two modules
+        with the same muscle get different exercises.
+        """
+        modules = self.progress.revision.modules
+        filled: dict[str, dict[int, tuple[str, bool]]] = {}
+        for module in modules:
+            named = {line.exercise_id for line in module.lines if line.exercise_id is not None}
+            found = {
+                index: (line.exercise_id, False)
+                for index, line in enumerate(module.lines)
+                if line.exercise_id is not None
+            }
+            for index, name in self.kept.get(module.label, {}).items():
+                if name not in named and name in self.by_id:
+                    found[index] = (name, True)
+                    named.add(name)
+            filled[module.label] = found
+        for module in modules:
+            found = filled[module.label]
+            for index, line in enumerate(module.lines):
+                if index in found or line.muscle is None:
+                    continue
+                here = {name for name, _kept in found.values()}
+                everywhere = {name for item in filled.values() for name, _kept in item.values()}
+                name = self.for_muscle(line.muscle, here, everywhere - here)
+                if name is not None:
+                    found[index] = (name, False)
+        return dict(sorted(filled[self.label].items()))
+
+    # Targets.
+
+    def rep_range(self, exercise_id: str, line: PlanLine) -> RepRange:
+        if line.rep_range is not None:
+            return RepRange(*line.rep_range, RangeSource.USER)
+        return resolve_rep_range(exercise_id, self.sources.user_ranges, self.sources.progression)
+
+    def own_sets(self, key: ComparisonKey, wanted: RepRange) -> list[SetObservation]:
+        """The sets of the group without those that another module trained in another range.
+
+        A heavy and a light day of one exercise then each go on from their own last session. Without
+        any session left, the other module's result is the only one there is.
+        """
+        own = self.sets_of.get(key, [])
+
+        def of_other_range(item: SetObservation) -> bool:
+            found = self.trained_as.get((item.workout_id, key.exercise_id))
+            return (
+                found is not None
+                and found.label != self.label
+                and self.rep_range(key.exercise_id, found.line).bounds != wanted.bounds
+            )
+
+        left = [item for item in own if not of_other_range(item)]
+        return left if build_sessions(left, self.inputs.as_of) else own
+
+    def range_before(self, key: ComparisonKey, last: Session) -> tuple[int, int]:
+        """The range that applied in the last session, so that another one counts as a change."""
+        found = self.trained_as.get((last.workout_id, key.exercise_id))
+        if found is not None:
+            return self.rep_range(key.exercise_id, found.line).bounds
+        usual = resolve_rep_range(
+            key.exercise_id, self.sources.user_ranges, self.sources.progression
+        )
+        return self.sources.previous_ranges.get(key, usual.bounds)
+
+    def fitted(self, candidate: Candidate, line: PlanLine) -> Candidate:
+        """The exercise with the sets and the range of the line and its own V0.3 target."""
+        key, exercise = candidate.key, candidate.exercise
+        wanted = self.rep_range(candidate.exercise_id, line)
+        recommendation = None
+        if candidate.recommendation is not None:
+            own = self.own_sets(key, wanted)
+            sessions = build_sessions(own, self.inputs.as_of)
+            recommendation = recommend_next(
+                key,
+                own,
+                as_of=self.inputs.as_of,
+                rep_range=wanted,
+                exercise=ExerciseProfile(
+                    equipment_type=exercise.equipment_type, mechanics=exercise.mechanics
+                ),
+                device=self.sources.devices.get(key.equipment_id) if key.equipment_id else None,
+                previous_range=self.range_before(key, sessions[0]) if sessions else None,
+                body_mass=self.sources.body_mass,
+                config=self.sources.progression,
+                strength=self.sources.strength,
+                from_first=True,
+            )
+        size = self.inputs.size
+        found = make_candidate(
+            exercise,
+            key,
+            recommendation,
+            source=candidate.source,
+            eligible=candidate.eligible,
+            in_history=candidate.in_history,
+            logged_elsewhere=candidate.logged_elsewhere,
+            recent_workouts=candidate.recent_workouts,
+            blocked=candidate.blocked,
+            starts=candidate.starts,
+            primary=candidate.primary,
+            size=replace(size, sets=line.sets or size.sets),
+            regions=RegionMap(self.config),
+            rep_range=wanted.bounds,
+            usual_rir=self.sources.progression.target_rir,
+        )
+        if line.sets is not None:
+            # What V0.3 or a careful start would lower is only said in a note (decision 9).
+            found = replace(found, sets=line.sets)
+        if self.first_time(found):
+            load = None
+            if (
+                line.exercise_id == found.exercise_id
+                and line.loading_convention == key.loading_convention
+            ):
+                load = line.start_load_kg
+            found = replace(found, load_kg=load, target_rir=max(found.target_rir, FIRST_RIR))
+        return found
+
+    @staticmethod
+    def first_time(candidate: Candidate) -> bool:
+        """Without any session, also on a device that the chosen gym does not have."""
+        found = candidate.recommendation
+        return not candidate.logged_elsewhere and (found is None or not found.sessions)
+
+    # Substitutes.
+
+    def substitutes(self, planned: Candidate, taken: Collection[str]) -> list[Substitute]:
+        """The best substitutes, those with a known load first.
+
+        One for the same main muscle has a known load and one uses other equipment, where there are
+        such.
+        """
+        pool = [
+            item
+            for item in self.wide.candidates
+            if item.exercise_id != planned.exercise_id and item.exercise_id not in taken
+        ]
+        problem = Problem(
+            candidates=(planned, *pool),
+            terms=(0.0, *(self.values[item.exercise_id][1] for item in pool)),
+            states=self.inputs.states,
+            exercises=1,
+            usual_sets=self.inputs.size.sets,
+            max_region_sets=self.config.max_region_sets,
+        )
+        everything = replace(self.config, max_substitutes=max(1, len(pool)))
+        ranked = list(find_substitutes(problem, [0], 0, everything))
+        most = self.config.max_substitutes
+        best = ranked[:most]
+        if not best:
+            return []
+
+        def known(item: Substitute) -> bool:
+            return not self.first_time(item.candidate) and item.candidate.recommendation is not None
+
+        close = [item for item in ranked if item.candidate.main_region == planned.main_region]
+        keep = next((item for item in close if known(item)), None)
+        if keep is not None and not any(known(item) for item in best):
+            best[-1] = keep
+        other = next((item for item in close if item.other_equipment), None)
+        if other is not None and not any(item.other_equipment for item in best):
+            # A missing machine is the usual reason to swap. The known load stays all the same.
+            if len(best) < most:
+                best.append(other)
+            else:
+                free = [index for index, item in enumerate(best) if item != keep]
+                best[free[-1]] = other
+        return sorted(best, key=lambda item: not known(item))
+
+    # The workout.
+
+    def workout(self, instead: Mapping[int, str]) -> ModuleWorkout:
+        module = self.progress.revision.module(self.label)
+        assert module is not None
+        assigned = self.assigned()
+        planned = {name for name, _kept in assigned.values()}
+        used = planned | set(instead.values())
+        items = []
+        for index, (name, kept) in assigned.items():
+            found = self.planned_item(
+                index, module.lines[index], name, kept=kept, taken=used, swap=instead.get(index)
+            )
+            used.add(found.item.exercise_id)
+            items.append(found)
+        empty = [line for index, line in enumerate(module.lines) if index not in assigned]
+        notes = [
+            reason("plan_muscle_empty", muscle=line.muscle.value)
+            for line in empty
+            if line.muscle is not None
+        ]
+        without = sum(not item.item.substitutes for item in items)
+        if without:
+            notes.append(reason("no_substitute", exercises=without))
+        return ModuleWorkout(
+            label=self.label,
+            items=tuple(items),
+            proposal=WorkoutProposal(
+                as_of=self.inputs.as_of,
+                version=self.config.version,
+                size=self.inputs.size,
+                items=tuple(item.item for item in items),
+                states=self.inputs.states,
+                notes=tuple(notes),
+                value=0.0,
+                gym_id=self.inputs.gym.gym_id if self.inputs.gym else None,
+            ),
+        )
+
+    def planned_item(
+        self,
+        index: int,
+        line: PlanLine,
+        name: str,
+        *,
+        kept: bool,
+        taken: Collection[str],
+        swap: str | None,
+    ) -> PlannedItem:
+        """The exercise of this workout: the planned one, or what stands in for it."""
+        planned = self.by_id[name]
+        others = self.substitutes(planned, set(taken) - ({swap} if swap else set()))
+        # The choices of the line in a fixed order. A swap goes through them, "Busy" to the next.
+        ring = [
+            Substitute(candidate=planned, similarity=1.0, same_pattern=True, other_equipment=False),
+            *others,
+        ]
+        why = None
+        if planned.source == Source.UNAVAILABLE:
+            why = "gym"
+        elif line.muscle is not None and planned.blocked == Blocked.DISCOMFORT:
+            # AST chose it, so AST chooses another one. A named exercise stays, with a warning.
+            why = "discomfort"
+        if why is not None and len(ring) > 1:
+            ring = ring[1:]
+        at = 0
+        if swap is not None:
+            place = next(
+                (number for number, item in enumerate(ring) if item.candidate.exercise_id == swap),
+                None,
+            )
+            if place is None:
+                # Chosen earlier, and no longer among the best. It stays the choice of the owner.
+                other = self.by_id.get(swap)
+                if other is not None:
+                    ring.insert(0, self.as_substitute(planned, other))
+                    place = 0
+            at = place or 0
+        ring = [
+            replace(item, candidate=self.fitted(item.candidate, line))
+            for item in (*ring[at:], *ring[:at])
+        ]
+        chosen = ring[0].candidate
+        if chosen.exercise_id == name:
+            why = "gym" if chosen.source == Source.UNAVAILABLE else None
+        elif swap is not None or why is None:
+            why = "swapped"
+        return PlannedItem(
+            index=index,
+            line=line,
+            planned=name,
+            item=ProposalItem(
+                candidate=chosen,
+                place=PLAN,
+                reasons=self.reasons(chosen, line, name, kept=kept, why=why),
+                substitutes=tuple(ring[1:]),
+            ),
+            similar=self.similar(chosen) if self.first_time(chosen) else (),
+        )
+
+    @staticmethod
+    def as_substitute(planned: Candidate, other: Candidate) -> Substitute:
+        pattern = planned.exercise.movement_pattern
+        return Substitute(
+            candidate=other,
+            similarity=muscle_similarity(planned, other),
+            same_pattern=pattern is not None and other.exercise.movement_pattern == pattern,
+            other_equipment=other.exercise.equipment_type != planned.exercise.equipment_type,
+        )
+
+    def reasons(
+        self, chosen: Candidate, line: PlanLine, planned: str, *, kept: bool, why: str | None
+    ) -> tuple[Reason, ...]:
+        """What the owner should know: warnings first, then where exercise and load come from."""
+        found = []
+        recommendation = chosen.recommendation
+        last = recommendation.last_session if recommendation is not None else None
+        held = recommendation is not None and recommendation.action == Action.HOLD_DISCOMFORT
+        if chosen.blocked == Blocked.DISCOMFORT or held:
+            found.append(self.discomfort(chosen))
+        if why == "gym" and chosen.exercise_id == planned:
+            found.append(reason("plan_not_here"))
+        elif why is not None:
+            found.append(reason("plan_instead", exercise_id=planned, why=why))
+            if why == "discomfort":
+                found.append(self.discomfort(self.by_id[planned]))
+        if chosen.main_region != NO_REGION:
+            direct = self.inputs.states[chosen.main_region].last_direct
+            days = (self.inputs.as_of - direct).days if direct is not None else None
+            if days is not None and days <= RECENT_DAYS:
+                found.append(
+                    reason("plan_trained_recently", region=chosen.main_region, days_since=days)
+                )
+        if (
+            line.sets is not None
+            and recommendation is not None
+            and recommendation.target is not None
+            and recommendation.action in FEWER_SETS
+            and recommendation.target.sets < line.sets
+        ):
+            found.append(
+                reason("plan_sets_kept", sets=line.sets, suggested=recommendation.target.sets)
+            )
+        if chosen.starts and not self.first_time(chosen):
+            region = chosen.starts[0]
+            found.append(
+                reason(
+                    "plan_careful_start",
+                    region=region,
+                    days_since=self.inputs.states[region].days_since,
+                    target_rir=chosen.target_rir,
+                )
+            )
+        if line.muscle is not None and chosen.exercise_id == planned:
+            code = "plan_muscle_kept" if kept else "plan_muscle_chosen"
+            found.append(reason(code, muscle=line.muscle.value))
+        if self.first_time(chosen) and chosen.load_kg is not None:
+            found.append(reason("plan_start_load", load_kg=chosen.load_kg))
+        elif (
+            recommendation is not None
+            and len(recommendation.sessions) == 1
+            and recommendation.target is not None
+            and last is not None
+        ):
+            found.append(
+                reason(
+                    "plan_second_session",
+                    days_since=recommendation.days_since_last,
+                )
+            )
+        else:
+            found.append(load_reason(chosen))
+        return tuple(found)
+
+    def discomfort(self, candidate: Candidate) -> Reason:
+        """The discomfort of the last workout with the exercise, on whatever device it was."""
+        own = [
+            item
+            for item in self.inputs.observations
+            if item.key.exercise_id == candidate.exercise_id
+        ]
+        last = max((item.performed_on, item.workout_id) for item in own)
+        level = max(
+            item.discomfort or 0 for item in own if (item.performed_on, item.workout_id) == last
+        )
+        return reason(
+            "plan_discomfort",
+            exercise_id=candidate.exercise_id,
+            discomfort=level,
+            days_since=(self.inputs.as_of - last[0]).days,
+        )
+
+    def similar(self, candidate: Candidate) -> tuple[SimilarResult, ...]:
+        """The last results in the most similar exercises that the owner trained (decision 1)."""
+        exercise = candidate.exercise
+        if exercise.movement_pattern is None or exercise.mechanics == Mechanics.UNKNOWN:
+            return ()
+        found = []
+        for other in self.inputs.candidates:
+            if (
+                other.exercise_id == candidate.exercise_id
+                or not other.in_history
+                or other.exercise.movement_pattern != exercise.movement_pattern
+                or other.exercise.mechanics != exercise.mechanics
+            ):
+                continue
+            likeness = muscle_similarity(candidate, other)
+            if likeness < SIMILAR_FROM - EPSILON:
+                continue
+            last = self.last_session(other.exercise_id)
+            if last is not None:
+                found.append((-round(likeness, 9), last.session.performed_on, last))
+        found.sort(key=lambda item: (item[0], -item[1].toordinal(), item[2].exercise_id))
+        return tuple(item[2] for item in found[:SIMILAR_RESULTS])
+
+    def last_session(self, exercise_id: str) -> SimilarResult | None:
+        sessions: list[tuple[date, str, SimilarResult]] = []
+        for key, own in self.sets_of.items():
+            if key.exercise_id != exercise_id:
+                continue
+            if key.loading_convention == LoadingConvention.UNKNOWN:
+                continue
+            for session in build_sessions(own, self.inputs.as_of)[:1]:
+                result = SimilarResult(exercise_id=exercise_id, key=key, session=session)
+                sessions.append((session.performed_on, session.workout_id, result))
+        return max(sessions, key=lambda item: item[:2])[2] if sessions else None

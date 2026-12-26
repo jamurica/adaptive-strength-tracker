@@ -5,9 +5,10 @@ own V0.3 target, or has no load; nothing is transferred from the exercise it rep
 """
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from ast_app.analytics.volume import MuscleShare
 from ast_app.planning.candidates import Candidate, Source
 from ast_app.planning.config import PlanConfig
 from ast_app.planning.selection import EPSILON, Problem
@@ -24,8 +25,13 @@ class Substitute:
 
 def muscle_similarity(first: Candidate, second: Candidate) -> float:
     """Cosine of the two exercises' muscle weights."""
-    one = {share.muscle: float(share.weight) for share in first.exercise.muscles}
-    two = {share.muscle: float(share.weight) for share in second.exercise.muscles}
+    return share_similarity(first.exercise.muscles, second.exercise.muscles)
+
+
+def share_similarity(first: Iterable[MuscleShare], second: Iterable[MuscleShare]) -> float:
+    """Cosine of two sets of muscle weights, 0 without any."""
+    one = {share.muscle: float(share.weight) for share in first}
+    two = {share.muscle: float(share.weight) for share in second}
     # A fixed order of muscles, so the order of the assignments cannot change the sum.
     dot = sum(one[muscle] * two[muscle] for muscle in sorted(one.keys() & two.keys()))
     norms = math.sqrt(sum(one[m] ** 2 for m in sorted(one)) * sum(two[m] ** 2 for m in sorted(two)))

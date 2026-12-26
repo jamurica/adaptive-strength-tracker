@@ -1,0 +1,560 @@
+"""The workout of a module of an own plan: what the plan decides and what AST adds.
+
+Pure rules on a synthetic history (``ast-own-plan-v1``, docs/plans/own-plan.md, section 4).
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import replace
+from datetime import date, timedelta
+from decimal import Decimal as D
+
+import pytest
+from ast_app.analytics import SetObservation
+from ast_app.analytics.progression import Action, RangeSource, RepRange, recommend_next
+from ast_app.domain import EquipmentType, LoadingConvention, PlanMuscle
+from ast_app.planning import CatalogExercise, Gym, RegionMap, WorkoutSize, prepare
+from ast_app.planning.own_plan import (
+    DoneWorkout,
+    Likeness,
+    PlanLine,
+    PlanModule,
+    PlanRevision,
+    Progress,
+    follow,
+)
+from ast_app.planning.own_workout import (
+    ModuleWorkout,
+    PlannedItem,
+    TargetSources,
+    kept_in_every_module,
+    named_exercises,
+    own_plan_rules,
+    propose_module,
+)
+from test_planning import CATALOG, DAY, SLUGS, starter_id, upper_history, workout
+
+RULES = own_plan_rules()
+SIZE = WorkoutSize(exercises=5, sets=3, sessions_per_week=2.5)
+BENCH, ROW, PRESS = "barbell-bench-press", "seated-cable-row", "barbell-overhead-press"
+SQUAT, DEADLIFT, FLAT = "barbell-back-squat", "barbell-deadlift", "flat-dumbbell-bench-press"
+
+
+def likeness(catalog: Iterable[CatalogExercise] = CATALOG) -> Likeness:
+    regions = RegionMap(RULES)
+    muscles = {item.exercise_id: item.muscles for item in catalog}
+    return Likeness(
+        muscles=muscles,
+        primary={name: regions.primary(shares) for name, shares in muscles.items()},
+    )
+
+
+def line(what: str, sets: int | None = None, reps: str = "", **values: object) -> PlanLine:
+    """A slug or a muscle with a star, sets and a range such as "5-8"."""
+    low_high = tuple(int(part) for part in reps.split("-")) if reps else None
+    common = {"sets": sets, "rep_range": low_high, **values}
+    if what.startswith("*"):
+        return PlanLine(muscle=PlanMuscle(what[1:]), **common)
+    return PlanLine(exercise_id=starter_id(what), **common)
+
+
+def plan(modules: Mapping[str, list[PlanLine]], **values: object) -> PlanRevision:
+    return PlanRevision(
+        number=1,
+        places=tuple(modules),
+        modules=tuple(PlanModule(label=key, lines=tuple(rows)) for key, rows in modules.items()),
+        **values,
+    )
+
+
+def done(history: Iterable[SetObservation]) -> list[DoneWorkout]:
+    found: dict[str, list[SetObservation]] = {}
+    for item in history:
+        found.setdefault(item.workout_id, []).append(item)
+    return [
+        DoneWorkout(
+            workout_id=name,
+            performed_on=items[0].performed_on,
+            exercises=tuple(dict.fromkeys(item.key.exercise_id for item in items)),
+        )
+        for name, items in found.items()
+    ]
+
+
+def progress_of(revision: PlanRevision, history: Iterable[SetObservation], **values) -> Progress:
+    return follow([revision], done(history), likeness(), **values)
+
+
+def propose(
+    modules: Mapping[str, list[PlanLine]],
+    history: Iterable[SetObservation] = (),
+    label: str = "A",
+    *,
+    known_on: date | None = DAY - timedelta(days=1),
+    as_of: date = DAY,
+    gym: Gym | None = None,
+    instead: Mapping[int, str] | None = None,
+    swapped: Mapping[tuple[str, str], str] | None = None,
+    catalog: Iterable[CatalogExercise] = CATALOG,
+    **sources: object,
+) -> ModuleWorkout:
+    history = list(history)
+    progress = progress_of(plan(modules, known_on=known_on), history)
+    kept = kept_in_every_module(progress, swapped)
+    source = TargetSources(**sources)
+    inputs = prepare(
+        history,
+        catalog,
+        as_of=as_of,
+        size=SIZE,
+        gym=gym,
+        devices=source.devices,
+        user_ranges=source.user_ranges,
+        previous_ranges=source.previous_ranges,
+        body_mass=source.body_mass,
+        config=RULES,
+        named=named_exercises(progress, kept),
+    )
+    return propose_module(
+        inputs,
+        source,
+        progress,
+        label,
+        kept=kept,
+        instead={index: starter_id(name) for index, name in (instead or {}).items()},
+        config=RULES,
+    )
+
+
+def only(found: ModuleWorkout) -> PlannedItem:
+    [item] = found.items
+    return item
+
+
+def name(item: PlannedItem) -> str:
+    return SLUGS[item.item.exercise_id]
+
+
+def codes(item: PlannedItem) -> list[str]:
+    return [entry.code for entry in item.item.reasons]
+
+
+def values(item: PlannedItem, code: str) -> dict:
+    return next(entry.values for entry in item.item.reasons if entry.code == code)
+
+
+def others(item: PlannedItem) -> list[str]:
+    return [SLUGS[entry.candidate.exercise_id] for entry in item.item.substitutes]
+
+
+# The plan decides the exercises, their order and their sets.
+
+
+def test_named_exercises_stay_in_their_order_with_the_sets_and_range_of_the_line() -> None:
+    # Two presses for the chest, five sets of one: no limit of a proposed workout applies.
+    found = propose(
+        {"A": [line(BENCH, 5, "5-8"), line("incline-dumbbell-press", 4, "8-12"), line(ROW)]},
+        upper_history(),
+    )
+    assert [name(item) for item in found.items] == [BENCH, "incline-dumbbell-press", ROW]
+    bench, incline, row = (item.item.candidate for item in found.items)
+    assert (bench.sets, bench.rep_low, bench.rep_high) == (5, 5, 8)
+    assert (incline.sets, incline.rep_low, incline.rep_high) == (4, 8, 12)
+    # What the line leaves open comes from the usual size and the usual range.
+    assert (row.sets, row.rep_low, row.rep_high) == (3, 8, 10)
+    assert {item.item.place for item in found.items} == {"plan"}
+    assert found.proposal.version == "ast-own-plan-v1"
+
+
+def test_loads_are_those_of_v03_with_the_range_of_the_line() -> None:
+    history = upper_history()
+    bench = only(propose({"A": [line(BENCH, 3, "5-8")]}, history)).item.candidate
+    own = [item for item in history if item.key.exercise_id == starter_id(BENCH)]
+    expected = recommend_next(
+        bench.key, own, as_of=DAY, rep_range=RepRange(5, 8, RangeSource.USER)
+    ).target
+    assert expected is not None
+    assert (bench.load_kg, bench.target_reps) == (expected.load_kg, expected.target_reps)
+    assert (bench.load_kg, bench.target_reps) == (80, 7)
+
+
+def test_a_changed_range_works_the_load_out_again() -> None:
+    history = [
+        item
+        for number in range(4)
+        for item in workout(DAY - timedelta(days=4 + 7 * number), {DEADLIFT: ("155", [4, 4, 3])})
+    ]
+    as_before = only(propose({"A": [line(DEADLIFT, 3, "3-6")]}, history)).item.candidate
+    assert as_before.load_kg == 155
+    higher = only(propose({"A": [line(DEADLIFT, 3, "6-10")]}, history)).item.candidate
+    assert higher.recommendation is not None
+    assert higher.recommendation.action == Action.RECALIBRATE
+    assert (higher.load_kg, higher.target_reps) == (135, 6)
+
+
+def test_fewer_sets_are_only_suggested_and_discomfort_stays_in_sight() -> None:
+    history = workout(DAY - timedelta(days=9), {BENCH: ("80", [6, 6, 6])})
+    history += workout(
+        DAY - timedelta(days=5), {BENCH: ("80", [6, 6])}, discomfort={BENCH: 3}, label="-late"
+    )
+    item = only(propose({"A": [line(BENCH, 4, "5-8")]}, history))
+    assert (name(item), item.item.candidate.sets) == (BENCH, 4)
+    assert codes(item)[0] == "plan_discomfort"
+    assert values(item, "plan_discomfort") == {
+        "exercise_id": starter_id(BENCH),
+        "discomfort": 3,
+        "days_since": 5,
+    }
+    assert values(item, "plan_sets_kept") == {"sets": 4, "suggested": 2}
+    # Without sets in the plan, V0.3 has its way as in every proposal.
+    free = only(propose({"A": [line(BENCH, None, "5-8")]}, history))
+    assert free.item.candidate.sets == 2 and "plan_sets_kept" not in codes(free)
+    assert codes(free)[0] == "plan_discomfort"
+
+
+def test_a_region_trained_yesterday_is_only_a_note() -> None:
+    history = [*upper_history(), *workout(DAY - timedelta(days=1), {FLAT: ("30", [10, 10])})]
+    item = only(propose({"A": [line(BENCH, 3)]}, history))
+    assert values(item, "plan_trained_recently") == {"region": "chest", "days_since": 1}
+    later = only(propose({"A": [line(BENCH, 3)]}, history, as_of=DAY + timedelta(days=1)))
+    assert "plan_trained_recently" not in codes(later)
+
+
+def test_a_region_that_starts_again_keeps_its_sets_and_gets_no_more_load() -> None:
+    history = [
+        item
+        for number in range(4)
+        for item in workout(DAY - timedelta(days=36 * (number + 1)), {SQUAT: ("100", [8, 8, 8])})
+    ]
+    item = only(propose({"A": [line(SQUAT, 4, "5-8")]}, history))
+    candidate = item.item.candidate
+    assert (candidate.sets, candidate.target_rir, candidate.load_kg) == (4, 3, 100)
+    assert values(item, "plan_careful_start")["days_since"] == 36
+
+
+# Without history: no load is invented (decisions 1 and 2).
+
+
+def test_without_history_there_is_no_load_and_nothing_similar_to_show() -> None:
+    item = only(propose({"A": [line(BENCH, 3, "5-8")]}))
+    candidate = item.item.candidate
+    assert (candidate.load_kg, candidate.target_reps, candidate.target_rir) == (None, None, 3)
+    assert item.similar == () and codes(item) == ["no_history"]
+    assert all(entry.candidate.load_kg is None for entry in item.item.substitutes)
+
+
+def test_two_similar_exercises_show_their_last_results_and_no_load() -> None:
+    history = workout(DAY - timedelta(days=20), {BENCH: ("90", [6, 6, 5])})
+    history += workout(DAY - timedelta(days=12), {BENCH: ("80", [8, 7, 6])}, label="-b")
+    history += workout(
+        DAY - timedelta(days=8),
+        {"incline-dumbbell-press": ("30", [9, 8]), "push-up": (None, [20]), PRESS: ("50", [6])},
+        label="-c",
+    )
+    history += workout(DAY - timedelta(days=400), {"machine-chest-fly": ("40", [12])}, label="-d")
+    item = only(propose({"A": [line(FLAT, 3, "8-12")]}, history))
+    assert item.item.candidate.load_kg is None and "plan_start_load" not in codes(item)
+    shown = {
+        SLUGS[result.exercise_id]: (
+            result.session.performed_on,
+            [(entry.weight_kg, entry.repetitions) for entry in result.session.working],
+        )
+        for result in item.similar
+    }
+    # Two at most, the last session of each as it was recorded. No press for the shoulders.
+    assert len(shown) == 2 and set(shown) <= {BENCH, "incline-dumbbell-press", "push-up"}
+    if BENCH in shown:
+        assert shown[BENCH] == (DAY - timedelta(days=12), [(80, 8), (80, 7), (80, 6)])
+
+
+def test_a_start_load_is_used_until_there_is_a_result() -> None:
+    row = line(FLAT, 3, "8-12", start_load_kg=D(22), loading_convention=LoadingConvention.PER_HAND)
+    first = only(propose({"A": [row]}))
+    candidate = first.item.candidate
+    assert (candidate.load_kg, candidate.target_rir, candidate.target_reps) == (22, 3, None)
+    assert codes(first) == ["plan_start_load"]
+    # Logged another way, the number would mean something else.
+    other = replace(row, loading_convention=LoadingConvention.TOTAL)
+    assert only(propose({"A": [other]})).item.candidate.load_kg is None
+    # A substitute never takes it.
+    assert all(entry.candidate.load_kg is None for entry in first.item.substitutes)
+    # With a history the start load says nothing.
+    history = [
+        item
+        for number in (3, 7)
+        for item in workout(DAY - timedelta(days=number), {FLAT: ("30", [10, 10, 10])})
+    ]
+    assert only(propose({"A": [row]}, history)).item.candidate.load_kg == 30
+
+
+@pytest.mark.parametrize(
+    ("load", "reps", "expected"),
+    [
+        # 24 kg for 10: two repetitions above the lower end give the same load again.
+        ("24", [10, 10, 10], 24),
+        # Much too light: the load follows the result at once, not one repetition at a time.
+        # 30.3 kg for one repetition is 22.7 kg for ten.
+        ("20", [14, 14, 14], 22),
+        # Beyond the estimate, at the top of the range: one step up, as in V0.3.
+        ("20", [18, 18, 18], 22),
+        # Too heavy: less.
+        ("30", [6, 6, 5], 26),
+    ],
+)
+def test_the_second_session_takes_its_load_from_the_first_result(
+    load: str, reps: list[int], expected: int
+) -> None:
+    history = workout(DAY - timedelta(days=4), {FLAT: (load, reps)})
+    row = line(FLAT, 3, "8-12", start_load_kg=D(14), loading_convention=LoadingConvention.PER_HAND)
+    item = only(propose({"A": [row]}, history))
+    candidate = item.item.candidate
+    assert (candidate.load_kg, candidate.target_reps) == (expected, 8)
+    assert "plan_second_session" in codes(item) and item.similar == ()
+
+
+def test_from_the_second_session_on_v03_decides_alone() -> None:
+    history = [
+        item
+        for number in (3, 7)
+        for item in workout(DAY - timedelta(days=number), {FLAT: ("24", [12, 12, 12])})
+    ]
+    item = only(propose({"A": [line(FLAT, 3, "8-12")]}, history))
+    recommendation = item.item.candidate.recommendation
+    assert recommendation is not None and recommendation.action == Action.INCREASE_LOAD
+    assert codes(item) == ["v03_target"]
+
+
+def test_a_single_session_changes_nothing_outside_a_plan() -> None:
+    history = workout(DAY - timedelta(days=4), {FLAT: ("24", [10, 10, 10])})
+    key = history[0].key
+    usual = RepRange(8, 12, RangeSource.DEFAULT)
+    assert recommend_next(key, history, as_of=DAY, rep_range=usual).target is None
+    assert recommend_next(key, history, as_of=DAY, rep_range=usual, from_first=True).target
+    longer = [*history, *workout(DAY - timedelta(days=9), {FLAT: ("24", [9, 9, 9])})]
+    assert recommend_next(key, longer, as_of=DAY, rep_range=usual) == recommend_next(
+        key, longer, as_of=DAY, rep_range=usual, from_first=True
+    )
+
+
+def test_a_first_session_with_discomfort_or_long_ago_is_no_reason_for_more() -> None:
+    row = [line(FLAT, 3, "8-12")]
+    light = {FLAT: ("20", [18, 18, 18])}
+    hurt = workout(DAY - timedelta(days=4), light, discomfort={FLAT: 3})
+    item = only(propose({"A": row}, hurt))
+    assert item.item.candidate.load_kg == 20 and codes(item)[0] == "plan_discomfort"
+    long_ago = only(propose({"A": row}, workout(DAY - timedelta(days=60), light)))
+    assert long_ago.item.candidate.load_kg is not None
+    assert long_ago.item.candidate.load_kg < 20
+    # Body weight has no load to work out, only repetitions.
+    pull_ups = only(
+        propose(
+            {"A": [line("pull-up", 3, "6-12")]},
+            workout(DAY - timedelta(days=4), {"pull-up": (None, [7, 6, 6])}),
+        )
+    )
+    assert (pull_ups.item.candidate.load_kg, pull_ups.item.candidate.target_reps) == (None, 7)
+
+
+# Comparison groups: a plan never splits a history (condition of the user).
+
+
+def test_a_history_without_equipment_stays_one_group() -> None:
+    """The plan has no device in it, so every exercise goes on in the group trained last."""
+    history = upper_history()
+    assert {item.key.equipment_id for item in history} == {None}
+    found = propose(
+        {"A": [line(BENCH, 3, "5-8"), line("*back", 3), line("*shoulders", 3), line("*biceps")]},
+        history,
+    )
+    groups = {item.key for item in history}
+    proposed = [item.item.candidate for item in found.items]
+    proposed += [entry.candidate for item in found.items for entry in item.item.substitutes]
+    logged = {key.exercise_id for key in groups}
+    assert len([item for item in proposed if item.exercise_id in logged]) >= 4
+    for item in proposed:
+        assert item.key.equipment_id is None
+        if item.exercise_id in logged:
+            assert item.key in groups
+
+
+def test_an_exercise_goes_on_in_the_group_trained_last() -> None:
+    def day(ago: int, equipment: dict[str, str] | None) -> list[SetObservation]:
+        return workout(DAY - timedelta(days=ago), {BENCH: ("80", [6, 6, 6])}, equipment=equipment)
+
+    with_device, without = {BENCH: "bar"}, None
+    history = [*day(10, with_device), *day(7, with_device), *day(4, without), *day(3, without)]
+    item = only(propose({"A": [line(BENCH, 3, "5-8")]}, history))
+    assert item.item.candidate.key.equipment_id is None
+    history = [*day(10, without), *day(7, without), *day(3, with_device)]
+    item = only(propose({"A": [line(BENCH, 3, "5-8")]}, history))
+    assert item.item.candidate.key.equipment_id == "bar"
+
+
+# The same exercise in two modules, heavy and light.
+
+
+def test_two_ranges_of_one_exercise_go_on_apart() -> None:
+    modules = {
+        "A": [line(BENCH, 4, "4-6"), line(ROW, 3)],
+        "B": [line(BENCH, 3, "10-15"), line(SQUAT)],
+    }
+    history = []
+    for number in range(3):
+        start = DAY - timedelta(days=21 - 7 * number)
+        history += workout(start, {BENCH: ("90", [5, 5, 5]), ROW: ("50", [10])})
+        history += workout(
+            start + timedelta(days=3), {BENCH: ("65", [12, 12, 12]), SQUAT: ("100", [6])}
+        )
+    before = DAY - timedelta(days=60)
+    heavy = propose(modules, history, "A", known_on=before).items[0].item.candidate
+    light = propose(modules, history, "B", known_on=before).items[0].item.candidate
+    assert (heavy.load_kg, heavy.target_reps) == (90, 6)
+    assert (light.load_kg, light.target_reps) == (65, 13)
+    # Without a plan that knows both days, the last session alone would decide.
+    assert propose(modules, history, "A").items[0].item.candidate.load_kg != 90
+
+
+def test_the_only_result_of_the_other_module_is_still_a_result() -> None:
+    modules = {"A": [line(BENCH, 4, "4-6"), line(ROW)], "B": [line(BENCH, 3, "10-15"), line(SQUAT)]}
+    history = workout(DAY - timedelta(days=3), {BENCH: ("60", [12, 12, 12]), SQUAT: ("100", [6])})
+    item = propose(modules, history, "A", known_on=DAY - timedelta(days=60)).items[0]
+    assert item.item.candidate.load_kg is not None and item.item.candidate.load_kg > 60
+
+
+# A line with only a muscle.
+
+
+def test_a_muscle_gets_an_own_exercise_first_and_another_one_in_another_module() -> None:
+    modules = {
+        "A": [line(BENCH), line("*back", 3), line("*back", 2)],
+        "B": [line("*back", 3), line("*shoulders")],
+    }
+    history = upper_history()
+    first = propose(modules, history, "A")
+    back = [name(item) for item in first.items[1:]]
+    assert back[0] == ROW and len(set(back)) == 2
+    assert values(first.items[1], "plan_muscle_chosen") == {"muscle": "back"}
+    second = propose(modules, history, "B")
+    assert name(second.items[0]) not in back
+    assert name(second.items[1]) == PRESS
+    # It is the same every time, whatever module is asked for first.
+    assert [name(item) for item in propose(modules, history, "A").items[1:]] == back
+
+
+def test_an_exercise_named_anywhere_in_the_plan_is_left_to_its_line() -> None:
+    modules = {"A": [line("*back")], "B": [line(ROW)]}
+    assert name(only(propose(modules, upper_history(), "A"))) != ROW
+
+
+def test_a_muscle_line_keeps_what_was_trained_there() -> None:
+    modules = {"A": [line(BENCH), line("*shoulders", 3)]}
+    before = DAY - timedelta(days=10)
+    trained = workout(
+        DAY - timedelta(days=5),
+        {BENCH: ("80", [6, 6]), "dumbbell-lateral-raise": ("10", [12, 12])},
+        label="-module",
+    )
+    history = [*upper_history(end=DAY - timedelta(days=12)), *trained]
+    item = propose(modules, history, known_on=before).items[1]
+    assert name(item) == "dumbbell-lateral-raise" and "plan_muscle_kept" in codes(item)
+    # A swap for that one workout left the line as it was (decision 6).
+    pair = (trained[0].workout_id, starter_id("dumbbell-lateral-raise"))
+    item = propose(modules, history, known_on=before, swapped={pair: starter_id(PRESS)}).items[1]
+    assert name(item) == PRESS and "plan_muscle_kept" in codes(item)
+
+
+def test_every_muscle_of_a_plan_has_an_exercise_in_the_library() -> None:
+    found = {
+        muscle: propose({"A": [line(f"*{muscle.value}", 3, "8-12")]}).items for muscle in PlanMuscle
+    }
+    assert all(item.item.candidate.load_kg is None for items in found.values() for item in items)
+    # The adductors only help in the exercises of the library, so the page says that none is there.
+    assert [muscle for muscle, items in found.items() if not items] == [PlanMuscle.ADDUCTORS]
+    # No exercise has these as its main muscle. One with them among the primary ones counts.
+    assert name(found[PlanMuscle.FOREARMS][0]) == "dumbbell-hammer-curl"
+    assert name(found[PlanMuscle.LOWER_BACK][0]) == DEADLIFT
+
+
+def test_a_muscle_without_any_exercise_is_said_and_the_rest_stays() -> None:
+    few = [item for item in CATALOG if item.exercise_id == starter_id(BENCH)]
+    found = propose({"A": [line(BENCH), line("*calves")]}, catalog=few)
+    assert [name(item) for item in found.items] == [BENCH]
+    assert [entry.code for entry in found.proposal.notes] == ["plan_muscle_empty", "no_substitute"]
+    assert found.proposal.notes[0].values == {"muscle": "calves"}
+
+
+# Substitutes, "Busy" and a gym.
+
+
+def test_the_substitutes_have_their_own_loads_and_a_known_one_first() -> None:
+    history = [*upper_history()]
+    for number in range(3):
+        day = DAY - timedelta(days=4 + 5 * number)
+        history += workout(day, {"leg-press": ("180", [10, 10])}, label="-legs")
+    item = only(propose({"A": [line(SQUAT, 4, "5-8")]}, history))
+    assert others(item)[0] == "leg-press" and len(others(item)) == 2
+    press = item.item.substitutes[0].candidate
+    assert press.load_kg is not None and (press.sets, press.rep_low) == (4, 5)
+    assert item.item.substitutes[1].candidate.load_kg is None
+
+
+def test_busy_goes_through_the_substitutes_and_comes_back() -> None:
+    modules = {"A": [line(SQUAT, 4, "5-8"), line("leg-press", 3)]}
+    planned = propose(modules, upper_history()).items[0]
+    ring = [name(planned), *others(planned)]
+    # Another line of the module already has the leg press.
+    assert ring[0] == SQUAT and len(set(ring)) == 3 and "leg-press" not in ring
+    for at, chosen in enumerate(ring):
+        found = propose(modules, upper_history(), instead={0: chosen})
+        item = found.items[0]
+        assert [name(item), *others(item)] == [*ring[at:], *ring[:at]]
+        assert name(found.items[1]) == "leg-press"
+        assert ("plan_instead" in codes(item)) == (at > 0)
+        if at:
+            assert values(item, "plan_instead") == {
+                "exercise_id": starter_id(SQUAT),
+                "why": "swapped",
+            }
+        assert item.planned == starter_id(SQUAT)
+        assert (item.item.candidate.sets, item.item.candidate.rep_low) == (4, 5)
+
+
+def test_an_exercise_that_the_gym_lacks_is_replaced_for_this_workout() -> None:
+    gym = Gym(gym_id="gym", equipment_types=frozenset({EquipmentType.DUMBBELL}))
+    item = only(propose({"A": [line(BENCH, 4, "5-8")]}, upper_history(), gym=gym))
+    assert item.item.candidate.exercise.equipment_type == EquipmentType.DUMBBELL
+    assert values(item, "plan_instead") == {"exercise_id": starter_id(BENCH), "why": "gym"}
+    assert BENCH not in others(item)
+    # Nothing stands in for it: the plan stays, and the missing equipment is said.
+    bare = Gym(gym_id="gym", equipment_types=frozenset({EquipmentType.BAND}))
+    item = only(propose({"A": [line(BENCH, 4, "5-8")]}, upper_history(), gym=bare))
+    assert (name(item), codes(item)[0]) == (BENCH, "plan_not_here")
+
+
+def test_discomfort_moves_a_muscle_line_and_not_a_named_exercise() -> None:
+    history = upper_history()
+    history += workout(
+        DAY - timedelta(days=2), {PRESS: ("40", [8, 8])}, discomfort={PRESS: 3}, label="-hurt"
+    )
+    named = only(propose({"A": [line(PRESS, 3)]}, history))
+    assert name(named) == PRESS and codes(named)[0] == "plan_discomfort"
+    before = DAY - timedelta(days=9)
+    item = only(propose({"A": [line("*shoulders", 3)]}, history, known_on=before))
+    assert item.planned == starter_id(PRESS) and name(item) != PRESS
+    assert values(item, "plan_instead")["why"] == "discomfort"
+    assert values(item, "plan_discomfort")["exercise_id"] == starter_id(PRESS)
+
+
+def test_an_exercise_without_known_muscles_can_stand_in_a_plan() -> None:
+    own = replace(CATALOG[0], exercise_id="own", muscles=(), movement_pattern=None)
+    SLUGS.setdefault("own", "own")
+    row = PlanLine(exercise_id="own", sets=3, rep_range=(8, 12))
+    item = only(propose({"A": [row]}, catalog=[*CATALOG, own]))
+    assert (item.item.exercise_id, item.item.candidate.main_region) == ("own", "")
+    assert others(item) == [] and item.similar == ()
+
+
+def test_the_rules_of_a_plan_keep_the_needs_and_drop_the_limits() -> None:
+    assert RULES.version == "ast-own-plan-v1"
+    assert dict(RULES.region_weights)["obliques"] == 0
+    assert RULES.total_weight == pytest.approx(sum(w for _s, w in RULES.region_weights))
+    assert own_plan_rules() is RULES
