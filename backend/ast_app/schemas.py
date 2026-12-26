@@ -19,6 +19,9 @@ from pydantic import (
 from ast_app.domain import (
     MAX_BODY_MASS_KG,
     MAX_CIRCUMFERENCE_CM,
+    MAX_RATING,
+    MAX_SLEEP_HOURS,
+    MIN_RATING,
     EquipmentType,
     Execution,
     LoadingConvention,
@@ -74,7 +77,7 @@ Rir = Annotated[
     Field(strict=True, ge=0, le=10, allow_inf_nan=False, json_schema_extra={"multipleOf": 0.5}),
     AfterValidator(validate_half_step),
 ]
-ScaleRating = Annotated[int, Field(strict=True, ge=1, le=5)]
+ScaleRating = Annotated[int, Field(strict=True, ge=MIN_RATING, le=MAX_RATING)]
 DiscomfortRating = Annotated[int, Field(strict=True, ge=0, le=5)]
 Revision = Annotated[int, Field(strict=True, ge=1, le=2_147_483_647)]
 MuscleSlug = Annotated[str, StringConstraints(pattern=r"^[a-z]+(?:_[a-z]+)*$", max_length=64)]
@@ -263,7 +266,7 @@ class EquipmentHistoryRead(APIModel):
 
 
 class ReadinessInput(APIModel):
-    sleep_hours: Annotated[float, Field(strict=True, ge=0, le=24)] | None = None
+    sleep_hours: Annotated[float, Field(strict=True, ge=0, le=MAX_SLEEP_HOURS)] | None = None
     energy: ScaleRating | None = None
     mood: ScaleRating | None = None
     soreness: ScaleRating | None = None

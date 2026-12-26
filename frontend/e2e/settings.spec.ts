@@ -289,3 +289,18 @@ test('everything goes out in one file, and an import says first what it would ad
   await dialog.getByLabel('Data file (.json)').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
   await expect(dialog.getByRole('alert')).toHaveText('This is not a file of the export of all data.')
 })
+
+test('settings count the data for the next stages, numbers only', async ({ page, request }) => {
+  const { counts } = await (await request.get('/api/v1/data-progress')).json() as {
+    counts: { key: string; recorded: number; needed: number; missing: number }[]
+  }
+  await page.goto('/#/settings')
+  const section = page.getByRole('region', { name: 'Data for the next stages' }).first()
+  const rows = section.locator('tbody').getByRole('row')
+  await expect(rows).toHaveCount(counts.length)
+  expect(counts.map((item) => item.needed)).toEqual([24, 8, 30, 20, 10, 10, 20])
+  const first = rows.filter({ hasText: 'Workouts with RIR' })
+  await expect(first.getByRole('cell').nth(1)).toHaveText('24')
+  await expect(rows.last()).toContainText('Accepted proposals with a workout after them (')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})

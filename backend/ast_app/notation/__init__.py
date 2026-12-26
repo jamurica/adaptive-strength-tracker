@@ -15,6 +15,7 @@ from ast_app.notation.document import (
     superset_notes,
 )
 from ast_app.notation.issues import CONVENTION_DEPENDENT, Issue, IssueCode, Severity
+from ast_app.notation.readiness import Readiness
 from ast_app.notation.sets import ParsedSet, SetParse, parse_sets
 
 __all__ = [
@@ -26,6 +27,7 @@ __all__ = [
     "NotebookExercise",
     "NotebookWorkout",
     "ParsedSet",
+    "Readiness",
     "SetParse",
     "Severity",
     "date_line",

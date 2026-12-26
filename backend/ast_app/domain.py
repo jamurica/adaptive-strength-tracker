@@ -127,6 +127,11 @@ class ProposalStatus(StrEnum):
     SUPERSEDED = "superseded"
 
 
+# Readiness of a workout: hours of sleep, and ratings such as energy and soreness.
+MAX_SLEEP_HOURS = 24
+MIN_RATING = 1
+MAX_RATING = 5
+
 # Heuristic volume-accounting coefficients, not EMG or hypertrophy measurements.
 DEFAULT_MUSCLE_WEIGHTS = {MuscleRole.PRIMARY: 1.0, MuscleRole.SECONDARY: 0.5}
 

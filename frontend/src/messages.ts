@@ -310,6 +310,13 @@ export const messages = {
       nested_superset: 'A superset inside a superset.',
       unclosed_superset: 'A superset without its closing brace.',
       superset_without_brace: 'A superset needs { after its name.',
+      invalid_sleep: 'Sleep must be a number of hours from 0 to 24. Write a dot for decimals, as in 7.5.',
+      invalid_energy: 'Energy must be a whole number from 1 to 5.',
+      invalid_soreness: 'Soreness must be a whole number from 1 to 5.',
+      unrecognized_readiness: 'This line takes only sleep, energy and soreness, each with its number.',
+      repeated_readiness: 'This value is already given for this workout. Keep one.',
+      readiness_before_date: 'Sleep, energy or soreness before the first date line.',
+      date_line_with_readiness: 'Sleep, energy and soreness on the date line. Put them on their own line.',
     },
   },
   gym: {
@@ -349,7 +356,7 @@ export const messages = {
   notebook: {
     title: 'Import notebook',
     text: 'Notebook text',
-    hint: 'Paste one or more workouts. A date line such as 12.03 or 12.03 Gym name starts a workout. Each exercise line is a name and its sets in the notebook notation, for example Bench press 70, 75x9, 80x8(!). Superset { … } groups exercises; lines without sets, such as cardio, are skipped.',
+    hint: 'Paste one or more workouts. A date line such as 12.03 or 12.03 Gym name starts a workout. Each exercise line is a name and its sets in the notebook notation, for example Bench press 70, 75x9, 80x8(!). Superset { … } groups exercises; lines without sets, such as cardio, are skipped. A line such as sleep 7, energy 3, soreness 2 (or sen, energia, zakwasy) records how you felt.',
     year: 'Year',
     yearHint: 'For dates written without a year. A date earlier in the calendar than the one before it moves to the next year.',
     reading: 'Reading the notebook…',
@@ -411,6 +418,10 @@ export const messages = {
     sameDate: (value: number) => value === 1
       ? 'Your history already has a different workout on this date. Both are kept if you import this one.'
       : `Your history already has ${value} different workouts on this date. All are kept if you import this one.`,
+    readiness: 'Readiness',
+    sleep: (hours: number) => `sleep ${hours} h`,
+    energy: (value: number) => `energy ${value}`,
+    soreness: (value: number) => `soreness ${value}`,
     unresolvedExercise: 'Exercise to confirm',
     newPending: (name: string) => `${name} (new, awaiting review)`,
     loggedAs: (name: string) => `Logged as ${name}`,
@@ -425,6 +436,7 @@ export const messages = {
     importing: 'Importing…',
     imported: (workouts: number, sets: number, skipped: number) =>
       `${count(workouts, 'workout')} with ${count(sets, 'set')} imported.${skipped ? ` ${skipped} left out.` : ''}`,
+    withoutRir: (sets: number) => `${count(sets, 'working set')} without an RIR.`,
     lastShown: (shown: number) => `The results of the last ${shown} are below.`,
   },
   result: {
@@ -1277,6 +1289,21 @@ export const messages = {
       remove: (name: string) => `Forget “${name}”`,
       changed: (name: string, exercise: string) => `“${name}” is now ${exercise} in your next import.`,
       removed: (name: string) => `“${name}” is forgotten. Your next import asks about it or takes the library’s exercise.`,
+    },
+    progress: {
+      title: 'Data for the next stages',
+      intro: 'Some planned features need records first. This is what your completed workouts hold so far.',
+      columns: { what: 'Data', recorded: 'Recorded', needed: 'Needed', missing: 'Missing' },
+      counts: {
+        rir_workouts: 'Workouts with RIR',
+        rir_weeks: 'Weeks with such a workout',
+        readiness_workouts: 'Workouts with sleep, energy and soreness',
+        readiness_with_rir: 'All three, also with RIR',
+        energy_below_median: 'All three, energy below your median',
+        energy_above_median: 'All three, energy above your median',
+      },
+      proposals: (profile: string) => `Accepted proposals with a workout after them (${profile})`,
+      hint: 'A workout counts as one with RIR when at least 80% of its completed working sets have an RIR. Proposals count for one training profile, the one with the most.',
     },
     data: {
       title: 'All your data in one file',

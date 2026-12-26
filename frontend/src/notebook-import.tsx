@@ -12,7 +12,7 @@ import { links, navigate } from './navigation'
 import { issueText } from './notation-format'
 import {
   NEW_EXERCISE, chooseEquipment, chooseGym, chooseName, chooseWorkout, chooseWorkoutGym, exerciseText, groupKey, groupValues, inputStatus,
-  nameValue, noChoices, rememberName, requestBody, setText, statusLines, withoutTicks,
+  nameValue, noChoices, readinessText, rememberName, requestBody, setText, statusLines, withoutTicks,
 } from './notebook-format'
 import type { NotebookChoices } from './notebook-format'
 import type {
@@ -227,6 +227,9 @@ function WorkoutCard({ workout, gyms, names, choices, onChange }: {
       {workout.written_on && workout.written_on !== workout.performed_on && (
         <p className="muted">{copy.written(formatDate(workout.written_on))}</p>
       )}
+      {workout.readiness && (
+        <p><strong>{copy.readiness}</strong>{' '}<span>{readinessText(workout.readiness)}</span></p>
+      )}
       <Issues issues={workout.issues} />
       <ol className="notebook-exercises">
         {workout.exercises.map((exercise, index) => (
@@ -325,7 +328,9 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
       (imported) => {
         const shown = imported.workout_ids.slice(-SHOWN_RESULTS)
         const rest = imported.workouts > shown.length ? ` ${copy.lastShown(shown.length)}` : ''
-        notify(copy.imported(imported.workouts, imported.sets, imported.skipped) + rest)
+        const missing = imported.working_sets_without_rir
+        notify(copy.imported(imported.workouts, imported.sets, imported.skipped) + rest
+          + (missing ? `\n${copy.withoutRir(missing)}` : ''))
         navigate(links.historySaved(shown))
       },
     )

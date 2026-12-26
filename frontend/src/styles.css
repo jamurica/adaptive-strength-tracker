@@ -93,6 +93,7 @@ main:focus { outline: none; }
 .feedback-error { color: var(--danger); background: #382221; border: 1px solid #6e443e; }
 .resource-error { display: grid; justify-items: start; gap: .625rem; }
 .notification { display: flex; align-items: center; justify-content: space-between; border-radius: .75rem; border: 1px solid #5b7548; background: #293920; }
+.notification .feedback { white-space: pre-line; }
 .notification .icon-button { margin-right: .25rem; color: var(--accent-strong); }
 .status-pill { display: inline-flex; align-items: center; max-width: 100%; padding: .25rem .625rem; border-radius: 100vw; font-weight: 650; font-size: .8125rem; line-height: 1.35; }
 .status-pill.completed { background: #304626; color: #d3f5b5; }
@@ -447,6 +448,9 @@ select {
 .settings-list strong, .settings-name { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .settings-name { display: grid; }
 .settings-text { max-width: 48rem; }
+.data-progress { width: auto; }
+.data-progress td { text-align: right; }
+.data-progress :is(th, td) { padding-block: .375rem; }
 .hidden-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .profile-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: .625rem; width: 100%; max-width: 62rem; min-width: 0; border: 0; padding: 0; }
 .profile-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: .25rem .75rem; padding: .75rem .875rem; border: 1px solid var(--line); border-radius: .75rem; cursor: pointer; }

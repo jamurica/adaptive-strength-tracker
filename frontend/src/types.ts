@@ -188,6 +188,8 @@ export const notationIssueCodes = [
   'exercise_before_date', 'invalid_date', 'future_date', 'date_line_with_sets', 'year_rollover',
   'sets_without_exercise', 'name_without_sets', 'line_without_sets', 'name_too_long', 'sets_in_name',
   'workout_without_exercises', 'stray_brace', 'nested_superset', 'unclosed_superset', 'superset_without_brace',
+  'invalid_sleep', 'invalid_energy', 'invalid_soreness', 'unrecognized_readiness', 'repeated_readiness',
+  'readiness_before_date', 'date_line_with_readiness',
 ] as const
 export type NotationIssueCode = typeof notationIssueCodes[number]
 
@@ -315,6 +317,8 @@ export interface NotebookWorkoutPreview {
   duplicate: 'existing' | 'paste' | null
   /** Stored workouts on this date, when this one is not a duplicate of one of them. */
   same_date: number
+  /** Sleep, energy and soreness from the readiness line. Null when none was read. */
+  readiness: Readiness | null
   exercises: NotebookExercisePreview[]
   issues: NotationIssue[]
 }
@@ -347,6 +351,7 @@ export interface NotebookImportResult {
   sets: number
   new_exercises: number
   remembered_names: number
+  working_sets_without_rir: number
   workout_ids: string[]
 }
 
@@ -1392,4 +1397,19 @@ export interface PlanGym {
   /** No list saved yet: barbell, dumbbell and body weight are assumed. */
   assumed: boolean
   devices: number
+}
+
+/** What is recorded for one condition of the roadmap, and what is missing. */
+export interface DataCount {
+  key: 'rir_workouts' | 'rir_weeks' | 'readiness_workouts' | 'readiness_with_rir' | 'energy_below_median' | 'energy_above_median'
+    | 'proposals_with_outcome'
+  recorded: number
+  needed: number
+  missing: number
+}
+
+export interface DataProgress {
+  counts: DataCount[]
+  /** The profile of the counted proposals. */
+  proposal_profile: ProfileName
 }

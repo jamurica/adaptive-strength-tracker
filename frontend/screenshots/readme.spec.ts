@@ -70,6 +70,7 @@ test('workout editor', async ({ page }, testInfo) => {
 // A synthetic page of notebook text, dated within the demo history and unlike any demo workout.
 const notebookText = [
   '08.12 Synthetic demo gym',
+  'sen 7.5, energia 4, zakwasy 2',
   'Bench press: 80x8, 82.5x6(!), 6(X)',
   'Incline DB pres 30x10(2), 9 r1',
   'Superset {',

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
 import {
   NEW_EXERCISE, chooseEquipment, chooseGym, chooseName, chooseWorkout, chooseWorkoutGym, exerciseText, groupKey, groupValues, inputStatus,
-  nameValue, noChoices, rememberName, requestBody, setText, statusLines, validYear, withoutTicks,
+  nameValue, noChoices, readinessText, rememberName, requestBody, setText, statusLines, validYear, withoutTicks,
 } from '../src/notebook-format'
 import type {
   NotebookEquipmentGroup, NotebookExercisePreview, NotebookName, NotebookPreview, NotebookWorkoutPreview, ParsedSet,
@@ -21,7 +21,7 @@ const group: NotebookEquipmentGroup = {
 function workout(index: number, changes: Partial<NotebookWorkoutPreview> = {}): NotebookWorkoutPreview {
   return {
     index, line: 1, written_on: null, performed_on: null, title: '', default_title: '', gym: null, gym_id: null,
-    written_gym: null, include: true, duplicate: null, same_date: 0, issues: [],
+    written_gym: null, include: true, duplicate: null, same_date: 0, readiness: null, issues: [],
     exercises: [{ key: 'bench pres' } as NotebookExercisePreview], ...changes,
   }
 }
@@ -146,6 +146,18 @@ describe('notebook preview text', () => {
       .toBe('80 kg × 8 · RIR 0 · failure · drop · note “8.5 reps”')
     expect(setText(set({ weight_kg: 14, rir: 1 }), 'assistance')).toBe('14 kg assistance × 8 · RIR 1')
     expect(setText(set({ weight_kg: null }), 'bodyweight')).toBe('Bodyweight × 8')
+  })
+
+  it('shows only the readiness values that were written, also zero hours', () => {
+    const none = { sleep_hours: null, energy: null, mood: null, soreness: null, discomfort: null }
+    expect(readinessText({ ...none, sleep_hours: 7.5, energy: 3, soreness: 2 })).toBe('sleep 7.5 h · energy 3 · soreness 2')
+    expect(readinessText({ ...none, sleep_hours: 0 })).toBe('sleep 0 h')
+    expect(readinessText({ ...none, soreness: 1 })).toBe('soreness 1')
+  })
+
+  it('counts the working sets without an RIR in one line', () => {
+    expect(messages.notebook.withoutRir(1)).toBe('1 working set without an RIR.')
+    expect(messages.notebook.withoutRir(12)).toBe('12 working sets without an RIR.')
   })
 
   it('names the stored exercise, a new one, or what is still to confirm', () => {

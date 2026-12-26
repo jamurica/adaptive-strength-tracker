@@ -10,6 +10,7 @@ from ast_app.notation.document import (
     workout_label,
 )
 from ast_app.notation.issues import Issue
+from ast_app.notation.readiness import Readiness
 from ast_app.notation.sets import ParsedSet, SetParse
 
 
@@ -44,6 +45,17 @@ def render_parse(parsed: SetParse, indent: str = "") -> list[str]:
     return lines
 
 
+def render_readiness(readiness: Readiness) -> str:
+    parts = []
+    if readiness.sleep_hours is not None:
+        parts.append(f"sleep {number(readiness.sleep_hours)} h")
+    if readiness.energy is not None:
+        parts.append(f"energy {readiness.energy}")
+    if readiness.soreness is not None:
+        parts.append(f"soreness {readiness.soreness}")
+    return " · ".join(parts)
+
+
 def render_document(
     document: NotebookDocument,
     convention_of: Callable[[NotebookExercise], LoadingConvention],
@@ -51,6 +63,8 @@ def render_document(
     lines: list[str] = []
     for workout in document.workouts:
         lines.append(f"Workout {workout_label(workout)}")
+        if workout.readiness.recorded:
+            lines.append(f"  {render_readiness(workout.readiness)}")
         for exercise in workout.exercises:
             header = f"  {exercise.name}"
             if exercise.match_name != exercise.name:

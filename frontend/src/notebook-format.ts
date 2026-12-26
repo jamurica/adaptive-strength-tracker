@@ -3,7 +3,7 @@ import { messages } from './messages'
 import { loadText } from './notation-format'
 import type {
   LoadingConvention, NotebookEquipmentChoice, NotebookEquipmentGroup, NotebookExercisePreview, NotebookInput,
-  NotebookName, NotebookNameChoice, NotebookPreview, NotebookWorkoutChoice, NotebookWorkoutPreview, ParsedSet,
+  NotebookName, NotebookNameChoice, NotebookPreview, NotebookWorkoutChoice, NotebookWorkoutPreview, ParsedSet, Readiness,
 } from './types'
 
 const copy = messages.notebook
@@ -132,6 +132,14 @@ export function setText(set: ParsedSet, convention: LoadingConvention): string {
   if (set.set_type === 'drop') parts.push(copy.drop)
   if (set.notes) parts.push(copy.note(set.notes))
   return parts.join(' · ')
+}
+
+/** The values of the readiness line: sleep 7.5 h · energy 3 · soreness 2. Only what was written. */
+export function readinessText(readiness: Readiness): string {
+  const { sleep_hours: sleep, energy, soreness } = readiness
+  return [
+    sleep !== null && copy.sleep(sleep), energy !== null && copy.energy(energy), soreness !== null && copy.soreness(soreness),
+  ].filter(Boolean).join(' · ')
 }
 
 /** The exercise an entry will be stored as, or why it has none yet. */

@@ -52,6 +52,14 @@ class IssueCode(StrEnum):
     NESTED_SUPERSET = "nested_superset"
     UNCLOSED_SUPERSET = "unclosed_superset"
     SUPERSET_WITHOUT_BRACE = "superset_without_brace"
+    # The readiness line of a workout.
+    INVALID_SLEEP = "invalid_sleep"
+    INVALID_ENERGY = "invalid_energy"
+    INVALID_SORENESS = "invalid_soreness"
+    UNRECOGNIZED_READINESS = "unrecognized_readiness"
+    REPEATED_READINESS = "repeated_readiness"
+    READINESS_BEFORE_DATE = "readiness_before_date"
+    DATE_LINE_WITH_READINESS = "date_line_with_readiness"
 
 
 WARNINGS = frozenset(
@@ -119,6 +127,19 @@ MESSAGES = {
     IssueCode.NESTED_SUPERSET: "A superset inside a superset.",
     IssueCode.UNCLOSED_SUPERSET: "A superset without its closing brace.",
     IssueCode.SUPERSET_WITHOUT_BRACE: "A superset needs { after its name.",
+    IssueCode.INVALID_SLEEP: (
+        "Sleep must be a number of hours from 0 to 24, with a dot for decimals, as in 7.5."
+    ),
+    IssueCode.INVALID_ENERGY: "Energy must be a whole number from 1 to 5.",
+    IssueCode.INVALID_SORENESS: "Soreness must be a whole number from 1 to 5.",
+    IssueCode.UNRECOGNIZED_READINESS: (
+        "A readiness line takes only sleep, energy and soreness, each with its number."
+    ),
+    IssueCode.REPEATED_READINESS: "This readiness value is already given for the workout.",
+    IssueCode.READINESS_BEFORE_DATE: "A readiness line before the first date line.",
+    IssueCode.DATE_LINE_WITH_READINESS: (
+        "A date line with readiness: put sleep, energy and soreness on their own line."
+    ),
 }
 
 

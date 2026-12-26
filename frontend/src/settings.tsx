@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { write } from './api'
 import { DataFile } from './data-file'
+import { DataProgressSection } from './data-progress'
 import { useAction, useResource, useUnsavedEntries } from './hooks'
 import { messages } from './messages'
 import { exerciseCounts, setCounts } from './planning-format'
@@ -272,6 +273,7 @@ export function SettingsPage({ notify, atNames = false }: { notify: Notify; atNa
         setStored(null)
         settings.refresh()
       }} />
+      <DataProgressSection key={`progress-${imports}`} />
     </>
   )
 }

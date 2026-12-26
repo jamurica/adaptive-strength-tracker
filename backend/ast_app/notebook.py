@@ -29,6 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ast_app import catalog, workouts
+from ast_app.analytics.progression import WORKING_TYPES
 from ast_app.database import get_session
 from ast_app.domain import (
     Execution,
@@ -55,6 +56,7 @@ from ast_app.notation import (
     NotebookExercise,
     NotebookWorkout,
     ParsedSet,
+    Readiness,
     Severity,
     date_line,
     exercise_sets,
@@ -68,6 +70,7 @@ from ast_app.schemas import (
     APIModel,
     CalendarDate,
     Name,
+    ReadinessInput,
     WorkoutExerciseInput,
     WorkoutInput,
     WorkoutSetInput,
@@ -231,6 +234,8 @@ class WorkoutPreview(APIModel):
     duplicate: Duplicate | None
     # The owner's stored workouts on this date, when this one is not a duplicate of one of them.
     same_date: int
+    # Sleep, energy and soreness from the readiness line, or null when none was read.
+    readiness: ReadinessInput | None
     exercises: list[ExercisePreview]
     issues: list[IssueRead]
 
@@ -264,6 +269,8 @@ class NotebookImportResult(APIModel):
     sets: int
     new_exercises: int
     remembered_names: int
+    # Imported working sets without an RIR, for a remark that blocks nothing.
+    working_sets_without_rir: int
     workout_ids: list[UUID]
 
 
@@ -817,6 +824,14 @@ def exercise_preview(plan: ExercisePlan) -> ExercisePreview:
     )
 
 
+def readiness_input(readiness: Readiness) -> ReadinessInput | None:
+    if not readiness.recorded:
+        return None
+    return ReadinessInput(
+        sleep_hours=readiness.sleep_hours, energy=readiness.energy, soreness=readiness.soreness
+    )
+
+
 def workout_preview(plan: WorkoutPlan) -> WorkoutPreview:
     return WorkoutPreview(
         index=plan.index,
@@ -831,6 +846,7 @@ def workout_preview(plan: WorkoutPlan) -> WorkoutPreview:
         include=plan.include,
         duplicate=plan.duplicate,
         same_date=plan.same_date,
+        readiness=readiness_input(plan.source.readiness),
         exercises=[exercise_preview(exercise) for exercise in plan.exercises],
         issues=[issue_read(issue) for issue in plan.issues],
     )
@@ -906,6 +922,7 @@ def workout_input(plan: WorkoutPlan, new_ids: dict[str, str]) -> WorkoutInput:
         performed_on=plan.performed_on,
         status=WorkoutStatus.COMPLETED,
         notes=IMPORT_NOTE,
+        readiness=readiness_input(plan.source.readiness),
         exercises=exercises,
     )
 
@@ -988,6 +1005,12 @@ def import_notebook(
             sets=sum(len(item.sets) for workout in included for item in workout.exercises),
             new_exercises=len(new_ids),
             remembered_names=remembered,
+            working_sets_without_rir=sum(
+                parsed.set_type in WORKING_TYPES and parsed.rir is None
+                for workout in included
+                for item in workout.exercises
+                for parsed in item.sets
+            ),
             workout_ids=[UUID(item) for item in created],
         )
     return result

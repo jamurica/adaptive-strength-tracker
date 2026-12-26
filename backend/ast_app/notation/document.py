@@ -3,10 +3,11 @@
 A date line (``DD.MM``, ``DD.MM.`` or ``DD.MM.YYYY``, optionally followed by a gym name) starts a
 workout. A line that continues with a set after the number (``12.5 x 10``) is a line of sets, not
 a date. A line holding only a four-digit year sets the year for the dates after it. Every other
-line is an exercise line (a name and sets), a name line (a name alone, whose sets follow), a line
-of sets (continuing the exercise named above it) or a superset brace. The sets themselves are read
-later by :func:`ast_app.notation.sets.parse_sets`, because their meaning depends on the loading
-convention, which the user chooses in the import preview.
+line is a readiness line (``ast_app.notation.readiness``), an exercise line (a name and sets), a name
+line (a name alone, whose sets follow), a line of sets (continuing the exercise named above it) or a
+superset brace. A readiness line belongs to its workout and leaves the exercise above it open. The
+sets themselves are read later by :func:`ast_app.notation.sets.parse_sets`, because their meaning
+depends on the loading convention, which the user chooses in the import preview.
 """
 
 import re
@@ -16,6 +17,12 @@ from datetime import date
 
 from ast_app.domain import LoadingConvention
 from ast_app.notation.issues import Issue, IssueCode
+from ast_app.notation.readiness import (
+    Readiness,
+    is_readiness_line,
+    names_readiness,
+    read_readiness,
+)
 from ast_app.notation.sets import TIMES, SetParse, parse_sets
 
 NAME_MAX_LENGTH = 120  # The API's limit for an original exercise name.
@@ -76,6 +83,9 @@ class NotebookWorkout:
     performed_on: date | None
     gym: str | None
     exercises: list[NotebookExercise] = field(default_factory=list)
+    readiness: Readiness = field(default_factory=Readiness)
+    # The readiness fields written so far, also those whose value could not be read.
+    readiness_written: set[str] = field(default_factory=set)
 
     @property
     def default_title(self) -> str:
@@ -274,6 +284,9 @@ class Reader:
         if gym is not None and SETS_IN_TEXT.search(gym):
             self.issue(IssueCode.DATE_LINE_WITH_SETS, number, line)
             gym = None
+        elif gym is not None and names_readiness(gym):
+            self.issue(IssueCode.DATE_LINE_WITH_READINESS, number, line)
+            gym = None
         explicit = dated.group("year")
         year = int(explicit) if explicit else self.year
         day, month = int(dated.group("day")), int(dated.group("month"))
@@ -302,7 +315,26 @@ class Reader:
         self.supersets_in_workout = 0
         self.workouts.append(NotebookWorkout(number, performed_on, gym))
 
+    def read_readiness_line(self, number: int, line: str, indent: int) -> None:
+        workout = self.workout
+        if workout is None:
+            self.issue(IssueCode.READINESS_BEFORE_DATE, number, line, indent)
+            return
+        for part in read_readiness(line):
+            problem = part.problem
+            if part.field is not None:
+                if part.field in workout.readiness_written:
+                    problem = IssueCode.REPEATED_READINESS
+                workout.readiness_written.add(part.field)
+            if problem is not None:
+                self.issue(problem, number, part.text, indent + part.column)
+            elif part.field is not None:
+                setattr(workout.readiness, part.field, part.value)
+
     def read_entry(self, number: int, line: str, indent: int) -> None:
+        if is_readiness_line(line):
+            self.read_readiness_line(number, line, indent)
+            return
         if self.workout is None:
             self.issue(IssueCode.EXERCISE_BEFORE_DATE, number, line, indent)
             return

@@ -80,7 +80,7 @@ test('notebook import confirms names and equipment, then recognizes them and ski
 
   await page.getByRole('button', { name: 'Import 1 workout', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Training history', level: 1 })).toBeVisible()
-  await expect(page.getByText('1 workout with 7 sets imported.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 workout with 7 sets imported. 6 working sets without an RIR.', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: gym, exact: true })).toBeVisible()
 
   const summaries = await (await page.request.get(`${API}/workouts`)).json() as { id: string; title: string }[]
@@ -156,4 +156,34 @@ test('notebook import keeps typed text and focus while the preview updates', asy
   const [summary] = summaries.filter((item) => item.title === title)
   const stored = await (await page.request.get(`${API}/workouts/${summary.id}`)).json() as StoredWorkout & { notes: string }
   expect([stored.performed_on, stored.notes]).toEqual([`${year}-03-05`, 'Imported from a notebook.'])
+})
+
+test('a readiness line is previewed, refused when wrong, and stored with the workout', async ({ page }, testInfo) => {
+  const year = 1950 + runSlot(testInfo)
+  const title = `Synthetic readiness day ${runLabel(testInfo)}`
+  const { name } = await ownExercise(page.request, testInfo, 'readiness press')
+  const notes = (readiness: string) => `07.04 ${title}\n${readiness}\n${name}: 80x8 r2, 7(!)`
+
+  await pasteNotebook(page, year, notes('sen 7,5, energia 9, zakwasy 2'))
+  const workout = page.getByRole('article')
+  await expect(workout.getByText('soreness 2', { exact: true })).toBeVisible()
+  await expect(workout.getByText('Line 2: Sleep must be a number of hours from 0 to 24. Write a dot for decimals, as in 7.5. “sen 7,5”')).toBeVisible()
+  await expect(workout.getByText('Line 2: Energy must be a whole number from 1 to 5. “energia 9”')).toBeVisible()
+  await expect(page.getByText('2 problems to fix.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Import/ })).toBeDisabled()
+
+  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill(notes('sen 7.5, energia 3, zakwasy 2'))
+  await expect(workout.getByText('sleep 7.5 h · energy 3 · soreness 2', { exact: true })).toBeVisible()
+  await expect(page.getByText('Ready to import.', { exact: true })).toBeVisible()
+  await expectNoHorizontalOverflow(page)
+  await page.getByRole('button', { name: 'Import 1 workout', exact: true }).click()
+  // Every working set has an RIR, so nothing is said about it.
+  await expect(page.getByText('1 workout with 2 sets imported.', { exact: true })).toBeVisible()
+
+  const summaries = await (await page.request.get(`${API}/workouts`)).json() as { id: string; title: string }[]
+  await page.goto(`/#/workouts/${summaries.find((item) => item.title === title)!.id}`)
+  await page.getByText('Readiness and notes', { exact: true }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Sleep (hours)' })).toHaveValue('7.5')
+  await expect(page.getByRole('spinbutton', { name: 'Energy (1–5)' })).toHaveValue('3')
+  await expect(page.getByRole('spinbutton', { name: 'Soreness (1–5)' })).toHaveValue('2')
 })

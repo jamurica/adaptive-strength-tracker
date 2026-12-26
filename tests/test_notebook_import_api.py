@@ -550,3 +550,60 @@ def test_a_merge_moves_remembered_names_to_the_target(
     assert merged.status_code == 200
     found = names(preview(client, "11.12\nZorb thing 80x8"))["Zorb thing"]
     assert (found["match"], found["exercise_id"]) == ("personal_alias", catalog_ids[BENCH])
+
+
+def test_the_readiness_line_is_shown_and_stored(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    text = (
+        "10.12\nsen 7.5, energia 3, zakwasy 2\nBench press 80x8\n11.12\nenergy 4\nBench press 80x7"
+    )
+    result = preview(client, f"{text}\n12.12\nBench press 80x6")
+    empty = dict.fromkeys(("sleep_hours", "energy", "mood", "soreness", "discomfort"))
+    full = empty | {"sleep_hours": 7.5, "energy": 3, "soreness": 2}
+    expected = [full, empty | {"energy": 4}, None]
+    assert [workout["readiness"] for workout in result["workouts"]] == expected
+    assert result["can_import"] is True
+    imported = run_import(client, f"{text}\n12.12\nBench press 80x6")
+    stored = [read_workout(client, item)["readiness"] for item in imported["workout_ids"]]
+    assert stored == expected
+
+
+def test_a_wrong_readiness_value_blocks_only_its_included_workout(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    text = "10.12\nsen 7, energia 9\nBench press 80x8\n11.12\nBench press 80x7"
+    result = preview(client, text)
+    first, second = result["workouts"]
+    # What could be read is shown beside the problem.
+    assert (first["readiness"]["sleep_hours"], first["readiness"]["energy"]) == (7, None)
+    assert [(item["code"], item["token"], item["line"]) for item in first["issues"]] == [
+        ("invalid_energy", "energia 9", 2)
+    ]
+    assert (second["issues"], result["summary"]["errors"], result["can_import"]) == ([], 1, False)
+    refused = client.post(f"{API}/notebook/import", json=body(text))
+    assert (refused.status_code, workout_list(client)) == (422, [])
+    without = [{"index": 0, "include": False}]
+    assert run_import(client, text, workouts=without)["workouts"] == 1
+
+
+def test_a_readiness_line_does_not_hide_a_duplicate(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    run_import(client, "10.12\nBench press 80x8")
+    [again] = preview(client, "10.12\nsen 7\nBench press 80x8")["workouts"]
+    assert (again["duplicate"], again["include"]) == ("existing", False)
+
+
+def test_the_import_counts_its_working_sets_without_rir(
+    client: TestClient, catalog_ids: dict[str, str]
+) -> None:
+    text = (
+        "10.12\nBench press 80x8, 8(!), 7(X), 80x6 r0\nLat pulldown dropset 60x10, 50x8, 40x8\n"
+        "11.12\nBench press 80x7(2)"
+    )
+    # Drop sets are no working sets, and a workout that is left out does not count.
+    left_out = [{"index": 1, "include": False}]
+    assert run_import(client, text, workouts=left_out)["working_sets_without_rir"] == 2
+    assert run_import(client, "11.12\nBench press 80x7(2)")["working_sets_without_rir"] == 2
+    assert run_import(client, "12.12\nBench press 80x7 r2")["working_sets_without_rir"] == 0
