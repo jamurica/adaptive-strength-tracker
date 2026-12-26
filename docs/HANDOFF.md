@@ -57,7 +57,7 @@ Full verification with the whole Playwright suite. No merge and no push, the use
 
 - **Stage A: done.** The review found no P1, 6 P2 and 5 P3; all are fixed with tests except one P3 (the source of each value on Settings), which belongs to stage C. On `main` and pushed. [Archive](handoff-archive.md), "Review of the completions"; DECISIONS 088.
 - **Stage B: done.** The user's database is at `0008_obliques` with the three new exercises. [Archive](handoff-archive.md), "The user's database at `0008_obliques`". This commit is on the local `main` only.
-- **Stage C: next**, on `feat/v0.5b-profiles`.
+- **Stage C: in progress**, on `feat/v0.5b-profiles` from `fc12e5d`. Checkpoint 1, the plan: done ([plans/V0.5.md](plans/V0.5.md), section 9).
 
 ## Environment
 
@@ -86,5 +86,5 @@ Full verification with the whole Playwright suite. No merge and no push, the use
 
 ## Next executable step
 
-1. Stage C as written above: the plan as section 9 of [plans/V0.5.md](plans/V0.5.md), then its checkpoints.
+1. Stage C as written above: checkpoints 2 to 6 of section 9.7 in [plans/V0.5.md](plans/V0.5.md).
 2. At the end go back to `main`: the shortcut and `start.ps1` refuse to start code with a newer migration than the database.
