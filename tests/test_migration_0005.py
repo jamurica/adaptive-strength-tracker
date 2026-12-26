@@ -125,7 +125,7 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v031(
     } <= tables["goals"]
     assert "index:ix_goal_forecast_snapshots_goal" in tables["goal_forecast_snapshots"]
     with engine.connect() as connection:
-        # The models match head, which test_migration_0007 compares; here only later ones differ.
+        # The models match head, which test_migration_0009 compares; here only later ones differ.
         differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
         assert {item[1].name for item in differences} == {*V05A_TABLES, *SETTINGS_TABLES}
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []

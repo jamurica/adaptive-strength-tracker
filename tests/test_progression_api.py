@@ -150,7 +150,12 @@ def test_next_session_gives_a_rounded_target_and_writes_nothing(
         "target_rir": 2.0,
         "warm_ups": [{"load_kg": 40.0, "repetitions": 5}, {"load_kg": 57.5, "repetitions": 3}],
     }
-    assert group["rep_range"] == {"low": 5, "high": 8, "source": "exercise_default"}
+    assert group["rep_range"] == {
+        "low": 5,
+        "high": 8,
+        "source": "exercise_default",
+        "from_profile": False,
+    }
     assert [item["code"] for item in group["reasons"]][:1] == ["top_reached"]
     step = next(item for item in group["reasons"] if item["code"] == "next_load")
     assert step["params"] == {"from_kg": 80.0, "to_kg": 82.5, "min_step_kg": 2.5}
@@ -438,7 +443,12 @@ def test_rep_ranges_are_validated_and_a_changed_range_recalibrates(
         "rep_max": 12,
     }
     [group] = get(client, NEXT, as_of="2026-11-12")["groups"]
-    assert group["rep_range"] == {"low": 10, "high": 12, "source": "user"}
+    assert group["rep_range"] == {
+        "low": 10,
+        "high": 12,
+        "source": "user",
+        "from_profile": False,
+    }
     assert group["action"] == "recalibrate"
     assert "range_changed" in [item["code"] for item in group["reasons"]]
     assert group["saved"]["matches_live"] is False

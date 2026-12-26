@@ -249,6 +249,7 @@ def pages(client: TestClient) -> dict[str, object]:
         "/progression/next-session?as_of=2026-11-30",
         "/progression/recommendations",
         "/progression/rep-ranges",
+        "/progression/rep-ranges/in-use",
         "/goals?as_of=2026-11-30",
         "/planning/next-workout?as_of=2026-11-30",
         "/planning/proposals",
@@ -261,6 +262,8 @@ def pages(client: TestClient) -> dict[str, object]:
         response = client.get(f"{API}{path}")
         assert response.status_code == 200, (path, response.text)
         result[path] = response.json()
+    # The values of the profiles name the exercises of the library, which is shared.
+    del result["/settings"]["profiles"]
     for workout in result["/workouts"]:
         path = f"/workouts/{workout['id']}"
         result[path] = client.get(f"{API}{path}").json()

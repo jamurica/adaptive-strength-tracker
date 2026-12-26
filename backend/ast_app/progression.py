@@ -10,7 +10,7 @@ rounded only here, to 0.01.
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
@@ -30,12 +30,14 @@ from ast_app.analytics import (
     ProgressionConfig,
     RangeSource,
     Reason,
+    RepRange,
     Result,
     SetObservation,
     Target,
     WarmUp,
     evaluate_outcome,
     next_session,
+    resolve_rep_range,
     snapshot,
 )
 from ast_app.analytics import Recommendation as Proposal
@@ -43,7 +45,14 @@ from ast_app.analytics.progression import build_sessions
 from ast_app.catalog import get_catalog_exercise
 from ast_app.config import Settings
 from ast_app.database import get_session
-from ast_app.domain import Execution, LoadingConvention, RecommendationStatus, SetStatus, SetType
+from ast_app.domain import (
+    Execution,
+    LoadingConvention,
+    ProfileName,
+    RecommendationStatus,
+    SetStatus,
+    SetType,
+)
 from ast_app.forecasting import (
     DEFAULT_FORECAST_CONFIG,
     ForecastConfig,
@@ -70,6 +79,7 @@ from ast_app.observation_store import (
     workout_titles,
 )
 from ast_app.planning import PlanConfig
+from ast_app.planning.profiles import progression_rules
 from ast_app.schemas import APIModel
 from ast_app.strength import optional_kg, rounded, strength_model
 from ast_app.training import NamedGroupRead, named_key_read
@@ -78,6 +88,8 @@ from ast_app.user_settings import OwnerSettings
 router = APIRouter(prefix="/progression", tags=["Progression"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
 CONFIG: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG
+# Exercises with a set in so many days are listed with the range they use.
+TRAINED_DAYS = 365
 FORECAST: ForecastConfig = DEFAULT_FORECAST_CONFIG
 RepCount = Annotated[int, Field(strict=True, ge=1, le=CONFIG.max_repetitions)]
 ParamRead = bool | int | float | str | None
@@ -110,6 +122,8 @@ class RepRangeUsedRead(APIModel):
     low: int
     high: int
     source: RangeSource
+    # Another range than AST has without the training profile.
+    from_profile: bool = False
 
 
 class SetRead(APIModel):
@@ -190,6 +204,8 @@ class GroupTargetRead(APIModel):
 class NextSessionRead(APIModel):
     as_of: date
     version: str
+    # The owner's training profile now.
+    profile: ProfileName
     strength_version: str
     # Groups ordered by their last workout, oldest first, then by the exercise's position in it.
     groups: list[GroupTargetRead]
@@ -284,6 +300,16 @@ def reasons_read(reasons: Iterable[Reason]) -> list[ReasonRead]:
         ReasonRead(code=item.code, params={k: param_read(v) for k, v in item.values.items()})
         for item in reasons
     ]
+
+
+class RangeInUseRead(APIModel):
+    """The range that a target for an exercise gets now, and where it comes from."""
+
+    exercise_id: UUID
+    exercise_name: str
+    low: int
+    high: int
+    source: Literal["own", "profile", "default"]
 
 
 def target_read(target: Target) -> TargetRead:
@@ -583,6 +609,21 @@ def previous_ranges(session: Session, *, user_id: str) -> dict[ComparisonKey, tu
     return {stored_key(row): (row.rep_min, row.rep_max) for row in rows}
 
 
+def target_rules(settings: Settings) -> ProgressionConfig:
+    """The rules of the targets with the owner's training profile."""
+    return progression_rules(settings.training_profile, CONFIG)
+
+
+def range_used(exercise_id: str, used: RepRange) -> RepRangeUsedRead:
+    plain = resolve_rep_range(exercise_id, {}, CONFIG)
+    return RepRangeUsedRead(
+        low=used.low,
+        high=used.high,
+        source=used.source,
+        from_profile=used.source != RangeSource.USER and used.bounds != plain.bounds,
+    )
+
+
 def compute_targets(
     session: Session,
     settings: Settings,
@@ -602,7 +643,7 @@ def compute_targets(
         user_ranges=user_ranges(session, user_id=user_id),
         previous_ranges=previous_ranges(session, user_id=user_id),
         body_mass=load_body_mass(session, settings.body_mass_max_age_days, user_id=user_id),
-        config=CONFIG,
+        config=target_rules(settings),
         strength=strength_model(settings),
     )
 
@@ -684,11 +725,7 @@ def get_next_session(
                 action=proposal.action,
                 target=target,
                 reasons=reasons_read(proposal.reasons),
-                rep_range=RepRangeUsedRead(
-                    low=proposal.rep_range.low,
-                    high=proposal.rep_range.high,
-                    source=proposal.rep_range.source,
-                ),
+                rep_range=range_used(proposal.key.exercise_id, proposal.rep_range),
                 last_session=last_session_read(proposal, titles),
                 rhythm=rhythm_read(proposal),
                 saved=saved_read,
@@ -701,7 +738,8 @@ def get_next_session(
         )
     return NextSessionRead(
         as_of=reference,
-        version=CONFIG.version,
+        version=target_rules(settings).version,
+        profile=settings.training_profile,
         strength_version=strength_model(settings).version,
         groups=groups,
     )
@@ -770,7 +808,7 @@ def save_targets(
             "A saved target is compared with the next session, so choose the date of the latest "
             "session or a later one.",
         )
-    version = model_version(session, CONFIG)
+    version = model_version(session, target_rules(settings))
 
     # Earlier targets first: each gets its outcome when its next session exists, so only targets
     # still open are superseded by the new ones.
@@ -913,6 +951,44 @@ def list_rep_ranges(session: DatabaseSession, user_id: CurrentUserId) -> list[Re
         (range_read(row, names) for row in rows),
         key=lambda item: (item.exercise_name.casefold(), str(item.exercise_id)),
     )
+
+
+def trained_ranges(
+    session: Session, settings: Settings, *, user_id: str
+) -> dict[str, RepRangeUsedRead]:
+    """The range of every exercise with a set in the last year, own ranges first."""
+    since = date.today() - timedelta(days=TRAINED_DAYS - 1)
+    own, rules = user_ranges(session, user_id=user_id), target_rules(settings)
+    found = load_observations(session, user_id=user_id, as_of=date.max, since=since)
+    return {
+        exercise_id: range_used(exercise_id, resolve_rep_range(exercise_id, own, rules))
+        for exercise_id in {item.key.exercise_id for item in found}
+    }
+
+
+def range_source(used: RepRangeUsedRead) -> Literal["own", "profile", "default"]:
+    if used.source == RangeSource.USER:
+        return "own"
+    return "profile" if used.from_profile else "default"
+
+
+@router.get("/rep-ranges/in-use")
+def list_ranges_in_use(
+    session: DatabaseSession, settings: OwnerSettings, user_id: CurrentUserId
+) -> list[RangeInUseRead]:
+    """What each trained exercise gets: the owner's range, that of the profile or the default."""
+    ranges = trained_ranges(session, settings, user_id=user_id)
+    names = exercise_names(session, ranges)
+    return [
+        RangeInUseRead(
+            exercise_id=exercise_id,
+            exercise_name=names[exercise_id],
+            low=used.low,
+            high=used.high,
+            source=range_source(used),
+        )
+        for exercise_id, used in sorted(ranges.items(), key=lambda item: names[item[0]].lower())
+    ]
 
 
 @router.put("/rep-ranges/{exercise_id}")

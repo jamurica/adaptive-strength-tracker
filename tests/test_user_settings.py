@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 import pytest
 from ast_app.config import Settings
+from ast_app.domain import ProfileName
 from fastapi.testclient import TestClient
 
 API = "/api/v1"
@@ -84,14 +85,26 @@ def history(client: TestClient, catalog: dict[str, dict]) -> None:
 
 def test_nothing_is_set_at_first_and_reading_stores_nothing(client: TestClient) -> None:
     first = get(client, "/settings")
-    assert first == {"own": UNSET, "installation": DEFAULTS, "updated_at": None}
-    assert get(client, "/settings") == first
+    profiles = first.pop("profiles")
+    assert [item["name"] for item in profiles] == list(ProfileName)
+    sources = dict.fromkeys(UNSET, "default") | {
+        "default_exercises": "recent_workouts",
+        "default_sets": "recent_workouts",
+    }
+    assert first == {
+        "own": UNSET,
+        "inherited": DEFAULTS,
+        "inherited_from": sources,
+        "profile": {"name": "hybrid", "source": "default"},
+        "updated_at": None,
+    }
+    assert get(client, "/settings") == first | {"profiles": profiles}
 
 
 def test_own_values_replace_all_earlier_ones_and_can_be_unset(client: TestClient) -> None:
     saved = put(client, body_mass_max_age_days=0, default_sets=4)
     assert saved["own"] == UNSET | {"body_mass_max_age_days": 0, "default_sets": 4}
-    assert saved["installation"] == DEFAULTS and saved["updated_at"]
+    assert saved["inherited"] == DEFAULTS and saved["updated_at"]
     limits = {"muscle_map_moderate_from": 7.25, "muscle_map_high_above": 7.25}
     assert put(client, **limits)["own"] == UNSET | limits
     assert put(client)["own"] == UNSET
@@ -142,7 +155,7 @@ def test_an_own_value_goes_before_the_environment_and_that_before_the_default(
         "body_mass_max_age_days": 12,
         "default_sets": 2,
     }
-    assert get(client, "/settings")["installation"] == environment
+    assert get(client, "/settings")["inherited"] == environment
     rules = get(client, "/analytics/muscle-map")["map_rules"]
     assert (rules["moderate_from"], rules["high_above"]) == (4, 6)
 
@@ -154,7 +167,7 @@ def test_an_own_value_goes_before_the_environment_and_that_before_the_default(
     put(client, muscle_map_moderate_from=8, muscle_map_high_above=9)
     rules = get(client, "/analytics/muscle-map")["map_rules"]
     assert (rules["moderate_from"], rules["high_above"]) == (8, 9)
-    assert get(client, "/settings")["installation"] == environment
+    assert get(client, "/settings")["inherited"] == environment
     put(client)
     rules = get(client, "/analytics/muscle-map")["map_rules"]
     assert (rules["moderate_from"], rules["high_above"]) == (4, 6)

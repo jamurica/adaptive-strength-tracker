@@ -66,7 +66,11 @@ def test_upgrade_adds_an_empty_table_and_downgrade_restores_v05a(
     tables = structure(engine)
     assert {name: tables[name] for name in before} == before
     with engine.connect() as connection:
-        assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
+        # The models match head, which test_migration_0009 compares; here only later ones differ.
+        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+        assert [(item[0], item[2], item[3].name) for item in differences] == [
+            ("add_column", "user_settings", "training_profile")
+        ]
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 
     caplog.set_level(logging.WARNING, logger="ast.migration")

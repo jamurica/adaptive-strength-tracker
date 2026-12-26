@@ -45,10 +45,10 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from ast_app import __version__, catalog, goals, next_workout, notebook, progression
-from ast_app.config import Settings
 from ast_app.database import get_session
 from ast_app.domain import (
     ExerciseStatus,
+    ProfileName,
     RequestStatus,
     SetStatus,
     normalize_name,
@@ -64,6 +64,7 @@ from ast_app.models import (
     Recommendation,
     UTCDateTime,
 )
+from ast_app.planning.profiles import plan_rules, progression_rules
 from ast_app.progression import RepRangeInput
 from ast_app.schemas import (
     NOTE_MAX_LENGTH,
@@ -75,8 +76,7 @@ from ast_app.schemas import (
     WorkoutInput,
 )
 from ast_app.transfer import invalid_message, read_file_body
-from ast_app.user_settings import FIELDS as OWN_VALUES
-from ast_app.user_settings import OwnerSettings, SettingsInput
+from ast_app.user_settings import FIELDS, Choices, OwnerChoices, SettingsInput
 
 router = APIRouter(prefix="/transfer", tags=["Data transfer"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
@@ -93,6 +93,14 @@ type Row = dict[str, Any]
 type Rows = dict[str, list[Row]]
 type Key = tuple[Any, ...]
 
+
+class StoredSettings(SettingsInput):
+    """A row of ``user_settings``: the values of the form and the choice of the profile."""
+
+    training_profile: ProfileName | None = None
+
+
+OWN_VALUES = (*FIELDS, "training_profile")
 
 # What is in the file.
 
@@ -153,7 +161,7 @@ LEFT_OUT = {
 BOOKKEEPING = {"id", "created_at", "updated_at", "revision", "evaluated_at"}
 # Tables, and columns as (table, column), that came after the first file of this version. A file from
 # before does not have them, and they stay empty. Everything else has to be there.
-ADDED_LATER: frozenset[str | tuple[str, str]] = frozenset()
+ADDED_LATER: frozenset[str | tuple[str, str]] = frozenset({("user_settings", "training_profile")})
 NAME_KEYS: dict[str, Callable[[str], str]] = {
     "gyms": normalize_name,
     "equipment": normalize_name,
@@ -538,7 +546,7 @@ def check_contents(rows: Rows) -> None:
             ("canonical_name",),
         ),
         "exercise_aliases": (simple(NameInput), ("name",)),
-        "user_settings": (simple(SettingsInput), ()),
+        "user_settings": (simple(StoredSettings), ()),
         "gyms": (simple(NameInput), ("name",)),
         "equipment": (
             simple(EquipmentInput),
@@ -599,14 +607,19 @@ class DataImportResult(APIModel):
 
 
 def rules_here() -> dict[str, str]:
-    configs = (progression.CONFIG, goals.CONFIG, next_workout.CONFIG)
+    configs = [goals.CONFIG]
+    for name in ProfileName:
+        configs += [
+            progression_rules(name, progression.CONFIG),
+            plan_rules(name, next_workout.CONFIG),
+        ]
     return {config.version: config.payload_hash() for config in configs}
 
 
 @dataclass
 class DataImport:
     session: Session
-    settings: Settings
+    choices: Choices
     user_id: str
     rows: Rows
     added: Counter[str] = field(default_factory=Counter)
@@ -900,7 +913,7 @@ class DataImport:
         """Reads the saved targets and proposals as the pages do, so that no page breaks later."""
         session, user_id = self.session, self.user_id
         try:
-            planner = next_workout.Planner(session, self.settings, user_id)
+            planner = next_workout.Planner(session, self.choices, user_id)
             proposals = session.scalars(
                 select(PlanProposal).where(PlanProposal.user_id == user_id)
             ).all()
@@ -908,6 +921,7 @@ class DataImport:
             for row in proposals:
                 next_workout.stored_basis(row)
                 next_workout.stored_request(row)
+                next_workout.stored_profile(row)
                 if not isinstance(row.inputs["gym_types"], list):
                     raise TypeError("gym_types")
             targets = session.scalars(
@@ -927,12 +941,12 @@ class DataImport:
 
 
 def import_file(
-    session: Session, settings: Settings, content: bytes, user_id: str, *, write: bool
+    session: Session, choices: Choices, content: bytes, user_id: str, *, write: bool
 ) -> DataImportResult:
     rows, exported_at = read_file(content)
     session.rollback()
     with session.begin() as transaction:
-        run = DataImport(session, settings, user_id, rows)
+        run = DataImport(session, choices, user_id, rows)
         tables = run.run()
         if not write:
             transaction.rollback()
@@ -967,17 +981,17 @@ async def read_data_body(request: Request) -> bytes:
 
 @router.post("/data/preview", openapi_extra=FILE_REQUEST_BODY)
 async def preview_data(
-    request: Request, session: DatabaseSession, settings: OwnerSettings, user_id: CurrentUserId
+    request: Request, session: DatabaseSession, choices: OwnerChoices, user_id: CurrentUserId
 ) -> DataImportResult:
     """What an import would add. The file is checked as in the import, and nothing is stored."""
     content = await read_data_body(request)
-    return await run_in_threadpool(import_file, session, settings, content, user_id, write=False)
+    return await run_in_threadpool(import_file, session, choices, content, user_id, write=False)
 
 
 @router.post("/data", openapi_extra=FILE_REQUEST_BODY)
 async def import_data(
-    request: Request, session: DatabaseSession, settings: OwnerSettings, user_id: CurrentUserId
+    request: Request, session: DatabaseSession, choices: OwnerChoices, user_id: CurrentUserId
 ) -> DataImportResult:
     """Add what is not here yet, in one transaction. Nothing that is here changes."""
     content = await read_data_body(request)
-    return await run_in_threadpool(import_file, session, settings, content, user_id, write=True)
+    return await run_in_threadpool(import_file, session, choices, content, user_id, write=True)

@@ -5,11 +5,13 @@ import io
 from collections.abc import Callable, Iterator
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
 import ast_app
 import pytest
+from ast_app import profile_preview, progression
 from ast_app.config import Settings
 from ast_app.database import make_engine
 from ast_app.identity import current_user_id
@@ -228,12 +230,14 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
         ),
         ("/analytics/overview", {"as_of": AS_OF}),
         ("/progression/next-session", {"as_of": AS_OF}),
+        ("/progression/rep-ranges/in-use", {}),
         ("/goals", {"as_of": AS_OF}),
         ("/analytics/stagnation", {"as_of": AS_OF}),
         ("/planning/next-workout", {"as_of": AS_OF}),
         ("/planning/proposals", {}),
         ("/planning/gyms", {}),
         ("/settings", {}),
+        ("/settings/profiles/strength/preview", {}),
         ("/notebook/names", {}),
         (WORKOUT_CSV, {}),
         (BODY_CSV, {}),
@@ -291,7 +295,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 66
+    assert len(scoped) == 69
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -452,7 +456,12 @@ def test_saved_targets_and_rep_ranges_stay_with_their_owner(
     mine = created(viewer.client, "/progression/recommendations", {"as_of": AS_OF})
     [own_target] = mine["saved"]
     assert mine["superseded"] == 0
-    assert own_target["rep_range"] == {"low": 5, "high": 8, "source": "exercise_default"}
+    assert own_target["rep_range"] == {
+        "low": 5,
+        "high": 8,
+        "source": "exercise_default",
+        "from_profile": False,
+    }
     assert [item["id"] for item in viewer.get("/progression/recommendations")] == [own_target["id"]]
     assert viewer.get("/progression/rep-ranges") == []
     for path, params in (
@@ -503,6 +512,27 @@ def test_settings_stay_with_their_owner(owners: tuple[Owner, Owner]) -> None:
     assert foreign.get("/analytics/muscle-map", as_of=AS_OF)["map_rules"]["moderate_from"] == 1.5
     size = viewer.get("/planning/next-workout", as_of=AS_OF)["proposal"]["size"]
     assert not size["exercises_from_settings"] and not size["sets_from_settings"]
+
+
+def test_the_profile_stays_with_its_owner(
+    owners: tuple[Owner, Owner], exercises: dict[str, str], set_today: Callable[..., None]
+) -> None:
+    set_today(date.fromisoformat(AS_OF), progression, profile_preview)
+    viewer, foreign = owners
+    reads = personal_reads(exercises)
+    before = snapshot(viewer.client, reads)
+    chosen = foreign.client.put(f"{API}/settings/profile", json={"profile": "maintenance"})
+    assert chosen.status_code == 200
+    assert snapshot(viewer.client, reads) == before
+    assert viewer.get("/settings")["profile"] == {"name": "hybrid", "source": "default"}
+    assert foreign.get("/settings")["profile"] == {"name": "maintenance", "source": "own"}
+    # The preview counts and compares only what is the owner's.
+    trained = []
+    for owner, current in ((viewer, "hybrid"), (foreign, "maintenance")):
+        preview = owner.get("/settings/profiles/strength/preview")
+        trained.append({entry["exercise_id"] for entry in owner.workout["exercises"]})
+        assert (preview["current"], preview["trained_exercises"]) == (current, len(trained[-1]))
+    assert len(trained[0]) != len(trained[1])
 
 
 def bench_goal(owner: Owner, exercises: dict[str, str], **changes: object) -> dict:

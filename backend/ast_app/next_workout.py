@@ -3,7 +3,8 @@
 GET responses compute from the owner's current history and write nothing (DECISIONS 013). A
 proposal is stored only on request, with the basis that decides whether it is shown again
 (DECISIONS 070). What became of it is evaluated live. The rules live in the pure package
-``ast_app.planning``; values are rounded only here.
+``ast_app.planning``; values are rounded only here. A saved proposal keeps the training profile it was
+made with (DECISIONS 089).
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -27,6 +28,7 @@ from ast_app.domain import (
     ExerciseStatus,
     LoadingConvention,
     Mechanics,
+    ProfileName,
     ProposalStatus,
 )
 from ast_app.identity import CurrentUserId
@@ -72,6 +74,7 @@ from ast_app.planning import (
     workout_outcome,
 )
 from ast_app.planning import Gym as PlanGym
+from ast_app.planning.profiles import plan_rules
 from ast_app.progression import (
     ReasonRead,
     WarmUpRead,
@@ -79,6 +82,7 @@ from ast_app.progression import (
     owner_observations,
     previous_ranges,
     reasons_read,
+    target_rules,
     user_ranges,
 )
 from ast_app.schemas import APIModel
@@ -89,7 +93,7 @@ from ast_app.strength import (
     strength_model,
 )
 from ast_app.training import NamedGroupRead, named_key_read
-from ast_app.user_settings import OwnerSettings
+from ast_app.user_settings import Choices, OwnerChoices, Source
 
 router = APIRouter(prefix="/planning", tags=["Next workout"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
@@ -163,6 +167,7 @@ class SizeRead(APIModel):
     # Not chosen for this workout, but the owner's own default (``user_settings.py``).
     exercises_from_settings: bool = False
     sets_from_settings: bool = False
+    sets_from_profile: bool = False
 
 
 class ProposalOutcomeRead(APIModel):
@@ -182,6 +187,8 @@ class ProposalRead(APIModel):
     # The date of the proposed workout.
     as_of: date
     version: str
+    # The training profile that made it.
+    profile: ProfileName
     gym: GymRef | None
     size: SizeRead
     items: list[ItemRead]
@@ -205,6 +212,8 @@ class NextWorkoutRead(APIModel):
     # Why the last saved proposal is not shown again; empty when it is, or when none exists.
     regenerated: list[str]
     changes: list[ItemChangeRead]
+    # The owner's profile now. A waiting proposal of another one is still shown.
+    profile: ProfileName
 
 
 class ProposalInput(APIModel):
@@ -302,8 +311,24 @@ class Planner:
     """One owner's history, read once per request."""
 
     session: Session
-    settings: Settings
+    choices: Choices
     user_id: str
+
+    @property
+    def settings(self) -> Settings:
+        return self.choices.settings
+
+    @property
+    def rules(self) -> PlanConfig:
+        return plan_rules(self.choices.profile, CONFIG)
+
+    def with_profile(self, name: ProfileName) -> "Planner":
+        """The same history under another profile."""
+        other = replace(self, choices=self.choices.with_profile(name))
+        for read in ("observations", "counted", "main_regions"):
+            if read in self.__dict__:
+                other.__dict__[read] = self.__dict__[read]
+        return other
 
     @cached_property
     def observations(self) -> list[SetObservation]:
@@ -328,12 +353,12 @@ class Planner:
         last = max((item.performed_on for item in self.counted), default=None)
         if last is None or last < today:
             return today
-        rate = typical_size(self.counted, CONFIG).sessions_per_week
+        rate = typical_size(self.counted, self.rules).sessions_per_week
         return last + timedelta(days=max(1, round(7 / rate)))
 
     def reference_date(self, as_of: date | None) -> date:
         reference = as_of or self.default_date()
-        require_calendar_span(reference, days_before=CONFIG.long_days)
+        require_calendar_span(reference, days_before=self.rules.long_days)
         return reference
 
     def plan_gym(self, gym_id: str | None) -> PlanGym | None:
@@ -347,7 +372,7 @@ class Planner:
         )
 
     def inputs(self, as_of: date, request: Request) -> PlanInputs:
-        size = typical_size(counted_sets(self.observations, as_of), CONFIG)
+        size = typical_size(counted_sets(self.observations, as_of), self.rules)
         size = replace(
             size,
             exercises=request.exercises or self.settings.default_exercises or size.exercises,
@@ -369,7 +394,8 @@ class Planner:
             body_mass=load_body_mass(
                 session, self.settings.body_mass_max_age_days, user_id=user_id
             ),
-            config=CONFIG,
+            config=self.rules,
+            progression=target_rules(self.settings),
             strength=strength_model(self.settings),
         )
 
@@ -443,6 +469,11 @@ def stored_request(row: PlanProposal) -> Request:
     return Request(gym_id=row.gym_id, **row.inputs["request"])
 
 
+def stored_profile(row: PlanProposal) -> ProfileName:
+    """The profile a proposal was made with. One from before the profiles is a Hybrid one."""
+    return ProfileName(row.inputs.get("profile", ProfileName.HYBRID))
+
+
 def basis_payload(basis: ProposalBasis) -> dict[str, Any]:
     values = asdict(basis)
     last = basis.last_workout_on
@@ -457,17 +488,20 @@ def gym_types(inputs: PlanInputs) -> list[str]:
 
 
 def reasons_to_replace(
-    row: PlanProposal, inputs: PlanInputs, *, today: date, date_given: bool
+    row: PlanProposal, inputs: PlanInputs, rules: PlanConfig, *, today: date, date_given: bool
 ) -> list[str]:
-    """Why a saved proposal is not shown again (decision 6). A new date counts when chosen."""
+    """Why a saved proposal is not shown again (decision 6). A new date counts when chosen.
+
+    ``inputs`` and ``rules`` are those of the profile the proposal was made with.
+    """
     found = [
         item.value
         for item in regeneration_reasons(
             stored_basis(row),
-            proposal_basis(inputs, CONFIG),
+            proposal_basis(inputs, rules),
             generated_for=row.generated_on,
             today=today,
-            config=CONFIG,
+            config=rules,
         )
     ]
     if "gym_changed" not in found and row.inputs["gym_types"] != gym_types(inputs):
@@ -638,13 +672,16 @@ def regions_read(
     ]
 
 
-def size_payload(size: WorkoutSize, request: Request, settings: Settings) -> dict[str, Any]:
-    """Where the size comes from, as stored with a proposal. Rows before 0007 have no settings."""
+def size_payload(size: WorkoutSize, request: Request, choices: Choices) -> dict[str, Any]:
+    """Where the size comes from, as stored with a proposal. Older rows lack the last fields."""
+    settings = (Source.OWN, Source.ENVIRONMENT)
+    exercises, sets = choices.source("default_exercises"), choices.source("default_sets")
     return {
         "sessions_per_week": round(size.sessions_per_week, 1),
         "workouts": size.workouts,
-        "exercises_from_settings": not request.exercises and settings.default_exercises is not None,
-        "sets_from_settings": not request.sets and settings.default_sets is not None,
+        "exercises_from_settings": not request.exercises and exercises in settings,
+        "sets_from_settings": not request.sets and sets in settings,
+        "sets_from_profile": not request.sets and sets == Source.PROFILE,
     }
 
 
@@ -668,11 +705,12 @@ def draft_read(planner: Planner, proposal: WorkoutProposal, request: Request) ->
         status=None,
         as_of=proposal.as_of,
         version=proposal.version,
+        profile=planner.choices.profile,
         gym=GymRef(id=gym.id, name=gym.name) if gym else None,
         size=size_read(
             proposal.size.exercises,
             proposal.size.sets,
-            size_payload(proposal.size, request, planner.settings),
+            size_payload(proposal.size, request, planner.choices),
             request,
         ),
         items=[names.item(item) for item in items],
@@ -730,6 +768,7 @@ def saved_read(planner: Planner, rows: Sequence[PlanProposal]) -> list[ProposalR
                 status=ProposalStatus(row.status),
                 as_of=row.generated_on,
                 version=row.model_version.version,
+                profile=stored_profile(row),
                 gym=GymRef(id=row.gym.id, name=row.gym.name) if row.gym else None,
                 size=size_read(row.exercises, row.sets, row.inputs["size"], stored_request(row)),
                 items=items,
@@ -772,7 +811,7 @@ def compute(planner: Planner, as_of: date, request: Request, rows: Sequence[Plan
     inputs = planner.inputs(as_of, request)
     last = rows[0] if rows else None
     previous = tuple(item.exercise_id for item in current_items(last)) if last else ()
-    proposal = build_proposal(inputs, previous=previous, config=CONFIG)
+    proposal = build_proposal(inputs, previous=previous, config=planner.rules)
     waiting = last is not None and planner.outcome(last) is None
     return Live(inputs, proposal, previous, last, waiting)
 
@@ -783,18 +822,20 @@ def compute(planner: Planner, as_of: date, request: Request, rows: Sequence[Plan
 @router.get("/next-workout")
 def get_next_workout(
     session: DatabaseSession,
-    settings: OwnerSettings,
+    choices: OwnerChoices,
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
     gym: Annotated[UUID | Literal["any"] | None, Query()] = None,
     exercises: Annotated[int | None, Query(ge=1, le=10)] = None,
     sets: Annotated[int | None, Query(ge=1, le=6)] = None,
+    profile: Annotated[Literal["current"] | None, Query()] = None,
 ) -> NextWorkoutRead:
     """The saved proposal while its basis holds, else a new one with the reasons.
 
-    Without a gym and a size, a waiting proposal gives its own. ``gym=any`` asks for no gym.
+    Without a gym and a size, a waiting proposal gives its own. ``gym=any`` asks for no gym. A
+    waiting proposal of another profile is still shown; ``profile=current`` asks for a new one.
     """
-    planner = Planner(session, settings, user_id)
+    planner = Planner(session, choices, user_id)
     if isinstance(gym, UUID):
         get_gym(session, gym, user_id=user_id)
     rows = planner.rows()
@@ -807,12 +848,23 @@ def get_next_workout(
     regenerated: list[str] = []
     changes = []
     if live.last is not None:
+        # A change of the profile does not make a saved proposal wrong, so it is compared with the
+        # rules and the size of the profile it was made with.
+        made_with = stored_profile(live.last)
+        judge, inputs = planner, live.inputs
+        if made_with != choices.profile:
+            judge = planner.with_profile(made_with)
+            inputs = judge.inputs(reference, request)
         regenerated = reasons_to_replace(
-            live.last, live.inputs, today=reference, date_given=as_of is not None
+            live.last, inputs, judge.rules, today=reference, date_given=as_of is not None
         )
-        if live.waiting and not regenerated:
+        if live.waiting and not regenerated and (made_with == choices.profile or profile is None):
             [saved] = saved_read(planner, [live.last])
-            return NextWorkoutRead(proposal=saved, regenerated=[], changes=[])
+            return NextWorkoutRead(
+                proposal=saved, regenerated=[], changes=[], profile=choices.profile
+            )
+        if made_with != choices.profile:
+            regenerated.append("profile_changed")
         followed = planner.outcome(live.last)
         changes = compare_proposals(
             live.previous,
@@ -833,6 +885,7 @@ def get_next_workout(
             )
             for item in changes
         ],
+        profile=choices.profile,
     )
 
 
@@ -840,11 +893,11 @@ def get_next_workout(
 def save_proposal(
     payload: ProposalInput,
     session: DatabaseSession,
-    settings: OwnerSettings,
+    choices: OwnerChoices,
     user_id: CurrentUserId,
 ) -> ProposalRead:
     """Store the proposal computed now. It replaces an earlier one that was not trained."""
-    planner = Planner(session, settings, user_id)
+    planner = Planner(session, choices, user_id)
     gym = get_gym(session, payload.gym_id, user_id=user_id) if payload.gym_id else None
     request = Request(gym.id if gym else None, payload.exercises, payload.sets)
     reference = planner.reference_date(payload.as_of)
@@ -871,16 +924,17 @@ def save_proposal(
     row = PlanProposal(
         user_id=user_id,
         gym_id=request.gym_id,
-        model_version=model_version(session, CONFIG, kind="planning"),
+        model_version=model_version(session, planner.rules, kind="planning"),
         generated_on=reference,
         status=ProposalStatus.ACCEPTED if accepted else ProposalStatus.PROPOSED,
         exercises=proposal.size.exercises,
         sets=proposal.size.sets,
         inputs={
-            "basis": basis_payload(proposal_basis(inputs, CONFIG)),
+            "basis": basis_payload(proposal_basis(inputs, planner.rules)),
             "gym_types": gym_types(inputs),
             "request": {"exercises": request.exercises, "sets": request.sets},
-            "size": size_payload(proposal.size, request, settings),
+            "size": size_payload(proposal.size, request, choices),
+            "profile": choices.profile.value,
             "previous": list(live.previous),
             "regions": region_payloads(proposal),
         },
@@ -902,7 +956,7 @@ def save_proposal(
 @router.get("/proposals")
 def list_proposals(
     session: DatabaseSession,
-    settings: OwnerSettings,
+    choices: OwnerChoices,
     user_id: CurrentUserId,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> list[ProposalRead]:
@@ -914,7 +968,7 @@ def list_proposals(
         .order_by(PlanProposal.created_at.desc(), PlanProposal.id)
         .limit(limit)
     ).all()
-    return saved_read(Planner(session, settings, user_id), rows)
+    return saved_read(Planner(session, choices, user_id), rows)
 
 
 def get_proposal(session: Session, proposal_id: UUID, *, user_id: str) -> PlanProposal:
@@ -930,10 +984,10 @@ def get_proposal(session: Session, proposal_id: UUID, *, user_id: str) -> PlanPr
 
 @router.get("/proposals/{proposal_id}")
 def read_proposal(
-    proposal_id: UUID, session: DatabaseSession, settings: OwnerSettings, user_id: CurrentUserId
+    proposal_id: UUID, session: DatabaseSession, choices: OwnerChoices, user_id: CurrentUserId
 ) -> ProposalRead:
     row = get_proposal(session, proposal_id, user_id=user_id)
-    [result] = saved_read(Planner(session, settings, user_id), [row])
+    [result] = saved_read(Planner(session, choices, user_id), [row])
     return result
 
 
@@ -957,9 +1011,9 @@ def committed(planner: Planner, row: PlanProposal) -> ProposalRead:
 
 @router.post("/proposals/{proposal_id}/accept")
 def accept_proposal(
-    proposal_id: UUID, session: DatabaseSession, settings: OwnerSettings, user_id: CurrentUserId
+    proposal_id: UUID, session: DatabaseSession, choices: OwnerChoices, user_id: CurrentUserId
 ) -> ProposalRead:
-    planner = Planner(session, settings, user_id)
+    planner = Planner(session, choices, user_id)
     row = open_proposal(planner, proposal_id)
     if row.status == ProposalStatus.PROPOSED:
         row.status = ProposalStatus.ACCEPTED
@@ -972,11 +1026,11 @@ def reject_proposal(
     proposal_id: UUID,
     payload: RejectInput,
     session: DatabaseSession,
-    settings: OwnerSettings,
+    choices: OwnerChoices,
     user_id: CurrentUserId,
 ) -> ProposalRead:
     """Reject the workout, with an optional reason and the exercises to avoid for 28 days."""
-    planner = Planner(session, settings, user_id)
+    planner = Planner(session, choices, user_id)
     row = open_proposal(planner, proposal_id)
     items = current_items(row)
     avoid = {str(item) for item in payload.avoid}
@@ -995,12 +1049,13 @@ def swap_item(
     proposal_id: UUID,
     payload: SwapInput,
     session: DatabaseSession,
-    settings: OwnerSettings,
+    choices: OwnerChoices,
     user_id: CurrentUserId,
 ) -> ProposalRead:
     """Exchange one exercise for an offered substitute, or for one it replaced before."""
-    planner = Planner(session, settings, user_id)
+    planner = Planner(session, choices, user_id)
     row = open_proposal(planner, proposal_id)
+    planner = planner.with_profile(stored_profile(row))
     items = current_items(row)
     position = next((i for i, x in enumerate(items) if x.id == str(payload.item_id)), None)
     if position is None:
@@ -1013,7 +1068,7 @@ def swap_item(
     inputs = planner.inputs(
         row.generated_on, Request(row.gym_id, exercises=row.exercises, sets=row.sets)
     )
-    if reasons_to_replace(row, inputs, today=row.generated_on, date_given=False):
+    if reasons_to_replace(row, inputs, planner.rules, today=row.generated_on, date_given=False):
         raise HTTPException(
             409,
             "Your history, gym, exercises or the rules changed after this proposal was made. "
@@ -1025,7 +1080,7 @@ def swap_item(
         position,
         new,
         previous=row.inputs["previous"],
-        config=CONFIG,
+        config=planner.rules,
     )
     if result is None:
         raise HTTPException(409, "This exercise does not fit the rest of the workout any more.")

@@ -5,6 +5,8 @@ from typing import Literal, Self
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from ast_app.domain import ProfileName
+
 ROOT_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -33,6 +35,9 @@ class Settings(BaseSettings):
     # Size of a proposed workout without a choice on the page. None follows the last workouts.
     default_exercises: int | None = Field(default=None, ge=1, le=10)
     default_sets: int | None = Field(default=None, ge=1, le=6)
+
+    # The profile of an owner who has not chosen one. Hybrid changes nothing (planning/profiles.py).
+    training_profile: ProfileName = ProfileName.HYBRID
 
     @model_validator(mode="after")
     def check_mode(self) -> Self:

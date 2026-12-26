@@ -23,6 +23,7 @@ from ast_app.analytics import (
     GroupPeriod,
     LoadTotals,
     MapPeriod,
+    MuscleMap,
     MuscleMapConfig,
     MusclePeriod,
     MuscleShare,
@@ -45,6 +46,7 @@ from ast_app.analytics.muscle_map import days_before, shown_value
 from ast_app.analytics.overview import overview_periods
 from ast_app.analytics.periods import check_periods
 from ast_app.catalog import get_catalog_exercise
+from ast_app.config import Settings
 from ast_app.database import get_session
 from ast_app.domain import MuscleGroup, MuscleRole, MuscleView
 from ast_app.identity import CurrentUserId
@@ -621,6 +623,27 @@ def region_read(
     )
 
 
+def map_config(settings: Settings) -> MuscleMapConfig:
+    return MuscleMapConfig(
+        moderate_from=settings.muscle_map_moderate_from,
+        high_above=settings.muscle_map_high_above,
+    )
+
+
+def owner_map(
+    session: Session, config: MuscleMapConfig, *, user_id: str, as_of: date, period: MapPeriod
+) -> MuscleMap:
+    since = as_of - timedelta(days=days_before(as_of, period))
+    return build_muscle_map(
+        load_observations(session, user_id=user_id, as_of=as_of, since=since),
+        load_muscle_assignments(session),
+        muscles=[muscle.slug for muscle in load_muscles(session)],
+        as_of=as_of,
+        kind=period,
+        config=config,
+    )
+
+
 @router.get("/analytics/muscle-map")
 def muscle_map(
     session: DatabaseSession,
@@ -632,20 +655,9 @@ def muscle_map(
     """Weighted sets per week and body region, each set counted once per region."""
     reference = as_of or date.today()
     require_calendar_span(reference, days_before=days_before(reference, period))
-    config = MuscleMapConfig(
-        moderate_from=settings.muscle_map_moderate_from,
-        high_above=settings.muscle_map_high_above,
-    )
+    config = map_config(settings)
     vocabulary = {muscle.slug: muscle for muscle in load_muscles(session)}
-    since = reference - timedelta(days=days_before(reference, period))
-    result = build_muscle_map(
-        load_observations(session, user_id=user_id, as_of=reference, since=since),
-        load_muscle_assignments(session),
-        muscles=list(vocabulary),
-        as_of=reference,
-        kind=period,
-        config=config,
-    )
+    result = owner_map(session, config, user_id=user_id, as_of=reference, period=period)
     exercises = exercise_names(
         session,
         [item.exercise_id for region in result.regions for item in region.exercises]

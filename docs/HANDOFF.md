@@ -57,7 +57,9 @@ Full verification with the whole Playwright suite. No merge and no push, the use
 
 - **Stage A: done.** The review found no P1, 6 P2 and 5 P3; all are fixed with tests except one P3 (the source of each value on Settings), which belongs to stage C. On `main` and pushed. [Archive](handoff-archive.md), "Review of the completions"; DECISIONS 088.
 - **Stage B: done.** The user's database is at `0008_obliques` with the three new exercises. [Archive](handoff-archive.md), "The user's database at `0008_obliques`". This commit is on the local `main` only.
-- **Stage C: in progress**, on `feat/v0.5b-profiles` from `fc12e5d`. Checkpoint 1, the plan: done ([plans/V0.5.md](plans/V0.5.md), section 9).
+- **Stage C: in progress**, on `feat/v0.5b-profiles` from `fc12e5d`. Plan: [plans/V0.5.md](plans/V0.5.md), section 9.
+  - Checkpoint 1, the plan: done, `d2e1dc0`.
+  - Checkpoints 2 and 3, rules, migration `0009_profiles`, data file and API: done in one commit. VERIFIED: 1,312 pytest cases (two of them corrected and run again); Ruff; the 63 stored results of Hybrid, which the code of `fc12e5d` writes again byte for byte; every response of `fc12e5d` and of the branch on the same databases (demo 234, temporary copy of the user's database 258): only added fields differ.
 
 ## Environment
 

@@ -21,6 +21,7 @@ from ast_app import (
     next_workout,
     notation_api,
     notebook,
+    profile_preview,
     progression,
     remembered_names,
     strength,
@@ -137,6 +138,7 @@ def create_app(settings: Settings | None = None, *, identify: Identify | None = 
         notebook.router,
         remembered_names.router,
         user_settings.router,
+        profile_preview.router,
     ):
         application.include_router(router, prefix=API_PREFIX, dependencies=guards)
 

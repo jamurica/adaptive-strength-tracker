@@ -34,6 +34,7 @@ from ast_app.domain import (
     MuscleGroup,
     MuscleRole,
     MuscleView,
+    ProfileName,
     ProposalStatus,
     RecommendationStatus,
     RequestStatus,
@@ -123,6 +124,7 @@ class UserSettings(CreatedAt, Base):
         ),
         CheckConstraint("default_exercises BETWEEN 1 AND 10", name="ck_user_settings_exercises"),
         CheckConstraint("default_sets BETWEEN 1 AND 6", name="ck_user_settings_sets"),
+        choice_constraint("training_profile", ProfileName, name="ck_user_settings_profile"),
     )
 
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
@@ -131,6 +133,8 @@ class UserSettings(CreatedAt, Base):
     body_mass_max_age_days: Mapped[int | None]
     default_exercises: Mapped[int | None]
     default_sets: Mapped[int | None]
+    # Its values stand between the ones above and the installation (``planning/profiles.py``).
+    training_profile: Mapped[str | None] = mapped_column(String(32))
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
 
 

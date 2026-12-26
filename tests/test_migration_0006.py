@@ -130,7 +130,7 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v04(
     tables = structure(engine)
     assert {name: tables[name] for name in v04_structure} == v04_structure
     with engine.connect() as connection:
-        # The models match head, which test_migration_0007 compares; here only later ones differ.
+        # The models match head, which test_migration_0009 compares; here only later ones differ.
         differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
         assert {item[1].name for item in differences} == set(SETTINGS_TABLES)
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []

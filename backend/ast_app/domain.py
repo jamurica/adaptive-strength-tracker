@@ -2,6 +2,15 @@ import unicodedata
 from enum import StrEnum
 
 
+class ProfileName(StrEnum):
+    """The training profiles (``planning/profiles.py``). Hybrid is the default."""
+
+    HYBRID = "hybrid"
+    STRENGTH = "strength"
+    HYPERTROPHY = "hypertrophy"
+    MAINTENANCE = "maintenance"
+
+
 class EquipmentType(StrEnum):
     BARBELL = "barbell"
     DUMBBELL = "dumbbell"
