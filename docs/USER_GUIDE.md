@@ -818,7 +818,7 @@ Seated Dumbbell Shoulder Press 3x8-12 start 14
 
 ### Which module a workout was
 
-You need not mark anything. After you save or import a workout, AST says **Counted as module B Leg day**. A workout counts as the module of which it has the most, if that is at least half of the lines. An exercise from the plan counts, a similar one too, and for a muscle any exercise for it.
+You need not mark anything. After you save or import a workout, AST says **Counted as module B Leg day**. A workout counts as the module of which it has the most, if that is at least half of the lines. An exercise from the plan counts, a similar one too, and for a muscle any exercise for it. An exercise that you wrote in one module belongs there and does not count as a similar one in another: with pull-ups in C, pull-ups alone are never the day with the row. What you took with **Busy** or **Use instead** counts for the exercise it replaced.
 
 | What happened | What AST does (order A, B, C; A was last) |
 | --- | --- |

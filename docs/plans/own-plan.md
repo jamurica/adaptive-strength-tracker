@@ -1,6 +1,6 @@
 # Own training plan
 
-**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is implemented on `feat/own-plan` and waits for an independent review; stage 2 waits for about a month of use.** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
+**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is on `main` after an independent review (2026-12-27); stage 2 waits for about a month of use.** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
 
 ## 1. The idea and the user's rules
 
@@ -53,6 +53,7 @@ Similar: the same movement pattern and mechanics, muscle weights with a cosine o
 AST computes it from the workouts, as it already does for proposals, and stores only the user's corrections.
 
 - An item counts as trained when the workout has its exercise, one of its substitutes, or, for a muscle line, an exercise with that main muscle. One exercise counts for one item.
+- **An exact exercise goes before a similar one** (user, 2026-12-27, DECISIONS 094). An exercise that is named in one module never counts as a similar one in another. Pull-ups alone are therefore not the day with the row. A substitute chosen in an accepted proposal (Busy, a swap) still counts for its item. For a muscle line, an exercise named in another module counts only beside another trained item of this module.
 - A workout counts as the module with the largest share of trained items, if that share is **at least half**. With equal shares, the module that explains more of the workout wins, then the one with more items trained as written.
 - **If two modules still fit equally, AST asks and does not guess** (decision 4). Until the answer, the workout does not move the order. Only one thing answers the question without asking: the workout followed a proposal that the user had accepted for one of these modules.
 - Below half, the workout is outside the plan.

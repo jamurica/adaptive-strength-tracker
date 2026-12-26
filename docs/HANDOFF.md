@@ -2,12 +2,12 @@
 
 The current state only. Finished stages, with their commands, findings and results, are in [handoff-archive.md](handoff-archive.md). Rules for this file: [AGENTS.md](../AGENTS.md).
 
-## Current state · 2026-12-26
+## Current state · 2026-12-27
 
 - **Release:** 0.6.0a3 on `main` ([CHANGELOG](../CHANGELOG.md)): convenience on the PC, rows of sets and a gym for the workout, clear names and a desktop shortcut, Settings, remembered names, all data in one file, the obliques and the training profiles (DECISIONS 079–091). Migrations `0007_settings`, `0008_obliques` and `0009_profiles` since 0.6.0a2.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **On `main` after the release, not yet in a version:** readiness in the notes, the count of the data for the next stages at the end of Settings, and the number of working sets without RIR after an import (DECISIONS 092; [archive](handoff-archive.md), "Readiness in the notes and the count of the data"). No migration. CHANGELOG "Unreleased".
-- **Waits for a review:** stage 1 of the [own training plan](plans/own-plan.md) on `feat/own-plan`, complete and not pushed (DECISIONS 093; see "Active stage").
+- **In work:** stage 1 of the [own training plan](plans/own-plan.md) on `feat/own-plan` is reviewed and fixed, and goes to `main` (DECISIONS 093, 094; see "Active stage").
 - **Next:** the other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)). The user confirmed the conditions on 2026-12-26. **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" run 40 for `38eddb0` on `main`: **both jobs succeeded**, `verify` in 14 min 5 s (141 browser tests passed, 5 skipped) and `iphone` in 5 min 4 s (69 passed, 4 skipped). Runs 38 and 39 failed on the iPhone and led to that fix ([archive](handoff-archive.md)). A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). Only documents changed after `38eddb0`.
@@ -26,47 +26,45 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
-## Active stage · Own training plan, stage 1 (from 2026-12-26)
+## Active stage · Review, merge and release of the own plan (from 2026-12-27)
 
-User request: implement stage 1 without supervision, one commit for each point, no merge and no push. Branch `feat/own-plan` from `main` `2a2ae01`.
+User request, without supervision: **A** independent review of `feat/own-plan`, fixes, merge, push; **B** migration of the working database; **C** a new version. English only in the repository, nothing private in it. The working database changes only in B. A commit and this file after every stage. The iPhone suite runs only in CI. End on `main`.
 
-**Conditions of the user, checked at the end:**
+**A · Review by the checklist of 13 points** ([archive](handoff-archive.md), "Own training plan, stage 1"), first without a change of the code. Fix P1, P2 and clear P3 with tests, and the rule for a module: the exact exercise goes before a similar one. Then full verification, merge to `main`, push, delete `feat/own-plan` and `docs/own-plan-draft`, read both CI jobs.
 
-1. Without a plan that is on, every result is the same as on `main`, on the demo and on a copy of the user's database.
-2. Setting up A, B, C takes less than 3 minutes; a change to A, B, A, B is a few clicks.
-3. Both examples of the plan work from pasting to the second workout of every module.
-4. The user's history has almost no equipment recorded: a plan must not split comparison groups.
+| Point | Result of the review |
+| --- | --- |
+| 1 Nothing changes without a plan | VERIFIED. 1675 answers of `main` and of the branch on one demo, before and after the fixes: they differ only in new empty fields and tables, also with a plan that is off, and with one that was switched on and off three times |
+| 2 Migration | VERIFIED. Up and down keep every row; after a downgrade the code of `main` reads the database, also one with a used plan |
+| 3, 7, 10 Owner, groups, discomfort | The code was read and the existing tests pass; no probe of its own |
+| 4 Which module | F3, F7 |
+| 5 What comes next | F1, F2, F6. Deleted, edited and late workouts, a draft and back, and 12 pairs of workouts on one day are right |
+| 6 Loads | VERIFIED. All 17 groups of the demo have the load, repetitions and range of **All targets** |
+| 8 Text | F4, F5. Polish letters, decimal commas, tabs, empty modules, unknown names and 20,000 characters are right |
+| 9 Two clicks, two tabs | VERIFIED. Of two requests at the same time one succeeds and the other waits or is refused; never two plans on, a double revision or a double proposal |
+| 11 Files and copies | VERIFIED. A file of 0.6.0a3 is read; 0.6.0a3 refuses a new file with a clear message; a copy from before the migration is restored, migrated and has the same rows |
+| 12 Pages | F8, F9. No sideways scrolling at 320, 360 and 390 px |
+| 13 Privacy | VERIFIED. All added text of the 13 commits against a temporary copy of the working database, the metadata and the content of the images |
 
-The user's database is never changed or migrated. Tests use the demo or a temporary copy, which is deleted at the end.
+| Finding | Fix |
+| --- | --- |
+| F1 · P2: a module chosen in one plan stayed chosen in another plan with the same letter | `module_wanted` looks at the plan of the proposal |
+| F2 · P2: with two workouts on one day, an accepted module could belong to the wrong one, by chance | For modules the time of entry decides. Proposals without a plan keep the behavior of `main` (open issue) |
+| F3 · rule of the user: a similar exercise counted although another module names it | DECISIONS 094, METHODOLOGY |
+| F4 · P3: accents pasted as separate characters and invisible characters broke headings and lines | The text is normalized first |
+| F5 · P3: a number of more than 4300 digits was a server error | It is a problem of its line |
+| F6 · P3: a module outside the order made the page name a module as skipped that was not | Only modules of the order count for that |
+| F7 · P2: after an import of more than 20 workouts the page said of the others that they are from before the plan | Every workout that is asked for is answered; beyond 200 the page says nothing |
+| F8 · P3: switching on or removing another plan dropped entries that were not saved | The form stays |
+| F9 · P3: `15-20` and `102.5` were cut off in the form at 320 px | Less padding on the phone |
 
-| Point | State | Result |
-| --- | --- | --- |
-| A · Documents: draft checked for private data, decisions recorded | VERIFIED | The draft held only numbers of the synthetic demo; no row or date of the private report is in a tracked file. The commit is new, without the history of `docs/own-plan-draft` |
-| B1 · Data model, migration, owner scoping, data file, backups | VERIFIED | `0010_own_plans`: five tables and two empty columns of `plan_proposals`; up and down restore every row. `/plans` with revisions and one plan on. The data file carries plans, and one from 0.6.0a3 is still read. A merge moves plan lines. `test_own_plans_api.py`, `test_migration_0010.py`; the migration, data file, owner, backup and catalog tests pass |
-| B2 · Pure rules | VERIFIED | `planning/own_plan.py` (which module a workout was, what is next) and `planning/own_workout.py` (the workout of a module) on top of V0.3 and V0.5; V0.3 only got the option to start from one session. `test_own_plan_order.py` has every case of the plan's table, `test_own_plan_workout.py` the loads, substitutes, muscles, gym and comparison groups. Both examples on the demo give the tables of section 6. The tests of V0.3, V0.5 and the profiles pass unchanged |
-| B3 · Text format | VERIFIED | `planning/plan_text.py` reads and writes the text, `own_plan_text.py` has `POST /plans/parse` (saves nothing) and `GET /plans/{id}/text`. [PLAN_TEXT.md](PLAN_TEXT.md) is the guide, and its examples are tests. Names go through the same function as in the notes (`match_names`). `test_own_plan_text.py`: every error with its line, 300 random plans written and read back, 3000 random texts |
-| B4 · Page of the plan | VERIFIED | **Next workout › My plan** (`#/progression/plan`): the form, pasting with a line-by-line preview, several plans with one switched on, and the order as chips. `own_plan_workouts.py` says which module each workout was and takes a correction (five endpoints; the scoping test counts 84). `test_own_plan_workouts_api.py`, `plan-draft.test.ts` and `e2e/own-plan.spec.ts` pass on the desktop and the phone project; no horizontal overflow at 320–1024 px |
-| B5 · Next workout with a plan, Busy, swaps, print | VERIFIED | Server: `GET /planning/next-workout` with `module` and `plan=on/off`, saving a module, a swap once or in the plan (`plan_proposals.py`, 17 cases in `test_own_plan_proposals.py`, both examples from the text to the second workout of every module). Page: `plan-next.tsx` and `counted-as.tsx` (module, what counted, what was skipped, questions, Busy, Undo, keep in the plan, one-page sheet with substitutes and blanks). pytest 1546 passed after the server part; Vitest 255, lint and build clean; Playwright `own-plan next-workout pc-flow`: desktop 16 passed, mobile 15 passed and 1 skipped; no sideways scrolling at 320–1024 px |
-| B6 · "Counted as module B · Change" | VERIFIED | `CountedResult` on the result page after saving and after an import, and on the screen of a finished workout logged set by set; a question when two modules fit, **Count it as done** below half, and one line when the workout is from before the plan. A correction moves the next workout at once. Nothing is shown without a plan that is on. New API test with imported notes (7 passed in `test_own_plan_workouts_api.py`); Vitest 255, lint and build clean; Playwright `own-plan pc-flow notebook-import train`: 33 desktop and 32 mobile passed, 1 mobile skipped; no sideways scrolling at 320, 390 and 768 px |
-| C · Conditions, guides, screenshots, full verification, checklist for the review | VERIFIED | **Conditions VERIFIED.** 1: every GET endpoint, saving, swapping, accepting, rejecting, an import, changes of the profile and of a range, asked on `main` and on the branch: 929 answers on the demo and 743 on a temporary copy of the user's database differ only in new empty fields and tables, also with a plan that is saved and off. 2: the 12 lines of the first example in the form in 2 min 12 s at the speed of the keystroke model (280 ms a key, 1.35 s a decision, 1.5 s a click), pasted in 26 s; A, B, C to A, B, A, B with 4 clicks on the page. 3: both examples pasted on the page and trained for two rounds. 4: no new group for an exercise with history after two rounds, on both databases. **Documents:** USER_GUIDE section 20, PLAN_TEXT, METHODOLOGY, ARCHITECTURE, DATA_DICTIONARY, README, CHANGELOG, five screenshots of the demo; the tables of plan section 6 are compared with the API by a test. **Full verification:** pytest 1549 passed; Ruff, `pip check`, lint and build clean; Vitest 255 passed; `0010_own_plans` up, down to `0009_profiles`, up, down to base and up on an empty scratch database, `alembic check` clean; whole Playwright 153 passed and 5 skipped (desktop 79 passed; mobile 74 passed, 5 skipped). The iPhone suite did not run: it runs only in CI |
+Each fix has a test that fails on the code before it. Not fixed, because it is rare and nothing is lost: if **Save and switch on** saves a changed plan and the connection then fails before it is switched on, the page asks to be loaded again.
 
-### Checklist for the independent review
+**Verification on 2026-12-27, VERIFIED:** 1561 pytest in four parts at the same time; Ruff check and format, `pip check`, ESLint, `tsc` and the build clean; Vitest 255; `0010_own_plans` up, down to `0009_profiles`, up, down to base and up on an empty scratch database, `alembic check` clean; whole Playwright in four parts, each with its own servers and database: desktop 80 passed, mobile 75 passed and 5 skipped. The job `verify` may now take 25 minutes instead of 15, because it needed 14 with fewer browser tests.
 
-The branch is `main..feat/own-plan`, not pushed. The reviewer should not be the author of the code. Use the demo or a temporary copy, never the working database.
+**B · The working database, only after a green CI.** Make sure AST is stopped; if it runs, do not close it by force and skip B. Make a copy, check it and try the migration on another copy. If everything agrees, migrate the working database and compare the results before and after; workouts that the user added meanwhile are no difference. Create or switch on no plan. Make a second copy on `C:` with the new version and check its restore to a temporary file. Start AST with the shortcut, look at the dashboard and My plan, close it. At any difference leave the database as it is or restore the copy, and say so in the report.
 
-1. **Nothing changes without a plan.** Compare the GET endpoints on `main` and on the branch on one demo database, also with a plan that is saved and off. Only new empty fields and tables may differ.
-2. **Migration `0010_own_plans`.** Up and down on a copy with data: every row of the older tables stays the same; the downgrade removes only plans. Look at the two new columns of `plan_proposals` and at what happens to a saved proposal of a module after a downgrade.
-3. **Owner scoping (DECISIONS 039).** Every endpoint under `/plans`, and `/planning/next-workout` with a module, answers 404 for a plan, revision, workout or proposal of another owner. The data file never carries or takes over foreign plans.
-4. **Which module a workout was** (`planning/own_plan.py`). Half of the lines counts, equal modules are a question, a correction wins, and an earlier revision keeps its workouts. Judge one case above all: a workout with a single exercise can count as another module through a similar exercise. Pull-Up alone gives module A with a row (1 of 2 lines) and not module C with the pull-up (1 of 3). **Change** corrects it.
-5. **What comes next.** After C instead of B comes A, with the note about B. Also entering for an earlier day, two workouts on one day, deleting, and changing the order in the middle of a round.
-6. **Loads** (`planning/own_workout.py`). They are those of **All targets** for the same sets and range. Without history there is never a computed load: only `start`, or results as recorded in at most two similar exercises. The second workout uses the first result.
-7. **Comparison groups.** With a history without equipment, every line and substitute goes on in the group trained last.
-8. **Text format.** `3x10` is shown as 8–10, `80x8` is refused, each error names its line, and a copied plan reads back the same.
-9. **Swaps.** Busy and **Use instead** change only this workout; **Change in the plan** makes a new revision and keeps the next module. A second tab with an old revision gets a conflict and not a silent overwrite.
-10. **Discomfort.** The warning stays visible at an exercise named in the plan; for a muscle AST takes another exercise.
-11. **Data file and backup.** Export, import into an empty database and export again give the same plans; a file from 0.6.0a3 is still read; a backup from before the migration can be restored.
-12. **Pages.** The form with the keyboard only, the preview, the sheet on one page, 320–390 px without sideways scrolling. The iPhone suite in CI after a push.
-13. **Privacy.** No load, date or description of a private workout in documents, tests, screenshots or commits.
+**C · Version.** A new number, CHANGELOG from 0.6.0a3, README, ROADMAP and this file as things are. ROADMAP records the decision of the user that stage 2 of the plan is done at once, without waiting for a month of use. The local Polish guides in `.ast-local/` agree with the program. Verification, commit, push, CI. Then delete the temporary copies of the scratchpad and report: findings, hashes, tests, CI, the state of the database and its copies, decisions for the user.
 
 ## Open issues
 
@@ -74,6 +72,7 @@ The branch is `main..feat/own-plan`, not pushed. The reviewer should not be the 
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with `feat/own-plan` (2026-12-26). The parts about the own plan do not apply to `main` before the merge. They are not tested by CI and can become stale with the next change of a page.
+- **Two workouts on one day after a proposal that AST chose** (not from a plan): which of them is compared with the proposal is decided by chance, as before the plans. Found in the review of 2026-12-27; the fix for modules was not extended, so that results without a plan stay the same.
 
 ## Open decisions
 
@@ -83,7 +82,4 @@ The branch is `main..feat/own-plan`, not pushed. The reviewer should not be the 
 
 ## Next executable step
 
-1. An independent review of `feat/own-plan` with the checklist above. Fix the findings on the branch.
-2. Merge and push only at the user's request; then read both jobs of "Verify", with the iPhone suite.
-3. Migrate the working database to `0010_own_plans` only at the user's request, after a backup.
-4. Stage 2 of the plan after about a month of use. The study of the careful start is repeated when 10 new exercises with free weights have a history.
+The next point of the active stage that is not marked as done.
