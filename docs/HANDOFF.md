@@ -7,7 +7,8 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Release:** 0.6.0a3 on `main` ([CHANGELOG](../CHANGELOG.md)): convenience on the PC, rows of sets and a gym for the workout, clear names and a desktop shortcut, Settings, remembered names, all data in one file, the obliques and the training profiles (DECISIONS 079–091). Migrations `0007_settings`, `0008_obliques` and `0009_profiles` since 0.6.0a2.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **On `main` after the release, not yet in a version:** readiness in the notes, the count of the data for the next stages at the end of Settings, and the number of working sets without RIR after an import (DECISIONS 092; [archive](handoff-archive.md), "Readiness in the notes and the count of the data"). No migration. CHANGELOG "Unreleased".
-- **Next:** no active request. The next stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)). The user confirmed the conditions on 2026-12-26. **Settings › Data for the next stages** shows how much is missing.
+- **In work:** stage 1 of the [own training plan](plans/own-plan.md) on `feat/own-plan` (DECISIONS 093; see "Active stage").
+- **Next:** the other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)). The user confirmed the conditions on 2026-12-26. **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" run 40 for `38eddb0` on `main`: **both jobs succeeded**, `verify` in 14 min 5 s (141 browser tests passed, 5 skipped) and `iphone` in 5 min 4 s (69 passed, 4 skipped). Runs 38 and 39 failed on the iPhone and led to that fix ([archive](handoff-archive.md)). A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). Only documents changed after `38eddb0`.
 - **Working database** `.ast-local/ast.sqlite3`: at `0009_profiles` with 60 catalog exercises since 2026-12-26, profile Hybrid (the default, no choice stored), no goals and no saved proposal. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
@@ -25,6 +26,30 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
+## Active stage · Own training plan, stage 1 (from 2026-12-26)
+
+User request: implement stage 1 without supervision, one commit for each point, no merge and no push. Branch `feat/own-plan` from `main` `2a2ae01`.
+
+**Conditions of the user, checked at the end:**
+
+1. Without a plan that is on, every result is the same as on `main`, on the demo and on a copy of the user's database.
+2. Setting up A, B, C takes less than 3 minutes; a change to A, B, A, B is a few clicks.
+3. Both examples of the plan work from pasting to the second workout of every module.
+4. The user's history has almost no equipment recorded: a plan must not split comparison groups.
+
+The user's database is never changed or migrated. Tests use the demo or a temporary copy, which is deleted at the end.
+
+| Point | State | Result |
+| --- | --- | --- |
+| A · Documents: draft checked for private data, decisions recorded | VERIFIED | The draft held only numbers of the synthetic demo; no row or date of the private report is in a tracked file. The commit is new, without the history of `docs/own-plan-draft` |
+| B1 · Data model, migration, owner scoping, data file, backups | NOT STARTED | |
+| B2 · Pure rules | NOT STARTED | |
+| B3 · Text format | NOT STARTED | |
+| B4 · Page of the plan | NOT STARTED | |
+| B5 · Next workout with a plan, Busy, swaps, print | NOT STARTED | |
+| B6 · "Counted as module B · Change" | NOT STARTED | |
+| C · Conditions, guides, screenshots, full verification, checklist for the review | NOT STARTED | |
+
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
@@ -40,5 +65,5 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Next executable step
 
-1. Read the CI result of the newest commit on `main`; both jobs should succeed.
-2. Wait for the user's next request. Before starting a stage from "What waits for data", read its condition from `GET /data-progress` or **Settings**, without changing the user's database.
+1. Go on with the first point of the active stage that is not VERIFIED. Section 11 of the [plan](plans/own-plan.md#11-order-of-work) has the order.
+2. After stage 1: an independent review with the checklist, then merge and push only at the user's request.

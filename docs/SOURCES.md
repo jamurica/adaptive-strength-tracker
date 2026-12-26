@@ -60,6 +60,17 @@ The values of the profiles are heuristics (DECISIONS 089). These sources give a 
 | The press behind the neck has no heavy range in any profile | None | A choice of caution by the user (DECISIONS 090), not a finding about the exercise |
 | Region weights | None | Judgment. Strength favors the regions that the big lifts train directly; Hypertrophy counts the small regions half instead of a quarter |
 
+## Careful start of an own plan
+
+For the study in the [plan of own training plans](plans/own-plan.md#2-study-of-the-careful-start). The careful start is not implemented (DECISIONS 093), so no factor of this table is used by AST. Only the study by Wong and colleagues was read in full; the others were read as abstracts.
+
+| Source | What it says | What the study took from it |
+| --- | --- | --- |
+| Saeterbakken, van den Tillaar and Fimland (2011), chest press with a barbell, dumbbells and a Smith machine. [Abstract](https://www.semanticscholar.org/paper/6baff2f6f89f8d4ac73b7ef95eff820d9c56721d) | The dumbbell 1RM was 17% below the barbell | The factor 0.83 from a barbell to dumbbells. Using it for other exercises than the bench press is judgment |
+| Saeterbakken and Fimland (2013), shoulder presses. [J Strength Cond Res 27(7):1824–1831](https://doi.org/10.1519/JSC.0b013e318276b873) | Standing dumbbell press about 7% below the standing barbell press | That dumbbells are lighter here too. The larger reduction is kept, which is the careful side |
+| Wong, Ngo, Tse and Smith (2013), 6RM of other exercises from the bench press. [J Sports Sci Med 12(1):38–43](https://pmc.ncbi.nlm.nih.gov/articles/PMC3761768/) | Mean errors of 6.5–8.5% in the 29 active men from whom the formulas were made | That a group formula has errors of this size even in its own data. No formula is used |
+| Ebben and colleagues (2008), leg exercises from the squat. J Strength Cond Res 22(6):1947–1949 | Standard errors of about 10–13 kg | That such estimates are wide. No formula is used |
+
 ## Candidate experimental sources
 
 - STMr is an R package for load–repetitions relationships and prescription models. Review its included example data, variable support and applicable terms before using any dataset. AST cites the package as methodology context and bundles no STMr content. [STMr repository](https://github.com/mladenjovanovic/STMr)

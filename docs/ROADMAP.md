@@ -36,6 +36,8 @@ Only completed workouts count, no drafts and no demo data. A **workout with RIR*
 | **Values of the proposal and of the profiles**, checked against use | **20 accepted proposals, each compared with its workout**, with one profile | About eight weeks of training. It shows which places of the skeleton are regularly swapped or left out |
 | **Trend forecast for repetition goals** | One active goal of this type, and the evidence that load goals need: **20 replayed forecasts from 3 groups with 3 each, on 10 dates** | The same gate as in V0.4 (METHODOLOGY, "V0.4 goal forecasting") |
 | **Personal models** (V1.0) | **100 workouts over at least 12 months, 60 of them with RIR**, and 5 comparison groups with 20 sessions each | The last quarter is kept apart for the test. A model has to beat the simple forecasts there |
+| **The careful start of an exercise without history**, studied again (DECISIONS 093) | **10 new exercises with free weights**, each with a first session after 2026-12-26 and a similar exercise trained before it | The rule was found on the same data that it passed on. New first sessions are the only fair test |
+| **Stage 2 of the own training plan** | About **a month of use** of stage 1 | Steps to a target load and hints need workouts that followed a plan |
 | **The Epley convention at one repetition** (V1.0, DECISIONS 029) | **10 singles at RIR 0 or 1**, in 2 exercises, each with a set of 3–8 repetitions with RIR of the same group in the 14 days before | It compares an estimate with a lift that was measured |
 
 **What to record for it:** RIR in every working set (`r2` or `(!)` in the [notebook notation](NOTEBOOK_NOTATION.md)); sleep, energy and soreness as [one line in the notes](NOTEBOOK_NOTATION.md#sleep-energy-and-soreness) or under **Readiness and notes** of the workout form; the proposal accepted and the targets saved before the workout.
@@ -75,7 +77,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 ## Out of scope after V0.3
 
-- Mode B: targets within a training plan, and automatic exercise selection or substitution.
+- Mode B: targets within a training plan, and automatic exercise selection or substitution. Selection and substitutes came with V0.5a. The [own training plan](plans/own-plan.md) is decided (DECISIONS 093): stage 1 is in work, stage 2 follows after about a month of use.
 - Updates between sets during a session (the targets are reviewed before training, DECISIONS 011).
 - A fatigue model and deloads (V0.5, deferred until there is data), and ~~training profiles (V0.5b)~~ (implemented on 2026-12-26, DECISIONS 089).
 - Any LLM integration (V1.0, optional).
@@ -95,5 +97,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 ## Next step
 
 Release 0.6.0a3 closes the work for the PC: the audit of convenience, the additions and completions, and the training profiles. No further feature is planned before its data is there ([What waits for data](#what-waits-for-data)). Until then AST is used, and faults found in use are fixed.
+
+One stage needs no new data: the [own training plan](plans/own-plan.md) ("Mode B"). The user decided on it on 2026-12-26 (DECISIONS 093) and asked for stage 1. Stage 2 (steps to a target load, whether the pace is enough, hints for the plan) waits for about a month of use.
 
 The remaining proposals C and G of the [audit](ux-audit.md#proposals-not-implemented) and the rest of V0.6 are [postponed by the user](#postponed-by-the-user) and start at the user's request. How earlier releases came about is in [handoff-archive.md](handoff-archive.md) and [CHANGELOG.md](../CHANGELOG.md).
