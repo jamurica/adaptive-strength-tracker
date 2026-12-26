@@ -2911,3 +2911,15 @@ An independent review of `77a168d..6f903a7` with the checklist above, first with
 - Round trips after the fixes: demo data (1,710 rows) and the copy (1,060 rows) into an empty database and into each other. All 17 tables with personal data are the same in the empty one, a second import adds nothing, and in the database with other data no row changed or went.
 - Damaged files (cut, wrong UTF-8, infinity, deep nesting, wrong dates, double rows, missing parts, foreign JSON, other versions): 422, nothing stored.
 - 1267 pytest in nine groups, 210 Vitest, Ruff check and format, ESLint, `tsc`, build, `pip check`; Alembic on a scratch database up, `check`, down to `0006_v05a`, up, down to base, up; seed 60, then 0. Playwright in four parts with a database each: 141 passed, 5 skipped. axe-core on the import dialog at 1366 and 390 pixels: no violation, nothing to scroll sideways, no error in the console.
+- **CI:** "Verify" run 35 for `e4f0ff2` on `main`: both jobs succeeded, `verify` in 11 min 47 s and `iphone` in 4 min 17 s.
+- **Git:** `1c0f425` (dates in tests), `cbf46f8` (the draft), `0dea69b` (the import) and `e4f0ff2` (documents), fast-forward to `main` with the five commits of the completions, pushed. The branch is deleted.
+
+## The user's database at `0008_obliques` · 2026-12-26 (stage B)
+
+At the user's request, after stage A with a green CI. AST was stopped: no listener on its ports and no process of it.
+
+- **Backup** in the backup folder of the weekly task: integrity ok, 24 of 24 tables and the schema the same as in the database.
+- **Trial** on two separate copies of the backup: migration to `0008_obliques`, `python -m ast_app.seed` (3 added), then 296 API responses of the old and the new code on the old and the new copy, for 16 weeks (workouts, records, targets, proposals, map, volume, goals, export). The only differences are the rows of the obliques, the version of the map, the three new exercises and the two new fields of the size.
+- **Migration:** the same steps on the database. Integrity ok, 0 foreign key violations, `alembic check` finds nothing to do. No old row of the library is gone or changed; all tables with personal data are the same as in the backup. The 296 responses are those of the trial.
+- **Second copy** on the other disk in the new version, stored and read back. `restore --output` into a temporary file: every check passed, 25 of 25 tables and 296 of 296 responses the same as in the database.
+- **AST started with the shortcut:** the dashboard, Next workout and Settings open without an error or a failed request. Closed with Ctrl+C in its window; the file of the database has the same checksum as before the start.

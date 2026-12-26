@@ -8,8 +8,8 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Train** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Next:** the active request below, then the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 34 for `77a168d` on `main` (stage B): **both jobs succeeded**, `verify` in 8 min 59 s and `iphone` in 4 min 7 s. Run 33 for stage A had failed in one browser test that depended on the entries of other tests; the program was right, and the test has exercises of its own now ([archive](handoff-archive.md), "Names, the proposal at once, a shortcut").
-- **Working database** `.ast-local/ast.sqlite3`: at `0006_v05a` with 57 catalog exercises, no goals and no saved proposal (2026-12-24, after a checked backup). Migrate it only at the user's request, after a backup. `feat/pc-completions` needs `0008_obliques`.
+- **CI:** "Verify" run 35 for `e4f0ff2` on `main` (stage A): **both jobs succeeded**, `verify` in 11 min 47 s and `iphone` in 4 min 17 s.
+- **Working database** `.ast-local/ast.sqlite3`: at `0008_obliques` with 60 catalog exercises since 2026-12-26, no goals and no saved proposal. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
 ## Active request
@@ -53,9 +53,11 @@ Full verification with the whole Playwright suite. No merge and no push, the use
 
 **At the end** go back to `main`, so that the shortcut works with the user's database. The report: findings, hashes, tests, CI, the state of the user's database and its copies, an example workout of each profile on demo data, decisions for the user.
 
-### Stage A: done on `feat/pc-completions`, merge and CI follow
+### Progress
 
-The review found no P1, 6 P2 and 5 P3. All are fixed with tests except one P3 (the source of each value on Settings), which belongs to stage C. Findings, checks and results: [archive](handoff-archive.md), "Review of the completions". Rules: DECISIONS 088.
+- **Stage A: done.** The review found no P1, 6 P2 and 5 P3; all are fixed with tests except one P3 (the source of each value on Settings), which belongs to stage C. On `main` and pushed. [Archive](handoff-archive.md), "Review of the completions"; DECISIONS 088.
+- **Stage B: done.** The user's database is at `0008_obliques` with the three new exercises. [Archive](handoff-archive.md), "The user's database at `0008_obliques`". This commit is on the local `main` only.
+- **Stage C: next**, on `feat/v0.5b-profiles`.
 
 ## Environment
 
@@ -84,6 +86,5 @@ The review found no P1, 6 P2 and 5 P3. All are fixed with tests except one P3 (t
 
 ## Next executable step
 
-1. Merge `feat/pc-completions` into `main` by fast-forward, push, delete the branch, and check CI with the iPhone job.
-2. With a green CI and AST stopped: stage B, then stage C, as written above.
-3. The shortcut and `start.ps1` refuse to start code with a newer migration than the database. Until stage B is done, the user's database is at `0006_v05a`.
+1. Stage C as written above: the plan as section 9 of [plans/V0.5.md](plans/V0.5.md), then its checkpoints.
+2. At the end go back to `main`: the shortcut and `start.ps1` refuse to start code with a newer migration than the database.
