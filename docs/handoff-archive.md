@@ -3131,3 +3131,9 @@ Unattended work on `feat/notes-readiness` from `a648758`. No migration, no new d
 - 55 examples of each notation guide, the English one and the local Polish one.
 
 The user's database was not opened: tests and screenshots used the demo and temporary databases.
+
+**Merged and pushed as `b9cfdf4`; the iPhone job of CI failed** (run 38, `verify` passed). The log needs a sign-in, so `6d43653` adds the reporter `github` of Playwright in CI: the failed test and its error are now in the public annotations. Run 39 named the cause: the table of the new section made **Settings** wider than the screen of an iPhone, 404 px at 390 px. Every test that measured the width of that page failed.
+
+- **Fixed:** the table scrolls inside its section, as elsewhere, and at 390 px it fits whole.
+- **Why the local tests passed:** the phone there is wider (412 px), and they compared the page with `window.innerWidth`, which in Chrome grows with a page that is too wide. They compare with the size of the screen now, and the test of the section measures the page at 390 and 320 px too.
+- **Checks (VERIFIED):** the page measured in Chrome at 320, 360, 375, 390 and 412 px before (too wide at the first four) and after (never); 22 tests of Settings and the import on desktop and mobile; 219 Vitest, ESLint, `tsc`, build. The result of CI for the fix is in HANDOFF.

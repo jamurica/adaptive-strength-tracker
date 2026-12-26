@@ -10,7 +10,7 @@ export function DataProgressSection() {
   const progress = useResource<DataProgress>('/data-progress')
   const { data } = progress
   return (
-    <section className="panel editor-section" aria-labelledby="settings-progress">
+    <section className="panel editor-section data-progress-section" aria-labelledby="settings-progress">
       <h2 id="settings-progress">{copy.title}</h2>
       <p className="muted settings-text">{copy.intro}</p>
       <ResourceFeedback {...progress} />

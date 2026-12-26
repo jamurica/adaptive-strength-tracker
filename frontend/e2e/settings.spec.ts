@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { ownExercise, removeWorkouts } from './isolation'
+
+/** Compared with the size of the screen: on a phone `window.innerWidth` grows with a page that is too wide. */
+async function expectNoHorizontalOverflow(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(page.viewportSize()!.width)
+}
 
 /** Settings belong to the owner, so to every test of the run: each test puts the defaults back. */
 test.afterEach(async ({ request }) => {
@@ -32,7 +39,7 @@ test('own values are saved, used by the other pages and can be cleared', async (
   await save.click()
   await expect(page.getByText('Settings saved.')).toBeVisible()
   await expect(save).toBeDisabled()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expectNoHorizontalOverflow(page)
 
   await page.reload()
   await expect(from).toHaveValue('4')
@@ -89,7 +96,7 @@ test('a training profile shows what it changes before it is used, and own values
   await profiles.getByText('All values of Strength').click()
   await expect(profiles.getByText('Barbell Back Squat, Barbell Bench Press, Barbell Deadlift')).toBeVisible()
   await expect(profiles.locator('.profile-values').getByText('rises by at most 5% or one step at a time')).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expectNoHorizontalOverflow(page)
   expect(await chosen()).toEqual({ name: 'hybrid', source: 'default' })
   await changes.getByRole('button', { name: 'Keep Hybrid' }).click()
   await expect(changes).toHaveCount(0)
@@ -218,7 +225,7 @@ test('remembered names are listed, pointed to another exercise and forgotten', a
   await dialog.getByRole('button', { name: second.name, exact: true }).click()
   await expect(page.getByText(`“${written}” is now ${second.name} in your next import.`)).toBeVisible()
   await expect(row.getByText(second.name, { exact: true })).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expectNoHorizontalOverflow(page)
 
   // From the import the names open beside it: the text stays, and the change counts when one comes back.
   await page.goto('/#/history/notebook')
@@ -278,7 +285,7 @@ test('everything goes out in one file, and an import says first what it would ad
   const row = dialog.getByRole('row').filter({ hasText: 'Body measurements' })
   await expect(row.getByRole('cell').nth(1)).toHaveText('1')
   expect((await request.get('/api/v1/body-measurements')).ok()).toBe(true)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expectNoHorizontalOverflow(page)
   await confirm.click()
   await expect(page.getByText('Imported: body measurements 1.')).toBeVisible()
   const all = await (await request.get('/api/v1/body-measurements')).json() as { id: string }[]
@@ -309,5 +316,9 @@ test('settings count the data for the next stages, numbers only', async ({ page,
     await page.getByRole('button', { name: 'Use Maintenance' }).click()
     await expect(rows.last()).toContainText('(Maintenance)')
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  // Also on a phone narrower than the one of this project, such as an iPhone.
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 664 })
+    await expectNoHorizontalOverflow(page)
+  }
 })
