@@ -19,6 +19,7 @@ function ImportDialog({ onClose, onImport }: {
   const [preview, setPreview] = useState<DataImportResult | null>(null)
   const action = useAction()
   const added = preview ? addedRows(preview) : 0
+  const differs = preview !== null && dataLines(preview).some((line) => line.different > 0)
 
   function choose(chosen: File | null) {
     setFile(chosen)
@@ -46,20 +47,24 @@ function ImportDialog({ onClose, onImport }: {
                     <th scope="col">{copy.columns.rows}</th>
                     <th scope="col">{copy.columns.added}</th>
                     <th scope="col">{copy.columns.present}</th>
+                    <th scope="col">{copy.columns.different}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {dataLines(preview).map((line) => (
                     <tr key={line.table}>
-                      <th scope="row">{line.label}</th><td>{line.rows}</td><td>{line.added}</td><td>{line.present}</td>
+                      <th scope="row">{line.label}</th><td>{line.rows}</td><td>{line.added}</td><td>{line.present}</td><td>{line.different}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <p className="hint">{copy.presentHint}</p>
+            <p className="hint">{copy.presentHint}{differs && ` ${copy.differentHint}`}</p>
+            {preview.other_names.length > 0 && (
+              <p className="hint">{copy.otherNames(preview.other_names.map((item) => copy.otherName(item.name, item.here)).join(', '))}</p>
+            )}
             {preview.other_muscles.length > 0 && <p className="hint">{copy.otherMuscles(preview.other_muscles.join(', '))}</p>}
-            {added === 0 && <p role="status">{copy.nothingNew}</p>}
+            {added === 0 && <p role="status">{differs ? copy.nothingToAdd : copy.nothingNew}</p>}
           </>
         )}
         <Feedback text={action.error} error />

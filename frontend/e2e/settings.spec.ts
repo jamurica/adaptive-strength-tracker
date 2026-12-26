@@ -169,6 +169,15 @@ test('everything goes out in one file, and an import says first what it would ad
   await expect(dialog.getByText('Everything in this file is here already.')).toBeVisible()
   await expect(confirm).toBeDisabled()
 
+  // A value changed here since the export stays, and the table says that the file has another one.
+  const changed = await request.put(`/api/v1/body-measurements/${id}`, { data: { measured_on: measured, body_mass_kg: 78 } })
+  expect(changed.status(), await changed.text()).toBe(200)
+  await dialog.getByLabel('Data file (.json)').setInputFiles([])
+  await dialog.getByLabel('Data file (.json)').setInputFiles(file)
+  await expect(dialog.getByText('There is nothing to add from this file.')).toBeVisible()
+  await expect(dialog.getByRole('row').filter({ hasText: 'Body measurements' }).getByRole('cell').nth(3)).toHaveText('1')
+  await expect(dialog.getByText('To have the version of the file, delete yours first')).toBeVisible()
+
   // What was deleted since the export comes back, and only that.
   expect((await request.delete(`/api/v1/body-measurements/${id}`)).status()).toBe(204)
   await dialog.getByLabel('Data file (.json)').setInputFiles([])

@@ -922,17 +922,23 @@ export interface RememberedName {
   updated_at: string
 }
 
-/** One table of the file with everything. `present` rows are here already and stay as they are. */
+/**
+ * One table of the file with everything. `present` rows are here with the same content, `different` ones
+ * with other values or fewer parts. Both stay as they are here.
+ */
 export interface DataTableResult {
   table: string
   rows: number
   added: number
   present: number
+  different: number
 }
 
 export interface DataImportResult {
   exported_at: string
   tables: DataTableResult[]
+  /** Exercises of the file that are an exercise with another name here. */
+  other_names: { name: string; here: string }[]
   /** Exercises whose muscles in the file differ from those in the library here, which stay. */
   other_muscles: string[]
 }

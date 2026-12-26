@@ -291,10 +291,12 @@ def upload(client: TestClient, data: object, path: str = IMPORT) -> dict:
 JSON_HEADERS = {"Content-Type": "application/json"}
 
 
-def counted(result: dict) -> dict[str, tuple[int, int, int]]:
-    return {
-        item["table"]: (item["rows"], item["added"], item["present"]) for item in result["tables"]
-    }
+def counted(result: dict) -> dict[str, tuple[int, int, int, int]]:
+    """The rows of each table: in the file, added, here with the same content, here but different."""
+    names = ("rows", "added", "present", "different")
+    found = {item["table"]: tuple(item[name] for name in names) for item in result["tables"]}
+    assert all(rows == sum(parts) for rows, *parts in found.values())
+    return found
 
 
 def row_counts(settings: Settings) -> dict[str, int]:
@@ -344,16 +346,16 @@ def test_everything_arrives_and_every_page_shows_the_same(
     assert upload(other, data) == result
     for item in PERSONAL:
         rows = len(data["tables"][item.name])
-        assert counted(result)[item.name] == (rows, rows, 0)
-    assert result["other_muscles"] == [] and result["exported_at"]
+        assert counted(result)[item.name] == (rows, rows, 0, 0)
+    assert result["other_muscles"] == result["other_names"] == [] and result["exported_at"]
     assert pages(other) == pages(full)
     again = exported(other)["tables"]
     for item in PERSONAL:
         assert again[item.name] == data["tables"][item.name], item.name
 
-    # A second time everything is here already.
+    # A second time everything is here already, and nothing is said to differ.
     after = row_counts(settings)
-    assert all(added == 0 for _rows, added, _present in counted(upload(other, data)).values())
+    assert all(rows == present for rows, _, present, _ in counted(upload(other, data)).values())
     assert row_counts(settings) == after
 
 
@@ -429,13 +431,14 @@ def test_the_same_things_under_other_identities_are_used_and_not_doubled(
     data = exported(full)
     result = upload(other, data)
     counts = counted(result)
-    assert counts["gyms"] == (1, 0, 1)
-    assert counts["equipment"] == (2, 1, 1)
+    # Another spelling of the name is no difference. The increment of the bar and the values are.
+    assert counts["gyms"] == (1, 0, 1, 0)
+    assert counts["equipment"] == (2, 1, 0, 1)
     # The gym here had no list of its equipment, so the one of the file joins it.
-    assert counts["gym_equipment_types"] == (4, 4, 0)
-    assert counts["body_measurements"] == (1, 0, 1)
-    assert counts["progression_rep_ranges"] == (1, 0, 1)
-    assert counts["user_settings"] == (1, 0, 1)
+    assert counts["gym_equipment_types"] == (4, 4, 0, 0)
+    assert counts["body_measurements"] == (1, 0, 0, 1)
+    assert counts["progression_rep_ranges"] == (1, 0, 0, 1)
+    assert counts["user_settings"] == (1, 0, 0, 1)
     assert result["other_muscles"] == [OWN.upper()]
 
     # Own values stay, and the imported rows use what is here, also inside the proposals.
@@ -478,9 +481,122 @@ def test_a_workout_that_is_here_stays_with_all_its_sets(
     draft = next(item for item in other.get(f"{API}/workouts").json() if item["status"] == "draft")
     assert other.delete(f"{API}/workouts/{draft['id']}").status_code == 204
     counts = counted(upload(other, data))
-    assert counts["workouts"][1] == 1
-    assert counts["workout_exercises"][1] == counts["workout_sets"][1] == 0
+    # The result says that one workout is not the one of the file, with what it lost here.
+    assert counts["workouts"] == (10, 1, 8, 1)
+    entries, sets = len(changed["exercises"]), len(data["tables"]["workout_sets"])
+    assert entries == 1
+    # Its first exercise counts too, because it lost sets here.
+    assert counts["workout_exercises"] == (33, 0, 29, 4)
+    assert counts["workout_sets"] == (sets, 0, sets - 11, 11)
     assert other.get(path).json() == saved.json()
+
+
+def under_other_identities(data: dict, *tables: str) -> dict:
+    """The file as if the same things had been entered in another database."""
+    text = json.dumps(data)
+    for name in tables:
+        for row in data["tables"][name]:
+            text = text.replace(row["id"], str(uuid4()))
+    return json.loads(text)
+
+
+def test_the_same_workouts_entered_in_both_databases_are_not_there_twice(
+    full: TestClient, target: tuple[Settings, TestClient]
+) -> None:
+    """As after the same page of a notebook was imported on two computers."""
+    settings, other = target
+    data = exported(full)
+    parts = ("workouts", "workout_exercises", "workout_sets")
+    upload(other, under_other_identities(data, *parts))
+    # Here one of them has another title, and one set another RIR.
+    workout = next(
+        item for item in other.get(f"{API}/workouts").json() if item["status"] == "completed"
+    )
+    path = f"{API}/workouts/{workout['id']}"
+    changed = other.get(path).json()
+    changed["title"] = "Synthetic other title"
+    changed["exercises"][0]["sets"][0]["rir"] = 4
+    fields = ("title", "performed_on", "status", "notes", "readiness", "exercises", "revision")
+    payload = {name: changed[name] for name in fields}
+    for entry in payload["exercises"]:
+        del entry["exercise_name"], entry["equipment_name"]
+    assert other.put(path, json=payload).status_code == 200
+    before = pages(other)["/workouts"]
+
+    counts = counted(upload(other, data))
+    # Only the draft without a set is added: nothing in it tells that it is the same.
+    assert counts["workouts"] == (10, 1, 8, 1)
+    assert counts["workout_exercises"][1:] == (0, 32, 1)
+    assert counts["workout_sets"][1] == 0 and counts["workout_sets"][3] == 1
+    after = pages(other)["/workouts"]
+    assert [item for item in after if item["status"] == "completed"] == [
+        item for item in before if item["status"] == "completed"
+    ]
+    # What pointed to a workout of the file points to the one that is here.
+    known = {row["id"] for row in exported(other)["tables"]["workouts"]}
+    outcomes = exported(other)["tables"]["recommendation_outcomes"]
+    assert {row["workout_id"] for row in outcomes if row["workout_id"]} <= known
+
+
+def test_two_equal_workouts_of_one_day_both_arrive(
+    full: TestClient, target: tuple[Settings, TestClient]
+) -> None:
+    data = exported(full)
+    copied = under_other_identities(data, "workouts", "workout_exercises", "workout_sets")
+    names = ("workouts", "readiness_logs", "workout_exercises", "workout_sets")
+    for name in names:
+        data["tables"][name] += copied["tables"][name]
+    counts = counted(upload(target[1], data))
+    assert counts["workouts"] == (20, 20, 0, 0)
+    # One of the two is here already, and stands for one of them only.
+    assert target[1].delete(f"{API}/workouts/{copied['tables']['workouts'][1]['id']}").is_success
+    assert counted(upload(target[1], data))["workouts"] == (20, 1, 19, 0)
+
+
+def test_a_later_forecast_of_a_goal_that_is_here_is_added(
+    full: TestClient, target: tuple[Settings, TestClient]
+) -> None:
+    other = target[1]
+    upload(other, exported(full))
+    [goal] = full.get(f"{API}/goals").json()
+    path = f"/goals/{goal['id']}/forecast-snapshots"
+    send(full, "POST", path, {"as_of": "2026-11-29"})
+    counts = counted(upload(other, exported(full)))
+    assert counts["goal_forecast_snapshots"] == (2, 1, 1, 0)
+    assert counts["goals"] == (1, 0, 1, 0)
+    assert other.get(f"{API}{path}").json() == full.get(f"{API}{path}").json()
+
+
+def test_settings_that_were_cleared_here_do_not_stop_the_settings_of_the_file(
+    full: TestClient, target: tuple[Settings, TestClient]
+) -> None:
+    other = target[1]
+    send(other, "PUT", "/settings", {"default_sets": 5})
+    send(other, "PUT", "/settings", {})
+    assert counted(upload(other, exported(full)))["user_settings"] == (1, 1, 0, 0)
+    own = full.get(f"{API}/settings").json()["own"]
+    assert other.get(f"{API}/settings").json()["own"] == own
+    # Cleared in the file, they are nothing to add and nothing that differs.
+    send(full, "PUT", "/settings", {})
+    assert counted(upload(other, exported(full)))["user_settings"] == (0, 0, 0, 0)
+    assert other.get(f"{API}/settings").json()["own"] == own
+
+
+def test_an_exercise_that_joins_another_one_is_named(
+    full: TestClient, target: tuple[Settings, TestClient]
+) -> None:
+    """In this library the name of the own exercise is a second name of the bench press."""
+    other = target[1]
+    bench = library(other)[BENCH]["id"]
+    send(other, "POST", f"/exercises/{bench}/aliases", {"name": OWN})
+    result = upload(other, exported(full), PREVIEW)
+    assert result["other_names"] == [{"name": OWN, "here": BENCH}]
+    # A renamed exercise of the same identity is the same exercise.
+    send(
+        other, "POST", f"/exercises/{bench}/merge", {"target_id": library(other)["Leg Press"]["id"]}
+    )
+    names = upload(other, exported(full), PREVIEW)["other_names"]
+    assert names == [{"name": item, "here": "Leg Press"} for item in (BENCH, OWN)]
 
 
 # A file that is not right.
@@ -517,7 +633,15 @@ def in_a_circle(data: dict) -> None:
     ("change", "message"),
     [
         (lambda data: data.update(format="Other"), "not a file of the export of all data"),
-        (lambda data: data.update(version=2), "another version. The file may come from a newer"),
+        (lambda data: data.update(version=2), "has version 2, and AST reads 1. The file may come"),
+        (lambda data: data.update(version=0), "The version of this file cannot be read"),
+        (lambda data: data.update(version="1"), "The version of this file cannot be read"),
+        (lambda data: data.pop("version"), "The version of this file cannot be read"),
+        (lambda data: data.update(tables={}), "The table exercises is missing. The file is not"),
+        (lambda data: data["tables"].pop("goals"), "The table goals is missing. The file is not"),
+        (without("workout_sets", "rir"), "workout_sets, row 1: rir is missing. The file is not"),
+        (damage("goal_forecast_snapshots", snapshot=[1]), "row 1: the forecast cannot be read"),
+        (damage("goal_forecast_snapshots", snapshot={}), "row 1: the forecast cannot be read"),
         (lambda data: data.update(exported_at="yesterday"), "time of the export"),
         (lambda data: data.pop("tables"), "has no tables"),
         (lambda data: data["tables"].update(diets=[]), "table diets is unknown"),

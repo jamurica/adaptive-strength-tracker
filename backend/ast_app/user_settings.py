@@ -35,9 +35,9 @@ class SettingsInput(APIModel):
 
     muscle_map_moderate_from: MapLimit | None = None
     muscle_map_high_above: MapLimit | None = None
-    body_mass_max_age_days: Annotated[int, Field(ge=0, le=365)] | None = None
-    default_exercises: Annotated[int, Field(ge=1, le=10)] | None = None
-    default_sets: Annotated[int, Field(ge=1, le=6)] | None = None
+    body_mass_max_age_days: Annotated[int, Field(strict=True, ge=0, le=365)] | None = None
+    default_exercises: Annotated[int, Field(strict=True, ge=1, le=10)] | None = None
+    default_sets: Annotated[int, Field(strict=True, ge=1, le=6)] | None = None
 
     @model_validator(mode="after")
     def map_limits(self) -> Self:

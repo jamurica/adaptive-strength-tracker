@@ -616,10 +616,10 @@ def fingerprint(entries: Iterable[tuple[str, float | None, int]]) -> tuple:
     )
 
 
-def existing_fingerprints(
+def stored_fingerprints(
     session: Session, days: set[date], *, user_id: str
-) -> dict[date, list[tuple]]:
-    """The fingerprint of each of the owner's stored workouts on the given days."""
+) -> dict[date, list[tuple[str, tuple]]]:
+    """The identity and fingerprint of each of the owner's stored workouts on the given days."""
     if not days:
         return {}
     stored = session.scalars(
@@ -627,16 +627,15 @@ def existing_fingerprints(
         .where(Workout.user_id == user_id, Workout.performed_on.in_(days))
         .options(*workouts.WORKOUT_RELATIONS)
     )
-    result: dict[date, list[tuple]] = {}
+    result: dict[date, list[tuple[str, tuple]]] = {}
     for workout in stored:
-        result.setdefault(workout.performed_on, []).append(
-            fingerprint(
-                (entry.exercise_id, item.weight_kg, item.repetitions)
-                for entry in workout.exercises
-                for item in entry.sets
-                if item.status != SetStatus.PLANNED
-            )
+        content = fingerprint(
+            (entry.exercise_id, item.weight_kg, item.repetitions)
+            for entry in workout.exercises
+            for item in entry.sets
+            if item.status != SetStatus.PLANNED
         )
+        result.setdefault(workout.performed_on, []).append((workout.id, content))
     return result
 
 
@@ -655,7 +654,10 @@ def mark_duplicates(
     session: Session, plans: list[WorkoutPlan], choices: dict[int, WorkoutChoice], *, user_id: str
 ) -> None:
     days = {plan.performed_on for plan in plans if plan.performed_on is not None}
-    stored = existing_fingerprints(session, days, user_id=user_id)
+    stored = {
+        day: [content for _identity, content in found]
+        for day, found in stored_fingerprints(session, days, user_id=user_id).items()
+    }
     seen: set[tuple[date, tuple]] = set()
     for plan in plans:
         prints = workout_fingerprint(plan)

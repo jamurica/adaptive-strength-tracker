@@ -5,9 +5,10 @@ the columns come from the models, so a new column is in the file by itself. A te
 with the tables of the database: a new table must be added here, or to ``NOT_IN_FILE`` with a reason.
 
 The import adds and never changes: a row that is here already stays as it is, with everything that
-belongs to it. The whole file is read and checked before anything is written, the rows are written in
-one transaction, and at the end the saved targets and proposals are read back the way the pages read
-them. A preview does all of it and writes nothing.
+belongs to it. Where the file says something else about it, the result counts the row as different, so
+that nothing is left out without a word. The whole file is read and checked before anything is written,
+the rows are written in one transaction, and at the end the saved targets and proposals are read back
+the way the pages read them. A preview does all of it and writes nothing.
 """
 
 import hashlib
@@ -16,6 +17,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from functools import cached_property
 from math import isfinite
 from typing import Annotated, Any
 from uuid import UUID
@@ -34,6 +36,7 @@ from sqlalchemy import (
     Table,
     Text,
     and_,
+    delete,
     insert,
     select,
 )
@@ -41,10 +44,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from ast_app import __version__, catalog, goals, next_workout, progression
+from ast_app import __version__, catalog, goals, next_workout, notebook, progression
 from ast_app.config import Settings
 from ast_app.database import get_session
-from ast_app.domain import ExerciseStatus, RequestStatus, normalize_name, personal_name_key
+from ast_app.domain import (
+    ExerciseStatus,
+    RequestStatus,
+    SetStatus,
+    normalize_name,
+    personal_name_key,
+)
 from ast_app.goals import GoalInput
 from ast_app.identity import CurrentUserId
 from ast_app.models import (
@@ -66,6 +75,7 @@ from ast_app.schemas import (
     WorkoutInput,
 )
 from ast_app.transfer import invalid_message, read_file_body
+from ast_app.user_settings import FIELDS as OWN_VALUES
 from ast_app.user_settings import OwnerSettings, SettingsInput
 
 router = APIRouter(prefix="/transfer", tags=["Data transfer"])
@@ -98,26 +108,30 @@ class Personal:
     twin: tuple[str, ...] = ()
     # Rows that also join an older parent that has none of them yet.
     fills: bool = False
+    # Rows that also join an older parent one by one: they are never changed after saving.
+    joins: bool = False
+    # What finds a row again below its parent, besides the parent. The import compares by it.
+    place: tuple[str, ...] = ()
 
 
 PERSONAL = (
     Personal("user_settings"),
     Personal("gyms", twin=("normalized_name",)),
-    Personal("gym_equipment_types", parent="gym_id", fills=True),
+    Personal("gym_equipment_types", parent="gym_id", fills=True, place=("equipment_type",)),
     Personal("equipment", twin=("gym_id", "normalized_name")),
     Personal("workouts"),
     Personal("readiness_logs", parent="workout_id"),
-    Personal("workout_exercises", parent="workout_id"),
-    Personal("workout_sets", parent="workout_exercise_id"),
+    Personal("workout_exercises", parent="workout_id", place=("position",)),
+    Personal("workout_sets", parent="workout_exercise_id", place=("position",)),
     Personal("body_measurements", twin=("measured_on",)),
     Personal("user_exercise_aliases", twin=("normalized_name",)),
     Personal("progression_rep_ranges", twin=("exercise_id",)),
     Personal("goals"),
-    Personal("goal_forecast_snapshots", parent="goal_id"),
+    Personal("goal_forecast_snapshots", parent="goal_id", joins=True, place=("id",)),
     Personal("recommendations"),
     Personal("recommendation_outcomes", parent="recommendation_id"),
     Personal("plan_proposals"),
-    Personal("plan_proposal_items", parent="proposal_id"),
+    Personal("plan_proposal_items", parent="proposal_id", place=("position", "version")),
 )
 # Rows of the shared library and of the rules that the owner's rows point to.
 SHARED = ("exercises", "exercise_aliases", "exercise_muscles", "model_versions")
@@ -135,6 +149,11 @@ LEFT_OUT = {
     "muscle_id": "the slug of the muscle, as `muscle`",
     "unmapped_muscle_labels": "nothing: labels of V0.1 wait for a review where they are",
 }
+# When a row was written or evaluated. Two rows that differ only here say the same.
+BOOKKEEPING = {"id", "created_at", "updated_at", "revision", "evaluated_at"}
+# Tables, and columns as (table, column), that came after the first file of this version. A file from
+# before does not have them, and they stay empty. Everything else has to be there.
+ADDED_LATER: frozenset[str | tuple[str, str]] = frozenset()
 NAME_KEYS: dict[str, Callable[[str], str]] = {
     "gyms": normalize_name,
     "equipment": normalize_name,
@@ -365,8 +384,8 @@ def read_table(name: str, values: Any) -> list[Row]:
         for key, column in columns.items():
             default = column.default
             fallback = default.arg if default is not None and default.is_scalar else None
-            if key not in value and not column.nullable and fallback is None:
-                raise refused(name, number, f"{key} is missing.")
+            if key not in value and (name, key) not in ADDED_LATER:
+                raise refused(name, number, f"{key} is missing. {INCOMPLETE}")
             try:
                 row[key] = typed(column, value.get(key, fallback))
             except (ValueError, OverflowError) as error:
@@ -380,6 +399,7 @@ def read_table(name: str, values: Any) -> list[Row]:
 
 
 NEWER = "The file may come from a newer version of AST. Update AST first."
+INCOMPLETE = "The file is not complete, so nothing is imported. Export it again."
 
 
 def no_constant(text: str) -> None:
@@ -393,13 +413,18 @@ def read_file(content: bytes) -> tuple[Rows, datetime]:
         raise unreadable("This is not a JSON file.") from error
     if not isinstance(data, dict) or data.get("format") != FORMAT:
         raise unreadable("This is not a file of the export of all data.")
-    if data.get("version") != VERSION:
-        raise unreadable(f"This file has another version. {NEWER}")
+    version = data.get("version")
+    if type(version) is not int or version < 1:
+        raise unreadable("The version of this file cannot be read.")
+    if version != VERSION:
+        raise unreadable(f"This file has version {version}, and AST reads {VERSION}. {NEWER}")
     tables = data.get("tables")
     if not isinstance(tables, dict):
         raise unreadable("The file has no tables.")
     if unknown := sorted(set(tables) - set(TABLE_ORDER)):
         raise unreadable(f"The table {unknown[0]} is unknown. {NEWER}")
+    if missing := [name for name in TABLE_ORDER if name not in tables and name not in ADDED_LATER]:
+        raise unreadable(f"The table {missing[0]} is missing. {INCOMPLETE}")
     try:
         exported_at = datetime.fromisoformat(data["exported_at"]).astimezone(UTC)
     except (KeyError, TypeError, ValueError, OverflowError) as error:
@@ -407,7 +432,13 @@ def read_file(content: bytes) -> tuple[Rows, datetime]:
     rows = {name: read_table(name, tables.get(name, [])) for name in TABLE_ORDER}
     check_references(rows)
     check_contents(rows)
+    # Settings that were all cleared are a row without a value. It says nothing, here or in the file.
+    rows["user_settings"] = [row for row in rows["user_settings"] if says_something(row)]
     return rows, exported_at
+
+
+def says_something(settings: Row) -> bool:
+    return any(settings[name] is not None for name in OWN_VALUES)
 
 
 def check_references(rows: Rows) -> None:
@@ -444,6 +475,24 @@ def exercise_input(row: Row, muscles: list[Row]) -> ExerciseInput:
                 {name: item[name] for name in ("muscle", "role", "weight")} for item in assignments
             ]
         }
+    )
+
+
+def readable_forecast(snapshot: Any) -> bool:
+    """What the page of a goal reads from a saved forecast. An older one may lack other fields."""
+
+    def number(value: Any) -> bool:
+        return value is None or type(value) in (int, float)
+
+    return (
+        isinstance(snapshot, dict)
+        and snapshot.get("unit") in ("kg", "reps")
+        and number(snapshot.get("level"))
+        and isinstance(snapshot.get("forecasts"), list)
+        and all(
+            isinstance(entry, dict) and number(entry.get("no_change"))
+            for entry in snapshot["forecasts"]
+        )
     )
 
 
@@ -514,22 +563,37 @@ def check_contents(rows: Rows) -> None:
         text = json.dumps(row["config"], sort_keys=True, separators=(",", ":"))
         if hashlib.sha256(text.encode("utf-8")).hexdigest() != row["config_hash"]:
             raise refused("model_versions", number, "the rules do not match their checksum.")
+    for number, row in enumerate(rows["goal_forecast_snapshots"], start=1):
+        if not readable_forecast(row["snapshot"]):
+            raise refused("goal_forecast_snapshots", number, "the forecast cannot be read.")
 
 
 # Import.
 
 
 class TableResult(APIModel):
+    """What becomes of the rows of a table: ``rows`` is the sum of the other three."""
+
     table: str
     rows: int
     added: int
-    # Here already: under the same identity, or the same thing under another one.
+    # Here already with the same content, also under another identity.
     present: int
+    # Here with other values, or a new part of something that is here. The file's row is left out.
+    different: int
+
+
+class JoinedExercise(APIModel):
+    name: str
+    here: str
 
 
 class DataImportResult(APIModel):
     exported_at: datetime
     tables: list[TableResult]
+    # Exercises that have another name here: the name in the file is a second name of theirs, or they
+    # were merged. The history of the file joins theirs.
+    other_names: list[JoinedExercise]
     # Exercises of the file whose muscles differ from those in the library here, which stay.
     other_muscles: list[str]
 
@@ -546,16 +610,22 @@ class DataImport:
     user_id: str
     rows: Rows
     added: Counter[str] = field(default_factory=Counter)
+    # The rows of the file that are left out although nothing here says the same.
+    different: dict[str, set[Key]] = field(default_factory=lambda: defaultdict(set))
     # The identity here for each identity of the file.
     here: dict[str, dict[str, str]] = field(default_factory=lambda: defaultdict(dict))
     new: dict[str, set[Key]] = field(default_factory=lambda: defaultdict(set))
     # Identities that differ here, for the references inside stored documents.
     moved: dict[str, str] = field(default_factory=dict)
+    other_names: list[JoinedExercise] = field(default_factory=list)
     other_muscles: list[str] = field(default_factory=list)
+    # Workouts that were here before, by date and sets. Each stands for one workout of the file.
+    workouts_here: dict[tuple[date, tuple], list[str]] = field(default_factory=dict)
 
     def run(self) -> list[TableResult]:
         self.add_exercises()
         self.add_rules()
+        self.workouts_here = self.find_workouts()
         for item in PERSONAL:
             self.add_table(item)
         self.read_back()
@@ -564,7 +634,8 @@ class DataImport:
                 table=name,
                 rows=len(self.rows[name]),
                 added=self.added[name],
-                present=len(self.rows[name]) - self.added[name],
+                present=len(self.rows[name]) - self.added[name] - len(self.different[name]),
+                different=len(self.different[name]),
             )
             for name in TABLE_ORDER
         ]
@@ -600,18 +671,29 @@ class DataImport:
                 (item.muscle.slug, item.role, item.weight) for item in found.muscle_assignments
             }:
                 self.other_muscles.append(found.canonical_name)
+            if found.id != row["id"] and normalize_name(found.canonical_name) != normalize_name(
+                row["canonical_name"]
+            ):
+                self.other_names.append(
+                    JoinedExercise(name=row["canonical_name"], here=found.canonical_name)
+                )
             self.keep("exercises", row["id"], found.id)
         for identity, row in merged.items():
             # A merged exercise stands for what it became. It is not made again.
             target, steps = row, 0
             while target["id"] in merged and steps <= len(merged):
-                target, steps = self.exercise_row(target["merged_into_id"]), steps + 1
+                target = self.by_identity["exercises"][target["merged_into_id"]]
+                steps += 1
             if target["id"] in merged:
                 raise unreadable("The merged exercises of the file point to each other.")
             self.keep("exercises", identity, self.here["exercises"][target["id"]])
 
-    def exercise_row(self, identity: str) -> Row:
-        return next(row for row in self.rows["exercises"] if row["id"] == identity)
+    @cached_property
+    def by_identity(self) -> dict[str, dict[str, Row]]:
+        return {
+            name: {row["id"]: row for row in rows if "id" in row}
+            for name, rows in self.rows.items()
+        }
 
     def add_exercise(self, row: Row, payload: ExerciseInput, aliases: list[Row]) -> Exercise:
         exercise = catalog.create_exercise(
@@ -668,16 +750,90 @@ class DataImport:
             row = self.translated(item.name, source)
             if "user_id" in table.c:
                 row["user_id"] = self.user_id
+            here = None
             if parents is not None and (source[item.parent],) not in self.new[parents]:
                 # The parent was here before this file. What belongs to it stays as it is.
-                if not item.fills or row[item.parent] in filled:
+                here = self.part_here(item, source, row)
+                if here is None and not (
+                    item.joins or (item.fills and row[item.parent] not in filled)
+                ):
+                    self.leave_out(item, source)
                     continue
-            here = self.existing(item, row)
+            here = here or self.existing(item, row)
             if here is None:
                 self.insert(item.name, number, row)
                 self.new[item.name].add(identity_of(item.name, source))
+            elif not self.same(row, here):
+                self.leave_out(item, source)
             if "id" in table.c:
-                self.keep(item.name, source["id"], here or row["id"])
+                self.keep(item.name, source["id"], here["id"] if here else row["id"])
+
+    def leave_out(self, item: Personal, source: Row) -> None:
+        """Count a row as different, and with it everything that it is a part of."""
+        self.different[item.name].add(identity_of(item.name, source))
+        if item.parent is None:
+            return
+        target = reference(TABLES[item.name].c[item.parent])
+        assert target is not None
+        parent = self.by_identity[target][source[item.parent]]
+        if (parent["id"],) not in self.different[target]:
+            self.leave_out(BY_NAME[target], parent)
+
+    def same(self, row: Row, here: Row) -> bool:
+        # Two spellings of a name are one name.
+        skipped = BOOKKEEPING | ({"name"} if "normalized_name" in row else set())
+        return all(here[key] == value for key, value in row.items() if key not in skipped)
+
+    def part_here(self, item: Personal, source: Row, row: Row) -> Row | None:
+        """The part at the same place of a parent that was here before this file."""
+        table = TABLES[item.name]
+        assert item.parent is not None
+        target = reference(table.c[item.parent])
+        assert target is not None
+        if (parent := self.here[target].get(source[item.parent])) is None:
+            return None
+        found = self.session.execute(
+            select(table).where(
+                table.c[item.parent] == parent,
+                *(table.c[name] == row[name] for name in item.place),
+            )
+        ).one_or_none()
+        return dict(found._mapping) if found else None
+
+    def find_workouts(self) -> dict[tuple[date, tuple], list[str]]:
+        """The owner's workouts here by their date and sets, as the notebook import compares them.
+
+        The same workout typed or imported in two databases has two identities, and it must not be
+        there twice.
+        """
+        mine = {row["id"] for row in self.rows["workouts"]}
+        found: dict[tuple[date, tuple], list[str]] = defaultdict(list)
+        days = {row["performed_on"] for row in self.rows["workouts"]}
+        for day, prints in notebook.stored_fingerprints(
+            self.session, days, user_id=self.user_id
+        ).items():
+            for identity, content in prints:
+                if content and identity not in mine:
+                    found[day, content].append(identity)
+        return found
+
+    def workout_twin(self, source_id: str, performed_on: date) -> str | None:
+        content = notebook.fingerprint(
+            (self.here["exercises"][entry["exercise_id"]], item["weight_kg"], item["repetitions"])
+            for entry in self.entries.get(source_id, [])
+            for item in self.sets.get(entry["id"], [])
+            if item["status"] != SetStatus.PLANNED
+        )
+        waiting = self.workouts_here.get((performed_on, content))
+        return waiting.pop(0) if waiting else None
+
+    @cached_property
+    def entries(self) -> dict[str, list[Row]]:
+        return by_parent(self.rows["workout_exercises"], "workout_id")
+
+    @cached_property
+    def sets(self) -> dict[str, list[Row]]:
+        return by_parent(self.rows["workout_sets"], "workout_exercise_id")
 
     def translated(self, name: str, source: Row) -> Row:
         """The row with the identities of this database, also inside its documents."""
@@ -703,25 +859,35 @@ class DataImport:
             return [self.with_moved(item) for item in value]
         return self.moved.get(value, value) if isinstance(value, str) else value
 
-    def existing(self, item: Personal, row: Row) -> str | None:
-        """The identity here of a row that needs no place, or None for a new one."""
+    def existing(self, item: Personal, row: Row) -> Row | None:
+        """What is here already for a row that belongs to no older parent, or None for a new one."""
         table = TABLES[item.name]
         keys = table.primary_key.columns
-        found = self.session.execute(
-            select(table).where(and_(*(column == row[column.name] for column in keys)))
-        ).one_or_none()
+        found = self.read(table, and_(*(column == row[column.name] for column in keys)))
         if found is not None:
-            if item.parent is not None or found._mapping["user_id"] != self.user_id:
+            if item.parent is not None or found["user_id"] != self.user_id:
                 # Of another owner, or a part of something else. The message tells neither apart.
                 raise HTTPException(409, f"An imported identity in {item.name} is unavailable.")
-            return found._mapping[keys[0].name]
+            if item.name == "user_settings" and not says_something(found):
+                # They do not stop the settings of the file.
+                self.session.execute(delete(table).where(table.c.user_id == self.user_id))
+                return None
+            return found
+        if item.name == "workouts":
+            twin = self.workout_twin(row["id"], row["performed_on"])
+            return self.read(table, table.c.id == twin) if twin else None
         if not item.twin:
             return None
-        return self.session.scalar(
-            select(table.c.id).where(
+        return self.read(
+            table,
+            and_(
                 table.c.user_id == self.user_id, *(table.c[name] == row[name] for name in item.twin)
-            )
+            ),
         )
+
+    def read(self, table: Table, where: ColumnElement[bool]) -> Row | None:
+        found = self.session.execute(select(table).where(where)).one_or_none()
+        return dict(found._mapping) if found else None
 
     def insert(self, name: str, number: int, row: Row) -> None:
         try:
@@ -773,6 +939,7 @@ def import_file(
     return DataImportResult(
         exported_at=exported_at,
         tables=tables,
+        other_names=sorted(run.other_names, key=lambda item: item.name.casefold()),
         other_muscles=sorted(run.other_muscles, key=str.casefold),
     )
 

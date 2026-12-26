@@ -110,6 +110,8 @@ def test_own_values_replace_all_earlier_ones_and_can_be_unset(client: TestClient
         ({"default_exercises": 0}, "greater than or equal to 1"),
         ({"default_exercises": 11}, "less than or equal to 10"),
         ({"default_sets": 7}, "less than or equal to 6"),
+        ({"default_sets": True}, "valid integer"),
+        ({"default_sets": "3"}, "valid integer"),
         ({"theme": "light"}, "Extra inputs"),
     ],
 )

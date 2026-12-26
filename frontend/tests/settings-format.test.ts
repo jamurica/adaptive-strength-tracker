@@ -62,19 +62,20 @@ describe('remembered names', () => {
 describe('the file with everything', () => {
   const result: DataImportResult = {
     exported_at: '2026-12-25T10:00:00Z',
+    other_names: [],
     other_muscles: [],
     tables: [
-      { table: 'exercises', rows: 3, added: 0, present: 3 },
-      { table: 'gyms', rows: 0, added: 0, present: 0 },
-      { table: 'workouts', rows: 2, added: 1, present: 1 },
-      { table: 'readiness_logs', rows: 1, added: 1, present: 0 },
-      { table: 'a_later_table', rows: 1, added: 1, present: 0 },
+      { table: 'exercises', rows: 3, added: 0, present: 3, different: 0 },
+      { table: 'gyms', rows: 0, added: 0, present: 0, different: 0 },
+      { table: 'workouts', rows: 3, added: 1, present: 1, different: 1 },
+      { table: 'readiness_logs', rows: 1, added: 1, present: 0, different: 0 },
+      { table: 'a_later_table', rows: 1, added: 1, present: 0, different: 0 },
     ],
   }
 
   it('shows what the owner knows and leaves out empty lines and parts', () => {
-    expect(dataLines(result).map((line) => [line.label, line.rows, line.added, line.present])).toEqual([
-      ['Workouts', 2, 1, 1], ['Exercises of the library', 3, 0, 3],
+    expect(dataLines(result).map((line) => [line.label, line.rows, line.added, line.different])).toEqual([
+      ['Workouts', 3, 1, 1], ['Exercises of the library', 3, 0, 0],
     ])
   })
 
