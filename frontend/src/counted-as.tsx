@@ -131,8 +131,8 @@ export function CountedResult({ id, result, onChanged }: {
   result: ReturnType<typeof useCounted>
   onChanged?: () => void
 }) {
-  const { plan, counted: all } = result
-  if (!plan || !all) return null
+  const { plan, asked, counted: all } = result
+  if (!plan || !all || !asked.includes(id)) return null
   const counted = all.find((item) => item.workout_id === id)
   const changed = () => {
     result.refresh()

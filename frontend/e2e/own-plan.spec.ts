@@ -161,6 +161,42 @@ test('one of several plans is on, and its order changes with a few clicks', asyn
   }
 })
 
+test('a form that is not saved stays while other plans are switched on and removed', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const create = (name: string, activate = false) => page.request.post(`${API}/plans`, {
+    data: { name: `${name} ${mine}`, activate, order: ['A'], modules: [{ label: 'A', items: [{ muscle: 'chest' }] }] },
+  })
+  try {
+    expect((await create('Shown', true)).status()).toBe(201)
+    expect((await create('Other')).status()).toBe(201)
+    await page.goto('/#/progression/plan')
+    const list = page.getByRole('region', { name: 'Saved plans' })
+    const row = (name: string) => list.getByRole('listitem').filter({ hasText: `${name} ${mine}` })
+    // The plan that is on is on the page without a choice.
+    await expect(page.getByRole('heading', { name: `Change Shown ${mine}` })).toBeVisible()
+    await page.getByLabel('Name of module A (optional)').fill('Not saved yet')
+    // On the narrowest phone the four numbers of a line are side by side and whole.
+    const window = page.viewportSize()!
+    await page.setViewportSize({ width: 320, height: 640 })
+    const reps = page.getByLabel('Reps, A line 1')
+    await reps.fill('15-20')
+    expect(await reps.evaluate((field: HTMLInputElement) => field.scrollWidth - field.clientWidth)).toBeLessThanOrEqual(0)
+    await expectNoHorizontalOverflow(page)
+    await page.setViewportSize(window)
+
+    await row('Other').getByRole('button', { name: /^Switch on/ }).click()
+    await expect(row('Other').getByRole('button', { name: /^Switch off/ })).toBeVisible()
+    await expect(page.getByLabel('Name of module A (optional)')).toHaveValue('Not saved yet')
+    page.once('dialog', (dialog) => void dialog.accept())
+    await row('Other').getByRole('button', { name: /^Delete/ }).click()
+    await expect(row('Other')).toHaveCount(0)
+    await expect(page.getByLabel('Name of module A (optional)')).toHaveValue('Not saved yet')
+    await expect(page.getByRole('heading', { name: `Change Shown ${mine}` })).toBeVisible()
+  } finally {
+    await removePlans(page.request, mine)
+  }
+})
+
 /**
  * A module reads the whole log, and saving one needs a date after every workout. Each execution
  * trains in its own year from 2900, later than every other test, and deletes what it logged.

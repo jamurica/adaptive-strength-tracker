@@ -218,6 +218,12 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
     plans.refresh()
   }
 
+  /** Another plan was switched on or removed. A form with unsaved entries stays on the page. */
+  function keepForm(removed?: OwnPlan) {
+    if (removed && removed.id === shown?.id) setSelected(undefined)
+    else if (unsaved.current) setSelected(shown?.id ?? null)
+  }
+
   return (
     <>
       <PageHeader title={copy.title} tabs={<PlanningTabs current={links.myPlan} />} />
@@ -228,10 +234,10 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
       {list && list.length > 0 && (
         <SavedPlans plans={list} selected={shown?.id ?? null} busy={action.pending || plans.pending} onOpen={(plan) => open(plan.id)} onNew={() => open(null)}
           onSwitch={(plan) => void action.run(() => write<OwnPlan>(planPath(plan.id, plan.active ? '/deactivate' : '/activate'), 'POST'),
-            () => done(plan.active ? copy.list.switchedOff(plan.name) : copy.list.switchedOn(plan.name)))}
+            () => { keepForm(); done(plan.active ? copy.list.switchedOff(plan.name) : copy.list.switchedOn(plan.name)) })}
           onRemove={(plan) => {
             if (!window.confirm(copy.list.confirmRemove(plan.name))) return
-            void action.run(() => write(planPath(plan.id), 'DELETE'), () => { setSelected(undefined); done(copy.list.removed(plan.name)) })
+            void action.run(() => write(planPath(plan.id), 'DELETE'), () => { keepForm(plan); done(copy.list.removed(plan.name)) })
           }}
           onCopy={(plan) => void action.run(async () => {
             const { text } = await read<{ text: string }>(planPath(plan.id, '/text'))
