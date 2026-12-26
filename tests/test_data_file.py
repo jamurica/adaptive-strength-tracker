@@ -621,9 +621,20 @@ def twice(data: dict) -> None:
     data["tables"]["workout_sets"].append(first(data, "workout_sets"))
 
 
+def in_one_place(data: dict) -> None:
+    """Two sets of one exercise in the same place. The note has an exercise with a single set."""
+    second = next(row for row in data["tables"]["workout_sets"] if row["position"] == 1)
+    second["position"] = 0
+
+
 def without_basis(data: dict) -> None:
     for row in data["tables"]["plan_proposals"]:
         row["inputs"].pop("basis")
+
+
+def another_profile(data: dict) -> None:
+    for row in data["tables"]["plan_proposals"]:
+        row["inputs"]["profile"] = "bulk"
 
 
 def in_a_circle(data: dict) -> None:
@@ -665,17 +676,19 @@ def in_a_circle(data: dict) -> None:
         (damage("workout_sets", repetitions=2.5), "repetitions must be a whole number"),
         (damage("workout_sets", rir=0.3), "RIR must be a whole number or end in .5"),
         (damage("workout_sets", weight_kg=10**12), "weight_kg is too large"),
-        (damage("workout_sets", position=1), "workout_sets, row"),
+        (in_one_place, "workout_sets, row"),
         (damage("equipment", mechanical_ratio=-1), "equipment, row 1: mechanical_ratio is invalid"),
         (damage("body_measurements", body_mass_kg=900), "body_mass_kg is invalid"),
         (damage("progression_rep_ranges", rep_min=9), "lower bound must be below"),
         (damage("user_settings", default_sets=9), "user_settings, row 1: default_sets is invalid"),
+        (damage("user_settings", training_profile="bulk"), "training_profile is invalid"),
         (damage("user_exercise_aliases", name="..."), "must contain a letter or number"),
         (damage("recommendations", sets=0), "recommendations, row 1: the database refuses it"),
         (damage("model_versions", config={}), "do not match their checksum"),
         (damage("exercise_muscles", muscle="wings"), "Unknown muscle: wings"),
         (twice, "appears twice"),
         (without_basis, "A saved target or proposal in this file cannot be read"),
+        (another_profile, "A saved target or proposal in this file cannot be read"),
         (in_a_circle, "point to each other"),
     ],
 )
