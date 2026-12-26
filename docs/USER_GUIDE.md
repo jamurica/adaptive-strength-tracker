@@ -1,6 +1,6 @@
 # User guide
 
-This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a2, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
+This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a3, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
 
 *Every screenshot shows synthetic demo data.* No value comes from a real person ([how the demo history is made](../research/demo-data.md)).
 
@@ -94,7 +94,7 @@ The [README](../README.md#run-on-windows) also shows how to run the two servers 
 
 ## 2. First run
 
-The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **Log set by set**, **History**, **Next workout**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements** and **Administration**.
+The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **Log set by set**, **History**, **Next workout**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements**, **Administration** and **Settings**.
 
 The catalog already holds 60 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
 
@@ -147,7 +147,7 @@ The workout form below takes a whole workout after training. To paste a whole pa
 7. **Exercise discomfort (0–5)** is optional. Leave it blank when you did not record it, and enter 0 for none. A value of 2 or more holds that exercise's next target ([section 14](#14-see-the-targets-of-all-exercises)).
 8. Select **Save draft** to finish later, or **Finish workout** to record it as complete. Only completed workouts count in records and analytics. After **Finish workout** you see [what the workout changed](#after-this-workout).
 
-If you leave the form with unsaved entries, AST asks first. Saving works only with the buttons, so **Enter** in a field never saves a half-finished workout. If AST does not answer, your entries stay in the form: save again, and the workout is still recorded once. You can write a decimal as `72.5` or `72,5`.
+If you leave the form with unsaved entries, AST asks first. Saving works only with the buttons, so **Enter** in a field never saves a half-finished workout. If AST does not answer, your entries stay in the form: save again, and the workout is still recorded once. You can write a decimal in a field as `72.5` or `72,5`; the short notation takes only `72.5`.
 
 [![Workout editor with quick entry, synthetic demo data](images/workout-editor-desktop.png)](images/workout-editor-desktop.png)
 
@@ -507,7 +507,7 @@ Targets that you do not save are only computed and never stored.
 
 Only a logged set of the goal's group reaches it: a completed working, AMRAP or back-off set with at least the target repetitions at the target load or heavier (for assistance, with at most the target assistance). Warm-ups, drop sets, failed attempts and estimates never reach a goal.
 
-**Reached** and **Expired** (the deadline passed first) follow your history at once, also after you edit an earlier workout. **Abandon** moves a goal to **Abandoned goals**, and **Make active again** brings it back. **Delete** removes the goal and its saved forecasts.
+**Reached** and **Deadline passed** follow your history at once, also after you edit an earlier workout. **Abandon** moves a goal to **Abandoned goals**, and **Make active again** brings it back. **Delete** removes the goal and its saved forecasts.
 
 ### Measurable, partly measurable, not measurable
 
@@ -556,7 +556,7 @@ One file holds everything you entered, for example for a new computer. The CSV f
 
 ### Everything in one file
 
-1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names and your settings, with the exercises they use.
+1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names and your settings with the training profile, with the exercises they use.
 2. In the other AST, open the same place, select **Import a file** and choose the file. A table shows what it holds, how much of it would be added, how much is here already and how much is here with other values. Nothing is stored yet.
 3. Select **Import**. Everything is added, or nothing if something in the file is wrong.
 
@@ -567,6 +567,7 @@ Good to know:
 - A workout with the same date and the same sets is the same workout, also when you entered or imported it on both computers. It is not added again.
 - An exercise that is there keeps its muscles. If they differ from the file, the table names the exercise, because its muscle volume can differ.
 - A workout that you log set by set and have not saved yet is only on that device, so it is not in the file. Exercises you never used are not in it either.
+- A file from before the training profiles is accepted. Without a choice of your own the profile is then Hybrid.
 - Install the same or a newer version of AST on the other computer first.
 
 ### Workouts as CSV
@@ -583,7 +584,7 @@ Keep exports private: they contain your training data. If you open one in a spre
 
 ## 17. Back up and restore the database
 
-Your whole history, catalog edits, equipment, measurements and saved targets are in one file, `.ast-local\ast.sqlite3`. Back it up regularly.
+Your whole history, catalog edits, equipment, measurements, goals, settings and saved targets and proposals are in one file, `.ast-local\ast.sqlite3`. Back it up regularly.
 
 ### Make a backup
 

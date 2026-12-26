@@ -3049,3 +3049,64 @@ After stage A with a green CI. AST was stopped: no listener on its ports and no 
 - **AST started with the shortcut** in 2.5 s: the dashboard, Next workout and Settings ("In use: Hybrid (the default).") open without an error, a failed request or a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
 
 The temporary copies, responses and pictures are deleted. The scheduled tasks are unchanged.
+
+## Second request of 2026-12-26 for stages A, B and C, as it stood in the handoff
+
+**User request, 2026-12-26 (second one of the day), unattended: stages A, B and C, in this order.** Decisions of the user after the last stage:
+
+- the values of the profiles are accepted as heuristics; **Hybrid** stays the default and is the profile the user trains with;
+- a waiting proposal stays after a change of the profile, with a note and a button for a new one;
+- order: the user's settings, the profile, `.env`, the defaults;
+- the press behind the neck stays without a heavy range; it is written down as a choice of caution, without a source;
+- data files from before V0.5b, without a profile, are accepted and get Hybrid.
+
+**Rules for all stages:** repository in English, no private data and no private paths. The user's database changes only in stage B; everything else runs on demo data or on a temporary copy that is deleted at the end. The iPhone suite runs in CI only. A commit and this file after each stage. When the limit comes near: write the full text of the remaining stages here and stop.
+
+**Stage A: independent review of `feat/v0.5b-profiles`** with the checklist below, first without changing code. In particular:
+
+- Hybrid gives the same results as `main` on the demo and on a copy of the user's database;
+- the order of the values, and whether Settings shows the true source of each one;
+- a change of the profile there and back loses nothing: ranges, goals, proposals, the comparison with the workout;
+- a changed repetition range gives no sudden jump of the load, above all in Strength;
+- export, import and restore of a backup with a profile and without one, the migration in both directions.
+
+Fix P1, P2 and clear P3 with tests. Also correct the number 141 to 131 in the documents. Full verification, merge to `main` together with the local commit `fc12e5d`, push, delete the merged branch, check CI with the iPhone job.
+
+**Stage B: the user's database**, only after a successful stage A and a green CI:
+
+- make sure AST is stopped; if it runs, do not close it by force, skip stage B;
+- make a backup, check it, and try the migration on a separate copy;
+- if everything agrees, migrate the user's database to `0009_profiles`, profile Hybrid; compare the results before and after. Workouts added since the last migration are not a disagreement;
+- make a second copy on `C:` in the new version and check its restore into a temporary file;
+- start AST with the shortcut, check the dashboard and close it.
+
+At any disagreement leave the database unchanged or put the backup back, and describe it in the report.
+
+**Stage C: closing the version**, no new features:
+
+- a new version number and a CHANGELOG that covers everything since 0.6.0a2;
+- README, USER_GUIDE, ROADMAP, PROJECT_STATUS and this file agree with the program; screenshots from the demo;
+- update the local Polish guides in `.ast-local/` (`USER_GUIDE.pl.md`, `NOTEBOOK_NOTATION.pl.md`): the current names of the buttons, the desktop shortcut, Settings, profiles, export. They stay out of the repository;
+- ROADMAP says what waits for data and the concrete condition for each start, such as a number of workouts with RIR.
+
+Verification, commit, push, CI.
+
+**At the end** go back to `main`. The report: findings, hashes, tests, CI, the state of the user's database and its copies, decisions for the user.
+
+### Progress
+
+- **Stage A: review and fixes done**, 1 P2 and 2 P3, no P1 ([archive](handoff-archive.md), "Review of the training profiles"; DECISIONS 090). Merged into `main` with `fc12e5d`, pushed (`debdbc3`), branch deleted, CI green in both jobs.
+- **Stage B: done.** The user's database is at `0009_profiles`, backed up before and after ([archive](handoff-archive.md), "The user's database at `0009_profiles`").
+- **Stage C: done**, see the next section.
+
+## Release 0.6.0a3 · 2026-12-26 (stage C of the second request of the day)
+
+No new feature and no change of a rule. Version 0.6.0a3 (`0.6.0-alpha.3` for npm); DECISIONS 091.
+
+- **CHANGELOG:** one entry for everything since 0.6.0a2, with the steps of the upgrade. The earlier releases have headings of their own again; since 0.3.0a1 they stood under "Unreleased". The preparation of hosted mode is under 0.6.0a2, the first release with it.
+- **ROADMAP:** "What waits for data" with a condition for each stage, and a new "Next step".
+- **README and USER_GUIDE:** the version, Settings in the list of the menu, the state "Deadline passed" of a goal (the guide said "Expired"), decimals in fields and in the notation, old data files, what the database holds. Every bold name of the guide was looked up in the texts of the program, and 393 links and anchors of all documents were checked: none is broken.
+- **Screenshots** taken again from the demo: 3 of 39 changed (the training profile with the texts of the review; two others by a few pixels), viewed.
+- **Local Polish guides**, outside the repository: the user guide goes from 0.5.0a2 to 0.6.0a3, with the shortcut, Settings, profiles, export and second copy. The notation guide has the rule for the gym; its 52 examples and 23 lines from its section of advice were read by the parser with the results that it names.
+
+**Checks (VERIFIED, after the version number was changed):** 1335 pytest in eight groups at the same time, the longest 111 s; 217 Vitest; Ruff check and format; ESLint; `tsc` and build; `pip check`; Alembic on a scratch database up, `check`, down to `0008_obliques`, up, down to base, up; seed 60, then 0; `start.ps1 -Check` on that database exit 0; Playwright on desktop and mobile in six parts with a database each: 137 passed, 5 skipped. The user's database has the same checksum as after stage B.

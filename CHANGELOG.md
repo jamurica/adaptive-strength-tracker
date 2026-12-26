@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.6.0a3 · For the PC: convenience, settings, your data in one file and training profiles · 2026-12-26
+
+Everything since 0.6.0a2. The main points:
+
+- **Before a workout:** the dashboard and **Next workout** show the proposal at once, with **Accept and print** and one page to photograph.
+- **After a workout:** one row for each set, entry without the mouse, one gym for the workout with its equipment suggested, and **After this workout** with new records and what comes next.
+- **Settings:** your own values and repetition ranges, remembered names, and a training profile: Hybrid, Strength, Hypertrophy or Maintenance. Without a choice AST works as before.
+- **All your data in one file** for another computer, a muscle region for the obliques, and a shortcut on the desktop.
+
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migrations `0007_settings`, `0008_obliques` and `0009_profiles`) and `python -m ast_app.seed` (three new exercises). The README has the [commands](README.md#upgrade-a-v05-or-v06-database). No new dependency.
 
 ### V0.5b · Training profiles · 2026-12-26
 
@@ -10,7 +19,7 @@ Migration `0009_profiles` adds an empty column to the own settings; no existing 
 - **A preview before the choice:** each value now and after with its source, the changed ranges, the next workout with both profiles, the levels of the map, and what stays.
 - **Your own values and ranges go first**, then the profile, then `.env` and the defaults. Settings names the source of every value and lists the ranges in use.
 - **Saved proposals, targets and goals do not change.** A proposal of another profile stays on **Next workout** with a note and a button for a new one.
-- API: `GET /settings` has `inherited` in place of `installation`, and `inherited_from`, `profile` and `profiles`. New: `PUT /settings/profile`, `GET /settings/profiles/{name}/preview`, `GET /progression/rep-ranges/in-use`, `profile=current` on `GET /planning/next-workout`.
+- API: `GET /settings` has `inherited`, `inherited_from`, `profile` and `profiles`. New: `PUT /settings/profile`, `GET /settings/profiles/{name}/preview`, `GET /progression/rep-ranges/in-use`, `profile=current` on `GET /planning/next-workout`.
 - `AST_TRAINING_PROFILE` sets the profile of an owner who chose none.
 - **No sudden jump of a load:** in Strength and Hypertrophy a load that is worked out again for another range rises by at most 5% or one step at a time (review, DECISIONS 090). Hybrid and Maintenance keep the rule from before.
 - **Settings** names the profile as the source of every range in Strength and Hypertrophy, also where the range equals the default (review).
@@ -79,7 +88,7 @@ Fixes from the independent review (DECISIONS 080):
 - AST asks about unsaved entries only when something would be lost, and staying on the page leaves no trace in the browser's history.
 - **After this workout** names the equipment of first results, says when an accepted proposal no longer applies, and leaves out a workout deleted below it. **Accept and print** prints the stored proposal.
 
-### 0.6.0a2 · Backup in a second place (V0.6b) · 2026-12-24
+## 0.6.0a2 · Backup in a second place (V0.6b) · 2026-12-24
 
 - Added `scripts/offsite_backup.py`: checked copies of the database in another folder (a second disk or a folder synchronized with a cloud), in storage compatible with S3, or in both ([plan](docs/plans/V0.6.md), section 16, DECISIONS 077).
 - `copy` reads the new copy back and checks it before it deletes those older than 30 days, so the last good copy always stays. A failure ends with a message, exit code 1 and, for a scheduled task, a window.
@@ -88,7 +97,15 @@ Fixes from the independent review (DECISIONS 080):
 - The README and the user guide start with the usual way of working: the proposal before a workout, the notebook import or quick entry after it. **Train** is an option. The phone, a server and accounts are postponed (DECISIONS 078).
 - The user guide has the steps and the commands for Task Scheduler. `backup_db.py` and tasks that use it are unchanged. No migration and no new dependency.
 
-### 0.6.0a1 · Workout screen (V0.6a) · 2026-12-24
+### Hosted mode, preparation (V0.6c, checkpoint 1) · 2026-12-24
+
+- Added hosted mode as a setting (`AST_MODE`, `AST_PUBLIC_URL`, `AST_STATIC_DIR`): one server for the page and the API, security headers on every answer, changes only from the own origin, and a refusal to start with an unsafe configuration ([plan](docs/plans/V0.6.md), section 15, DECISIONS 075).
+- It cannot be started yet: AST has no sign-in, and without one every configuration is refused.
+- Added `python -m ast_app.serve`, which in local mode listens on this computer only. No migration.
+- Local mode answers only programs on this computer, also when `uvicorn` or Vite was started by hand on a network address or behind a tunnel. `start.ps1` and the commands of the README work as before.
+- Hosted mode limits the size of a request, keeps training data out of its log, and refuses to start when the database lies in the folder of the page.
+
+## 0.6.0a1 · Workout screen (V0.6a) · 2026-12-24
 
 - Added **Train**: logging one set at a time on a phone-sized screen, from an accepted proposal, the last workout or an empty one, with targets, last results, load buttons that follow the equipment, substitutes and a check before finishing ([plan](docs/plans/V0.6.md), sections 9 and 14, DECISIONS 074).
 - A set exists only after **Save set**. A skipped RIR stays empty.
@@ -102,22 +119,14 @@ Fixes from the independent review (DECISIONS 080):
 - API: `POST /workouts` accepts an optional `id`, and `PUT /workouts/{id}` an optional `new_ids: true`, so that a client may choose the identities and repeat a request. Without them nothing changes. No migration.
 - A page that cannot be loaded without a connection says so, instead of an empty window.
 
-### Hosted mode, preparation (V0.6c, checkpoint 1) · 2026-12-24
-
-- Added hosted mode as a setting (`AST_MODE`, `AST_PUBLIC_URL`, `AST_STATIC_DIR`): one server for the page and the API, security headers on every answer, changes only from the own origin, and a refusal to start with an unsafe configuration ([plan](docs/plans/V0.6.md), section 15, DECISIONS 075).
-- It cannot be started yet: AST has no sign-in, and without one every configuration is refused.
-- Added `python -m ast_app.serve`, which in local mode listens on this computer only. No migration.
-- Local mode answers only programs on this computer, also when `uvicorn` or Vite was started by hand on a network address or behind a tunnel. `start.ps1` and the commands of the README work as before.
-- Hosted mode limits the size of a request, keeps training data out of its log, and refuses to start when the database lies in the folder of the page.
-
-### 0.5.0a2 · Rules `ast-plan-v2` for the next workout · 2026-12-24
+## 0.5.0a2 · Rules `ast-plan-v2` for the next workout · 2026-12-24
 
 - The place for legs or glutes needs an exercise for the quadriceps, hamstrings or glutes. Calf raises compete only for a free place, so a workout of 4 or fewer exercises has one only when another place cannot be filled (DECISIONS 072).
 - Rejecting an exercise without an alternative in your history brings basic exercises into the choice, then the rest of the catalog, with the equipment of the gym respected.
 - Only a workout dated on or after the day a proposal was saved is compared with it. A forgotten workout of an earlier day no longer counts, whenever it is entered.
 - A saved proposal of `ast-plan-v1` stays readable and is made again under the new rules. No migration.
 
-### 0.5.0a1 · Next workout (V0.5a) · 2026-12-24
+## 0.5.0a1 · Next workout (V0.5a) · 2026-12-24
 
 - Added **Next workout**: what to train next, as a short list of exercises with the V0.3 target, the reason and up to two substitutes for each. The gym, date, number of exercises and sets are optional. A proposal can be saved, accepted, changed by swapping an exercise, rejected with a reason, and printed. The workout that follows is compared with it.
 - **Next workout** is one navigation entry with two tabs: **Proposed workout** (what to train) and **All targets** (the former page Next session). Old addresses still work.
@@ -132,7 +141,7 @@ Fixes from the independent review (DECISIONS 080):
 - The speed tests of the forecasts measure processor time against a fixed calculation, so a busy computer does not fail them.
 - HANDOFF.md now holds only the current state; finished stages are in docs/handoff-archive.md (DECISIONS 067).
 
-### 0.4.0a1 · Goal forecasting (V0.4) · 2026-12-23
+## 0.4.0a1 · Goal forecasting (V0.4) · 2026-12-23
 
 - Added **goals** (Goals in the navigation, DECISIONS 059–065, rules `ast-forecast-v1` in METHODOLOGY "V0.4 goal forecasting").
   - A goal is a load for repetitions or repetitions at a load in one comparison group. Only a logged working, AMRAP or back-off set of the group reaches it, never an estimate.
@@ -186,7 +195,7 @@ Fixes from the independent review (DECISIONS 080):
 - Added [docs/USER_GUIDE.md](docs/USER_GUIDE.md), a task-oriented guide: installation and the start script, the first run, equipment, the workout editor and quick entry, the notebook import, history, the exercise library and administration (aliases, muscles, merges), body measurements, records and the strength chart (measured and estimated results), muscle volume, the muscle map, period comparison, Next session (ranges, printing, saved targets and outcomes), CSV transfer, backups and restoring, and the demo data. Linked from the README.
 - Four desktop screenshots for the guide (exercise library, administration, equipment, body measurements), taken by the screenshot script from the synthetic demo database. The other images were retaken, because several still showed the navigation before V0.3.
 
-### 0.3.1a1 · Quick entry, notebook import and convenience (V0.3.1) · 2026-12-22
+## 0.3.1a1 · Quick entry, notebook import and convenience (V0.3.1) · 2026-12-22
 
 - Added the **notebook notation**, one pure parser shared by both features (DECISIONS 054–055). [docs/NOTEBOOK_NOTATION.md](docs/NOTEBOOK_NOTATION.md) is the user guide, and every example in it is a test.
   - `WxR` sets, weights before the first `x` with the same reps, and bare numbers after a set as reps at the previous weight.
@@ -207,7 +216,7 @@ Fixes from the independent review (DECISIONS 080):
 - Owner scoping now covers 36 endpoints. The notebook import uses only the owner's personal aliases, equipment and workouts.
 - Tests: parser, guide, notation and notebook APIs, migration 0004, owner scoping in both directions, rollback on a failed write, Vitest for the notation and import formatting, and Playwright on desktop and mobile for quick entry and the notebook import.
 
-#### Review fixes · 2026-12-22 (DECISIONS 058)
+### Review fixes · 2026-12-22 (DECISIONS 058)
 
 - Notation:
   - A comma separates sets, so `70,80,80 x12` and `41, 54, 54x12` are read. Only a comma between digits and a single digit before `x`, as in `72,5x8`, is reported as ambiguous.
@@ -223,7 +232,7 @@ Fixes from the independent review (DECISIONS 080):
 - `scripts/start.ps1` reports a missing database file instead of creating it and restores the environment variables it sets.
 - Added `scripts/backfill_personal_aliases.py`, a one-time script that remembers the names of your logged workouts as personal aliases when each name maps to one exercise. It lists conflicts for you to decide and writes only with `--apply`.
 
-### 0.3.0a1 · Adaptive progression (V0.3, Mode A) · 2026-12-21
+## 0.3.0a1 · Adaptive progression (V0.3, Mode A) · 2026-12-21
 
 - Added **Next session**: a target for every comparison group trained recently, with sets, a repetition range, load, aim, target RIR 2 and warm-ups for heavy barbell lifts, grouped by the workout each was last trained in. Rules `ast-progression-v1` (METHODOLOGY "V0.3 adaptive progression", DECISIONS 047–052):
   - double progression with a minimum load step (2.5 kg barbell, 1 kg dumbbells up to 10 kg and 2 kg above, 2 kg otherwise) over the loads the equipment offers;

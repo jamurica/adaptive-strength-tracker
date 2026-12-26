@@ -4,62 +4,13 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Current state · 2026-12-26
 
-- **Release:** 0.6.0a2 on `main`: the workout screen (V0.6a) and the backup in a second place (V0.6b), both after an independent review ([plans/V0.6.md](plans/V0.6.md), sections 14 and 16; DECISIONS 074, 076, 077). No migration since 0.5.0a1.
-- **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Train** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** the active request below, then the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
+- **Release:** 0.6.0a3 on `main` ([CHANGELOG](../CHANGELOG.md)): convenience on the PC, rows of sets and a gym for the workout, clear names and a desktop shortcut, Settings, remembered names, all data in one file, the obliques and the training profiles (DECISIONS 079–091). Migrations `0007_settings`, `0008_obliques` and `0009_profiles` since 0.6.0a2.
+- **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
+- **Next:** no active request. The next stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)). What the user records decides when they start: RIR in the working sets and readiness entries first.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 36 for `debdbc3` on `main` (training profiles after the review): **both jobs succeeded**, `verify` in 13 min 16 s and `iphone` in 4 min.
+- **CI:** "Verify" run 36 for `debdbc3` on `main` (training profiles after the review): **both jobs succeeded**, `verify` in 13 min 16 s and `iphone` in 4 min. The run of the release commit starts after this line is written; read it through the API (see Environment).
 - **Working database** `.ast-local/ast.sqlite3`: at `0009_profiles` with 60 catalog exercises since 2026-12-26, profile Hybrid (the default, no choice stored), no goals and no saved proposal. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
-
-## Active request
-
-**User request, 2026-12-26 (second one of the day), unattended: stages A, B and C, in this order.** Decisions of the user after the last stage:
-
-- the values of the profiles are accepted as heuristics; **Hybrid** stays the default and is the profile the user trains with;
-- a waiting proposal stays after a change of the profile, with a note and a button for a new one;
-- order: the user's settings, the profile, `.env`, the defaults;
-- the press behind the neck stays without a heavy range; it is written down as a choice of caution, without a source;
-- data files from before V0.5b, without a profile, are accepted and get Hybrid.
-
-**Rules for all stages:** repository in English, no private data and no private paths. The user's database changes only in stage B; everything else runs on demo data or on a temporary copy that is deleted at the end. The iPhone suite runs in CI only. A commit and this file after each stage. When the limit comes near: write the full text of the remaining stages here and stop.
-
-**Stage A: independent review of `feat/v0.5b-profiles`** with the checklist below, first without changing code. In particular:
-
-- Hybrid gives the same results as `main` on the demo and on a copy of the user's database;
-- the order of the values, and whether Settings shows the true source of each one;
-- a change of the profile there and back loses nothing: ranges, goals, proposals, the comparison with the workout;
-- a changed repetition range gives no sudden jump of the load, above all in Strength;
-- export, import and restore of a backup with a profile and without one, the migration in both directions.
-
-Fix P1, P2 and clear P3 with tests. Also correct the number 141 to 131 in the documents. Full verification, merge to `main` together with the local commit `fc12e5d`, push, delete the merged branch, check CI with the iPhone job.
-
-**Stage B: the user's database**, only after a successful stage A and a green CI:
-
-- make sure AST is stopped; if it runs, do not close it by force, skip stage B;
-- make a backup, check it, and try the migration on a separate copy;
-- if everything agrees, migrate the user's database to `0009_profiles`, profile Hybrid; compare the results before and after. Workouts added since the last migration are not a disagreement;
-- make a second copy on `C:` in the new version and check its restore into a temporary file;
-- start AST with the shortcut, check the dashboard and close it.
-
-At any disagreement leave the database unchanged or put the backup back, and describe it in the report.
-
-**Stage C: closing the version**, no new features:
-
-- a new version number and a CHANGELOG that covers everything since 0.6.0a2;
-- README, USER_GUIDE, ROADMAP, PROJECT_STATUS and this file agree with the program; screenshots from the demo;
-- update the local Polish guides in `.ast-local/` (`USER_GUIDE.pl.md`, `NOTEBOOK_NOTATION.pl.md`): the current names of the buttons, the desktop shortcut, Settings, profiles, export. They stay out of the repository;
-- ROADMAP says what waits for data and the concrete condition for each start, such as a number of workouts with RIR.
-
-Verification, commit, push, CI.
-
-**At the end** go back to `main`. The report: findings, hashes, tests, CI, the state of the user's database and its copies, decisions for the user.
-
-### Progress
-
-- **Stage A: review and fixes done**, 1 P2 and 2 P3, no P1 ([archive](handoff-archive.md), "Review of the training profiles"; DECISIONS 090). Merged into `main` with `fc12e5d`, pushed (`debdbc3`), branch deleted, CI green in both jobs.
-- **Stage B: done.** The user's database is at `0009_profiles`, backed up before and after ([archive](handoff-archive.md), "The user's database at `0009_profiles`").
-- **Stage C:** not started.
 
 ## Environment
 
@@ -78,7 +29,7 @@ Verification, commit, push, CI.
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Local Polish guides** in `.ast-local/` (user guide, notebook notation) are not tested and can become stale.
+- **Local Polish guides** in `.ast-local/` (user guide, notebook notation) agree with 0.6.0a3 (2026-12-26). They are not tested and can become stale with the next change of a page.
 
 ## Open decisions
 
@@ -89,4 +40,5 @@ Verification, commit, push, CI.
 
 ## Next executable step
 
-Stage C, as written above: version 0.6.0a3, CHANGELOG, documents, screenshots, the local Polish guides, the conditions in ROADMAP; then full verification, commit, push and CI.
+1. Read the CI result of the newest commit on `main`; both jobs should succeed.
+2. Wait for the user's next request. Before starting a stage from "What waits for data", count its condition on the user's database, read-only.

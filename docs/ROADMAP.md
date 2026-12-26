@@ -17,10 +17,30 @@
 | V0.6b · Backup in a second place | An automatic copy of the database outside the home, and one command that restores and checks it | Released as 0.6.0a2 after an independent review (DECISIONS 077). A restore into a new file that passes every check |
 | Hosted mode, checkpoint 1 of V0.6c | On `main` as a setting that is switched off and cannot be started, because AST has no sign-in (DECISIONS 075). Local mode answers this computer only | Refusals tested; local use unchanged |
 | PC · Audit of convenience | Done and reviewed on 2026-12-25: both scenarios walked through and timed, 31 findings fixed, larger changes described ([ux-audit.md](ux-audit.md), DECISIONS 079 and 080) | None |
-| **Now:** PC · Additions | Implemented and reviewed on 2026-12-25 ([plan](plans/PC-entry-rows-and-gym.md), DECISIONS 081 and 082): one row for each set, and a gym for the whole workout with equipment suggested from the history there. Proposals D, E and F of the [audit](ux-audit.md#proposals-d-e-and-f-implemented) followed on the same day (DECISIONS 083): clear names, the proposal at once, a desktop shortcut. The [completions](plans/PC-completions.md) followed: a settings page, remembered names, a full export and the obliques, reviewed on 2026-12-26 (DECISIONS 084–088). Proposals C and G are postponed | None |
-| V0.5b · Training profiles | Implemented and reviewed on 2026-12-26 ([plan](plans/V0.5.md), section 9, DECISIONS 089, 090): Hybrid, Strength, Hypertrophy and Maintenance as versioned parameter sets, with muscle map thresholds that depend on the profile, own values first and a preview before a change (migration `0009_profiles`) | The same, per profile ([report](../research/profile-replay.md)), and Hybrid with the results from before |
-| V0.5, deferred until there is data | Recent load, readiness and deload suggestions (DECISIONS 068) | Recorded RIR, readiness entries and saved goals to assess it on |
+| PC · Additions and completions | Released in 0.6.0a3. Implemented and reviewed on 2026-12-25 ([plan](plans/PC-entry-rows-and-gym.md), DECISIONS 081 and 082): one row for each set, and a gym for the whole workout with equipment suggested from the history there. Proposals D, E and F of the [audit](ux-audit.md#proposals-d-e-and-f-implemented) followed on the same day (DECISIONS 083): clear names, the proposal at once, a desktop shortcut. The [completions](plans/PC-completions.md) followed: a settings page, remembered names, a full export and the obliques, reviewed on 2026-12-26 (DECISIONS 084–088). Proposals C and G are postponed | None |
+| V0.5b · Training profiles | Released in 0.6.0a3 after an independent review on 2026-12-26 ([plan](plans/V0.5.md), section 9, DECISIONS 089, 090): Hybrid, Strength, Hypertrophy and Maintenance as versioned parameter sets, with muscle map thresholds that depend on the profile, own values first and a preview before a change (migration `0009_profiles`) | The same, per profile ([report](../research/profile-replay.md)), and Hybrid with the results from before |
+| **Next:** V0.5, deferred until there is data | Recent load, readiness and deload suggestions (DECISIONS 068). Each starts when [its data is there](#what-waits-for-data) | The suggestions replayed on the user's own history, without medical claims |
 | V1.0 · Personalized Training System | Regularized personal models, model comparison (including the Epley n = 1 convention kept in `ast-strength-v1`, DECISIONS 029), advanced analytics and separate optional LLM integration | Walk-forward validation against simpler baselines and documented applicability and failure modes |
+
+## What waits for data
+
+These stages need records that do not exist yet. Code cannot replace them: on synthetic data every rule looks good. Each stage has a condition that can be counted, and none starts before it, unless the user decides otherwise (DECISIONS 091). The numbers are rules of thumb of this project, not results of studies.
+
+Only completed workouts count, no drafts and no demo data. A **workout with RIR** is one in which at least 80% of the completed working sets have an RIR.
+
+| Stage | Starts with | Why this much |
+| --- | --- | --- |
+| **Recent load** (V0.5) | **24 workouts with RIR, over at least 8 weeks** | The last 7 days are compared with the 28 before. Eight weeks leave about four weeks of comparisons to look at. Without RIR the effort of a week is unknown |
+| **Readiness** (V0.5) | **30 workouts with sleep, energy and soreness entered**, 20 of them also with RIR, with at least 10 below and 10 above the own median of energy | A single entry is read against the own median. Whether it says anything about the workout can be seen only with good and bad days |
+| **Deload suggestion** (V0.5) | Both conditions above, **20 saved targets with an outcome** and **2 lighter weeks or breaks of at least 7 days** | A suggestion needs two signals that agree (plan V0.5, decision 9). Performance is read from the outcomes of targets, and the lighter weeks show what follows them |
+| **Values of the proposal and of the profiles**, checked against use | **20 accepted proposals, each compared with its workout**, with one profile | About eight weeks of training. It shows which places of the skeleton are regularly swapped or left out |
+| **Trend forecast for repetition goals** | One active goal of this type, and the evidence that load goals need: **20 replayed forecasts from 3 groups with 3 each, on 10 dates** | The same gate as in V0.4 (METHODOLOGY, "V0.4 goal forecasting") |
+| **Personal models** (V1.0) | **100 workouts over at least 12 months, 60 of them with RIR**, and 5 comparison groups with 20 sessions each | The last quarter is kept apart for the test. A model has to beat the simple forecasts there |
+| **The Epley convention at one repetition** (V1.0, DECISIONS 029) | **10 singles at RIR 0 or 1**, in 2 exercises, each with a set of 3–8 repetitions with RIR of the same group in the 14 days before | It compares an estimate with a lift that was measured |
+
+**What to record for it:** RIR in every working set (`r2` or `(!)` in the [notebook notation](NOTEBOOK_NOTATION.md)); sleep, energy and soreness under **Readiness and notes** of the workout form, for an imported workout through **Edit**; the proposal accepted and the targets saved before the workout.
+
+The first stage whose condition is met comes first. A stage begins with a count of its data in its plan.
 
 ## Postponed by the user
 
@@ -74,8 +94,6 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 ## Next step
 
-V0.4 (0.4.0a1) is merged into `main` and pushed (2026-12-24), with the fixes of its independent review (DECISIONS 066), and the working database is migrated to `0005_v04`. The user took the decisions of the V0.5 draft ([plans/V0.5-draft.md](https://github.com/jamurica/adaptive-strength-tracker/blob/docs/v0.5-plan-draft/docs/plans/V0.5-draft.md)) on 2026-12-24 with changes: V0.5a is the next workout proposal with substitutes, V0.5b the training profiles, and recent load, readiness and deloads wait for data. The accepted plan is [plans/V0.5.md](plans/V0.5.md).
+Release 0.6.0a3 closes the work for the PC: the audit of convenience, the additions and completions, and the training profiles. No further feature is planned before its data is there ([What waits for data](#what-waits-for-data)). Until then AST is used, and faults found in use are fixed.
 
-V0.5a (0.5.0a1) is merged into `main` and pushed (2026-12-24) with the fixes of its independent review (DECISIONS 071), and the working database is migrated to `0006_v05a`. The user decided its three open questions, built as rules `ast-plan-v2` in 0.5.0a2 (DECISIONS 072).
-
-V0.6a (the workout screen) and V0.6b (the backup in a second place) are released, and checkpoint 1 of V0.6c is on `main`, switched off. On 2026-12-25 the user changed the course (DECISIONS 078): AST is used on the PC, before and after a workout. The order is now the audit of convenience on the PC, the additions chosen from it, V0.5b, and then the stages that wait for data. The rest of V0.6c, V0.6d and V0.6e are [postponed by the user](#postponed-by-the-user).
+The remaining proposals C and G of the [audit](ux-audit.md#proposals-not-implemented) and the rest of V0.6 are [postponed by the user](#postponed-by-the-user) and start at the user's request. How earlier releases came about is in [handoff-archive.md](handoff-archive.md) and [CHANGELOG.md](../CHANGELOG.md).
