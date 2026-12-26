@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from ast_app.domain import LoadingConvention
-from ast_app.notation.issues import Issue, IssueCode
+from ast_app.notation.issues import READINESS_ISSUES, Issue, IssueCode
 from ast_app.notation.readiness import (
     Readiness,
     is_readiness_line,
@@ -194,6 +194,12 @@ class Reader:
         self.close_superset()
         workout = self.workout
         if workout is not None and not workout.exercises:
+            # Nothing of a skipped day is imported, so its readiness must not block the others.
+            self.issues = [
+                issue
+                for issue in self.issues
+                if issue.code not in READINESS_ISSUES or (issue.line or 0) < workout.line
+            ]
             self.issue(IssueCode.WORKOUT_WITHOUT_EXERCISES, workout.line, workout_label(workout))
             self.workouts.pop()
 
@@ -203,6 +209,9 @@ class Reader:
             line = raw.strip()
             indent = len(raw) - len(raw.lstrip())
             if not line:
+                continue
+            if self.awaiting_brace is not None and is_readiness_line(line):
+                self.read_readiness_line(number, line, indent)
                 continue
             if self.awaiting_brace is not None:
                 opener, self.awaiting_brace = self.awaiting_brace, None

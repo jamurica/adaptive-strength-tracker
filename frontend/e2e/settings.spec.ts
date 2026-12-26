@@ -295,12 +295,19 @@ test('settings count the data for the next stages, numbers only', async ({ page,
     counts: { key: string; recorded: number; needed: number; missing: number }[]
   }
   await page.goto('/#/settings')
-  const section = page.getByRole('region', { name: 'Data for the next stages' }).first()
+  const section = page.getByRole('region', { name: 'Data for the next stages' })
   const rows = section.locator('tbody').getByRole('row')
   await expect(rows).toHaveCount(counts.length)
   expect(counts.map((item) => item.needed)).toEqual([24, 8, 30, 20, 10, 10, 20])
   const first = rows.filter({ hasText: 'Workouts with RIR' })
   await expect(first.getByRole('cell').nth(1)).toHaveText('24')
   await expect(rows.last()).toContainText('Accepted proposals with a workout after them (')
+  // With no proposal to count, the last row names the profile in use, also after a change on this page.
+  if (counts.at(-1)!.recorded === 0) {
+    await expect(rows.last()).toContainText('(Hybrid)')
+    await page.getByRole('radio', { name: /^Maintenance/ }).check()
+    await page.getByRole('button', { name: 'Use Maintenance' }).click()
+    await expect(rows.last()).toContainText('(Maintenance)')
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })

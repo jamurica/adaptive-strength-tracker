@@ -314,6 +314,7 @@ export const messages = {
       invalid_energy: 'Energy must be a whole number from 1 to 5.',
       invalid_soreness: 'Soreness must be a whole number from 1 to 5.',
       unrecognized_readiness: 'This line takes only sleep, energy and soreness, each with its number.',
+      readiness_text: 'Text beside sleep, energy and soreness. Skipped.',
       repeated_readiness: 'This value is already given for this workout. Keep one.',
       readiness_before_date: 'Sleep, energy or soreness before the first date line.',
       date_line_with_readiness: 'Sleep, energy and soreness on the date line. Put them on their own line.',
@@ -1303,6 +1304,7 @@ export const messages = {
         energy_above_median: 'All three, energy above your median',
       },
       proposals: (profile: string) => `Accepted proposals with a workout after them (${profile})`,
+      table: 'Recorded, needed and missing',
       hint: 'A workout counts as one with RIR when at least 80% of its completed working sets have an RIR. Proposals count for one training profile, the one with the most.',
     },
     data: {

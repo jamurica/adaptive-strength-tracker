@@ -564,11 +564,11 @@ One line below the date records how you felt: `sen 7, energia 3, zakwasy 2`, or 
 
 | Word | Value |
 | --- | --- |
-| `sen`, `sleep` | Hours of sleep, 0–24, with a dot for decimals: `7.5`. `7.5h` works too |
+| `sen`, `sleep` | Hours of sleep, 0–24, with a dot for decimals: `7.5`. `7.5h` and `7 godz.` work too |
 | `energia`, `energy` | A whole number from 1 (low) to 5 (high) |
 | `zakwasy`, `soreness` | A whole number from 1 (low) to 5 (high) |
 
-Every part is optional, the order is free, and a missing part stays empty, never 0. The line can stand anywhere below the date of its workout. A colon or a dash with a space after it may follow the word.
+Every part is optional, the order is free, and a missing part stays empty, never 0. The line can stand anywhere below the date of its workout. A colon, `=` or a dash with a space after it may follow the word.
 
 ```notebook year=2026 today=2026-12-22
 19.03 City Gym
@@ -597,7 +597,7 @@ Workout 2026-03-21
     100 kg × 5
 ```
 
-A value outside its scale, a decimal comma, a part without one of the words and a value given twice are errors:
+A value outside its scale, a decimal comma, a number without one of the words and a value given twice are errors:
 
 ```notebook year=2026 today=2026-12-22
 22.03
@@ -617,22 +617,32 @@ error unrecognized_readiness (line 2): stres 3
 error repeated_readiness (line 4): zakwasy 3
 ```
 
-A line belongs here only when it starts with one of these words, has no sets and gives one of the words a number. So an exercise can still be called `Energy`, and a line without any number is skipped with a warning, like every name without sets:
+A line belongs here only when it starts with one of these words, has no sets and gives one of the words a number. So an exercise can still be called `Energy`, and a line without any number is skipped with a warning, like every name without sets. Text without a number beside the values is skipped with a warning too:
 
 ```notebook year=2026 today=2026-12-22
 23.03
 sen dobry
 Energy 80x8
+24.03
+sen 6h, zmęczony
+Squat 80x8
 ```
 
 ```result
 Workout 2026-03-23
   Energy
     80 kg × 8
+Workout 2026-03-24
+  sleep 6 h
+  Squat
+    80 kg × 8
 warning name_without_sets (line 2): sen dobry
+warning readiness_text (line 5): zmęczony
 ```
 
-Two or more of these values on the date line are an error (`date_line_with_readiness`), and so is a readiness line before the first date (`readiness_before_date`). A single one on the date line is read as the name of a gym, such as "Energy 24".
+These values on the date line are an error (`date_line_with_readiness`), and so is a readiness line before the first date (`readiness_before_date`). Only energy alone is read as a name there, because a gym can be called "Energy 24". On a date without exercises the values are skipped with the date.
+
+Notes in which none of these words is followed by a number are read exactly as before this line existed.
 
 ### Supersets
 

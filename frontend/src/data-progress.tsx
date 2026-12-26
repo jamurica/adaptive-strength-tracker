@@ -15,7 +15,7 @@ export function DataProgressSection() {
       <p className="muted settings-text">{copy.intro}</p>
       <ResourceFeedback {...progress} />
       {data && (
-        <div className="table-scroll" role="region" tabIndex={0} aria-labelledby="settings-progress">
+        <div className="table-scroll" role="region" tabIndex={0} aria-label={copy.table}>
           <table className="data-table data-progress">
             <thead>
               <tr>

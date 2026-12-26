@@ -273,7 +273,8 @@ export function SettingsPage({ notify, atNames = false }: { notify: Notify; atNa
         setStored(null)
         settings.refresh()
       }} />
-      <DataProgressSection key={`progress-${imports}`} />
+      {/* The profile in use decides whose proposals are counted when no other has more. */}
+      {shown && <DataProgressSection key={`progress-${imports}-${shown.profile.name}`} />}
     </>
   )
 }

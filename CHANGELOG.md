@@ -4,10 +4,10 @@
 
 No migration and no new dependency (DECISIONS 092).
 
-- **How you felt, in the notes:** a line such as `sen 7, energia 3, zakwasy 2` or `sleep 7, energy 3, soreness 2` below the date fills in sleep, energy and soreness of the imported workout. Every part is optional. The preview shows what was read, and a wrong value is named and blocks the import. Notes without such a line give the same result as before.
+- **How you felt, in the notes:** a line such as `sen 7, energia 3, zakwasy 2` or `sleep 7, energy 3, soreness 2` below the date fills in sleep, energy and soreness of the imported workout. Every part is optional. The preview shows what was read, and a wrong value is named and blocks the import. Notes in which none of these words is followed by a number give the same result as before.
 - **Data for the next stages**, at the end of **Settings**: how much of the data that planned features wait for is recorded, needed and missing.
 - **After an import** the message says how many working sets have no RIR.
-- API: `GET /data-progress`; `readiness` in the workouts of the notebook preview; `working_sets_without_rir` in the result of the import; seven new issue codes of the notation.
+- API: `GET /data-progress`; `readiness` in the workouts of the notebook preview; `working_sets_without_rir` in the result of the import; eight new issue codes of the notation.
 
 ## 0.6.0a3 · For the PC: convenience, settings, your data in one file and training profiles · 2026-12-26
 

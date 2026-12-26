@@ -57,6 +57,7 @@ class IssueCode(StrEnum):
     INVALID_ENERGY = "invalid_energy"
     INVALID_SORENESS = "invalid_soreness"
     UNRECOGNIZED_READINESS = "unrecognized_readiness"
+    READINESS_TEXT = "readiness_text"
     REPEATED_READINESS = "repeated_readiness"
     READINESS_BEFORE_DATE = "readiness_before_date"
     DATE_LINE_WITH_READINESS = "date_line_with_readiness"
@@ -69,6 +70,20 @@ WARNINGS = frozenset(
         IssueCode.NAME_WITHOUT_SETS,
         IssueCode.LINE_WITHOUT_SETS,
         IssueCode.WORKOUT_WITHOUT_EXERCISES,
+        IssueCode.READINESS_TEXT,
+    }
+)
+
+# Issues of a readiness line. They go when the workout itself is skipped.
+READINESS_ISSUES = frozenset(
+    {
+        IssueCode.INVALID_SLEEP,
+        IssueCode.INVALID_ENERGY,
+        IssueCode.INVALID_SORENESS,
+        IssueCode.UNRECOGNIZED_READINESS,
+        IssueCode.READINESS_TEXT,
+        IssueCode.REPEATED_READINESS,
+        IssueCode.DATE_LINE_WITH_READINESS,
     }
 )
 
@@ -135,6 +150,7 @@ MESSAGES = {
     IssueCode.UNRECOGNIZED_READINESS: (
         "A readiness line takes only sleep, energy and soreness, each with its number."
     ),
+    IssueCode.READINESS_TEXT: "Text beside sleep, energy and soreness: skipped.",
     IssueCode.REPEATED_READINESS: "This readiness value is already given for the workout.",
     IssueCode.READINESS_BEFORE_DATE: "A readiness line before the first date line.",
     IssueCode.DATE_LINE_WITH_READINESS: (

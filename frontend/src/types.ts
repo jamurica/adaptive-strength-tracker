@@ -188,8 +188,8 @@ export const notationIssueCodes = [
   'exercise_before_date', 'invalid_date', 'future_date', 'date_line_with_sets', 'year_rollover',
   'sets_without_exercise', 'name_without_sets', 'line_without_sets', 'name_too_long', 'sets_in_name',
   'workout_without_exercises', 'stray_brace', 'nested_superset', 'unclosed_superset', 'superset_without_brace',
-  'invalid_sleep', 'invalid_energy', 'invalid_soreness', 'unrecognized_readiness', 'repeated_readiness',
-  'readiness_before_date', 'date_line_with_readiness',
+  'invalid_sleep', 'invalid_energy', 'invalid_soreness', 'unrecognized_readiness', 'readiness_text',
+  'repeated_readiness', 'readiness_before_date', 'date_line_with_readiness',
 ] as const
 export type NotationIssueCode = typeof notationIssueCodes[number]
 

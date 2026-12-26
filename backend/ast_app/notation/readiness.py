@@ -2,8 +2,9 @@
 
 Every part is optional and names its value, in Polish or English. A line is a readiness line only
 when it starts with one of these words, has no set in it and gives at least one of the words a
-number. Every other line keeps its meaning, so "Energy 80x8" stays an exercise. A part that cannot
-be read is an error, never a guess.
+number. Every other line keeps its meaning, so "Energy 80x8" stays an exercise. A value that cannot
+be read is an error, never a guess. Text without a number, as in "sen 6, tired", is skipped with a
+warning.
 """
 
 import re
@@ -27,17 +28,20 @@ INVALID = {
     "energy": IssueCode.INVALID_ENERGY,
     "soreness": IssueCode.INVALID_SORENESS,
 }
-WORD = rf"(?:{'|'.join(WORDS)})(?!\w)"
-# A word with its number, also after a colon or a dash: "sen 7", "Sen: 7", "energia - 3".
-VALUE_START = re.compile(rf"(?<!\w){WORD}[\s:–—-]*\d", re.IGNORECASE)
-STARTS_WITH_WORD = re.compile(WORD, re.IGNORECASE)
+# Only ASCII letters are folded: without "a" the pattern would also take "energıa".
+WORD = rf"(?ai:{'|'.join(WORDS)})(?!\w)"
+# A word followed by a number, with what people write between them: "sen 7", "Sen: 7", "sen ~7".
+VALUE_START = re.compile(rf"(?<!\w)(?P<word>{WORD})[\s:=~–—-]*\d")
+STARTS_WITH_WORD = re.compile(WORD)
 HAS_SET = re.compile(rf"\d\s*[{TIMES}]\s*\d")
 # Parts end at a comma or a semicolon, or where the next word starts. A comma between two digits
 # is no separator: "sen 7,5" is one value, which then is not a number with a dot.
 # A run of spaces is tried only from its start, so a long one costs no more than its length.
-SEPARATOR = re.compile(rf"(?:(?<!\d),|,(?!\d)|;)\s*|(?<=[^\s,;])\s+(?={WORD})", re.IGNORECASE)
-PART = re.compile(rf"(?P<word>{WORD})\s*(?::|[–—-](?=\s))?\s*(?P<value>.*)", re.IGNORECASE)
-HOURS = re.compile(r"([0-9]{1,4}(?:\.[0-9]{1,4})?)\s*h?", re.IGNORECASE)
+SEPARATOR = re.compile(rf"(?:(?<!\d),|,(?!\d)|;)\s*|(?<=[^\s,;])\s+(?={WORD})")
+PART = re.compile(rf"(?P<word>{WORD})\s*(?:[:=]|[–—-](?=\s))?\s*(?P<value>.*)")
+HOURS = re.compile(
+    r"([0-9]{1,4}(?:\.[0-9]{1,4})?)\s*(?:h|hours?|godz\.?|godzin[ay]?)?", re.IGNORECASE
+)
 RATING = re.compile(r"[0-9]{1,4}")
 
 
@@ -74,8 +78,9 @@ def is_readiness_line(line: str) -> bool:
 
 
 def names_readiness(text: str) -> bool:
-    """Whether text after a date gives two readiness values. One could be a gym: "Energy 24"."""
-    return len(VALUE_START.findall(text)) > 1
+    """Whether text after a date gives a readiness value. Energy alone can be a gym: "Energy 24"."""
+    fields = [WORDS[found.group("word").lower()] for found in VALUE_START.finditer(text)]
+    return len(fields) > 1 or any(field != "energy" for field in fields)
 
 
 def read_value(field: str, text: str) -> float | None:
@@ -90,11 +95,11 @@ def read_value(field: str, text: str) -> float | None:
 
 
 def read_part(column: int, text: str) -> Part:
-    if not text:
-        return Part(column, ",", problem=IssueCode.EMPTY_ENTRY)
     found = PART.fullmatch(text)
     if found is None:
-        return Part(column, text, problem=IssueCode.UNRECOGNIZED_READINESS)
+        has_number = re.search(r"\d", text) is not None
+        problem = IssueCode.UNRECOGNIZED_READINESS if has_number else IssueCode.READINESS_TEXT
+        return Part(column, text, problem=problem)
     field = WORDS[found.group("word").lower()]
     value = read_value(field, found.group("value").strip())
     return Part(column, text, field, value, INVALID[field] if value is None else None)
@@ -105,7 +110,12 @@ def read_readiness(line: str) -> list[Part]:
     parts = []
     start = 0
     for separator in SEPARATOR.finditer(line):
-        parts.append(read_part(start, line[start : separator.start()].strip()))
+        text = line[start : separator.start()].strip()
+        if text:
+            parts.append(read_part(start, text))
+        else:
+            token = separator.group().strip()
+            parts.append(Part(separator.start(), token, problem=IssueCode.EMPTY_ENTRY))
         start = separator.end()
     if line[start:].strip():
         parts.append(read_part(start, line[start:].strip()))
