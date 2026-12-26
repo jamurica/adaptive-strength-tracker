@@ -1,6 +1,6 @@
 # Own training plan
 
-**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is on `main` after an independent review (2026-12-27); stage 2 waits for about a month of use.** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
+**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is released in 0.6.0a4 after an independent review (2026-12-27). Stage 2 is next and starts at once: the user decided on 2026-12-27 not to wait for a month of use (DECISIONS 095).** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
 
 ## 1. The idea and the user's rules
 
@@ -364,7 +364,7 @@ Taken on 2026-12-26 (DECISIONS 093).
 | 11 | Target load and goals? | Separate, with "Save as goal" in stage 2 |
 | 12 | When is the careful start studied again? | **After 10 new exercises with free weights** |
 | 13 | Muscle words in Polish too? | Yes, both languages |
-| 14 | When? | **Stage 1 now**, stage 2 after about a month of use |
+| 14 | When? | **Stage 1 now**, stage 2 after about a month of use. Changed on 2026-12-27: stage 2 at once (DECISIONS 095) |
 
 ## 11. Order of work
 

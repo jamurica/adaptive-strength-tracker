@@ -19,8 +19,9 @@
 | PC · Audit of convenience | Done and reviewed on 2026-12-25: both scenarios walked through and timed, 31 findings fixed, larger changes described ([ux-audit.md](ux-audit.md), DECISIONS 079 and 080) | None |
 | PC · Additions and completions | Released in 0.6.0a3. Implemented and reviewed on 2026-12-25 ([plan](plans/PC-entry-rows-and-gym.md), DECISIONS 081 and 082): one row for each set, and a gym for the whole workout with equipment suggested from the history there. Proposals D, E and F of the [audit](ux-audit.md#proposals-d-e-and-f-implemented) followed on the same day (DECISIONS 083): clear names, the proposal at once, a desktop shortcut. The [completions](plans/PC-completions.md) followed: a settings page, remembered names, a full export and the obliques, reviewed on 2026-12-26 (DECISIONS 084–088). Proposals C and G are postponed | None |
 | V0.5b · Training profiles | Released in 0.6.0a3 after an independent review on 2026-12-26 ([plan](plans/V0.5.md), section 9, DECISIONS 089, 090): Hybrid, Strength, Hypertrophy and Maintenance as versioned parameter sets, with muscle map thresholds that depend on the profile, own values first and a preview before a change (migration `0009_profiles`) | The same, per profile ([report](../research/profile-replay.md)), and Hybrid with the results from before |
-| Own training plan, stage 1 | Implemented on 2026-12-26 and independently reviewed on 2026-12-27 ([plan](plans/own-plan.md), DECISIONS 093, 094): modules in the owner's order, a form and text, the next module with loads by the known rules, Busy, swaps once or in the plan, the sheet, and what a workout counted as (migration `0010_own_plans`) | Without a plan every answer of the API as before; A, B, C set up in under 3 minutes; both examples from the text to the second workout of every module; no comparison group split by a plan |
-| **Next:** V0.5, deferred until there is data | Recent load, readiness and deload suggestions (DECISIONS 068). Each starts when [its data is there](#what-waits-for-data) | The suggestions replayed on the user's own history, without medical claims |
+| Own training plan, stage 1 | Released in 0.6.0a4. Implemented on 2026-12-26 and independently reviewed on 2026-12-27 ([plan](plans/own-plan.md), DECISIONS 093, 094): modules in the owner's order, a form and text, the next module with loads by the known rules, Busy, swaps once or in the plan, the sheet, and what a workout counted as (migration `0010_own_plans`) | Without a plan every answer of the API as before; A, B, C set up in under 3 minutes; both examples from the text to the second workout of every module; no comparison group split by a plan |
+| **Next:** own training plan, stage 2 | Steps to a target load, whether the pace is enough (without faster progression), hints for the plan. The user decided on 2026-12-27 to start it at once, without a month of use (DECISIONS 095) | Set in its [plan](plans/own-plan.md) before the code: checks on the demo and on the existing history, and what only use can show, named as open |
+| V0.5, deferred until there is data | Recent load, readiness and deload suggestions (DECISIONS 068). Each starts when [its data is there](#what-waits-for-data) | The suggestions replayed on the user's own history, without medical claims |
 | V1.0 · Personalized Training System | Regularized personal models, model comparison (including the Epley n = 1 convention kept in `ast-strength-v1`, DECISIONS 029), advanced analytics and separate optional LLM integration | Walk-forward validation against simpler baselines and documented applicability and failure modes |
 
 ## What waits for data
@@ -38,7 +39,6 @@ Only completed workouts count, no drafts and no demo data. A **workout with RIR*
 | **Trend forecast for repetition goals** | One active goal of this type, and the evidence that load goals need: **20 replayed forecasts from 3 groups with 3 each, on 10 dates** | The same gate as in V0.4 (METHODOLOGY, "V0.4 goal forecasting") |
 | **Personal models** (V1.0) | **100 workouts over at least 12 months, 60 of them with RIR**, and 5 comparison groups with 20 sessions each | The last quarter is kept apart for the test. A model has to beat the simple forecasts there |
 | **The careful start of an exercise without history**, studied again (DECISIONS 093) | **10 new exercises with free weights**, each with a first session after 2026-12-26 and a similar exercise trained before it | The rule was found on the same data that it passed on. New first sessions are the only fair test |
-| **Stage 2 of the own training plan** | About **a month of use** of stage 1 | Steps to a target load and hints need workouts that followed a plan |
 | **The Epley convention at one repetition** (V1.0, DECISIONS 029) | **10 singles at RIR 0 or 1**, in 2 exercises, each with a set of 3–8 repetitions with RIR of the same group in the 14 days before | It compares an estimate with a lift that was measured |
 
 **What to record for it:** RIR in every working set (`r2` or `(!)` in the [notebook notation](NOTEBOOK_NOTATION.md)); sleep, energy and soreness as [one line in the notes](NOTEBOOK_NOTATION.md#sleep-energy-and-soreness) or under **Readiness and notes** of the workout form; the proposal accepted and the targets saved before the workout.
@@ -78,7 +78,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 ## Out of scope after V0.3
 
-- Mode B: targets within a training plan, and automatic exercise selection or substitution. Selection and substitutes came with V0.5a. The [own training plan](plans/own-plan.md) is decided (DECISIONS 093): stage 1 is implemented, stage 2 follows after about a month of use.
+- Mode B: targets within a training plan, and automatic exercise selection or substitution. Selection and substitutes came with V0.5a. The [own training plan](plans/own-plan.md) is decided (DECISIONS 093): stage 1 is released in 0.6.0a4, stage 2 is next (DECISIONS 095).
 - Updates between sets during a session (the targets are reviewed before training, DECISIONS 011).
 - A fatigue model and deloads (V0.5, deferred until there is data), and ~~training profiles (V0.5b)~~ (implemented on 2026-12-26, DECISIONS 089).
 - Any LLM integration (V1.0, optional).
@@ -97,8 +97,8 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 ## Next step
 
-Release 0.6.0a3 closes the work for the PC: the audit of convenience, the additions and completions, and the training profiles. No further feature is planned before its data is there ([What waits for data](#what-waits-for-data)). Until then AST is used, and faults found in use are fixed.
+**Stage 2 of the [own training plan](plans/own-plan.md)** ("Mode B"): steps to a target load, whether the pace is enough, and hints for the plan. The user decided on 2026-12-27 to do it at once, without waiting for a month of use (DECISIONS 095). It starts with a count of the data that is there and with its checks, before any code.
 
-One stage needs no new data: the [own training plan](plans/own-plan.md) ("Mode B"). The user decided on it on 2026-12-26 (DECISIONS 093) and asked for stage 1. Stage 2 (steps to a target load, whether the pace is enough, hints for the plan) waits for about a month of use.
+Every other stage waits for its data ([What waits for data](#what-waits-for-data)). Release 0.6.0a4 has stage 1 of the own plan. AST is used meanwhile, and faults found in use are fixed.
 
 The remaining proposals C and G of the [audit](ux-audit.md#proposals-not-implemented) and the rest of V0.6 are [postponed by the user](#postponed-by-the-user) and start at the user's request. How earlier releases came about is in [handoff-archive.md](handoff-archive.md) and [CHANGELOG.md](../CHANGELOG.md).

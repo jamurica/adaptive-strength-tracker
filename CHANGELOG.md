@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.6.0a4 · Your own training plan, and how you felt in the notes · 2026-12-27
 
-Migration `0010_own_plans`, no new dependency (DECISIONS 092 and 093).
+Everything since 0.6.0a3. The main points:
+
+- **Before a workout:** write your own plan of modules A, B, C once, or paste it as text. **Next workout** then shows the next module with its loads.
+- **During it:** **Busy** takes a substitute when a rack is taken, and the printed sheet lists the substitutes with their loads.
+- **After it:** AST says which module the workout was, and sleep, energy and soreness can stand in the notes as one line.
+- **Without a plan that is on, AST works as before.**
+
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0010_own_plans`: new tables and two empty columns, no existing row changes). The README has the [commands](README.md#upgrade-a-v05-or-v06-database). No new dependency, and no new exercises to seed. Decisions 092–095.
 
 **Own training plan, stage 1** ([plan](docs/plans/own-plan.md), [guide](docs/USER_GUIDE.md#20-train-by-your-own-plan)):
 
@@ -10,11 +17,12 @@ Migration `0010_own_plans`, no new dependency (DECISIONS 092 and 093).
 - **Next workout** shows the next module with loads by the known rules, says what counted last and what was skipped, and lets you choose another module or a workout without the plan.
 - **Busy** takes the next substitute. A swap is for one workout, or goes into the plan with **Change in the plan**.
 - **The sheet** has the substitutes with their loads and a place for the load and repetitions of every set.
-- **After saving or importing**, AST says which module the workout counted as, with **Change**. If two modules fit equally, it asks.
+- **After saving or importing**, AST says which module the workout counted as, with **Change**. If two modules fit equally, it asks. An exercise that you wrote in one module never counts as a similar one in another (DECISIONS 094).
 - **No invented loads:** an exercise without history shows your start load, or your last results in at most two similar exercises.
 - **Without a plan that is on nothing changes.** All answers of the API were compared with the version before; only empty fields are new.
 - API: `/plans` with its revisions, `POST /plans/parse`, `GET /plans/{id}/text`, `GET /plans/progress`, `GET /plans/{id}/workouts` and corrections of a workout; `module` and `plan` on `GET /planning/next-workout`, `module` when a proposal is saved, `scope` of a swap. Rules `ast-own-plan-v1`; `ast-plan-v2` and `ast-progression-v2` are unchanged.
-- The data file carries plans. A file from an earlier version is accepted.
+- The data file carries plans. A file from an earlier version is accepted; an earlier version refuses a file with plans and says why.
+- An independent review before the release found 9 faults, all fixed with tests ([handoff-archive](docs/handoff-archive.md)).
 
 **Notes and data:**
 
