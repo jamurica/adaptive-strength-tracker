@@ -1510,7 +1510,7 @@ export const messages = {
       no_history_here: 'You logged this exercise only on equipment of another gym, so its target here is only a range and RIR.',
       in_previous_proposal: 'Also in the previous proposal.',
       plan_discomfort: (level: number, days: number | null, name: string | null) =>
-        `${name ? `${name}: discomfort` : 'Discomfort'} ${level} of 10, recorded ${days === 0 ? 'on that day' : `${count(days ?? 0, 'day')} before`}. Decide whether to train ${name ? 'it' : 'this exercise'}.`,
+        `${name ? `${name}: discomfort` : 'Discomfort'} ${level} of 5, recorded ${days === 0 ? 'on that day' : `${count(days ?? 0, 'day')} before`}. Decide whether to train ${name ? 'it' : 'this exercise'}.`,
       plan_not_here: 'This gym does not have it, and no similar exercise is available.',
       plan_instead: (name: string, why: string) => why === 'gym'
         ? `This gym does not have ${name}. Your plan stays as it is.`

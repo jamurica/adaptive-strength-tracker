@@ -99,8 +99,8 @@ describe('a module of an own plan', () => {
     ...item, plan: { planned_id: 'squat', planned_name: 'Barbell Back Squat', muscle: null, swapped: false, similar: [] },
   }
   it.each([
-    [reason('plan_discomfort', { exercise_id: 'bench', discomfort: 6, days_since: 2 }), 'Discomfort 6 of 10, recorded 2 days before. Decide whether to train this exercise.'],
-    [reason('plan_discomfort', { exercise_id: 'squat', discomfort: 6, days_since: 0 }), 'Barbell Back Squat: discomfort 6 of 10, recorded on that day. Decide whether to train it.'],
+    [reason('plan_discomfort', { exercise_id: 'bench', discomfort: 3, days_since: 2 }), 'Discomfort 3 of 5, recorded 2 days before. Decide whether to train this exercise.'],
+    [reason('plan_discomfort', { exercise_id: 'squat', discomfort: 3, days_since: 0 }), 'Barbell Back Squat: discomfort 3 of 5, recorded on that day. Decide whether to train it.'],
     [reason('plan_not_here'), 'This gym does not have it, and no similar exercise is available.'],
     [reason('plan_instead', { exercise_id: 'squat', why: 'gym' }), 'This gym does not have Barbell Back Squat. Your plan stays as it is.'],
     [reason('plan_instead', { exercise_id: 'squat', why: 'discomfort' }), 'Another exercise for this muscle, because of discomfort with Barbell Back Squat.'],
