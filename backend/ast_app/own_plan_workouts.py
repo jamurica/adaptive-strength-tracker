@@ -82,7 +82,10 @@ def plan_workouts(
     workout: Annotated[list[UUID] | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 20,
 ) -> list[CountedWorkoutRead]:
-    """What the workouts since the plan was saved counted as, newest first."""
+    """What the workouts since the plan was saved counted as, newest first.
+
+    ``limit`` is for the list of all. Workouts that are asked for by name are all in the answer.
+    """
     plan = own_plans.get_plan(session, plan_id, user_id=user_id)
     followed = followed_plan(session, choices, plan, user_id=user_id)
     wanted = {str(item) for item in workout} if workout is not None else None
@@ -91,7 +94,7 @@ def plan_workouts(
         for item in reversed(followed.progress.workouts)
         if wanted is None or item.workout.workout_id in wanted
     ]
-    return counted_reads(session, found[:limit], user_id=user_id)
+    return counted_reads(session, found[:limit] if wanted is None else found, user_id=user_id)
 
 
 def owned_workout(session: Session, workout_id: UUID, *, user_id: str) -> Workout:

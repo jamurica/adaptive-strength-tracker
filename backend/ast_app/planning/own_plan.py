@@ -81,6 +81,10 @@ class PlanModule:
     name: str | None = None
     lines: tuple[PlanLine, ...]
 
+    @property
+    def named(self) -> frozenset[str]:
+        return frozenset(line.exercise_id for line in self.lines if line.exercise_id is not None)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlanRevision:
@@ -100,6 +104,11 @@ class PlanRevision:
 
     def module(self, label: str | None) -> PlanModule | None:
         return next((module for module in self.modules if module.label == label), None)
+
+    def named_elsewhere(self, module: PlanModule) -> frozenset[str]:
+        """The exercises that only other modules name."""
+        others = (item for item in self.modules if item.label != module.label)
+        return frozenset().union(*(item.named for item in others)) - module.named
 
     def has(self, workout: "DoneWorkout") -> bool:
         """Whether the workout is from after the revision was saved."""
@@ -178,40 +187,78 @@ class Likeness:
         return line.exercise_id == exercise_id or self.similar(line.exercise_id, exercise_id)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AcceptedModule:
+    """The module of a proposal that the owner had accepted for a workout."""
+
+    label: str
+    # What each line of the plan asks for, an exercise or a muscle, and the exercise of the proposal.
+    # They differ after "Busy", after a swap, or when the gym does not have the planned one.
+    chosen: tuple[tuple[str, str], ...] = ()
+
+    def lines_of(self, module: PlanModule) -> dict[int, str]:
+        """The chosen exercise of each line. The plan can have changed since the proposal."""
+        if module.label != self.label:
+            return {}
+        left = list(self.chosen)
+        found = {}
+        for index, line in enumerate(module.lines):
+            wanted = line.exercise_id or line.muscle
+            pair = next((item for item in left if item[0] == wanted), None)
+            if pair is not None:
+                left.remove(pair)
+                found[index] = pair[1]
+        return found
+
+
 def match_lines(
-    lines: Sequence[PlanLine], exercises: Sequence[str], likeness: Likeness
+    lines: Sequence[PlanLine],
+    exercises: Sequence[str],
+    likeness: Likeness,
+    *,
+    elsewhere: Collection[str] = (),
+    chosen: Mapping[int, str] | None = None,
 ) -> dict[int, str]:
     """The exercise of the workout for each line that was trained, as many lines as possible.
 
-    An exercise stands for one line. A named exercise that was trained keeps its own line; the
-    others go to the lines that are left.
+    An exercise stands for one line. A named exercise that was trained keeps its own line, then
+    comes what an accepted proposal had ``chosen`` for a line; the others go to the lines that are
+    left. An exercise that the plan names ``elsewhere`` belongs there: here it never counts as a
+    similar one, and for a muscle only beside another exercise of this module.
     """
     found: dict[int, str] = {}
     holder: dict[str, int] = {}
-    named: set[str] = set()
-    for index, line in enumerate(lines):
-        name = line.exercise_id
-        if name is not None and name in exercises and name not in holder:
-            found[index], holder[name] = name, index
-            named.add(name)
+    fixed: set[str] = set()
+    for wanted in (dict(enumerate(line.exercise_id for line in lines)), chosen or {}):
+        for index, name in wanted.items():
+            if name in exercises and name not in holder and index not in found:
+                found[index], holder[name] = name, index
+                fixed.add(name)
 
-    def place(index: int, tried: set[str]) -> bool:
+    def place(index: int, tried: set[str], borrowed: bool) -> bool:
         fitting = [
-            name for name in exercises if name not in named and likeness.covers(lines[index], name)
+            name
+            for name in exercises
+            if name not in fixed
+            and (name not in elsewhere or (borrowed and lines[index].muscle is not None))
+            and likeness.covers(lines[index], name)
         ]
         # A free exercise first, then one that another line can give up.
         for name in sorted(fitting, key=lambda name: name in holder):
             if name in tried:
                 continue
             tried.add(name)
-            if name not in holder or place(holder[name], tried):
+            if name not in holder or place(holder[name], tried, borrowed):
                 found[index], holder[name] = name, index
                 return True
         return False
 
-    for index in range(len(lines)):
-        if index not in found:
-            place(index, set())
+    for borrowed in (False, True):
+        if borrowed and not found:
+            break
+        for index in range(len(lines)):
+            if index not in found:
+                place(index, set(), borrowed)
     return found
 
 
@@ -278,15 +325,25 @@ def judge(
     likeness: Likeness,
     *,
     marks: Mapping[str, str | None] | None = None,
-    accepted: Mapping[str, str] | None = None,
+    accepted: Mapping[str, AcceptedModule] | None = None,
 ) -> PlannedWorkout:
     """Which module of the revision a workout was.
 
     ``marks`` holds the owner's corrections by workout, with None for "outside the plan", and
     ``accepted`` the module whose proposal the owner had accepted for a workout.
     """
+    followed = (accepted or {}).get(workout.workout_id)
     fits = [
-        Fit(module=module, trained=match_lines(module.lines, workout.exercises, likeness))
+        Fit(
+            module=module,
+            trained=match_lines(
+                module.lines,
+                workout.exercises,
+                likeness,
+                elsewhere=revision.named_elsewhere(module),
+                chosen=followed.lines_of(module) if followed is not None else None,
+            ),
+        )
         for module in revision.modules
     ]
     best = max(fits, key=lambda item: item.rank)
@@ -318,7 +375,7 @@ def judge(
     equal = [item for item in fits if item.rank == best.rank]
     if len(equal) == 1:
         return answer(Verdict.COUNTED, DecidedBy.CONTENT, best)
-    wanted = (accepted or {}).get(workout.workout_id)
+    wanted = followed.label if followed is not None else None
     chosen = next((item for item in equal if item.module.label == wanted), None)
     if chosen is not None:
         return answer(Verdict.COUNTED, DecidedBy.PROPOSAL, chosen)
@@ -386,6 +443,8 @@ class Progress:
     skipped: tuple[Skipped, ...]
     last_done: Mapping[str, date | None]
     likeness: Likeness
+    # The module of the order that was trained last. One outside the order moves nothing.
+    last_in_order: str | None = None
 
     @property
     def next_label(self) -> str:
@@ -393,8 +452,7 @@ class Progress:
 
     def after(self, label: str) -> str:
         """The module that would follow if ``label`` were trained now."""
-        last = self.last_counted.label if self.last_counted else None
-        place, _skipped = step(self.revision.places, self.next_place, label, last)
+        place, _skipped = step(self.revision.places, self.next_place, label, self.last_in_order)
         return self.revision.places[place]
 
     @property
@@ -432,7 +490,7 @@ def follow(
     likeness: Likeness,
     *,
     marks: Mapping[str, str | None] | None = None,
-    accepted: Mapping[str, str] | None = None,
+    accepted: Mapping[str, AcceptedModule] | None = None,
 ) -> Progress:
     """Go through the workouts since the plan was saved, each with the revision of its time."""
     revisions = sorted(revisions, key=lambda item: item.number)
@@ -473,7 +531,8 @@ def follow(
         if found.label is None:
             continue
         place, passed = step(revisions[index].places, place, found.label, last)
-        last = found.label
+        if found.label in revisions[index].places:
+            last = found.label
         skipped = [label for label in dict.fromkeys((*skipped, *passed)) if label != found.label]
         last_done[found.label] = workout.performed_on
     advance(len(revisions) - 1)
@@ -493,6 +552,7 @@ def follow(
         ),
         last_done={module.label: last_done.get(module.label) for module in revision.modules},
         likeness=likeness,
+        last_in_order=last,
     )
 
 

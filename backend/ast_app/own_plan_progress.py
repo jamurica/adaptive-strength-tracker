@@ -11,14 +11,14 @@ from functools import cached_property
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ast_app.domain import PlanMuscle, ProposalStatus
-from ast_app.models import PlanProposal, TrainingPlan, TrainingPlanRevision, Workout
+from ast_app.models import PlanProposal, TrainingPlan, TrainingPlanRevision
 from ast_app.observation_store import exercise_names, load_muscle_assignments, workout_titles
 from ast_app.own_plans import plan_modules
 from ast_app.planning.own_plan import (
+    AcceptedModule,
     DecidedBy,
     DoneWorkout,
     Likeness,
@@ -80,18 +80,11 @@ def done_workouts(planner: "Planner") -> list[DoneWorkout]:
     for item in planner.counted:
         exercises.setdefault(item.workout_id, {})[item.key.exercise_id] = None
         days[item.workout_id] = item.performed_on
-    entered = dict(
-        planner.session.execute(
-            select(Workout.id, Workout.created_at).where(Workout.user_id == planner.user_id)
-        )
-        .tuples()
-        .all()
-    )
     return [
         DoneWorkout(
             workout_id=name,
             performed_on=days[name],
-            entered=entered[name].isoformat(),
+            entered=planner.entered[name],
             exercises=tuple(found),
         )
         for name, found in exercises.items()
@@ -109,13 +102,14 @@ def likeness(planner: "Planner") -> Likeness:
 
 def followed_proposals(
     planner: "Planner", plan: TrainingPlan, rows: Sequence[PlanProposal]
-) -> tuple[dict[str, str], dict[tuple[str, str], str]]:
+) -> tuple[dict[str, AcceptedModule], dict[tuple[str, str], str]]:
     """What the accepted proposals of the plan say about the workouts that followed them.
 
-    First the module of each workout, then its swaps: the planned exercise of one trained instead.
+    First the module of each workout with its exercises, then its swaps: the planned exercise of one
+    trained instead.
     """
     revisions = {revision.id for revision in plan.revisions}
-    modules: dict[str, str] = {}
+    modules: dict[str, AcceptedModule] = {}
     swapped: dict[tuple[str, str], str] = {}
     for row in rows:
         if row.plan_revision_id not in revisions or row.status not in ACCEPTED:
@@ -123,12 +117,16 @@ def followed_proposals(
         outcome = planner.outcome(row)
         if outcome is None or row.plan_module is None or outcome.workout_id in modules:
             continue
-        modules[outcome.workout_id] = row.plan_module
         last = {item.position: item for item in row.items}
+        chosen = []
         for item in last.values():
-            planned = item.details.get("plan", {}).get("planned")
-            if planned is not None and planned != item.exercise_id:
-                swapped[outcome.workout_id, item.exercise_id] = planned
+            line = item.details.get("plan")
+            if line is None:
+                continue
+            chosen.append((line["muscle"] or line["planned"], item.exercise_id))
+            if line["planned"] != item.exercise_id:
+                swapped[outcome.workout_id, item.exercise_id] = line["planned"]
+        modules[outcome.workout_id] = AcceptedModule(label=row.plan_module, chosen=tuple(chosen))
     return modules, swapped
 
 

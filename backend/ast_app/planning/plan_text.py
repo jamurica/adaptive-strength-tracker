@@ -14,6 +14,7 @@ here; ``ast_app.own_plan_text`` looks them up.
 """
 
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -235,12 +236,26 @@ UNREAD_SETS = re.compile(rf"(?<!\S)\S*\d\s*{TIMES}\s*\d.*$")
 QUOTED = re.compile(r'^"(.+)"(?=\s|$)(.*)$')
 
 
+# They take no place, so nobody sees them in a pasted text: zero-width spaces, joiners, the byte
+# order mark and the soft hyphen.
+INVISIBLE = dict.fromkeys((0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD))
+# Python reads no number of more than 4300 digits, and none of these is a repetition anyway.
+MAX_DIGITS = 9
+
+
+def clean(text: str) -> str:
+    """Letters as one character each, also when an accent was pasted as a character of its own."""
+    return unicodedata.normalize("NFC", text).translate(INVISIBLE)
+
+
 def number(text: str) -> Decimal:
     return Decimal(text.replace(",", "."))
 
 
 def read_range(low: str, high: str | None) -> tuple[int, int] | PlanIssueCode:
     """``5-8`` as written. ``10`` alone stands for 8-10, since progression needs a range."""
+    if max(len(low), len(high or "")) > MAX_DIGITS:
+        return PlanIssueCode.REPS_LIMIT
     top = int(high) if high is not None else int(low)
     bottom = int(low) if high is not None else max(1, top - 2)
     if not 1 <= bottom <= MAX_REPS or not 1 <= top <= MAX_REPS:
@@ -263,7 +278,7 @@ class _Reader:
         self.found.issues.append(PlanIssue(code, line, token.strip()))
 
     def read(self, text: str) -> PlanText:
-        for at, raw in enumerate(text.splitlines(), start=1):
+        for at, raw in enumerate(clean(text).splitlines(), start=1):
             written = BULLET.sub("", " ".join(raw.split()))
             if written and not self.heading(at, written):
                 self.plan_line(at, written)

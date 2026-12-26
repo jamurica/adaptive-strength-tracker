@@ -1335,7 +1335,11 @@ def planned_bench() -> list[PlannedExercise]:
 
 
 def outcome_of(
-    after: list[SetObservation], *, last: date | None = DAY, saved: date = DAY
+    after: list[SetObservation],
+    *,
+    last: date | None = DAY,
+    saved: date = DAY,
+    entered: dict[str, str] | None = None,
 ) -> WorkoutOutcome | None:
     known = workout(DAY, UPPER)
     return workout_outcome(
@@ -1350,7 +1354,18 @@ def outcome_of(
             starter_id("lat-pulldown"): "upper-back",
             starter_id("seated-cable-row"): "upper-back",
         },
+        entered=entered,
     )
+
+
+def test_two_workouts_of_one_day_are_told_apart_by_when_they_were_entered() -> None:
+    day = DAY + timedelta(days=2)
+    legs = workout(day, {"leg-press": ("100", [10])}, label="-a")
+    back = workout(day, {"lat-pulldown": ("60", [10])}, label="-b")
+    one, two = legs[0].workout_id, back[0].workout_id
+    for entered, expected in (({one: "1", two: "2"}, one), ({one: "2", two: "1"}, two)):
+        found = outcome_of([*back, *legs], entered=entered)
+        assert found is not None and found.workout_id == expected
 
 
 def test_the_outcome_compares_the_first_new_workout() -> None:

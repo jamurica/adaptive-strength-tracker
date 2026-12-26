@@ -160,6 +160,42 @@ def test_a_correction_moves_the_place_and_can_be_taken_back(
     send(client, "PUT", path, {"module": "b"}, 422)
 
 
+def test_a_pull_up_alone_is_not_the_day_with_the_row(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    """The row is similar to the pull-up, and the plan names the pull-up in another module."""
+    modules = plan(exercises)["modules"]
+    modules[2]["items"].append(line(muscle="abdominals"))
+    saved = send(client, "POST", "/plans", plan(exercises, modules=modules))
+    alone = done(client, exercises, 0, PULL_UP)
+    found = progress(client)
+    assert (found["next"], found["last"], found["question"]) == ("A", None, None)
+    assert (found["not_counted"]["workout_id"], found["not_counted"]["module"]) == (alone, "C")
+    assert (found["not_counted"]["trained"], found["not_counted"]["lines"]) == (1, 3)
+    # Without the pull-up in the plan it is a similar exercise as before.
+    modules[2]["items"].pop(0)
+    changed = plan(exercises, modules=modules, revision=1)
+    changed.pop("activate")
+    send(client, "PUT", f"/plans/{saved['id']}", changed)
+    done(client, exercises, 2, PULL_UP)
+    assert progress(client)["last"]["module"] == "A"
+
+
+def test_every_workout_that_is_asked_for_is_answered(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    """The result of an import asks for all its workouts, however many they are."""
+    saved = send(client, "POST", "/plans", plan(exercises))
+    days = [START + timedelta(days=day) for day in range(24)]
+    text = "\n\n".join(f"{day:%d.%m}\n{BENCH} 60x8\n{ROW} 50x10" for day in days)
+    body = {"text": text, "year": 2026, "today": "2026-06-30"}
+    names = send(client, "POST", "/notebook/import", body)["workout_ids"]
+    path = f"/plans/{saved['id']}/workouts"
+    asked = "&".join(f"workout={name}" for name in names)
+    assert {item["workout_id"] for item in send(client, "GET", f"{path}?{asked}")} == set(names)
+    assert len(send(client, "GET", path)) == 20
+
+
 def test_two_modules_that_fit_equally_are_a_question(
     client: TestClient, exercises: dict[str, str]
 ) -> None:

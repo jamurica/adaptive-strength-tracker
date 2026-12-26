@@ -111,17 +111,26 @@ def check_stored(row: PlanProposal) -> None:
 def module_wanted(row: PlanProposal, followed: FollowedPlan, module: str | None) -> str:
     """The module to show while ``row`` waits.
 
-    One that the owner chose for it stays as long as the same module is next.
+    One that the owner chose for it stays as long as the same module is next. A module of another
+    plan says nothing here, also when it has the same letter.
     """
     progress = followed.progress
     if module is not None:
         return module
+    if not of_plan(row, followed):
+        return progress.next_label
     same = row.inputs[PLAN]["next"] == progress.next_label
     chosen = progress.revision.module(row.plan_module)
     return chosen.label if same and chosen is not None else progress.next_label
 
 
+def of_plan(row: PlanProposal, followed: FollowedPlan) -> bool:
+    return row.plan_revision is not None and row.plan_revision.plan_id == followed.plan.id
+
+
 def plan_reasons(row: PlanProposal, followed: FollowedPlan, wanted: str) -> list[str]:
+    if not of_plan(row, followed):
+        return ["plan_changed"]
     found = []
     if row.plan_revision_id != followed.revision.id:
         found.append("plan_changed")

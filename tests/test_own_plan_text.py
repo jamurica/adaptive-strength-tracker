@@ -5,6 +5,7 @@ Synthetic names and numbers only.
 
 import random
 import re
+import unicodedata
 from collections.abc import Callable
 from decimal import Decimal as D
 from pathlib import Path
@@ -163,6 +164,40 @@ def test_the_ways_of_writing_one_line(written, sets, reps, target, start) -> Non
     assert line.name == "Podciąganie 45° (wąsko)"
     assert (line.sets, line.rep_range) == (sets, reps)
     assert (line.target_load_kg, line.start_load_kg) == (target, start)
+
+
+def test_pasted_letters_and_invisible_signs_do_not_matter() -> None:
+    """Some programs copy "ń" as "n" with an accent of its own, or add signs that nobody sees."""
+    text = (
+        "Plan: Góra\nKolejność: A, B\n\nDzień A: Wyciskanie\nłydki 3x12-15\n"
+        "\nModuł B:\nŻółwie pompki 4x5-8 cel 82,5\n"
+    )
+    plain = read_plan(text)
+    assert (plain.name, plain.order, plain.issues) == ("Góra", ["A", "B"], [])
+    apart = unicodedata.normalize("NFD", text)
+    assert apart != text
+    assert read_plan(apart) == plain
+    hidden = "\ufeff" + text.replace("A:", "A\u200b:").replace("4x5", "\u20604x5").replace(
+        "82,5", "82,5\u200d"
+    )
+    read = read_plan(hidden)
+    assert read.issues == []
+    assert [line.name for module in read.modules for line in module.lines] == [
+        "łydki",
+        "Żółwie pompki",
+    ]
+
+
+def test_a_number_without_end_is_a_problem_of_its_line() -> None:
+    nines = "9" * 5000
+    for written, code in (
+        (f"3x{nines}", "reps_limit"),
+        (f"3x5-{nines}", "reps_limit"),
+        (f"{nines}-8", "reps_limit"),
+        (f"{nines}x8", "load_first"),
+        (f"target {nines}", "load_limit"),
+    ):
+        assert codes(f"A:\nBench {written}") == [(2, code, written)]
 
 
 def test_a_muscle_must_be_the_whole_name() -> None:

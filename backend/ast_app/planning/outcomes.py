@@ -45,6 +45,7 @@ def workout_outcome(
     known_workouts: Collection[str],
     last_known: date | None,
     main_regions: Mapping[str, str],
+    entered: Mapping[str, str] | None = None,
 ) -> WorkoutOutcome | None:
     """The first workout that can have followed the proposal, or None while there is none.
 
@@ -52,7 +53,7 @@ def workout_outcome(
     a forgotten workout of an earlier day does not count, one of a later day does. It is also none
     that the proposal knew, and not older than the last of those. A planned exercise that is missing
     is substituted by one of its listed substitutes, else by another exercise with the same main
-    region.
+    region. ``entered`` puts two workouts of one day in the order in which they were entered.
     """
     first_day = max(saved_on, last_known or saved_on)
     after = [
@@ -62,7 +63,10 @@ def workout_outcome(
     ]
     if not after:
         return None
-    performed_on, workout_id = min((item.performed_on, item.workout_id) for item in after)
+    performed_on, _entered, workout_id = min(
+        (item.performed_on, (entered or {}).get(item.workout_id, ""), item.workout_id)
+        for item in after
+    )
     order: dict[str, tuple[int, int]] = {}
     for item in after:
         if item.workout_id == workout_id:

@@ -43,6 +43,7 @@ from ast_app.models import (
     GymEquipmentType,
     PlanProposal,
     PlanProposalItem,
+    Workout,
     utc_now,
 )
 from ast_app.observation_store import (
@@ -384,7 +385,7 @@ class Planner:
     def with_profile(self, name: ProfileName) -> "Planner":
         """The same history under another profile."""
         other = replace(self, choices=self.choices.with_profile(name))
-        for read in ("observations", "counted", "main_regions"):
+        for read in ("observations", "counted", "main_regions", "entered"):
             if read in self.__dict__:
                 other.__dict__[read] = self.__dict__[read]
         return other
@@ -396,6 +397,14 @@ class Planner:
     @cached_property
     def counted(self) -> list[SetObservation]:
         return counted_sets(self.observations, date.max)
+
+    @cached_property
+    def entered(self) -> dict[str, str]:
+        """When each workout was entered."""
+        found = self.session.execute(
+            select(Workout.id, Workout.created_at).where(Workout.user_id == self.user_id)
+        )
+        return {workout_id: moment.isoformat() for workout_id, moment in found.tuples()}
 
     @cached_property
     def main_regions(self) -> dict[str, str]:
@@ -557,6 +566,9 @@ class Planner:
             known_workouts=frozenset(basis.workout_ids),
             last_known=basis.last_workout_on,
             main_regions=self.main_regions,
+            # The order of a plan needs the right one of two workouts on a day. The outcome of a
+            # workout that AST chose stays as it was before the plans.
+            entered=self.entered if row.plan_module is not None else None,
         )
 
 

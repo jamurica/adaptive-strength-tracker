@@ -337,6 +337,26 @@ def test_a_change_of_the_plan_makes_a_new_proposal(demo: TestClient) -> None:
     assert get(demo, NEXT)["proposal"]["plan"]["module"] == "C"
 
 
+def test_a_chosen_module_of_one_plan_says_nothing_about_another_plan(demo: TestClient) -> None:
+    first = from_text(demo, THREE_DAYS)
+    chosen = save(demo, "C", accept=True)
+    other = from_text(demo, THREE_DAYS.replace("Three days", "Another plan"))
+    # Both have the letter C, and both begin with A.
+    shown = get(demo, NEXT)
+    assert (shown["proposal"]["plan"]["plan_name"], shown["proposal"]["plan"]["module"]) == (
+        "Another plan",
+        "A",
+    )
+    assert (shown["proposal"]["id"], shown["regenerated"]) == (None, ["plan_changed"])
+    # Back in its own plan it still waits. When that plan is gone, it says nothing either.
+    send(demo, "POST", f"/plans/{first['id']}/activate")
+    assert get(demo, NEXT)["proposal"] == chosen
+    send(demo, "DELETE", f"/plans/{first['id']}")
+    assert get(demo, NEXT)["proposal"]["plan"] is None
+    send(demo, "POST", f"/plans/{other['id']}/activate")
+    assert get(demo, NEXT)["proposal"]["plan"]["module"] == "A"
+
+
 def test_the_gym_of_a_waiting_module_stays_and_a_missing_exercise_is_replaced(
     demo: TestClient,
 ) -> None:
@@ -481,6 +501,47 @@ def test_a_swap_once_does_not_change_what_a_muscle_keeps(
     train(demo, swapped, DAY)
     again = get(demo, NEXT, module="A", as_of=(DAY + timedelta(days=2)).isoformat())["proposal"]
     assert (names(again)[2], codes(again["items"][2])[-2]) == (planned, "plan_muscle_kept")
+
+
+def test_a_busy_exercise_counts_for_its_line_also_when_another_module_names_it(
+    demo: TestClient, demo_settings: Settings
+) -> None:
+    from_text(demo, THREE_DAYS)
+    saved = save(demo, "C", accept=True)
+    shown = busy(demo, busy(demo, saved, 0), 0)
+    # Module A names the row, and here it stands in for the pull-up.
+    assert names(shown)[0] == ROW
+    set_saved(demo_settings, shown, DAY)
+    done = train(demo, shown, DAY)
+    last = get(demo, "/plans/progress")["last"]
+    assert (last["workout_id"], last["module"], last["trained"], last["missing"]) == (
+        done["id"],
+        "C",
+        4,
+        [],
+    )
+    # The same workout without a proposal: the row belongs to A, so the pull-up is missing.
+    train(demo, shown, DAY + timedelta(days=1))
+    last = get(demo, "/plans/progress")["last"]
+    assert (last["module"], last["trained"]) == ("C", 3)
+    assert [line["exercise_name"] for line in last["missing"]] == ["Pull-Up"]
+
+
+def test_each_of_two_modules_of_one_day_has_its_own_workout(
+    demo: TestClient, demo_settings: Settings
+) -> None:
+    from_text(demo, THREE_DAYS)
+    expected = {}
+    # Several rounds, because the order of two random identities is right half of the time.
+    for turn in range(4):
+        day = DAY + timedelta(days=turn)
+        for label in ("A", "B"):
+            saved = save(demo, label, day, accept=True)
+            set_saved(demo_settings, saved, day)
+            expected[saved["id"]] = train(demo, saved, day)["id"]
+    found = {item["id"]: item["outcome"]["workout_id"] for item in get(demo, SAVED)}
+    assert found == expected
+    assert get(demo, "/plans/progress")["next"] == "C"
 
 
 @pytest.mark.parametrize(("text", "order"), [(THREE_DAYS, "ABC"), (FULL_BODY, "AB")])

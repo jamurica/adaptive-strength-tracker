@@ -12,6 +12,7 @@ import pytest
 from ast_app.analytics import MuscleShare
 from ast_app.domain import MuscleRole, PlanMuscle
 from ast_app.planning.own_plan import (
+    AcceptedModule,
     DecidedBy,
     DoneWorkout,
     Likeness,
@@ -238,6 +239,77 @@ def test_one_exercise_stands_for_one_line() -> None:
     assert match_lines(lines, ("pulldown", "row"), LIKENESS) == {0: "row", 1: "pulldown"}
 
 
+def test_an_exercise_of_one_module_is_no_similar_one_in_another() -> None:
+    """The exact exercise goes before a similar one, also when its own module does not count."""
+    first, second = module("A", "bench", "squat"), module("B", "leg_press", "hinge", "calf")
+    plan = [revision("AB", (first, second))]
+    progress = went(done(0, ("leg_press",)), plan=plan)
+    # One of three lines of B is below half, and nothing of A was trained.
+    assert (labels(progress), progress.next_label) == ([None], "A")
+    assert progress.not_counted is not None and progress.not_counted.fit is not None
+    assert (progress.not_counted.fit.module.label, len(progress.not_counted.fit.trained)) == (
+        "B",
+        1,
+    )
+    # An exercise that the plan does not name still counts as a similar one.
+    assert labels(went(done(0, ("incline",)), plan=plan)) == ["A"]
+    # One that both modules name counts in both, and there is no other module to go to.
+    both = [revision("AB", (first, module("B", "squat", "hinge", "calf")))]
+    assert labels(went(done(0, ("squat",)), plan=both)) == ["A"]
+    # The rule looks at the revision of the workout, not at the present one.
+    later = [
+        revision("AB", (first, module("B", "hinge", "calf", "row"))),
+        changed("AB", 1, plan[0].modules),
+    ]
+    assert labels(went(done(0, ("leg_press",)), plan=later)) == ["A"]
+
+
+def test_for_a_muscle_it_counts_only_beside_an_exercise_of_the_module() -> None:
+    plan = [
+        revision("AB", (module("A", "squat", "*back"), module("B", "pull_up", "curl", "raise")))
+    ]
+    # Pull-ups alone belong to B. After squats they are the exercise for the back.
+    assert labels(went(done(0, ("pull_up",)), plan=plan)) == [None]
+    found = went(done(0, ("pull_up", "squat")), plan=plan).last_counted
+    assert found is not None and found.fit is not None
+    assert (found.label, dict(found.fit.trained)) == ("A", {0: "squat", 1: "pull_up"})
+    # One of its own comes first, whatever the order of the workout.
+    lines = module("A", "*back").lines
+    assert match_lines(lines, ("pull_up", "row"), LIKENESS, elsewhere={"pull_up"}) == {0: "row"}
+    assert match_lines(lines, ("pull_up",), LIKENESS, elsewhere={"pull_up"}) == {}
+
+
+def test_what_an_accepted_proposal_had_counts_for_its_line() -> None:
+    first, second = module("A", "bench", "squat"), module("B", "leg_press", "hinge", "calf")
+    plan = [revision("AB", (first, second))]
+    accepted = {
+        "w0": AcceptedModule(label="A", chosen=(("bench", "bench"), ("squat", "leg_press")))
+    }
+    progress = went(done(0, ("bench", "leg_press")), plan=plan, accepted=accepted)
+    [found] = progress.workouts
+    assert found.fit is not None
+    assert (found.label, dict(found.fit.trained), found.fit.missing) == (
+        "A",
+        {0: "bench", 1: "leg_press"},
+        (),
+    )
+    # Only in the module of the proposal, only for its line, and not when the planned one was done.
+    assert labels(went(done(0, ("leg_press",)), plan=plan, accepted=accepted)) == ["A"]
+    other = {"w0": AcceptedModule(label="B", chosen=accepted["w0"].chosen)}
+    assert labels(went(done(0, ("leg_press",)), plan=plan, accepted=other)) == [None]
+    exact = went(done(0, ("leg_press", "squat")), plan=plan, accepted=accepted).workouts[0].fit
+    assert exact is not None and dict(exact.trained) == {1: "squat"}
+    # Two lines of one muscle keep their choices apart, also after the plan was changed.
+    lines = AcceptedModule(
+        label="A", chosen=(("back", "row"), ("back", "pull_up"), ("chest", "bench"))
+    )
+    assert lines.lines_of(module("A", "*chest", "*back", "curl", "*back")) == {
+        0: "bench",
+        1: "row",
+        3: "pull_up",
+    }
+
+
 def test_the_closer_module_wins_and_the_expected_one_does_not() -> None:
     wide = module("D", "bench", "row", "*shoulders", "*triceps", "curl")
     plan = [revision("AD", (A, wide))]
@@ -275,12 +347,14 @@ def test_equal_modules_are_asked_about_and_never_guessed() -> None:
 
 
 def test_an_accepted_proposal_answers_the_question_and_nothing_else() -> None:
-    progress = went(done(0, ("bench",)), plan=TWINS, accepted={"w0": "D"})
+    accepted = {"w0": AcceptedModule(label="D")}
+    progress = went(done(0, ("bench",)), plan=TWINS, accepted=accepted)
     assert (labels(progress), progress.workouts[0].decided_by) == (["D"], DecidedBy.PROPOSAL)
     # One module fits better, so the content decides, and an accepted C is no answer at all.
-    clear = went(done(0, ("bench", "row")), plan=TWINS, accepted={"w0": "D"})
+    clear = went(done(0, ("bench", "row")), plan=TWINS, accepted=accepted)
     assert (labels(clear), clear.workouts[0].decided_by) == (["A"], DecidedBy.CONTENT)
-    assert went(done(0, ("bench",)), plan=TWINS, accepted={"w0": "C"}).question is not None
+    other = {"w0": AcceptedModule(label="C")}
+    assert went(done(0, ("bench",)), plan=TWINS, accepted=other).question is not None
 
 
 def test_a_correction_stays_and_can_take_a_workout_out() -> None:
@@ -377,6 +451,15 @@ def test_a_module_outside_the_order_counts_and_does_not_move_it() -> None:
     assert progress.last_done["C"] == DAY + timedelta(days=2)
     # A again is still a repetition of the last place.
     assert went(done(0, FULL_A), done(2, FULL_C), done(3, FULL_B), plan=plan).next_label == "A"
+
+
+def test_a_module_outside_the_order_between_two_repeated_ones_skips_nothing() -> None:
+    plan = [revision("ABC", (A, B, C, module("D", "leg_press", "incline")))]
+    outside = done(1, ("leg_press", "incline"))
+    progress = went(done(0, FULL_A), outside, plan=plan)
+    assert (progress.next_label, progress.after("A")) == ("B", "B")
+    progress = went(done(0, FULL_A), outside, done(2, FULL_A), plan=plan)
+    assert (labels(progress), progress.next_label, progress.skipped) == (["A", "D", "A"], "B", ())
 
 
 def test_the_module_after_the_next_one_is_known_for_every_choice() -> None:
