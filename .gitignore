@@ -227,6 +227,7 @@ __marimo__/
 ast-demo.sqlite3
 .tools/
 node_modules/
+*.tsbuildinfo
 playwright-report/
 test-results/
 .ast-local/
