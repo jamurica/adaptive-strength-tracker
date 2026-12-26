@@ -64,6 +64,9 @@ export function sourceText(settings: SettingsRead, field: keyof SettingsValues, 
 
 const weightFormat = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 })
 
+const shareFormat = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 })
+export const formatShare = (value: number) => shareFormat.format(value)
+
 /** The regions of a profile by weight, the heaviest first. */
 export function weightGroups(profile: TrainingProfile): { weight: string; regions: string }[] {
   const groups = new Map<number, BodyRegion[]>()

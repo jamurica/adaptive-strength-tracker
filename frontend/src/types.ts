@@ -787,7 +787,7 @@ export interface RepRangeUsed {
   low: number
   high: number
   source: RangeSource
-  /** The range is not the owner's, and the training profile changes it. */
+  /** The training profile sets the range. */
   from_profile: boolean
 }
 
@@ -919,6 +919,8 @@ export interface TrainingProfile {
   low: number
   high: number
   ranges: { low: number; high: number; exercises: string[] }[]
+  /** The most that a load worked out again rises at a time, as a share. Null: no limit. */
+  max_rise: number | null
 }
 
 export interface SettingsRead {

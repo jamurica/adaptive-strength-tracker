@@ -2,6 +2,7 @@
 
 import json
 import random
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal as D
 
@@ -684,6 +685,80 @@ def test_recalibration_without_an_estimate_is_insufficient_data() -> None:
     result = recommend(weekly(("10", [13, 13, 13]), ("10", [13, 13, 13]), key=key), key=key)
     assert result.action == Action.INSUFFICIENT_DATA
     assert result.reasons[-1].values == {"why": "no_body_mass"}
+
+
+LIMITED = replace(CONFIG, version="ast-progression-test", recalibration_max_rise=D("0.05"))
+
+
+def test_a_recalibrated_load_can_rise_by_a_limited_share_at_a_time() -> None:
+    sets = weekly(("100", [8, 8, 8]), ("100", [8, 8, 8]))
+    heavy = RepRange(3, 6, RangeSource.EXERCISE_DEFAULT)
+    # e1RM 125.4; the load for 5 repetitions is 109.4.
+    assert target_tuple(recommend(sets, rep_range=heavy)) == (D("107.5"), 3, 3)
+    for previous in (None, (5, 8)):
+        found = recommend(sets, rep_range=heavy, previous_range=previous, config=LIMITED)
+        assert (found.action, target_tuple(found)) == (Action.RECALIBRATE, (D(105), 3, 3))
+        assert codes(found)[1:] == ["e1rm_estimate", "rise_limited"]
+        assert found.reasons[-1].values == {"load_kg": D(105), "share": D("0.05")}
+    # A load that rises less than that, or falls, is the same as without the limit.
+    near = weekly(("60", [12, 12, 12]), ("60", [12, 12, 12]))
+    assert target_tuple(recommend(near, config=LIMITED)) == (D("62.5"), 8, 3)
+    lighter = {"rep_range": RepRange(10, 12, RangeSource.USER), "previous_range": (8, 10)}
+    sets = weekly(("80", [9, 9, 8]), ("80", [9, 9, 9]))
+    found = recommend(sets, config=LIMITED, **lighter)
+    assert target_tuple(found) == target_tuple(recommend(sets, **lighter)) == (D("72.5"), 10, 3)
+    assert "rise_limited" not in codes(found)
+
+
+def test_a_limited_rise_is_at_least_one_step() -> None:
+    sets = weekly(("20", [15, 15, 15]), ("20", [15, 15, 15]))
+    five = RepRange(5, 8, RangeSource.EXERCISE_DEFAULT)
+    assert recommend(sets, rep_range=five).target.load_kg == D(25)
+    # 5% more is 21 kg, which is less than the next load.
+    found = recommend(sets, rep_range=five, config=LIMITED)
+    assert found.target.load_kg == D("22.5") and codes(found)[-1] == "rise_limited"
+
+
+@pytest.mark.parametrize(
+    ("convention", "recorded", "free", "limited"),
+    [
+        # 80 kg of body mass: 90 kg becomes 94.5 kg and not 105, 60 kg becomes 63 and not 70.
+        (LoadingConvention.ADDED, "10", D(25), D("12.5")),
+        (LoadingConvention.ASSISTANCE, "20", D(10), D("17.5")),
+    ],
+)
+def test_the_limit_of_a_rise_counts_the_body_mass(
+    convention: LoadingConvention, recorded: str, free: D, limited: D
+) -> None:
+    key = group(convention)
+    sets = weekly((recorded, [12, 12, 12]), (recorded, [12, 12, 12]), key=key)
+    options = {
+        "key": key,
+        "rep_range": RepRange(5, 8, RangeSource.EXERCISE_DEFAULT),
+        "body_mass": mass(),
+    }
+    assert recommend(sets, **options).target.load_kg == free
+    assert recommend(sets, config=LIMITED, **options).target.load_kg == limited
+
+
+def test_after_a_gap_a_limited_rise_is_no_rise() -> None:
+    sets = weekly(("100", [8, 8, 8]), ("100", [8, 8, 8]))
+    found = recommend(
+        sets,
+        days=20,
+        rep_range=RepRange(3, 6, RangeSource.EXERCISE_DEFAULT),
+        config=LIMITED,
+    )
+    assert (found.action, found.target.load_kg) == (Action.RECALIBRATE, D(100))
+    assert codes(found)[-1] == "capped_at_working_load" and "rise_limited" not in codes(found)
+
+
+def test_the_limit_of_a_rise_is_a_part_of_the_rules_only_when_it_is_set() -> None:
+    assert "recalibration_max_rise" not in CONFIG.payload()
+    assert LIMITED.payload()["recalibration_max_rise"] == "0.05"
+    for wrong in ("0", "1", "-0.05"):
+        with pytest.raises(ValueError, match="largest rise"):
+            replace(CONFIG, recalibration_max_rise=D(wrong))
 
 
 # Warm-ups, sets and ranges

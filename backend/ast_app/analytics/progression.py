@@ -10,7 +10,7 @@ are in METHODOLOGY "V0.3 adaptive progression". In short, the first match wins:
    working load and the e1RM load, at least one minimum step below the working load;
 3a. a gap longer than max(14, 1.5 × T) days: the rules below without a load increase;
 4. a changed range with the last session outside it, or history far outside the range: recalibrate
-   from the estimated one-repetition maximum;
+   from the estimated one-repetition maximum, in some training profiles with a limited rise;
 5. every working set at the top of the range: more load (held once when each set had RIR <= 1);
 6. two sessions in a row below the range at the same load: about 5 % less load;
 7. one session below the range: hold;
@@ -506,6 +506,25 @@ class _Context:
             return self.recorded(wanted_effective, mass.body_mass_kg)
         return wanted_effective
 
+    def limited_rise(self, load: Decimal) -> Decimal:
+        """A recalibrated load, at most ``recalibration_max_rise`` or one step above the last one.
+
+        The estimate reads more repetitions than the new range has, so the whole difference in one
+        session would be a jump. The rest follows from the next sessions.
+        """
+        share, last = self.config.recalibration_max_rise, self.load
+        if share is None or last is None or not is_harder(self.scale, load, last):
+            return load
+        mass = self.used_mass.body_mass_kg if self.used_mass is not None else Decimal(0)
+        wanted = self.recorded(self.effective(last, mass) * (1 + share), mass)
+        most = at_or_easier(self.scale, wanted).load_kg
+        if most is None or not is_harder(self.scale, most, last):
+            most = harder(self.scale, last, self.step).load_kg
+        if most is None or not is_harder(self.scale, load, most):
+            return load
+        self.reasons.append(reason("rise_limited", load_kg=most, share=share))
+        return most
+
     def note(self, choice: LoadChoice) -> None:
         if choice.note == "below_smallest_available":
             self.reasons.append(reason("below_smallest_available", load_kg=choice.load_kg))
@@ -679,6 +698,8 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
         and ctx.load is not None
         and is_harder(ctx.scale, load, ctx.load)
     ):
+        # The gap allows no rise at all, so the limit of a rise says nothing here.
+        ctx.reasons = [item for item in ctx.reasons if item.code != "rise_limited"]
         ctx.reasons.append(reason("capped_at_working_load", load_kg=ctx.load))
         return action, ctx.load, aim, sets
     return action, load, aim, sets
@@ -726,7 +747,7 @@ def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
             if choice.load_kg is None:
                 ctx.reasons.append(reason("no_lighter_load", load_kg=ctx.load))
                 return Action.RECALIBRATE, ctx.load, low, typical
-            return Action.RECALIBRATE, choice.load_kg, low, typical
+            return Action.RECALIBRATE, ctx.limited_rise(choice.load_kg), low, typical
     sets_reason = reason("sets_typical", sets=typical, sessions=min(len(ctx.sessions), 3))
     if ctx.top(last):
         ctx.reasons.append(reason("top_reached", high=high, sets=len(last.at_load)))

@@ -215,6 +215,17 @@ def target_rows(results: dict[ProfileName, Result]) -> list[tuple[object, ...]]:
         ]
         return f"{statistics.median(ratios) - 1:+.1%} ({len(ratios)})" if ratios else "–"
 
+    def rise(result: Result) -> str:
+        """The largest rise of a load worked out again, against the last working load."""
+        found = [
+            float(item.target.load_kg / item.last_session.working_load) - 1
+            for item in (step.recommendation for step in given(result))
+            if item.action == Action.RECALIBRATE
+            and item.target.load_kg
+            and item.last_session.working_load
+        ]
+        return f"{max(found):+.1%}" if found and max(found) > 0 else "–"
+
     rows: list[tuple[object, ...]] = [("Targets", *by_profile(results, lambda r: len(given(r))))]
     for label, actions in ACTIONS:
         rows.append(
@@ -234,6 +245,10 @@ def target_rows(results: dict[ProfileName, Result]) -> list[tuple[object, ...]]:
         (
             "Load against Hybrid where the range differs, median (targets)",
             *map(loads, results.values()),
+        ),
+        (
+            "Largest rise of a load worked out again, against the last session",
+            *map(rise, results.values()),
         ),
     ]
 

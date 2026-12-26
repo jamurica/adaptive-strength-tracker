@@ -122,7 +122,7 @@ class RepRangeUsedRead(APIModel):
     low: int
     high: int
     source: RangeSource
-    # Another range than AST has without the training profile.
+    # The training profile sets it: one with ranges of its own sets those of all exercises.
     from_profile: bool = False
 
 
@@ -614,13 +614,12 @@ def target_rules(settings: Settings) -> ProgressionConfig:
     return progression_rules(settings.training_profile, CONFIG)
 
 
-def range_used(exercise_id: str, used: RepRange) -> RepRangeUsedRead:
-    plain = resolve_rep_range(exercise_id, {}, CONFIG)
+def range_used(used: RepRange, rules: ProgressionConfig) -> RepRangeUsedRead:
     return RepRangeUsedRead(
         low=used.low,
         high=used.high,
         source=used.source,
-        from_profile=used.source != RangeSource.USER and used.bounds != plain.bounds,
+        from_profile=used.source != RangeSource.USER and rules is not CONFIG,
     )
 
 
@@ -725,7 +724,7 @@ def get_next_session(
                 action=proposal.action,
                 target=target,
                 reasons=reasons_read(proposal.reasons),
-                rep_range=range_used(proposal.key.exercise_id, proposal.rep_range),
+                rep_range=range_used(proposal.rep_range, target_rules(settings)),
                 last_session=last_session_read(proposal, titles),
                 rhythm=rhythm_read(proposal),
                 saved=saved_read,
@@ -961,7 +960,7 @@ def trained_ranges(
     own, rules = user_ranges(session, user_id=user_id), target_rules(settings)
     found = load_observations(session, user_id=user_id, as_of=date.max, since=since)
     return {
-        exercise_id: range_used(exercise_id, resolve_rep_range(exercise_id, own, rules))
+        exercise_id: range_used(resolve_rep_range(exercise_id, own, rules), rules)
         for exercise_id in {item.key.exercise_id for item in found}
     }
 

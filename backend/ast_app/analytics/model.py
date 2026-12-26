@@ -234,6 +234,9 @@ class ProgressionConfig:
     effort_caution_rir: Decimal = Decimal(1)
     # Recalibration aims at the lower bound plus this many repetitions in reserve.
     recalibration_reserve_reps: int = 2
+    # A recalibrated load is at most this share above the last working load, or one step above it when
+    # the share is smaller than a step. None: no limit, as in ast-progression-v2.
+    recalibration_max_rise: Decimal | None = None
     set_count_sessions: int = 3
     # Load candidates without device settings: a grid step, or a ladder for these types.
     default_grid_step_kg: Decimal = Decimal("2.5")
@@ -270,6 +273,8 @@ class ProgressionConfig:
             raise ValueError("Rhythm factors must satisfy 0 < gap <= break <= active.")
         if not all(0 < share < 1 for share in (self.break_reduction, self.decline_reduction)):
             raise ValueError("Reductions must lie between 0 and 1.")
+        if self.recalibration_max_rise is not None and not 0 < self.recalibration_max_rise < 1:
+            raise ValueError("The largest rise must lie between 0 and 1.")
         steps = (
             self.default_grid_step_kg,
             self.barbell_min_step_kg,
@@ -286,7 +291,11 @@ class ProgressionConfig:
 
     def payload(self) -> dict[str, object]:
         """Every parameter as plain JSON values, in a stable order, for storage and hashing."""
-        return {name: _plain(getattr(self, name)) for name in self.__dataclass_fields__}
+        found = {name: _plain(getattr(self, name)) for name in self.__dataclass_fields__}
+        if self.recalibration_max_rise is None:
+            # Added after ast-progression-v2, whose stored payload and hash do not have it.
+            del found["recalibration_max_rise"]
+        return found
 
     def payload_hash(self) -> str:
         text = json.dumps(self.payload(), sort_keys=True, separators=(",", ":"))

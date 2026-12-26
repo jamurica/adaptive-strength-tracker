@@ -99,6 +99,8 @@ class ProfileRead(APIModel):
     low: int
     high: int
     ranges: list[ExerciseRangeRead]
+    # The most that a load worked out again rises at a time, as a share. Null: no limit.
+    max_rise: float | None
 
 
 class ProfileChoiceRead(APIModel):
@@ -240,6 +242,7 @@ def profile_reads(session: Session) -> list[ProfileRead]:
                     ExerciseRangeRead(low=pair[0], high=pair[1], exercises=sorted(exercises))
                     for pair, exercises in by_range.items()
                 ],
+                max_rise=targets.recalibration_max_rise,
             )
         )
     return found

@@ -73,7 +73,7 @@ describe('settings', () => {
 describe('training profiles', () => {
   it('groups the regions by weight, the heaviest first', () => {
     const profile: TrainingProfile = {
-      name: 'strength', version: 'strength-v1', sets: 4, map_limits: [5, 10], low: 8, high: 10, ranges: [],
+      name: 'strength', version: 'strength-v1', sets: 4, map_limits: [5, 10], low: 8, high: 10, ranges: [], max_rise: 0.05,
       weights: [
         { region: 'forearms', weight: 0.25 }, { region: 'chest', weight: 1 }, { region: 'biceps', weight: 0.5 },
         { region: 'lats', weight: 1 },

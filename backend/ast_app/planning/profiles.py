@@ -60,6 +60,10 @@ LIGHT_EXERCISES = (
     "reverse-pec-deck",
     "seated-leg-curl",
 )
+# With another range a load is often worked out again from the estimated 1RM. A profile with ranges of
+# its own lets it rise by this share at a time, or by one step, so a change of the profile gives no
+# sudden jump. Hybrid keeps the rule from before the profiles, without a limit.
+MAX_RISE = Decimal("0.05")
 # Abdominals with body weight progress only by repetitions (DECISIONS 069), in every profile.
 BODYWEIGHT_ABDOMINALS = ("captains-chair-leg-raise", "hanging-knee-raise")
 
@@ -192,4 +196,5 @@ def progression_rules(
         version=f"{base.version}-{profile.version}",
         default_rep_range=profile.rep_range,
         exercise_rep_ranges=profile.exercise_rep_ranges,
+        recalibration_max_rise=MAX_RISE,
     )

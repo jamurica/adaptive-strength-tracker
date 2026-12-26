@@ -103,6 +103,8 @@ describe('explanations', () => {
       .toBe('After a break the load restarts 10% lower, from the last working load.')
     expect(reasonText(reason('e1rm_estimate', { e1rm_kg: 85.2, sets: 3, repetitions: 10, confidence: 'low' }), 'total'))
       .toBe('Estimated 1RM 85.2 kg (low confidence); the new load should allow about 10 reps.')
+    expect(reasonText(reason('rise_limited', { load_kg: 105, share: 0.05 }), 'total'))
+      .toBe('The load rises by at most 5% or one step at a time, so it is 105 kg for now.')
     expect(reasonText(reason('no_estimate', { why: 'no_body_mass' }), 'added')).toContain('Record your body mass')
     expect(reasonText(reason('sustained_decline', { low: 8, share: 0.05 }), 'total')).toContain('about 5%')
     expect(reasonText(reason('no_heavier_load', { load_kg: 0 }), 'assistance')).toBe(
@@ -120,7 +122,7 @@ describe('explanations', () => {
       'history_above_range', 'history_below_range', 'e1rm_estimate', 'no_estimate', 'top_reached', 'effort_caution',
       'effort_caution_repeated', 'bodyweight_top', 'no_heavier_load', 'next_load', 'sustained_decline', 'sets_reduced',
       'sets_typical', 'single_weaker_session', 'add_reps', 'capped_at_working_load', 'no_body_mass_step',
-      'no_lighter_load', 'below_smallest_available', 'rir_ignored',
+      'no_lighter_load', 'below_smallest_available', 'rir_ignored', 'rise_limited',
     ]
     for (const code of codes) expect(reasonText(reason(code), 'total')).not.toMatch(/^Rule /)
   })

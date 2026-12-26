@@ -4,7 +4,7 @@ import { formatDate } from './dates'
 import { useAction, useResource } from './hooks'
 import { labels, messages } from './messages'
 import { formatSets, plannedLine } from './planning-format'
-import { rangeChangeText, sameWorkout, valueText, weightGroups } from './settings-format'
+import { formatShare, rangeChangeText, sameWorkout, valueText, weightGroups } from './settings-format'
 import type { PreviewExercise, ProfileName, ProfilePreview, SettingsRead, TrainingProfile } from './types'
 import { Feedback, ResourceFeedback } from './ui'
 
@@ -31,6 +31,7 @@ function AllValues({ profile }: { profile: TrainingProfile }) {
           ))}
           <div><dt>{messages.settings.ranges.reps(profile.low, profile.high)}</dt><dd>{copy.otherExercises}</dd></div>
         </dl>
+        {profile.max_rise !== null && <p>{copy.maxRise(formatShare(profile.max_rise))}</p>}
         <h3>{copy.limitsTitle}</h3>
         <p>
           {profile.map_limits
@@ -61,8 +62,9 @@ function Workout({ title, items }: { title: string; items: PreviewExercise[] }) 
 }
 
 /** What the profile would change. It can be used only from here, so nobody chooses it without seeing this. */
-function Changes({ name, current, pending, onUse, onKeep }: {
+function Changes({ name, maxRise, current, pending, onUse, onKeep }: {
   name: ProfileName
+  maxRise: number | null
   current: ProfileName
   pending: boolean
   onUse: () => void
@@ -98,6 +100,7 @@ function Changes({ name, current, pending, onUse, onKeep }: {
           <h4>{copy.rangesTitle}</h4>
           <p>
             {copy.ranges(data.ranges.length, data.trained_exercises)}
+            {data.ranges.length > 0 && maxRise !== null && ` ${copy.maxRise(formatShare(maxRise))}`}
             {data.own_ranges > 0 && ` ${copy.ownRanges(data.own_ranges)}`}
           </p>
           {data.ranges.length > 0 && (
@@ -190,7 +193,7 @@ export function TrainingProfiles({ settings, revision, notify, onChange }: {
       {profile && <AllValues key={profile.name} profile={profile} />}
       <Feedback text={action.error} error />
       {shown !== current && (
-        <Changes key={`${shown}-${revision}`} name={shown} current={current} pending={action.pending}
+        <Changes key={`${shown}-${revision}`} name={shown} maxRise={profile?.max_rise ?? null} current={current} pending={action.pending}
           onKeep={() => { focusNext.current = true; setPicked(null) }}
           onUse={() => {
             void action.run(() => write<SettingsRead>('/settings/profile', 'PUT', { profile: shown }), (result) => {

@@ -81,6 +81,7 @@ export function reasonText(
     case 'sets_typical': return text.sets_typical(n('sets'), n('sessions'))
     case 'single_weaker_session': return text.single_weaker_session(n('low'))
     case 'add_reps': return text.add_reps(n('aim'), n('high'), n('sessions_at_load'))
+    case 'rise_limited': return text.rise_limited(load('load_kg'), share('share'))
     case 'capped_at_working_load': return text.capped_at_working_load(load('load_kg'))
     case 'no_body_mass_step': return text.no_body_mass_step(kg('step_kg'))
     case 'no_lighter_load': return text.no_lighter_load(load('load_kg'))

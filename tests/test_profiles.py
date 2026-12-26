@@ -13,14 +13,31 @@ from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
+from itertools import product
 from pathlib import Path
 
 import pytest
 from ast_app import next_workout, profile_preview, progression
-from ast_app.analytics import DEFAULT_PROGRESSION_CONFIG, resolve_rep_range
+from ast_app.analytics import (
+    DEFAULT_PROGRESSION_CONFIG,
+    Action,
+    ComparisonKey,
+    ExerciseProfile,
+    SetObservation,
+    recommend_next,
+    resolve_rep_range,
+)
+from ast_app.analytics.loads import harder
 from ast_app.config import Settings
 from ast_app.data_file import ADDED_LATER
-from ast_app.domain import EquipmentType, LoadingConvention, Mechanics, ProfileName
+from ast_app.domain import (
+    EquipmentType,
+    LoadingConvention,
+    Mechanics,
+    ProfileName,
+    SetStatus,
+    SetType,
+)
 from ast_app.planning import DEFAULT_PLAN_CONFIG, starter_id
 from ast_app.planning.profiles import (
     BODYWEIGHT_ABDOMINALS,
@@ -85,8 +102,8 @@ def test_hybrid_is_the_rules_of_ast_and_nothing_else() -> None:
     [
         # Hybrid and Maintenance: the hashes from before the profiles.
         ("hybrid", "279b8b5c4489746a", "3f8633a38650a595"),
-        ("strength", "87ee71467b9b9819", "1c8d3d66f29bd9d8"),
-        ("hypertrophy", "1e7d1f79dc93281b", "277a75ac03145d1c"),
+        ("strength", "87ee71467b9b9819", "bab9e874508a691a"),
+        ("hypertrophy", "1e7d1f79dc93281b", "f16b88ab181cf0e4"),
         ("maintenance", "279b8b5c4489746a", "3f8633a38650a595"),
     ],
 )
@@ -132,6 +149,66 @@ def test_the_ranges_of_the_profiles(
     for name in ProfileName:
         own = resolve_rep_range(exercise_id, {exercise_id: (7, 9)}, progression_rules(name))
         assert (own.bounds, own.source) == ((7, 9), "user")
+
+
+@pytest.mark.parametrize("to", [STRENGTH, ProfileName.HYPERTROPHY])
+@pytest.mark.parametrize("start", list(ProfileName))
+def test_a_change_of_the_profile_gives_no_jump_of_the_load(
+    start: ProfileName, to: ProfileName
+) -> None:
+    """The first target is at most 5% or one step above the last load, saved targets or not."""
+    day, recalibrated = date(2026, 12, 14), 0
+    for slug, item in CATALOG.items():
+        if item.loading_convention not in (LoadingConvention.TOTAL, LoadingConvention.PER_HAND):
+            continue
+        key = ComparisonKey(
+            exercise_id=starter_id(slug),
+            equipment_id=None,
+            loading_convention=item.loading_convention,
+            execution=item.execution,
+        )
+        old, new = (
+            resolve_rep_range(key.exercise_id, {}, progression_rules(name)) for name in (start, to)
+        )
+        # Two repetitions more than the old range are still trained in it without a new load.
+        for load, repetitions in product((10, 40, 100, 180), range(old.low, old.high + 3)):
+            sets = [
+                SetObservation(
+                    key=key,
+                    workout_id=f"w{back}",
+                    set_id=f"w{back}-{number}",
+                    performed_on=day - timedelta(days=back),
+                    set_type=SetType.WORKING,
+                    status=SetStatus.COMPLETED,
+                    weight_kg=Decimal(load),
+                    repetitions=repetitions,
+                    rir=None,
+                    order=(0, number),
+                )
+                for back in (9, 2)
+                for number in range(3)
+            ]
+            for previous in (None, old.bounds):
+                found = recommend_next(
+                    key,
+                    sets,
+                    as_of=day,
+                    rep_range=new,
+                    exercise=ExerciseProfile(
+                        equipment_type=item.equipment_type, mechanics=item.mechanics
+                    ),
+                    previous_range=previous,
+                    config=progression_rules(to),
+                )
+                if found.target is None:
+                    # Too many repetitions for an estimate, so there is no load at all.
+                    assert repetitions > 15
+                    continue
+                step = harder(found.scale, Decimal(load), found.min_step_kg).load_kg or 0
+                most = max(Decimal(load) * Decimal("1.05"), step)
+                assert found.target.load_kg <= most, (slug, load, repetitions, previous)
+                recalibrated += found.action == Action.RECALIBRATE
+    assert recalibrated
 
 
 def test_a_profile_sets_its_values_whole() -> None:
@@ -371,6 +448,10 @@ def test_the_ranges_in_use_name_their_source(demo: TestClient) -> None:
             for item in get(demo, "/progression/rep-ranges/in-use")
         }
 
+    # Maintenance sets no range, so the rules of AST stay the source there too.
+    for name in (None, "maintenance"):
+        choose(demo, name)
+        assert {source for _, _, source in ranges().values()} == {"default"}
     assert set(ranges().values()) == {(5, 8, "default"), (8, 10, "default"), (12, 20, "default")}
     bench = starter_id("barbell-bench-press")
     send(demo, "PUT", f"/progression/rep-ranges/{bench}", {"rep_min": 4, "rep_max": 6})
@@ -378,8 +459,8 @@ def test_the_ranges_in_use_name_their_source(demo: TestClient) -> None:
     found = ranges()
     assert found["Barbell Bench Press"] == (4, 6, "own")
     assert found["Barbell Deadlift"] == (3, 6, "profile")
-    # The profile has the same range as AST for these, so it changes nothing.
-    assert found["Dumbbell Lateral Raise"] == (8, 10, "default")
+    # The same range as in the rules of AST, but the profile is where it comes from.
+    assert found["Dumbbell Lateral Raise"] == (8, 10, "profile")
     targets = get(demo, "/progression/next-session", as_of=DAY.isoformat())
     assert (targets["profile"], targets["version"]) == (
         "strength",

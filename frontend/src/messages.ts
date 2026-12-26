@@ -1123,6 +1123,8 @@ export const messages = {
       single_weaker_session: (low: number) => `The last session fell below ${low} reps; one weaker session does not change the load.`,
       add_reps: (aim: number, high: number, sessions: number) =>
         `Aim for ${aim} reps on the way to ${high}; ${sessions} ${sessions === 1 ? 'session' : 'sessions'} at this load so far.`,
+      rise_limited: (load: string, share: string) =>
+        `The load rises by at most ${share} or one step at a time, so it is ${load} for now.`,
       capped_at_working_load: (load: string) => `After a gap the load stays at most ${load}.`,
       no_body_mass_step: (step: string) => `No recent body mass, so the load changes by one step of ${step}.`,
       no_lighter_load: (load: string) => `No lighter load than ${load} is available on this equipment.`,
@@ -1187,6 +1189,7 @@ export const messages = {
       weight: (value: string) => `Weight ${value}`,
       rangesTitle: 'Repetition ranges',
       otherExercises: 'Every other exercise, also your own',
+      maxRise: (share: string) => `A load that is worked out again for another range rises by at most ${share} or one step at a time.`,
       limitsTitle: 'Muscle map limits',
       limits: (from: string, above: string) => `Moderate from ${from}, high above ${above} sets per week`,
       noLimits: 'As set for this installation',
