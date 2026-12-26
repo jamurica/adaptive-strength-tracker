@@ -5,7 +5,8 @@ import { useAction } from './hooks'
 import { messages, planLabels } from './messages'
 import { moduleTitle } from './planning-format'
 import type { CountedWorkout, PlanProgress } from './types'
-import { Feedback } from './ui'
+import { Feedback, ResourceFeedback } from './ui'
+import { useCounted } from './use-counted'
 
 const copy = messages.planning.counted
 
@@ -40,21 +41,35 @@ export function CountedAs({ plan, counted, text, onChanged }: {
   const [open, setOpen] = useState(false)
   const { pending, error, correct } = useCorrection(plan, counted, (result) => { setOpen(false); onChanged(result) })
   const field = useRef<HTMLSelectElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const opened = useRef(false)
   const day = formatDate(counted.performed_on)
-  useEffect(() => { if (open) field.current?.focus() }, [open])
+  // The field takes the place of the button, and the other way round, so the focus goes along.
+  useEffect(() => {
+    if (open) field.current?.focus()
+    else if (opened.current) button.current?.focus()
+    opened.current = open
+  }, [open])
+  const current = counted.verdict === 'counted' ? counted.module : null
+  // A module that a later revision of the plan has no more is still what this workout was.
+  const former = current !== null && !plan.modules.some((module) => module.label === current)
   return (
     <div className="counted-as">
       <span>{text}</span>
       {!open && (
-        <button type="button" className="text-link" aria-label={copy.changeLabel(day)} onClick={() => setOpen(true)}>{copy.change}</button>
+        <>
+          <span className="counted-dot" aria-hidden="true">·</span>
+          <button ref={button} type="button" className="text-link" aria-label={copy.changeLabel(day)} onClick={() => setOpen(true)}>{copy.change}</button>
+        </>
       )}
       {open && (
         <span className="counted-choice">
-          <select ref={field} aria-label={copy.choose(day)} disabled={pending} value={counted.verdict === 'counted' ? counted.module ?? '' : ''}
+          <select ref={field} aria-label={copy.choose(day)} disabled={pending} value={current ?? ''}
             onChange={(event) => {
               const value = event.currentTarget.value
               correct(value === 'rules' ? undefined : value || null)
             }}>
+            {former && <option value={current}>{moduleTitle(current, counted.module_name)}</option>}
             {plan.modules.map((module) => <option key={module.label} value={module.label}>{moduleTitle(module.label, module.name)}</option>)}
             <option value="">{copy.outside}</option>
             {counted.decided_by === 'owner' && <option value="rules">{copy.byRules}</option>}
@@ -108,4 +123,35 @@ export function NotCounted({ plan, counted, onChanged }: {
       <Feedback text={error} error />
     </div>
   )
+}
+
+/** "Counted as module B · Change" for one saved workout, or the question that only the owner can answer. */
+export function CountedResult({ id, result, onChanged }: {
+  id: string
+  result: ReturnType<typeof useCounted>
+  onChanged?: () => void
+}) {
+  const { plan, counted: all } = result
+  if (!plan || !all) return null
+  const counted = all.find((item) => item.workout_id === id)
+  const changed = () => {
+    result.refresh()
+    onChanged?.()
+  }
+  if (!counted) return <p className="muted">{copy.notInPlan(plan.plan_name)}</p>
+  if (counted.verdict === 'unclear') return <ModuleQuestion plan={plan} counted={counted} onChanged={changed} />
+  const tooLittle = counted.verdict === 'outside' && counted.decided_by === 'content' && counted.module !== null
+  return (
+    <>
+      <CountedAs plan={plan} counted={counted} onChanged={changed}
+        text={counted.verdict === 'counted' ? copy.saved(moduleTitle(counted.module!, counted.module_name)) : copy.savedOutside} />
+      {tooLittle && <NotCounted plan={plan} counted={counted} onChanged={changed} />}
+    </>
+  )
+}
+
+/** The same for one workout on a page of its own. */
+export function CountedInPlan({ id }: { id: string }) {
+  const result = useCounted([id])
+  return result.failed ? <ResourceFeedback {...result.failed} /> : <CountedResult id={id} result={result} />
 }

@@ -2,6 +2,7 @@ import { Check, ChevronLeft, ChevronRight, Minus, Plus } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { groupNote } from './comparison-groups'
+import { CountedInPlan } from './counted-as'
 import { ComparisonNote } from './gym-fields'
 import { useAction, usePageTitle, useResource } from './hooks'
 import { nextLoad } from './load-steps'
@@ -601,6 +602,7 @@ function ServerWorkout({ id }: { id: string }) {
         <section className="panel finished-view" aria-label={copy.finished}>
           <h2>{copy.finished}</h2>
           <p role="status">{copy.finishedThere}</p>
+          <CountedInPlan id={id} />
           <div className="actions">
             <a className="button primary" href={links.history}>{copy.openHistory}</a>
             <a className="button secondary" href={links.workout(id)}>{copy.openForm}</a>

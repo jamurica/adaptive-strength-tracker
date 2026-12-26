@@ -166,7 +166,6 @@ test('one of several plans is on, and its order changes with a few clicks', asyn
  * trains in its own year from 2900, later than every other test, and deletes what it logged.
  */
 class PlanLog {
-  readonly created: string[] = []
   constructor(
     readonly request: APIRequestContext,
     readonly exercises: Map<string, { id: string; loading_convention: string; execution: string }>,
@@ -205,7 +204,7 @@ class PlanLog {
       }),
     } })
     expect(response.status()).toBe(201)
-    this.created.push((await response.json() as { id: string }).id)
+    return (await response.json() as { id: string }).id
   }
 
   /** Three modules; the second workout of each has loads, because all were trained once before. */
@@ -217,14 +216,16 @@ class PlanLog {
       modules: [
         { label: 'A', name: 'Bench day', items: [this.line('Barbell Bench Press', 4, [5, 8]), this.line('Seated Cable Row', 3, [8, 12])] },
         { label: 'B', name: 'Leg day', items: [this.line('Barbell Back Squat', 4, [5, 8]), { muscle: 'calves' }] },
-        { label: 'C', name: null, items: [this.line('Pull-Up', 3, [6, 12]), this.line('Dumbbell Biceps Curl', 2)] },
+        { label: 'C', name: null, items: [this.line('Pull-Up', 3, [6, 12]), this.line('Dumbbell Biceps Curl', 2), this.line('Seated Leg Curl', 2)] },
       ],
     } })
     expect(response.status()).toBe(201)
   }
 
+  /** Every workout of this year, also one that a page saved. */
   async clean() {
-    for (const id of this.created) await this.request.delete(`${API}/workouts/${id}`)
+    const all = await (await this.request.get(`${API}/workouts`)).json() as { id: string; performed_on: string }[]
+    for (const { id } of all.filter((item) => item.performed_on.startsWith(`${this.year}-`))) await this.request.delete(`${API}/workouts/${id}`)
   }
 }
 
@@ -328,5 +329,82 @@ test('the page says what counted, what was skipped, and asks for what it cannot 
   } finally {
     await removePlans(page.request, mine)
     await log.clean()
+  }
+})
+
+test('an imported and a finished workout say what they counted as, and a correction stays', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const log = await PlanLog.open(page.request, testInfo)
+  const result = page.getByRole('region', { name: 'After this workout', exact: true })
+  const next = result.locator('.next-summary')
+  let imported = ''
+  try {
+    await log.plan(`Result ${mine}`)
+
+    // The notes take no later day than today, and here the plan was saved after a workout of a later year.
+    const now = new Date()
+    await page.goto('/#/history/notebook')
+    await page.getByRole('spinbutton', { name: 'Year', exact: true }).fill(String(now.getFullYear()))
+    await page.getByRole('textbox', { name: 'Notebook text', exact: true })
+      .fill(`${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}\nBarbell Bench Press 60x8\nSeated Cable Row 50x10`)
+    await expect(page.getByText('Ready to import.', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Import 1 workout', exact: true }).click()
+    await expect(result).toContainText(`It does not count in Result ${mine}: it is from before the plan`)
+    imported = page.url().split('/').at(-1)!
+
+    // The address of an import of two workouts: a whole module, and nothing of any.
+    const change = result.getByRole('button', { name: `Change what the workout on ${log.shown(7)} counted as` })
+    const choice = result.getByRole('combobox', { name: `What was the workout on ${log.shown(7)}?` })
+    const two = [await log.train(5, ['Barbell Bench Press', 'Seated Cable Row']), await log.train(7, ['Dumbbell Lateral Raise'])]
+    await page.goto(`/#/history/saved/${two.join()}`)
+    await expect(result).toContainText('Counted as module A Bench day')
+    await expect(result).toContainText('Counted as outside the plan')
+    await expect(next).toContainText('B Leg day')
+
+    // A correction moves the next workout at once, and the focus stays where it was.
+    await change.click()
+    await expect(choice).toBeFocused()
+    await choice.selectOption({ label: 'B Leg day' })
+    await expect(result).toContainText('Counted as module B Leg day')
+    await expect(change).toBeFocused()
+    await expect(next).toContainText(`C · Result ${mine}`)
+    await page.reload()
+    await expect(result).toContainText('Counted as module B Leg day')
+    await expectNoHorizontalOverflow(page)
+
+    // Finished in the form, and seen on the screen of a workout logged set by set.
+    const draft = await page.request.post(`${API}/workouts`, { data: {
+      title: 'Synthetic draft', performed_on: log.day(9), status: 'draft',
+      exercises: [{ exercise_id: log.line('Dumbbell Biceps Curl').exercise_id, loading_convention: 'per_hand', execution: 'bilateral',
+        sets: [{ set_type: 'working', status: 'completed', weight_kg: 12, repetitions: 8 }] }],
+    } })
+    expect(draft.status()).toBe(201)
+    const { id } = await draft.json() as { id: string }
+    await page.goto(`/#/workouts/${id}`)
+    await page.getByRole('button', { name: 'Finish workout' }).click()
+    // One line of three is less than half, and only the owner knows that it was the module.
+    await expect(result).toContainText('had 1 of 3 from C, less than half, so it did not count. Missing: Pull-Up, Seated Leg Curl.')
+    await result.getByRole('button', { name: 'Count it as done' }).click()
+    await expect(result).toContainText('Counted as module C')
+    await expect(next).toContainText('A Bench day')
+    await page.goto(`/#/train/${id}`)
+    await expect(page.getByRole('region', { name: 'Workout finished' })).toContainText('Counted as module C')
+
+    // Taken back, the rules decide again.
+    await page.goto(`/#/history/saved/${two[1]}`)
+    await change.click()
+    await choice.selectOption({ label: 'As AST counts it' })
+    await expect(result).toContainText('Counted as outside the plan')
+
+    // With no plan on, the page says nothing about plans.
+    await removePlans(page.request, mine)
+    await page.goto(`/#/history/saved/${id}`)
+    await expect(result.getByRole('heading', { name: 'New records' })).toBeVisible()
+    await expect(next.locator('ol, p').first()).toBeVisible()
+    await expect(result).not.toContainText('Count')
+  } finally {
+    await removePlans(page.request, mine)
+    await log.clean()
+    if (imported) await page.request.delete(`${API}/workouts/${imported}`)
   }
 })

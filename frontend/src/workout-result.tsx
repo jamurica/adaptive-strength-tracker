@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { CountedResult } from './counted-as'
 import { formatDate } from './dates'
 import { useResource } from './hooks'
 import { messages } from './messages'
@@ -8,6 +9,7 @@ import { itemOutcomeText, planOutcomeText } from './planning-format'
 import { formatRecordValue, headlineRecords, recordLabel } from './records-format'
 import type { WorkoutProposal, WorkoutRecords } from './types'
 import { ResourceFeedback } from './ui'
+import { useCounted } from './use-counted'
 
 const copy = messages.result
 
@@ -42,8 +44,13 @@ function NewRecords({ data }: { data: WorkoutRecords }) {
   )
 }
 
-/** One saved workout: what became of the proposal, and the records it set. */
-function OneResult({ id, proposals }: { id: string; proposals: WorkoutProposal[] | null }) {
+/** One saved workout: what it was in the plan, what became of the proposal, and the records it set. */
+function OneResult({ id, proposals, counted, onCounted }: {
+  id: string
+  proposals: WorkoutProposal[] | null
+  counted: ReturnType<typeof useCounted>
+  onCounted: () => void
+}) {
   const records = useResource<WorkoutRecords>(`/workouts/${encodeURIComponent(id)}/records`)
   const { data } = records
   const proposal = proposals?.find((item) => item.outcome?.workout_id === id)
@@ -52,6 +59,7 @@ function OneResult({ id, proposals }: { id: string; proposals: WorkoutProposal[]
   return (
     <article className="result-workout" aria-labelledby={headingId}>
       <h3 id={headingId}>{copy.heading(data.title, formatDate(data.performed_on))}</h3>
+      <CountedResult id={id} result={counted} onChanged={onCounted} />
       {proposals && (
         <>
           <h4>{copy.proposal}</h4>
@@ -77,6 +85,9 @@ export function WorkoutResult({ ids }: { ids: string[] }) {
   const proposals = useResource<WorkoutProposal[]>('/planning/proposals?limit=100')
   const waiting = proposals.data?.some((item) =>
     (item.status === 'accepted' || item.status === 'modified') && item.outcome === null) ?? false
+  const counted = useCounted(ids)
+  // A correction can change what comes next, so the summary is read again.
+  const [corrections, setCorrections] = useState(0)
   const headingId = useId()
   const nextId = useId()
   return (
@@ -84,10 +95,13 @@ export function WorkoutResult({ ids }: { ids: string[] }) {
       <h2 id={headingId}>{copy.title}</h2>
       <div className="result-columns">
         <div className="result-workouts">
-          {ids.map((id) => <OneResult key={id} id={id} proposals={proposals.data} />)}
+          {ids.map((id) => (
+            <OneResult key={id} id={id} proposals={proposals.data} counted={counted} onCounted={() => setCorrections((value) => value + 1)} />
+          ))}
+          {counted.failed && <ResourceFeedback {...counted.failed} />}
           {proposals.error && <ResourceFeedback {...proposals} />}
         </div>
-        <NextWorkoutSummary headingId={nextId} title={copy.next} replaced={waiting} open={copy.openNext} primary />
+        <NextWorkoutSummary key={corrections} headingId={nextId} title={copy.next} replaced={waiting} open={copy.openNext} primary />
       </div>
     </section>
   )

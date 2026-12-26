@@ -97,6 +97,37 @@ def test_the_place_follows_the_workouts(client: TestClient, exercises: dict[str,
     assert found["skipped"] == [{"label": "B", "name": "Leg day", "last_done": "2026-05-25"}]
 
 
+def test_imported_notes_count_and_say_what_they_were(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    done(client, exercises, 0, SQUAT, CALF)
+    saved = send(client, "POST", "/plans", plan(exercises))
+    text = f"""30.05
+{LEG_PRESS} 100x8
+
+03.06
+{BENCH} 60x8
+{ROW} 50x10
+
+05.06
+{SQUAT} 80x8
+{CALF} 60x12"""
+    # The first is from before the plan, so it is not one of its workouts.
+    imported = send(
+        client,
+        "POST",
+        "/notebook/import",
+        {"text": text, "year": 2026, "today": "2026-06-10"},
+    )
+    asked = "&".join(f"workout={name}" for name in imported["workout_ids"])
+    found = send(client, "GET", f"/plans/{saved['id']}/workouts?{asked}")
+    assert [(item["performed_on"], item["module"], item["verdict"]) for item in found] == [
+        ("2026-06-05", "B", "counted"),
+        ("2026-06-03", "A", "counted"),
+    ]
+    assert progress(client)["next"] == "C"
+
+
 def test_a_correction_moves_the_place_and_can_be_taken_back(
     client: TestClient, exercises: dict[str, str]
 ) -> None:
