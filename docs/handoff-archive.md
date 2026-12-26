@@ -3110,3 +3110,24 @@ No new feature and no change of a rule. Version 0.6.0a3 (`0.6.0-alpha.3` for npm
 - **Local Polish guides**, outside the repository: the user guide goes from 0.5.0a2 to 0.6.0a3, with the shortcut, Settings, profiles, export and second copy. The notation guide has the rule for the gym; its 52 examples and 23 lines from its section of advice were read by the parser with the results that it names.
 
 **Checks (VERIFIED, after the version number was changed):** 1335 pytest in eight groups at the same time, the longest 111 s; 217 Vitest; Ruff check and format; ESLint; `tsc` and build; `pip check`; Alembic on a scratch database up, `check`, down to `0008_obliques`, up, down to base, up; seed 60, then 0; `start.ps1 -Check` on that database exit 0; Playwright on desktop and mobile in six parts with a database each: 137 passed, 5 skipped. The user's database has the same checksum as after stage B.
+
+## Readiness in the notes and the count of the data · 2026-12-26 (third request of the day)
+
+Unattended work on `feat/notes-readiness` from `a648758`. No migration, no new dependency, no new version. DECISIONS 092. The user's decisions in the request: the limit of 5% in Strength and Hypertrophy stays, Hybrid stays without a limit (this settles the open decision "a load after the return to Hybrid"), and the conditions of the roadmap are accepted.
+
+- **Readiness line:** `sen 7, energia 3, zakwasy 2` or `sleep 7, energy 3, soreness 2` below the date (`backend/ast_app/notation/readiness.py`). Every part is optional, with the scales that were there. The preview shows the values; a wrong one is an error and is never guessed.
+- **Data for the next stages** at the end of **Settings** (`GET /data-progress`, `backend/ast_app/data_progress.py`): recorded, needed and missing for the conditions of ROADMAP. Numbers only.
+- **After an import** the message has the number of working sets without RIR.
+- NOTEBOOK_NOTATION, USER_GUIDE, ARCHITECTURE, ROADMAP, three screenshots from the demo, and the two local Polish guides.
+
+**Independent review** of the branch (separate context, read-only): 4 important findings and 6 small ones, all accepted and fixed. The important ones: a Turkish dotless i in a word gave an error 500; older free text beside a value blocked the import; one value on the date line was lost without a word; a wrong value on a day without exercises blocked the other days. The others: `=` between word and number, a value kept from the last profile in Settings, a line between `Superset` and its bracket, these two documents, the separator in one message, the name of the table for a screen reader.
+
+**Checks (VERIFIED, after the fixes):**
+
+- the parser of `main` and of the branch on 16 texts without a readiness line, one of them the user's own notebook, read only: 2353 lines of results, identical;
+- 1400 pytest in nine groups at the same time, the longest 86 s; Ruff check and format; `pip check`; Alembic on a scratch database up to `0009_profiles` and `check`: no new operation;
+- 219 Vitest, ESLint, `tsc` and build;
+- Playwright on desktop and mobile in six parts at the same time, each with its own ports and database: 141 passed, 5 skipped. The iPhone suite runs only in CI, as the user asked;
+- 55 examples of each notation guide, the English one and the local Polish one.
+
+The user's database was not opened: tests and screenshots used the demo and temporary databases.

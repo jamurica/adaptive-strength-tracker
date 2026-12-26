@@ -6,9 +6,10 @@ The current state only. Finished stages, with their commands, findings and resul
 
 - **Release:** 0.6.0a3 on `main` ([CHANGELOG](../CHANGELOG.md)): convenience on the PC, rows of sets and a gym for the workout, clear names and a desktop shortcut, Settings, remembered names, all data in one file, the obliques and the training profiles (DECISIONS 079–091). Migrations `0007_settings`, `0008_obliques` and `0009_profiles` since 0.6.0a2.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** no active request. The next stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)). What the user records decides when they start: RIR in the working sets and readiness entries first.
+- **On `main` after the release, not yet in a version:** readiness in the notes, the count of the data for the next stages at the end of Settings, and the number of working sets without RIR after an import (DECISIONS 092; [archive](handoff-archive.md), "Readiness in the notes and the count of the data"). No migration. CHANGELOG "Unreleased".
+- **Next:** no active request. The next stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)). The user confirmed the conditions on 2026-12-26. **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 36 for `debdbc3` on `main` (training profiles after the review): **both jobs succeeded**, `verify` in 13 min 16 s and `iphone` in 4 min. The run of the release commit starts after this line is written; read it through the API (see Environment).
+- **CI:** the result for the newest commit on `main` is in the next section of the archive when it was read; otherwise read it through the API (see Environment).
 - **Working database** `.ast-local/ast.sqlite3`: at `0009_profiles` with 60 catalog exercises since 2026-12-26, profile Hybrid (the default, no choice stored), no goals and no saved proposal. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
@@ -29,11 +30,10 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Local Polish guides** in `.ast-local/` (user guide, notebook notation) agree with 0.6.0a3 (2026-12-26). They are not tested and can become stale with the next change of a page.
+- **Local Polish guides** in `.ast-local/` (user guide, notebook notation) agree with `main` (2026-12-26, with the readiness line). They are not tested by CI and can become stale with the next change of a page.
 
 ## Open decisions
 
-- **V0.5b, a load after the return to Hybrid.** Hybrid keeps the rule of V0.3, so after sets of many repetitions in Hypertrophy the first load in Hybrid can rise by more than 5% (100 kg × 10 gives 107.5 kg for 5–8). A limit there would change the results of Hybrid and needs `ast-progression-v3`.
 - **From the V0.4 final control, for the user:** the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording. The path of the backup folder is replaced by `<backup folder>` since 2026-12-25; it stays in the older public commits.
 - **V0.6, from the multi-user audit**, with accepted proposals in section 5 of the plan, postponed with V0.6c–d (archive, "Multi-user readiness audit"): same-owner references in the database (gap 3), the 409 for imported foreign identities (gap 6), a shared or private catalog and roles (gap 7), requesters and creators (gap 8), the body-mass window in a profile (gap 9).
 - **V1.0:** compare a change of the Epley convention at one repetition on the user's data (DECISIONS 029).
@@ -41,4 +41,4 @@ The current state only. Finished stages, with their commands, findings and resul
 ## Next executable step
 
 1. Read the CI result of the newest commit on `main`; both jobs should succeed.
-2. Wait for the user's next request. Before starting a stage from "What waits for data", count its condition on the user's database, read-only.
+2. Wait for the user's next request. Before starting a stage from "What waits for data", read its condition from `GET /data-progress` or **Settings**, without changing the user's database.
