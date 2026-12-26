@@ -9,14 +9,12 @@ from collections.abc import Callable
 
 import pytest
 from alembic import command
-from alembic.autogenerate import compare_metadata
 from alembic.config import Config
-from alembic.migration import MigrationContext
-from ast_app.models import LOCAL_USER_ID, Base
+from ast_app.models import LOCAL_USER_ID
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import CREATED, structure
-from test_migration_0003 import full_snapshot
+from test_migration_0003 import OWN_PLAN_COLUMNS, OWN_PLAN_TABLES, full_snapshot, later_names
 from test_migration_0006 import add_item, add_proposal, add_type, run, v04_database
 
 __all__ = ["v04_database"]
@@ -66,11 +64,12 @@ def test_upgrade_adds_an_empty_table_and_downgrade_restores_v05a(
     tables = structure(engine)
     assert {name: tables[name] for name in before} == before
     with engine.connect() as connection:
-        # The models match head, which test_migration_0009 compares; here only later ones differ.
-        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
-        assert [(item[0], item[2], item[3].name) for item in differences] == [
-            ("add_column", "user_settings", "training_profile")
-        ]
+        # The models match head, which test_migration_0010 compares; here only later ones differ.
+        assert later_names(engine) == {
+            "user_settings.training_profile",
+            *OWN_PLAN_TABLES,
+            *OWN_PLAN_COLUMNS,
+        }
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 
     caplog.set_level(logging.WARNING, logger="ast.migration")

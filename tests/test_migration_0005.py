@@ -11,21 +11,21 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from alembic.autogenerate import compare_metadata
 from alembic.config import Config
-from alembic.migration import MigrationContext
 from ast_app.config import Settings
 from ast_app.database import make_engine
-from ast_app.models import LOCAL_USER_ID, Base
+from ast_app.models import LOCAL_USER_ID
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, CREATED, alembic_config, insert_v01_history, structure
 from test_migration_0003 import (
     LATER_TABLES,
+    OWN_PLAN_TABLES,
     SETTINGS_TABLES,
     V05A_TABLES,
     add_progression_rows,
     full_snapshot,
+    later_names,
 )
 from test_migration_0004 import add_alias
 
@@ -125,11 +125,10 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v031(
     } <= tables["goals"]
     assert "index:ix_goal_forecast_snapshots_goal" in tables["goal_forecast_snapshots"]
     with engine.connect() as connection:
-        # The models match head, which test_migration_0009 compares; here only later ones differ.
-        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
-        assert {item[1].name for item in differences} == {*V05A_TABLES, *SETTINGS_TABLES}
+        # The models match head, which test_migration_0010 compares; here only later ones differ.
+        assert later_names(engine) == {*V05A_TABLES, *SETTINGS_TABLES, *OWN_PLAN_TABLES}
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
-    later = set(LATER_TABLES) - {*V05A_TABLES, *SETTINGS_TABLES}
+    later = set(LATER_TABLES) - {*V05A_TABLES, *SETTINGS_TABLES, *OWN_PLAN_TABLES}
     assert {name for name in later if not name.startswith("ix_")} == NEW_TABLES
 
     add_goal(engine)

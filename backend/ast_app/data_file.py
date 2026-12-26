@@ -44,7 +44,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from ast_app import __version__, catalog, goals, next_workout, notebook, progression
+from ast_app import __version__, catalog, goals, next_workout, notebook, own_plans, progression
 from ast_app.database import get_session
 from ast_app.domain import (
     ExerciseStatus,
@@ -64,6 +64,7 @@ from ast_app.models import (
     Recommendation,
     UTCDateTime,
 )
+from ast_app.own_plans import PlanContent, PlanItemInput, PlanModuleInput
 from ast_app.planning.profiles import plan_rules, progression_rules
 from ast_app.progression import RepRangeInput
 from ast_app.schemas import (
@@ -138,6 +139,11 @@ PERSONAL = (
     Personal("goal_forecast_snapshots", parent="goal_id", joins=True, place=("id",)),
     Personal("recommendations"),
     Personal("recommendation_outcomes", parent="recommendation_id"),
+    Personal("training_plans"),
+    Personal("training_plan_revisions", parent="plan_id", place=("number",)),
+    Personal("training_plan_modules", parent="revision_id", place=("label",)),
+    Personal("training_plan_items", parent="module_id", place=("position",)),
+    Personal("plan_workout_marks", parent="plan_id", place=("workout_id",)),
     Personal("plan_proposals"),
     Personal("plan_proposal_items", parent="proposal_id", place=("position", "version")),
 )
@@ -158,10 +164,22 @@ LEFT_OUT = {
     "unmapped_muscle_labels": "nothing: labels of V0.1 wait for a review where they are",
 }
 # When a row was written or evaluated. Two rows that differ only here say the same.
-BOOKKEEPING = {"id", "created_at", "updated_at", "revision", "evaluated_at"}
+# Which plan is on is chosen here too.
+BOOKKEEPING = {"id", "created_at", "updated_at", "revision", "evaluated_at", "activated_at"}
 # Tables, and columns as (table, column), that came after the first file of this version. A file from
 # before does not have them, and they stay empty. Everything else has to be there.
-ADDED_LATER: frozenset[str | tuple[str, str]] = frozenset({("user_settings", "training_profile")})
+ADDED_LATER: frozenset[str | tuple[str, str]] = frozenset(
+    {
+        ("user_settings", "training_profile"),
+        "training_plans",
+        "training_plan_revisions",
+        "training_plan_modules",
+        "training_plan_items",
+        "plan_workout_marks",
+        ("plan_proposals", "plan_revision_id"),
+        ("plan_proposals", "plan_module"),
+    }
+)
 NAME_KEYS: dict[str, Callable[[str], str]] = {
     "gyms": normalize_name,
     "equipment": normalize_name,
@@ -219,7 +237,7 @@ def read_rows(session: Session, name: str, where: ColumnElement[bool]) -> list[R
     table = TABLES[name]
     order = [
         table.c[column]
-        for column in ("performed_on", "measured_on", "created_at", "position", "version")
+        for column in ("performed_on", "measured_on", "created_at", "number", "position", "version")
         if column in table.c
     ]
     found = session.execute(
@@ -567,6 +585,7 @@ def check_contents(rows: Rows) -> None:
             row.update({column: getattr(payload, column) for column in cleaned})
             if (key := NAME_KEYS.get(name)) is not None:
                 row["normalized_name"] = key(row["name"])
+    check_plans(rows)
     for number, row in enumerate(rows["model_versions"], start=1):
         text = json.dumps(row["config"], sort_keys=True, separators=(",", ":"))
         if hashlib.sha256(text.encode("utf-8")).hexdigest() != row["config_hash"]:
@@ -574,6 +593,47 @@ def check_contents(rows: Rows) -> None:
     for number, row in enumerate(rows["goal_forecast_snapshots"], start=1):
         if not readable_forecast(row["snapshot"]):
             raise refused("goal_forecast_snapshots", number, "the forecast cannot be read.")
+
+
+def check_plans(rows: Rows) -> None:
+    """The modules and the order of every revision, as the form of a plan checks them."""
+    modules = by_parent(rows["training_plan_modules"], "revision_id")
+    items = by_parent(rows["training_plan_items"], "module_id")
+    revisions = by_parent(rows["training_plan_revisions"], "plan_id")
+    for number, row in enumerate(rows["training_plans"], start=1):
+        try:
+            row["name"] = NameInput(name=row["name"]).name
+        except ValidationError as error:
+            raise refused("training_plans", number, invalid_message(error)) from error
+        numbers = sorted(item["number"] for item in revisions.get(row["id"], []))
+        if not numbers or numbers != list(range(1, len(numbers) + 1)):
+            raise refused("training_plans", number, "its revisions are not complete.")
+    for number, row in enumerate(rows["training_plan_revisions"], start=1):
+        parts = sorted(modules.get(row["id"], []), key=lambda item: item["position"])
+        try:
+            PlanContent.model_validate(
+                {
+                    "order": row["places"],
+                    "modules": [
+                        fields_of(PlanModuleInput, module)
+                        | {
+                            "items": [
+                                fields_of(PlanItemInput, item)
+                                for item in items.get(module["id"], [])
+                            ]
+                        }
+                        for module in parts
+                    ],
+                }
+            )
+        except ValidationError as error:
+            raise refused("training_plan_revisions", number, invalid_message(error)) from error
+        known = row["known_workouts"]
+        if not isinstance(known, list) or not all(isinstance(item, str) for item in known):
+            raise refused("training_plan_revisions", number, "known_workouts must be a list.")
+        first = row["first_place"]
+        if first is not None and not 0 <= first < len(row["places"]):
+            raise refused("training_plan_revisions", number, "first_place is not in the order.")
 
 
 # Import.
@@ -774,12 +834,20 @@ class DataImport:
                     continue
             here = here or self.existing(item, row)
             if here is None:
+                if item.name == "training_plans" and self.plan_is_on():
+                    # One plan of an owner is on, and that is the one here.
+                    row["activated_at"] = None
                 self.insert(item.name, number, row)
                 self.new[item.name].add(identity_of(item.name, source))
             elif not self.same(row, here):
                 self.leave_out(item, source)
             if "id" in table.c:
                 self.keep(item.name, source["id"], here["id"] if here else row["id"])
+
+    def plan_is_on(self) -> bool:
+        plans = TABLES["training_plans"]
+        where = plans.c.user_id == self.user_id, plans.c.activated_at.is_not(None)
+        return self.session.execute(select(plans.c.id).where(*where)).first() is not None
 
     def leave_out(self, item: Personal, source: Row) -> None:
         """Count a row as different, and with it everything that it is a part of."""
@@ -924,6 +992,7 @@ class DataImport:
                 next_workout.stored_profile(row)
                 if not isinstance(row.inputs["gym_types"], list):
                     raise TypeError("gym_types")
+            own_plans.list_plans(session, user_id)
             targets = session.scalars(
                 select(Recommendation).where(Recommendation.user_id == user_id)
             ).all()

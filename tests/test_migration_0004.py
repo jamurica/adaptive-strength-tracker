@@ -10,16 +10,14 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from alembic.autogenerate import compare_metadata
 from alembic.config import Config
-from alembic.migration import MigrationContext
 from ast_app.config import Settings
 from ast_app.database import make_engine
-from ast_app.models import LOCAL_USER_ID, Base
+from ast_app.models import LOCAL_USER_ID
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, CREATED, alembic_config, insert_v01_history, structure
-from test_migration_0003 import LATER_TABLES, full_snapshot
+from test_migration_0003 import LATER_TABLES, full_snapshot, later_names
 
 TABLE = "user_exercise_aliases"
 INSERT = (
@@ -91,9 +89,8 @@ def test_upgrade_adds_an_empty_table_and_downgrade_restores_v03(
         "index:ix_user_exercise_aliases_exercise_id",
     } <= tables[TABLE]
     with engine.connect() as connection:
-        # The models match head, which test_migration_0007 compares; here only later ones differ.
-        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
-        assert {item[1].name for item in differences} == set(LATER_TABLES)
+        # The models match head, which test_migration_0010 compares; here only later ones differ.
+        assert later_names(engine) == set(LATER_TABLES)
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 
     add_alias(engine)

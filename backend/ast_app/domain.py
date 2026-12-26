@@ -114,6 +114,33 @@ class GoalRecordStatus(StrEnum):
     ABANDONED = "abandoned"
 
 
+class PlanMuscle(StrEnum):
+    """What a line of an own plan can train instead of a named exercise.
+
+    Each stands for one region of the muscle map or for several (``planning/own_plan.py``).
+    """
+
+    CHEST = "chest"
+    BACK = "back"
+    LATS = "lats"
+    UPPER_BACK = "upper_back"
+    SHOULDERS = "shoulders"
+    ARMS = "arms"
+    BICEPS = "biceps"
+    TRICEPS = "triceps"
+    FOREARMS = "forearms"
+    ABDOMINALS = "abdominals"
+    OBLIQUES = "obliques"
+    LOWER_BACK = "lower_back"
+    TRAPS = "traps_neck"
+    LEGS = "legs"
+    QUADRICEPS = "quadriceps"
+    HAMSTRINGS = "hamstrings"
+    GLUTES = "glutes"
+    ADDUCTORS = "adductors"
+    CALVES = "calves"
+
+
 class ProposalStatus(StrEnum):
     """A saved next-workout proposal (V0.5a). MODIFIED is accepted with swapped exercises.
 

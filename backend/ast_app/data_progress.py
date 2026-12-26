@@ -115,10 +115,15 @@ def energy_of_complete_entries(session: Session, *, user_id: str) -> dict[str, i
 
 
 def accepted_proposals(session: Session, *, user_id: str) -> Sequence[PlanProposal]:
+    """Those that AST chose. In a module of an own plan the owner did, so it says nothing here."""
     accepted = (ProposalStatus.ACCEPTED, ProposalStatus.MODIFIED)
     return session.scalars(
         select(PlanProposal)
-        .where(PlanProposal.user_id == user_id, PlanProposal.status.in_(accepted))
+        .where(
+            PlanProposal.user_id == user_id,
+            PlanProposal.status.in_(accepted),
+            PlanProposal.plan_module.is_(None),
+        )
         .options(selectinload(PlanProposal.items))
     ).all()
 

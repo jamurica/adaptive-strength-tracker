@@ -21,7 +21,7 @@ from ast_app.data_file import (
     reference,
 )
 from ast_app.database import make_engine
-from ast_app.models import Base, WorkoutExercise
+from ast_app.models import Base, PlanWorkoutMark, TrainingPlan, Workout, WorkoutExercise
 from ast_app.seed import seed_catalog
 from fastapi.testclient import TestClient
 from sqlalchemy import Column, Integer, MetaData, Table, func, select
@@ -232,6 +232,27 @@ def fill(client: TestClient) -> None:
     swap = {"item_id": item["id"], "exercise_id": item["substitutes"][0]["group"]["exercise_id"]}
     send(client, "POST", f"/planning/proposals/{second['id']}/swap", swap)
     send(client, "PUT", "/settings", {"body_mass_max_age_days": 40, "default_sets": 2})
+    # An own plan with two revisions. It is switched off, so the pages above stay as they are.
+    lines = [{"exercise_id": bench, "sets": 4, "target_load_kg": 100}, {"muscle": "shoulders"}]
+    plan = {
+        "name": "Synthetic plan",
+        "order": ["A", "B"],
+        "modules": [{"label": "A", "items": lines}, {"label": "B", "items": lines[1:]}],
+    }
+    saved = send(client, "POST", "/plans", plan)
+    send(client, "PUT", f"/plans/{saved['id']}", plan | {"order": ["B", "A"], "revision": 1})
+
+
+def add_mark(settings: Settings) -> None:
+    """A corrected workout of the plan, straight into the table."""
+    engine = make_engine(settings)
+    try:
+        with Session(engine) as session, session.begin():
+            plan = session.scalar(select(TrainingPlan))
+            workout = session.scalar(select(Workout).order_by(Workout.performed_on.desc()))
+            session.add(PlanWorkoutMark(plan_id=plan.id, workout_id=workout.id, module="B"))
+    finally:
+        engine.dispose()
 
 
 def pages(client: TestClient) -> dict[str, object]:
@@ -256,6 +277,7 @@ def pages(client: TestClient) -> dict[str, object]:
         "/planning/gyms",
         "/settings",
         "/notebook/names",
+        "/plans",
     ]
     result = {}
     for path in paths:
@@ -318,6 +340,7 @@ def row_counts(settings: Settings) -> dict[str, int]:
 def full(settings: Settings, client: TestClient) -> TestClient:
     seeded(settings)
     fill(client)
+    add_mark(settings)
     return client
 
 

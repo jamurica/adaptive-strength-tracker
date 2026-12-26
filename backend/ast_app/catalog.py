@@ -17,6 +17,7 @@ from ast_app.models import (
     PlanProposalItem,
     ProgressionRepRange,
     Recommendation,
+    TrainingPlanItem,
     UserExerciseAlias,
     Workout,
     WorkoutExercise,
@@ -351,6 +352,12 @@ def merge_exercise(
     )
     for item in session.scalars(offering):
         item.substitutes = merged_substitutes(item, source.id, target.id)
+    # So do the lines of own plans. Two lines of one exercise then count as the first of them.
+    session.execute(
+        update(TrainingPlanItem)
+        .where(TrainingPlanItem.exercise_id == source.id)
+        .values(exercise_id=target.id)
+    )
     # Personal aliases follow the exercise; each stays with its owner and keeps its name.
     session.execute(
         update(UserExerciseAlias)

@@ -42,7 +42,7 @@ The user's database is never changed or migrated. Tests use the demo or a tempor
 | Point | State | Result |
 | --- | --- | --- |
 | A · Documents: draft checked for private data, decisions recorded | VERIFIED | The draft held only numbers of the synthetic demo; no row or date of the private report is in a tracked file. The commit is new, without the history of `docs/own-plan-draft` |
-| B1 · Data model, migration, owner scoping, data file, backups | NOT STARTED | |
+| B1 · Data model, migration, owner scoping, data file, backups | VERIFIED | `0010_own_plans`: five tables and two empty columns of `plan_proposals`; up and down restore every row. `/plans` with revisions and one plan on. The data file carries plans, and one from 0.6.0a3 is still read. A merge moves plan lines. `test_own_plans_api.py`, `test_migration_0010.py`; the migration, data file, owner, backup and catalog tests pass |
 | B2 · Pure rules | NOT STARTED | |
 | B3 · Text format | NOT STARTED | |
 | B4 · Page of the plan | NOT STARTED | |

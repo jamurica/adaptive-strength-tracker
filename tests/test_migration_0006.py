@@ -11,20 +11,21 @@ from pathlib import Path
 
 import pytest
 from alembic import command
-from alembic.autogenerate import compare_metadata
 from alembic.config import Config
-from alembic.migration import MigrationContext
 from ast_app.config import Settings
 from ast_app.database import make_engine
-from ast_app.models import LOCAL_USER_ID, Base
+from ast_app.models import LOCAL_USER_ID
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, CREATED, alembic_config, insert_v01_history, structure
 from test_migration_0003 import (
+    OWN_PLAN_COLUMNS,
+    OWN_PLAN_TABLES,
     SETTINGS_TABLES,
     V05A_TABLES,
     add_progression_rows,
     full_snapshot,
+    later_names,
 )
 from test_migration_0004 import add_alias
 from test_migration_0005 import INSERT_VERSION, add_goal, add_snapshot
@@ -130,9 +131,8 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v04(
     tables = structure(engine)
     assert {name: tables[name] for name in v04_structure} == v04_structure
     with engine.connect() as connection:
-        # The models match head, which test_migration_0009 compares; here only later ones differ.
-        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
-        assert {item[1].name for item in differences} == set(SETTINGS_TABLES)
+        # The models match head, which test_migration_0010 compares; here only later ones differ.
+        assert later_names(engine) == {*SETTINGS_TABLES, *OWN_PLAN_TABLES, *OWN_PLAN_COLUMNS}
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 
     add_proposal(engine)

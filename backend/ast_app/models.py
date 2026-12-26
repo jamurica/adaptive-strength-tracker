@@ -34,6 +34,7 @@ from ast_app.domain import (
     MuscleGroup,
     MuscleRole,
     MuscleView,
+    PlanMuscle,
     ProfileName,
     ProposalStatus,
     RecommendationStatus,
@@ -729,6 +730,168 @@ class GymEquipmentType(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
 
 
+class TrainingPlan(CreatedAt, Base):
+    """An own training plan (DECISIONS 093). At most one of an owner is on."""
+
+    __tablename__ = "training_plans"
+    __table_args__ = (
+        Index(
+            "uq_training_plans_on",
+            "user_id",
+            unique=True,
+            sqlite_where=text("activated_at IS NOT NULL"),
+            postgresql_where=text("activated_at IS NOT NULL"),
+        ),
+        Index("ix_training_plans_owner", "user_id", "created_at"),
+    )
+
+    id: Mapped[Identifier]
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[Name]
+    # Null while the plan is off.
+    activated_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+
+    revisions: Mapped[list[TrainingPlanRevision]] = relationship(
+        back_populates="plan",
+        cascade="all, delete-orphan",
+        order_by="TrainingPlanRevision.number",
+        passive_deletes=True,
+    )
+    marks: Mapped[list[PlanWorkoutMark]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def current(self) -> TrainingPlanRevision:
+        return self.revisions[-1]
+
+
+class TrainingPlanRevision(CreatedAt, Base):
+    """The modules and their order from one change of a plan to the next. Never changed.
+
+    What comes next is always worked out from the workouts (``planning/own_plan.py``). A revision
+    therefore keeps only where it begins: the last day with a completed workout and the workouts of
+    that day. Those, and all earlier ones, belong to the revision before.
+    """
+
+    __tablename__ = "training_plan_revisions"
+    __table_args__ = (
+        UniqueConstraint("plan_id", "number", name="uq_training_plan_revisions_number"),
+        CheckConstraint("number >= 1", name="ck_training_plan_revisions_number"),
+        CheckConstraint("first_place >= 0", name="ck_training_plan_revisions_first_place"),
+    )
+
+    id: Mapped[Identifier]
+    plan_id: Mapped[str] = mapped_column(ForeignKey("training_plans.id", ondelete="CASCADE"))
+    number: Mapped[int]
+    # The labels of the modules in their order, without repeating a whole round: A, B, A, B is A, B.
+    places: Mapped[list[str]] = mapped_column(JSON)
+    # Where the owner set the next workout. Null goes on from the revision before.
+    first_place: Mapped[int | None]
+    known_on: Mapped[date | None]
+    known_workouts: Mapped[list[str]] = mapped_column(JSON)
+
+    plan: Mapped[TrainingPlan] = relationship(back_populates="revisions")
+    modules: Mapped[list[TrainingPlanModule]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="TrainingPlanModule.position",
+        passive_deletes=True,
+    )
+
+
+class TrainingPlanModule(Base):
+    """One workout of a plan, such as A. Reached only through an owned plan."""
+
+    __tablename__ = "training_plan_modules"
+    __table_args__ = (
+        UniqueConstraint("revision_id", "position", name="uq_training_plan_modules_position"),
+        UniqueConstraint("revision_id", "label", name="uq_training_plan_modules_label"),
+        CheckConstraint("position >= 0", name="ck_training_plan_modules_position"),
+    )
+
+    id: Mapped[Identifier]
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("training_plan_revisions.id", ondelete="CASCADE")
+    )
+    position: Mapped[int]
+    label: Mapped[str] = mapped_column(String(8))
+    name: Mapped[str | None] = mapped_column(String(120))
+
+    items: Mapped[list[TrainingPlanItem]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="TrainingPlanItem.position",
+        passive_deletes=True,
+    )
+
+
+class TrainingPlanItem(Base):
+    """A line of a module: an exercise or only a muscle. What is null is left to AST."""
+
+    __tablename__ = "training_plan_items"
+    __table_args__ = (
+        UniqueConstraint("module_id", "position", name="uq_training_plan_items_position"),
+        choice_constraint("muscle", PlanMuscle, name="ck_training_plan_items_muscle"),
+        choice_constraint(
+            "loading_convention", LoadingConvention, name="ck_training_plan_items_convention"
+        ),
+        CheckConstraint("position >= 0", name="ck_training_plan_items_position"),
+        CheckConstraint(
+            "(exercise_id IS NULL) <> (muscle IS NULL)", name="ck_training_plan_items_what"
+        ),
+        CheckConstraint("sets BETWEEN 1 AND 10", name="ck_training_plan_items_sets"),
+        CheckConstraint(
+            "(rep_min IS NULL) = (rep_max IS NULL)", name="ck_training_plan_items_rep_pair"
+        ),
+        CheckConstraint(
+            REP_RANGE_CHECK.format(low="rep_min", high="rep_max"),
+            name="ck_training_plan_items_rep_range",
+        ),
+        CheckConstraint(
+            "target_load_kg BETWEEN 0 AND 1000 AND start_load_kg BETWEEN 0 AND 1000",
+            name="ck_training_plan_items_loads",
+        ),
+        # A load belongs to an exercise and says how it is logged.
+        CheckConstraint(
+            "(target_load_kg IS NULL AND start_load_kg IS NULL) = (loading_convention IS NULL) "
+            "AND (muscle IS NULL OR loading_convention IS NULL)",
+            name="ck_training_plan_items_load_convention",
+        ),
+    )
+
+    id: Mapped[Identifier]
+    module_id: Mapped[str] = mapped_column(
+        ForeignKey("training_plan_modules.id", ondelete="CASCADE")
+    )
+    position: Mapped[int]
+    exercise_id: Mapped[str | None] = mapped_column(ForeignKey("exercises.id"), index=True)
+    muscle: Mapped[str | None] = mapped_column(String(32))
+    sets: Mapped[int | None]
+    rep_min: Mapped[int | None]
+    rep_max: Mapped[int | None]
+    target_load_kg: Mapped[float | None]
+    start_load_kg: Mapped[float | None]
+    loading_convention: Mapped[str | None] = mapped_column(String(32))
+
+
+class PlanWorkoutMark(CreatedAt, Base):
+    """The owner's correction of what a workout was in a plan. Reached only through the plan.
+
+    A null ``module`` means outside the plan. The workout must have the same owner, which
+    ``own_plans.py`` checks before saving.
+    """
+
+    __tablename__ = "plan_workout_marks"
+
+    plan_id: Mapped[str] = mapped_column(
+        ForeignKey("training_plans.id", ondelete="CASCADE"), primary_key=True
+    )
+    workout_id: Mapped[str] = mapped_column(
+        ForeignKey("workouts.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    module: Mapped[str | None] = mapped_column(String(8))
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+
 class PlanProposal(CreatedAt, Base):
     """A saved proposal of the next workout (V0.5a, DECISIONS 070).
 
@@ -747,6 +910,16 @@ class PlanProposal(CreatedAt, Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     gym_id: Mapped[str | None] = mapped_column(ForeignKey("gyms.id"))
     model_version_id: Mapped[str] = mapped_column(ForeignKey("model_versions.id"))
+    # The module of an own plan that it was made from. The label stays when the plan is deleted.
+    plan_revision_id: Mapped[str | None] = mapped_column(
+        ForeignKey(
+            "training_plan_revisions.id",
+            ondelete="SET NULL",
+            name="fk_plan_proposals_plan_revision",
+        ),
+        index=True,
+    )
+    plan_module: Mapped[str | None] = mapped_column(String(8))
     # The date of the proposed workout.
     generated_on: Mapped[date]
     status: Mapped[Choice]

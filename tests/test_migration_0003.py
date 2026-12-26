@@ -44,7 +44,24 @@ NEW_TABLES = {
 }
 
 
-# Tables and indexes of 0005 and later, which compare_metadata reports below head.
+# Tables, indexes and columns of 0005 and later, which compare_metadata reports below head.
+OWN_PLAN_TABLES = (
+    "training_plans",
+    "ix_training_plans_owner",
+    "uq_training_plans_on",
+    "training_plan_revisions",
+    "training_plan_modules",
+    "training_plan_items",
+    "ix_training_plan_items_exercise_id",
+    "plan_workout_marks",
+    "ix_plan_workout_marks_workout_id",
+    "ix_plan_proposals_plan_revision_id",
+)
+OWN_PLAN_COLUMNS = (
+    "plan_proposals.plan_revision_id",
+    "plan_proposals.plan_module",
+    "fk_plan_proposals_plan_revision",
+)
 SETTINGS_TABLES = ("user_settings",)
 V05A_TABLES = (
     "gym_equipment_types",
@@ -56,6 +73,7 @@ V05A_TABLES = (
     "ix_plan_proposal_items_equipment_id",
 )
 LATER_TABLES = (
+    *OWN_PLAN_TABLES,
     *SETTINGS_TABLES,
     *V05A_TABLES,
     "goals",
@@ -65,6 +83,16 @@ LATER_TABLES = (
     "goal_forecast_snapshots",
     "ix_goal_forecast_snapshots_goal",
 )
+
+
+def later_names(engine: Engine) -> set[str]:
+    """What the models have and the database does not: tables, indexes, keys and columns."""
+    with engine.connect() as connection:
+        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+    return {
+        f"{item[2]}.{item[3].name}" if item[0] == "add_column" else item[1].name
+        for item in differences
+    }
 
 
 def full_snapshot(engine: Engine) -> dict[str, list[tuple]]:
@@ -184,8 +212,7 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v02(
     with engine.connect() as connection:
         # The models match head, which test_migration_0007 compares; here only the tables of
         # 0004 and later differ.
-        differences = compare_metadata(MigrationContext.configure(connection), Base.metadata)
-        assert {item[1].name for item in differences} == {
+        assert later_names(engine) == {
             "user_exercise_aliases",
             "ix_user_exercise_aliases_exercise_id",
             *LATER_TABLES,

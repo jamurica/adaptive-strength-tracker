@@ -1332,6 +1332,7 @@ export const messages = {
       tables: {
         workouts: 'Workouts', workout_sets: 'Sets', body_measurements: 'Body measurements', gyms: 'Gyms', equipment: 'Equipment',
         goals: 'Goals', goal_forecast_snapshots: 'Saved forecasts', recommendations: 'Saved targets', plan_proposals: 'Saved proposals',
+        training_plans: 'Own training plans', plan_workout_marks: 'Corrected workouts of plans',
         progression_rep_ranges: 'Repetition ranges', user_exercise_aliases: 'Remembered names', user_settings: 'Settings',
         exercises: 'Exercises of the library',
       },
