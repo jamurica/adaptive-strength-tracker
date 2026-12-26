@@ -1,6 +1,6 @@
 # Data dictionary
 
-## Schema at revision 0008_obliques
+## Schema at revision 0009_profiles
 
 Identifiers are UUIDs represented by strings in the API and relational store. Date values use ISO calendar dates. Instant values are UTC. Absent observations are null. Mass and loads use kg, circumferences use cm and sleep uses hours.
 
@@ -22,7 +22,7 @@ Identifiers are UUIDs represented by strings in the API and relational store. Da
 | body_measurements | Local owner FK, `measured_on` date (one row per owner and date), optional `body_mass_kg` in (0, 500], optional circumferences in (0, 300] cm (`neck_cm`, `chest_cm`, `waist_cm`, `hips_cm`, `arm_cm`, `thigh_cm`, `calf_cm`), notes and timestamps. At least one value is required. |
 | model_versions | Shared reference data, no owner (DECISIONS 052). One row per rules version: unique `version` (`ast-progression-v1`, `ast-progression-v2`, `ast-forecast-v1`, `ast-plan-v1`, `ast-plan-v2`), `kind` (`progression`, `forecast` from 0005 or `planning` from 0006), `config` (the full configuration as JSON, decimals as strings), `config_hash` (SHA-256 of the sorted compact JSON) and creation time. Created on first save; a different hash under a stored version is refused. |
 | progression_rep_ranges | Owner FK, exercise FK, `rep_min` and `rep_max` (1 ≤ min < max ≤ 20), timestamps. One row per owner and exercise. |
-| user_settings | The owner's own settings (DECISIONS 084). Owner FK as the primary key; `muscle_map_moderate_from` and `muscle_map_high_above` (both or none), `body_mass_max_age_days` (0–365), `default_exercises` (1–10) and `default_sets` (1–6), all nullable; timestamps. Null means not set: the environment variable applies, else the default. |
+| user_settings | The owner's own settings (DECISIONS 084). Owner FK as the primary key; `muscle_map_moderate_from` and `muscle_map_high_above` (both or none), `body_mass_max_age_days` (0–365), `default_exercises` (1–10), `default_sets` (1–6) and `training_profile` (`hybrid`, `strength`, `hypertrophy` or `maintenance`, DECISIONS 089), all nullable; timestamps. Null means not set: the training profile applies, then the environment variable, then the default. Without a chosen profile it is `AST_TRAINING_PROFILE`, else Hybrid. |
 | recommendations | A saved next-session target. Owner FK, `model_version_id`, the comparison key (`exercise_id`, nullable `equipment_id`, `loading_convention`, `execution`), `generated_on` (the reference date), `status` (`open`, `evaluated`, `superseded`), `action`, the target (`load_kg`, null for bodyweight; `rep_min`, `rep_max`, `rep_range_source`, `target_reps`, `sets` ≥ 1, `target_rir` in 0.5 steps, `warm_ups` JSON), `explanation` (reason codes with parameters, JSON), `inputs` (the snapshot of everything the rules read, JSON, never changed) and creation time. Only groups with a target are saved. |
 | recommendation_outcomes | One row per saved target (FK cascade): owner FK, `workout_id` of the next session (set null when the workout is deleted), `performed_on`, `computed_decision` and `result` (both null while no next session exists), `manual_decision`, `actual` (load, sets, repetitions, RIR and discomfort as JSON) and `evaluated_at`. Responses evaluate outcomes live; this row keeps the last stored evaluation. |
 | goals | A training goal of one comparison group (V0.4, DECISIONS 059). Owner FK, exercise FK (moved to the survivor by a catalog merge), nullable equipment FK, `loading_convention`, `execution`, `goal_type` (`load_for_reps` or `reps_at_load`), `target_load_kg` (≥ 0, in the group's recorded convention: total, per hand, per side, added or assistance kg; null for bodyweight), `target_repetitions` (1–100), nullable `deadline`, `priority` (1 high, 2 medium, 3 low), nullable `planned_sessions_per_week` (1–14), `status` (`active` or `abandoned`), notes, `revision` (≥ 1) and timestamps. "Reached" and "expired" are computed on request from the logged sets, never stored. Not in the CSV export in V0.4; the SQLite backup covers it. |
@@ -68,7 +68,7 @@ Body-mass-dependent analytics match a training date to the latest measurement wi
 
 | Entity | Relationship and responsibility |
 | --- | --- |
-| user_profiles | One profile per user, locale, units, timezone, training profile and preferences |
+| user_profiles | One profile per user, locale, units, timezone and preferences; the training profile is in `user_settings` since V0.5b |
 | training_plans, training_plan_items | User-owned plan and ordered exercise, equipment and target parameters |
 | audit_events | Add when edits require retained before/after provenance beyond the maintained fields |
 

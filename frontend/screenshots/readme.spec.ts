@@ -309,4 +309,15 @@ test.describe('user guide', () => {
     await resize(page, testInfo, await page.evaluate(() => document.documentElement.scrollHeight))
     await capture(page, testInfo, 'settings')
   })
+
+  // The preview takes the date of the server, so its next workout is dated on the day of the run.
+  test('training profile', async ({ page }, testInfo) => {
+    await page.goto('/#/settings')
+    await page.getByRole('radio', { name: /^Strength/ }).check()
+    const use = page.getByRole('button', { name: 'Use Strength' })
+    await expect(use).toBeVisible()
+    await resize(page, testInfo, await use.evaluate((element) => Math.ceil(element.getBoundingClientRect().bottom + window.scrollY + 32)))
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await capture(page, testInfo, 'training-profile')
+  })
 })

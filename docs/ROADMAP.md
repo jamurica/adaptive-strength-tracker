@@ -18,7 +18,7 @@
 | Hosted mode, checkpoint 1 of V0.6c | On `main` as a setting that is switched off and cannot be started, because AST has no sign-in (DECISIONS 075). Local mode answers this computer only | Refusals tested; local use unchanged |
 | PC · Audit of convenience | Done and reviewed on 2026-12-25: both scenarios walked through and timed, 31 findings fixed, larger changes described ([ux-audit.md](ux-audit.md), DECISIONS 079 and 080) | None |
 | **Now:** PC · Additions | Implemented and reviewed on 2026-12-25 ([plan](plans/PC-entry-rows-and-gym.md), DECISIONS 081 and 082): one row for each set, and a gym for the whole workout with equipment suggested from the history there. Proposals D, E and F of the [audit](ux-audit.md#proposals-d-e-and-f-implemented) followed on the same day (DECISIONS 083): clear names, the proposal at once, a desktop shortcut. The [completions](plans/PC-completions.md) followed: a settings page, remembered names, a full export and the obliques, reviewed on 2026-12-26 (DECISIONS 084–088). Proposals C and G are postponed | None |
-| V0.5b · Training profiles | Hybrid, Strength, Hypertrophy and Maintenance as versioned parameter sets, with muscle map thresholds that depend on the profile | The same, per profile |
+| V0.5b · Training profiles | Implemented on `feat/v0.5b-profiles` on 2026-12-26, waits for an independent review ([plan](plans/V0.5.md), section 9, DECISIONS 089): Hybrid, Strength, Hypertrophy and Maintenance as versioned parameter sets, with muscle map thresholds that depend on the profile, own values first and a preview before a change (migration `0009_profiles`) | The same, per profile ([report](../research/profile-replay.md)), and Hybrid with the results from before |
 | V0.5, deferred until there is data | Recent load, readiness and deload suggestions (DECISIONS 068) | Recorded RIR, readiness entries and saved goals to assess it on |
 | V1.0 · Personalized Training System | Regularized personal models, model comparison (including the Epley n = 1 convention kept in `ast-strength-v1`, DECISIONS 029), advanced analytics and separate optional LLM integration | Walk-forward validation against simpler baselines and documented applicability and failure modes |
 
@@ -57,7 +57,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 - Mode B: targets within a training plan, and automatic exercise selection or substitution.
 - Updates between sets during a session (the targets are reviewed before training, DECISIONS 011).
-- A fatigue model and deloads (V0.5, deferred until there is data), and training profiles (V0.5b).
+- A fatigue model and deloads (V0.5, deferred until there is data), and ~~training profiles (V0.5b)~~ (implemented on 2026-12-26, DECISIONS 089).
 - Any LLM integration (V1.0, optional).
 - ~~Saved targets and repetition ranges in export and import~~ (done on 2026-12-25 with a file of its own, DECISIONS 086).
 - Default repetition ranges for more exercises: bench press, back squat and deadlift default to 5–8 and every other exercise to 8–10 (DECISIONS 053). A personal range covers the rest.
@@ -65,7 +65,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 ## Out of scope after V0.2c
 
 - A "hard sets" mode of the muscle map that counts only sets with RIR ≤ 4. It needs its own rule for sets without a recorded RIR, which must not be dropped silently or read as 0 (DECISIONS 044).
-- Map thresholds that depend on the training profile (V0.5b), ~~and map settings in the interface~~ (done on 2026-12-25, DECISIONS 084).
+- ~~Map thresholds that depend on the training profile (V0.5b)~~ (implemented on 2026-12-26, DECISIONS 089), ~~and map settings in the interface~~ (done on 2026-12-25, DECISIONS 084).
 - ~~Obliques in the muscle vocabulary: a migration and a review of the catalog's assignments~~ (done on 2026-12-25, DECISIONS 087). They have no share in the proposals (user decision, 2026-12-26, DECISIONS 088).
 - A current-strength estimate and trends (session medians, quality-weighted summaries, EWMA): they need a comparison on chronological data first (METHODOLOGY "Deferred").
 - Estimated stimulus, muscle balance and fatigue (V0.5). Recommendations followed in V0.3.

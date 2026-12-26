@@ -225,7 +225,7 @@ Counted sets, sessions and the counts of exercises and muscles are sums over the
 | Moderate | 10 to 20, both included | Orange |
 | High | Above 20 | Red |
 
-The level is decided on the value as it is shown: weighted sets per week rounded half up to 0.01 (DECISIONS 043). So the number and the legend never disagree. 9.5 is low and 20.5 is high. 9.995, possible over 28 days with custom weights, is shown as 10 and is moderate, and 20.005 is shown as 20.01 and is high. A value that rounds to 0, possible only with very small custom weights, is shown as 0 and is none, although sets were counted. The owner's own limits in **Settings**, or else `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE`, change the two limits, with at most two decimal places, and every response repeats the values used.
+The level is decided on the value as it is shown: weighted sets per week rounded half up to 0.01 (DECISIONS 043). So the number and the legend never disagree. 9.5 is low and 20.5 is high. 9.995, possible over 28 days with custom weights, is shown as 10 and is moderate, and 20.005 is shown as 20.01 and is high. A value that rounds to 0, possible only with very small custom weights, is shown as 0 and is none, although sets were counted. The owner's own limits in **Settings**, or else those of the training profile (V0.5b), or else `AST_MUSCLE_MAP_MODERATE_FROM` and `AST_MUSCLE_MAP_HIGH_ABOVE`, change the two limits, with at most two decimal places, and every response repeats the values used.
 
 **The levels are a heuristic for the amount of logged volume.** The limits are round numbers chosen for display, the same for every region and person. They do not measure overtraining, fatigue or recovery, and red is not a warning. Fatigue and readiness belong to V0.5 with their own definitions.
 
@@ -524,6 +524,33 @@ A workout of n exercises uses the first n places, so one of 4 exercises has no f
 The outcome compares that workout with the proposal: an exercise is trained, substituted (by a listed substitute, else by another exercise with the same main region) or not trained. It describes what happened and changes no rule.
 
 **Checks.** On the demo: 59 proposals, no broken limit according to an independent checker, no gap to the exact optimum ([report](../research/planning-replay.md)). This says that the rules do what they state, not that they train better than another plan.
+
+## V0.5b training profiles
+
+A profile is a named, versioned set of starting values for the proposals, the targets and the levels of the map. It holds only what differs from the rules above, so **Hybrid**, the default, holds nothing and gives the same results as before the profiles. The values are heuristics with sources in [SOURCES.md](SOURCES.md#training-profiles-v05b); no profile is a medical or a personal recommendation.
+
+| Value | Hybrid | Strength | Hypertrophy | Maintenance |
+| --- | --- | --- | --- | --- |
+| Region weight 1.0 | 11 regions | chest, shoulders, lats, upper back, glutes, quadriceps, hamstrings | the 11 regions of Hybrid | as Hybrid |
+| Region weight 0.5 | – | biceps, triceps, abdominals, lower back, calves | forearms, traps and neck, lower back, adductors | – |
+| Region weight 0.25 | forearms, traps and neck, lower back, adductors | forearms, traps and neck, adductors | – | as Hybrid |
+| Bench press, back squat, deadlift | 5–8 | 3–6 | 6–10 | as Hybrid |
+| Other compound lifts with free or added weight | 8–10 | 5–8 | 8–12 | as Hybrid |
+| Isolation with a load, Cable Face Pull | 8–10 | 8–10 | 10–15 | as Hybrid |
+| Hanging knee raise, captain's chair | 12–20 | 12–20 | 12–20 | as Hybrid |
+| All others | 8–10 | 8–10 | 8–12 | as Hybrid |
+| Sets per exercise | last workouts | 4 | 4 | 2 |
+| Map: moderate from / high above | 10 / 20 | 5 / 10 | 12 / 20 | 3 / 9 |
+
+**Order.** A choice for one workout goes first, then the owner's value or range, then the profile, then the environment, then the default or the medians of the last workouts.
+
+**Weekly target.** The target of a region spreads the owner's usual weekly sets by the weights. The usual sets follow the number of sets in use, so with 4 sets the targets are higher and with 2 sets lower, while the number of exercises and workouts stays the owner's.
+
+**Change of a profile.** Saved targets, proposals and goals keep the rules they were made by, which are named with each of them. A changed range follows V0.3: the load is worked out again from the estimated 1RM when the last session lies outside the new range, else it goes on from the last load.
+
+**Not in a profile:** the skeleton, the limits of a workout, rest between workouts, the target RIR, the number of exercises, and everything about goals and records.
+
+**Checks.** On the demo, 59 proposals of each profile: no broken limit and no gap to the optimum ([report](../research/profile-replay.md)). The demo followed no profile, so this says nothing about an effect of training.
 
 ## Planned muscle, fatigue and decisions
 

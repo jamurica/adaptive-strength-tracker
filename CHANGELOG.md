@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### V0.5b · Training profiles · 2026-12-26
+
+Migration `0009_profiles` adds an empty column to the own settings; no existing row changes (DECISIONS 089). The plan is section 9 of [docs/plans/V0.5.md](docs/plans/V0.5.md).
+
+- **Training profile** on **Settings**: Hybrid (the default), Strength, Hypertrophy and Maintenance. A profile sets the weights of the regions, the default repetition ranges, the sets per exercise and the limits of the muscle map. Hybrid gives the same results as before.
+- **A preview before the choice:** each value now and after with its source, the changed ranges, the next workout with both profiles, the levels of the map, and what stays.
+- **Your own values and ranges go first**, then the profile, then `.env` and the defaults. Settings names the source of every value and lists the ranges in use.
+- **Saved proposals, targets and goals do not change.** A proposal of another profile stays on **Next workout** with a note and a button for a new one.
+- API: `GET /settings` has `inherited` in place of `installation`, and `inherited_from`, `profile` and `profiles`. New: `PUT /settings/profile`, `GET /settings/profiles/{name}/preview`, `GET /progression/rep-ranges/in-use`, `profile=current` on `GET /planning/next-workout`.
+- `AST_TRAINING_PROFILE` sets the profile of an owner who chose none.
+- `research/profile_replay.py` compares the four profiles on the demo or, privately, on your database.
+
 ### Review of the completions · 2026-12-26
 
 DECISIONS 088. No migration beyond the two below.

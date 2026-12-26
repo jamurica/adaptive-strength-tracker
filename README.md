@@ -34,6 +34,7 @@ The user guide has the same steps [in more detail](docs/USER_GUIDE.md#the-usual-
 | [![All targets printed, synthetic demo data](docs/images/next-session-print-desktop.png)](docs/images/next-session-print-desktop.png) | **All targets, printed.** One table per workout with an empty column to write down what you did. |
 | [![Goals, synthetic demo data](docs/images/goals-desktop.png)](docs/images/goals-desktop.png) | **Goals.** Each goal with its best measured set, current level, remaining difference and stagnation state; reached and abandoned goals apart. |
 | [![A goal, synthetic demo data](docs/images/goal-desktop.png)](docs/images/goal-desktop.png) | **A goal.** Required and observed pace, a chart with the no-change, recent-pace and required-pace lines and the past forecast error, and the evidence behind each forecast. A single outside the current repetition range says how much the conversion can shift the remaining difference. |
+| [![What changes with a training profile, synthetic demo data](docs/images/training-profile-desktop.png)](docs/images/training-profile-desktop.png) | **Training profile, in Settings.** Hybrid, Strength, Hypertrophy or Maintenance as starting values for proposals, targets and the muscle map. Before you use one, AST shows what it would change and what stays. Your own values always go first. |
 
 The same pages on a phone-sized screen (*synthetic demo data*):
 
@@ -119,7 +120,7 @@ Start the frontend in a second terminal as above. Close the first terminal, or r
 
 ### Upgrade a V0.5 or V0.6 database
 
-The development version after 0.6.0a2 adds two migrations. `0007_settings` creates the table of your own settings; no existing row changes. `0008_obliques` adds the obliques to the muscles and assigns them to two leg raises of the catalog, unless you edited their muscles. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head` and `.\.venv\Scripts\python.exe -m ast_app.seed`, which adds three exercises for the obliques, and restart both servers. `alembic downgrade 0006_v05a` removes the table and the obliques, and logs how many owners lose their settings and how many exercises lose the obliques you assigned yourself.
+The development version after 0.6.0a2 adds three migrations. `0009_profiles` adds an empty column for the training profile; no existing row changes. `0007_settings` creates the table of your own settings; no existing row changes. `0008_obliques` adds the obliques to the muscles and assigns them to two leg raises of the catalog, unless you edited their muscles. Stop the API, back up the database (see [Back up your database](#back-up-your-database)), then run `.\.venv\Scripts\python.exe -m alembic upgrade head` and `.\.venv\Scripts\python.exe -m ast_app.seed`, which adds three exercises for the obliques, and restart both servers. `alembic downgrade 0006_v05a` removes the table and the obliques, and logs how many owners lose their settings and how many exercises lose the obliques you assigned yourself.
 
 ### Upgrade a V0.4 database
 

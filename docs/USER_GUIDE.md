@@ -365,7 +365,7 @@ The **Muscle map** tab colors 16 body regions, front and back, by weighted sets 
 2. Point at a region, tap it or move to it with Tab to see its numbers. Select it for **Region details**: its exercises and muscles, and how many of its sets had an RIR of 4 or less.
 3. **All regions**, below the figure, lists the same numbers as a table.
 
-The levels are **None** (0), **Low** (under 10), **Moderate** (10 to 20) and **High** (over 20 weighted sets per week). The colors are a rough guide to training volume. They do not show overtraining, fatigue or recovery. **Change the limits in Settings** below the map leads to the place where you can set your own ([section 19](#19-settings)).
+The levels are **None** (0), **Low** (under 10), **Moderate** (10 to 20) and **High** (over 20 weighted sets per week). A [training profile](#training-profile) can have other limits. The colors are a rough guide to training volume. They do not show overtraining, fatigue or recovery. **Change the limits in Settings** below the map leads to the place where you can set your own ([section 19](#19-settings)).
 
 The **Obliques**, at the sides of the trunk, count where an exercise turns, bends or lifts the trunk against a load: Cable Woodchop, Dumbbell Side Bend, Russian Twist and, by half, the two leg raises. Your own exercises count for them when you add the muscle in **Administration** ([section 7](#7-the-exercise-library-aliases-and-administration)).
 
@@ -410,7 +410,7 @@ The same exercise comes at most twice in three workouts when you have an alterna
 
 - **Workout date** is today, or your next usual training day when today's workout is already logged.
 - **Gym** is optional. The proposal uses your own exercises first and basic ones with a barbell, dumbbells or body weight where you have none; other exercises are offered as substitutes. With a gym, all of them, substitutes too, use only what the gym has. Open **Equipment at …** under the choices, tick what is there and select **Save equipment**; until then the page says that no list is saved and assumes a barbell, dumbbells and body weight. Exercises you logged on equipment registered at that gym ([section 3](#3-register-your-equipment)) are always included. When the gym has none of your own and basic exercises for a region, another exercise of the library fills in.
-- **Exercises** and **Sets per exercise** follow your last 8 workouts unless you choose a number. A number that you always want belongs in **Settings** ([section 19](#19-settings)); the first choice then reads, for example, **Your default (4)**.
+- **Exercises** and **Sets per exercise** follow your last 8 workouts unless you choose a number. A number that you always want belongs in **Settings** ([section 19](#19-settings)); the first choice then reads, for example, **Your default (4)**. With the profiles Strength, Hypertrophy and Maintenance the number of sets comes from the [profile](#training-profile), as in **Strength (4)**.
 
 ### Accept, change or reject
 
@@ -465,7 +465,7 @@ When an exercise has stalled or is declining, its target also shows one line suc
 
 ### Repetition ranges
 
-The default range is 8–10 repetitions, 5–8 for the barbell bench press, back squat and deadlift, and 12–20 for Captain's Chair Leg Raise and Hanging Knee Raise, which use body weight only. To change it for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the default. A range applies to the exercise with every piece of equipment. **Settings** lists all your ranges in one place ([section 19](#19-settings)).
+With the profile Hybrid the default range is 8–10 repetitions, 5–8 for the barbell bench press, back squat and deadlift, and 12–20 for Captain's Chair Leg Raise and Hanging Knee Raise, which use body weight only. Another [training profile](#training-profile) has other ranges; the page then names it, for example "3–6 reps (Profile Strength)". To change the range for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the range of the profile or the default. A range applies to the exercise with every piece of equipment. **Settings** lists all your ranges in one place ([section 19](#19-settings)).
 
 ### Print
 
@@ -698,17 +698,44 @@ The demo also has five synthetic goals: active goals for the bench press (a sing
 
 ## 19. Settings
 
-**Settings** in the menu holds your own values. A field left empty follows the default that is written under it, so you can always go back by clearing it. Select **Save settings** after a change; nothing you logged changes, and every page counts with the new values from then on.
+**Settings** in the menu holds your training profile and your own values. Under each field you see where its value comes from. A field left empty follows the profile, then the default, so you can always go back by clearing it. Select **Save settings** after a change; nothing you logged changes, and every page counts with the new values from then on.
 
 [![Settings, synthetic demo data](images/settings-desktop.png)](images/settings-desktop.png)
 
+### Training profile
+
+A profile is a set of starting values: how much each part of the body counts in a proposal, the repetition ranges, the number of sets, and the limits of the muscle map.
+
+| Profile | For | What is different |
+| --- | --- | --- |
+| **Hybrid** (the default) | Strength and muscle size together | Nothing: AST works as before the profiles |
+| **Strength** | A stronger squat, bench press, deadlift and the like | 3–6 repetitions in these three and 5–8 in other compound lifts with free weights; 4 sets; more weight on the muscles that do them, less on arms, abdominals and calves; map limits 5 and 10 |
+| **Hypertrophy** | Muscle size | 8–12 repetitions, 6–10 in the three big lifts and 10–15 in isolation exercises; 4 sets; the small muscles count more; map limits 12 and 20 |
+| **Maintenance** | A time when training is not the priority | The same repetitions and loads with 2 sets; map limits 3 and 9 |
+
+The numbers are rules of thumb. Studies give their direction ([SOURCES.md](SOURCES.md#training-profiles-v05b)), not a measurement of what you need. In the studies behind Maintenance, older adults kept less of their muscle size than younger ones, so they may need more sets.
+
+[![What changes with a training profile, synthetic demo data](images/training-profile-desktop.png)](images/training-profile-desktop.png)
+
+1. Select a profile. Nothing is saved yet. **All values of …** lists everything it sets.
+2. Read **What changes with …**: the values now and after, the exercises with another repetition range, your next workout with both profiles, and the regions of the muscle map that get another level.
+3. Select **Use …**, or **Keep …** to leave everything as it is.
+
+**Your own values go first.** A number of sets, limits of the map or a repetition range that you set yourself stays, whatever the profile. The order is: your choice for one workout, your own value, the profile, the configuration of the installation (`.env`), the default.
+
+**What is saved does not change.** Workouts, records and goals never depend on the profile. Saved targets keep their load and range. A proposal that waits for its workout stays on **Next workout**; the page says which profile made it, and **Propose with …** makes a new one. **Back to the saved proposal** returns to the old one, as long as you have not accepted or saved the new one.
+
+**The first loads after a change.** When your last session of an exercise lies outside its new range, the next target can work out the load again from your estimated 1RM. Otherwise it goes on from your last load, and the load grows or falls with the new repetitions from session to session.
+
+### Your own values
+
 | Setting | Without your value | What it does |
 | --- | --- | --- |
-| **Exercises**, **Sets per exercise** | The usual size of your last 8 workouts | The size of the proposal on **Next workout**, until you choose another number there |
-| **Moderate from**, **High above** | 10 and 20 weighted sets a week | Only the shade of a region on the muscle map. Give both or none |
+| **Exercises**, **Sets per exercise** | The number of sets of your profile, else the usual size of your last 8 workouts | The size of the proposal on **Next workout**, until you choose another number there |
+| **Moderate from**, **High above** | The limits of your profile, in Hybrid 10 and 20 weighted sets a week | Only the shade of a region on the muscle map. Give both or none |
 | **Oldest measurement used** | 30 days | How old a body measurement may be to count for a workout. With 0 only a measurement of the same day counts |
 
-**Repetition ranges** lists the exercises with a range of your own. **Add a range** finds an exercise and asks for the lowest and highest number of repetitions; the pencil changes a range, and the bin returns the exercise to its default. These are the same ranges as under **Why this target** in [section 14](#14-see-the-targets-of-all-exercises).
+**Repetition ranges** lists the exercises with a range of your own. **Add a range** finds an exercise and asks for the lowest and highest number of repetitions; the pencil changes a range, and the bin returns the exercise to the range of your profile or its default. **Ranges of the exercises you trained in the last year** shows the range of each exercise and whether it is yours, from the profile or the default. These are the same ranges as under **Why this target** in [section 14](#14-see-the-targets-of-all-exercises).
 
 **Names remembered from notes** lists every name for which you ticked **Remember** in an [import of a notebook](#5-import-pages-of-a-paper-notebook), with its exercise. The pencil points a name to another exercise, and the bin forgets it. Both apply to your next import; workouts that are saved keep their exercises. When the library knows the name as another exercise, the line says so, because without your choice the import takes that one.
 

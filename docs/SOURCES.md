@@ -43,6 +43,21 @@ The AST muscle vocabulary in migration 0002 is an original list of 21 English na
 A full free-exercise-db import is out of scope until V0.2b or later (see [ROADMAP.md](ROADMAP.md)).
 - wger documents a public exercise API with filters and pagination. It lists separate terms for application code and data, with Creative Commons terms attached to individual entries. Inspect per-entry metadata and translations and separately confirm each image's author and terms before import. [wger source and licensing](https://github.com/wger-project/wger#license) · [API documentation](https://github.com/wger-project/docs/blob/master/docs/api/api.rst)
 
+## Training profiles (V0.5b)
+
+The values of the profiles are heuristics (DECISIONS 089). These sources give a direction and an order of size, mostly from young adults and from groups, not from the person who trains. Where the step from a source to a value is a judgment, it is said.
+
+| Value | Source | What AST takes from it |
+| --- | --- | --- |
+| Strength: 3–6 repetitions in the bench press, squat and deadlift, 5–8 in other compound lifts with free weights | Schoenfeld and colleagues (2021), a review of the repetition continuum: heavy loads favor maximal strength. [Sports 9(2):32](https://doi.org/10.3390/sports9020032) | The direction. The exact ranges, and that only compound lifts get them, are judgment |
+| Strength: 4 sets | Rhea and colleagues (2003), a meta-analysis: in trained people the largest effect at about 80% of 1RM and four sets per muscle group. [Med Sci Sports Exerc 35(3):456–464](https://doi.org/10.1249/01.MSS.0000053727.63505.D4) | Four sets per exercise, which is a simplification: the source counts per muscle group. The methods of this meta-analysis were criticized later |
+| Strength: map limits 5 and 10 | Ralston and colleagues (2017), a meta-analysis with weekly sets per exercise in three groups: at most 5, 5–9, and 10 or more, with a small advantage of more. [Sports Med 47(12):2585–2601](https://doi.org/10.1007/s40279-017-0762-7) | The limits of the groups. AST counts weighted sets of a region, not of an exercise, so they are an approximation |
+| Hypertrophy: wider and higher ranges | Schoenfeld and colleagues (2021), as above: muscles grow over a wide range of loads | That the range can be chosen for practical reasons. 8–12 and 10–15 are judgment: the smallest step of a light load is then a smaller jump |
+| Hypertrophy: map limits 12 and 20 | Baz-Valle and colleagues (2022), a systematic review: 12–20 weekly sets per muscle as a recommendation for young trained men, from few studies. [J Hum Kinet 81:199–210](https://doi.org/10.2478/hukin-2022-0017) | Both limits |
+| Maintenance: the same ranges, 2 sets | Spiering and colleagues (2021), a review: strength was kept for up to 32 weeks with one session a week and one set per exercise when the load stayed; older adults needed more. [J Strength Cond Res 35(5):1449–1458](https://pubmed.ncbi.nlm.nih.gov/33629972/) | That the load stays and the sets go down. Two sets, not one, is a cautious choice |
+| Maintenance: map limits 3 and 9 | Bickel, Cross and Bamman (2011): a third and a ninth of the earlier volume over 32 weeks; young adults kept their muscle size, older adults did not, and strength was largely kept. [Med Sci Sports Exerc 43(7):1177–1187](https://doi.org/10.1249/MSS.0b013e318207c15d) | A third and a ninth of 27 weekly sets for the thighs. The number 27 comes from reports about the study, not from its abstract |
+| Region weights | None | Judgment. Strength favors the regions that the big lifts train directly; Hypertrophy counts the small regions half instead of a quarter |
+
 ## Candidate experimental sources
 
 - STMr is an R package for load–repetitions relationships and prescription models. Review its included example data, variable support and applicable terms before using any dataset. AST cites the package as methodology context and bundles no STMr content. [STMr repository](https://github.com/mladenjovanovic/STMr)
