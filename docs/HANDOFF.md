@@ -13,6 +13,53 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Local only:** `main` is one commit ahead of `origin/main` (`fc12e5d`, documents of the migration of the working database), and `feat/v0.5b-profiles` stands on it. Neither is pushed.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
+## Active request
+
+**User request, 2026-12-26 (second one of the day), unattended: stages A, B and C, in this order.** Decisions of the user after the last stage:
+
+- the values of the profiles are accepted as heuristics; **Hybrid** stays the default and is the profile the user trains with;
+- a waiting proposal stays after a change of the profile, with a note and a button for a new one;
+- order: the user's settings, the profile, `.env`, the defaults;
+- the press behind the neck stays without a heavy range; it is written down as a choice of caution, without a source;
+- data files from before V0.5b, without a profile, are accepted and get Hybrid.
+
+**Rules for all stages:** repository in English, no private data and no private paths. The user's database changes only in stage B; everything else runs on demo data or on a temporary copy that is deleted at the end. The iPhone suite runs in CI only. A commit and this file after each stage. When the limit comes near: write the full text of the remaining stages here and stop.
+
+**Stage A: independent review of `feat/v0.5b-profiles`** with the checklist below, first without changing code. In particular:
+
+- Hybrid gives the same results as `main` on the demo and on a copy of the user's database;
+- the order of the values, and whether Settings shows the true source of each one;
+- a change of the profile there and back loses nothing: ranges, goals, proposals, the comparison with the workout;
+- a changed repetition range gives no sudden jump of the load, above all in Strength;
+- export, import and restore of a backup with a profile and without one, the migration in both directions.
+
+Fix P1, P2 and clear P3 with tests. Also correct the number 141 to 131 in the documents. Full verification, merge to `main` together with the local commit `fc12e5d`, push, delete the merged branch, check CI with the iPhone job.
+
+**Stage B: the user's database**, only after a successful stage A and a green CI:
+
+- make sure AST is stopped; if it runs, do not close it by force, skip stage B;
+- make a backup, check it, and try the migration on a separate copy;
+- if everything agrees, migrate the user's database to `0009_profiles`, profile Hybrid; compare the results before and after. Workouts added since the last migration are not a disagreement;
+- make a second copy on `C:` in the new version and check its restore into a temporary file;
+- start AST with the shortcut, check the dashboard and close it.
+
+At any disagreement leave the database unchanged or put the backup back, and describe it in the report.
+
+**Stage C: closing the version**, no new features:
+
+- a new version number and a CHANGELOG that covers everything since 0.6.0a2;
+- README, USER_GUIDE, ROADMAP, PROJECT_STATUS and this file agree with the program; screenshots from the demo;
+- update the local Polish guides in `.ast-local/` (`USER_GUIDE.pl.md`, `NOTEBOOK_NOTATION.pl.md`): the current names of the buttons, the desktop shortcut, Settings, profiles, export. They stay out of the repository;
+- ROADMAP says what waits for data and the concrete condition for each start, such as a number of workouts with RIR.
+
+Verification, commit, push, CI.
+
+**At the end** go back to `main`. The report: findings, hashes, tests, CI, the state of the user's database and its copies, decisions for the user.
+
+### Progress
+
+- **Stage A: in progress**, the review without changes in the code.
+
 ## Active stage: V0.5b · Training profiles, waits for an independent review
 
 Branch `feat/v0.5b-profiles` from `fc12e5d`. Plan: [plans/V0.5.md](plans/V0.5.md), section 9. Rules: DECISIONS 089. The request with stages A, B and C is in the [archive](handoff-archive.md), "Request of 2026-12-26"; A and B are finished and have their own sections there. **No merge, no push and no migration of the working database** before the user asks for it.
