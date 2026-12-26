@@ -253,7 +253,8 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
   const devices = equipment.latest ?? []
   const history = useMemo(() => pastUse.data ? historyBeside(pastUse.data, workout) : noHistory, [pastUse.data, workout])
   const gyms = gymsOf(devices)
-  // Undefined until the user chooses: a saved workout then shows the gym of its equipment.
+  // Undefined until the user chooses: a saved workout then shows the gym of its equipment. That gym
+  // suggests and asks too, but only a gym chosen here makes an answer necessary (DECISIONS 088).
   const [chosenGym, setChosenGym] = useState<string | null>()
   const gymId = chosenGym === undefined ? savedGym(initial.exercises, devices) : chosenGym
   const gym = (pastUse.data && gyms.find((item) => item.id === gymId)) ?? null
@@ -261,7 +262,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
   const form = useRef<HTMLFormElement>(null)
   const [stopped, setStopped] = useState(false)
   const usedHere = (exercise: ExerciseDraft) => usedAt(exercise, gym?.id ?? null, history.suggestions, devices)
-  const unanswered = draft.exercises.find((exercise) => isAsking(exercise, usedHere(exercise)))
+  const unanswered = chosenGym ? draft.exercises.find((exercise) => isAsking(exercise, usedHere(exercise))) : undefined
   const action = useAction()
   const completed = workout?.status === 'completed'
   const [target] = useState(() => saveTarget(workout))
@@ -344,7 +345,7 @@ function WorkoutEditor({ workout, notify }: { workout?: Workout; notify: (messag
                       {gyms.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
                   </label>
-                  <p id={gymHintId} className="hint">{gymCopy.formHint}</p>
+                  <p id={gymHintId} className="hint">{gym && chosenGym === undefined ? gymCopy.savedHint : gymCopy.formHint}</p>
                 </div>
               )}
             </div>

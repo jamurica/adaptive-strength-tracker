@@ -163,6 +163,45 @@ test('an unanswered question does not stop a draft, and an old entry without equ
   await expect(page.locator('.equipment-question')).toHaveCount(0)
 })
 
+test('a draft opened again shows its gym, and only a gym chosen there makes an answer necessary', async ({ page }, testInfo) => {
+  const { north, south, bench, squat, rack, label } = await twoGyms(page, testInfo, 'reopened')
+  const title = `Synthetic reopened draft (${label})`
+  await page.goto('/#/workouts/new')
+  await page.getByLabel('Workout name', { exact: true }).fill(title)
+  await gym(page).selectOption({ label: north })
+  await pick(page, squat)
+  await expect(equipment(page, squat)).toHaveValue(rack.id)
+  await typeSets(page, squat, '100x5')
+  await pick(page, bench)
+  await typeSets(page, bench, '80x8')
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await expect(page).toHaveURL(/#\/history$/)
+  const { id } = await saved(page, title)
+
+  // The gym of the rack. It asks and suggests, and nobody has chosen it here.
+  await page.goto(`/#/workouts/${id}`)
+  await expect(gym(page).locator('option:checked')).toHaveText(north)
+  await expect(page.getByText('A question about equipment can stay open.')).toBeVisible()
+  await expect(question(page, north)).toBeVisible()
+  await pick(page, squat)
+  await expect(equipment(page, squat).last()).toHaveValue(rack.id)
+  await card(page, squat).last().getByRole('button', { name: 'Remove exercise', exact: true }).click()
+
+  // Chosen in this opening of the form, the gym needs an answer again.
+  await gym(page).selectOption({ label: south })
+  await gym(page).selectOption({ label: north })
+  await page.getByRole('button', { name: 'Finish workout', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText(`Choose the equipment for ${bench} first`)
+
+  // Opened again without a choice, it is finished with the question open.
+  page.once('dialog', (dialog) => void dialog.accept())
+  await page.reload()
+  await expect(question(page, north)).toBeVisible()
+  await page.getByRole('button', { name: 'Finish workout', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'After this workout', exact: true })).toBeVisible()
+  expect((await saved(page, title)).exercises.map((entry) => entry.equipment_id)).toEqual([rack.id, null])
+})
+
 test('the import takes one gym for the text and waits for the answers', async ({ page }, testInfo) => {
   const { north, south, bench, squat, benchA, rack, southBench, year } = await twoGyms(page, testInfo, 'import')
   await page.goto('/#/history/notebook')
