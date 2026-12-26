@@ -2,7 +2,21 @@
 
 ## Unreleased
 
-No migration and no new dependency (DECISIONS 092).
+Migration `0010_own_plans`, no new dependency (DECISIONS 092 and 093).
+
+**Own training plan, stage 1** ([plan](docs/plans/own-plan.md), [guide](docs/USER_GUIDE.md#20-train-by-your-own-plan)):
+
+- **My plan**, a new tab of **Next workout**: your own modules A, B, C with exercises or only muscles, and their order without weekdays. Written with the keyboard or [pasted as text](docs/PLAN_TEXT.md) in English or Polish, with a preview of every line. Several plans, one switched on.
+- **Next workout** shows the next module with loads by the known rules, says what counted last and what was skipped, and lets you choose another module or a workout without the plan.
+- **Busy** takes the next substitute. A swap is for one workout, or goes into the plan with **Change in the plan**.
+- **The sheet** has the substitutes with their loads and a place for the load and repetitions of every set.
+- **After saving or importing**, AST says which module the workout counted as, with **Change**. If two modules fit equally, it asks.
+- **No invented loads:** an exercise without history shows your start load, or your last results in at most two similar exercises.
+- **Without a plan that is on nothing changes.** All answers of the API were compared with the version before; only empty fields are new.
+- API: `/plans` with its revisions, `POST /plans/parse`, `GET /plans/{id}/text`, `GET /plans/progress`, `GET /plans/{id}/workouts` and corrections of a workout; `module` and `plan` on `GET /planning/next-workout`, `module` when a proposal is saved, `scope` of a swap. Rules `ast-own-plan-v1`; `ast-plan-v2` and `ast-progression-v2` are unchanged.
+- The data file carries plans. A file from an earlier version is accepted.
+
+**Notes and data:**
 
 - **How you felt, in the notes:** a line such as `sen 7, energia 3, zakwasy 2` or `sleep 7, energy 3, soreness 2` below the date fills in sleep, energy and soreness of the imported workout. Every part is optional. The preview shows what was read, and a wrong value is named and blocks the import. Notes in which none of these words is followed by a number give the same result as before.
 - **Data for the next stages**, at the end of **Settings**: how much of the data that planned features wait for is recorded, needed and missing.

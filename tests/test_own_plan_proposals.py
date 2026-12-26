@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from test_own_plans_api import API, BENCH, ROW, send
 
 NEXT, SAVED = "/planning/next-workout", "/planning/proposals"
+PLAN_DOCUMENT = Path(__file__).resolve().parents[1] / "docs/plans/own-plan.md"
 # The last workout of the demo is from December 14.
 DAY = date(2026, 12, 18)
 INCLINE, FLAT = "Incline Dumbbell Press", "Flat Dumbbell Bench Press"
@@ -524,6 +525,63 @@ def test_an_example_works_from_the_text_to_the_second_workout_of_every_module(
         assert last["trained"] == last["lines"] == len(saved["items"])
         day += timedelta(days=2)
     assert get(demo, "/plans/progress")["next"] == "A"
+
+
+def written_load(target: dict) -> str:
+    """A load as the plan document writes it."""
+    if target["needs_own_load"]:
+        return "choose a load"
+    if target["load_kg"] is None:
+        return "body weight"
+    convention = target["group"]["loading_convention"]
+    if convention == "added":
+        return f"+{target['load_kg']:g} kg" if target["load_kg"] else "no added load"
+    return f"{target['load_kg']:g} kg" + (" per hand" if convention == "per_hand" else "")
+
+
+def table_row(label: str, written: str, item: dict) -> str:
+    """One row of the tables in section 6 of the plan document."""
+    name = item["group"]["exercise_name"]
+    start = "plan_start_load" in codes(item)
+    parts = [f"{item['sets']} × {item['rep_low']}–{item['rep_high']}"]
+    if (load := written_load(item)) != "body weight":
+        parts.append(load + (" (from the plan)" if start else ""))
+    if item["needs_own_load"] or start:
+        parts.append(f"{item['target_rir']:g} in reserve")
+    else:
+        parts.append(f"aim {item['target_reps']}")
+    proposed = ", ".join(parts)
+    if similar := item["plan"]["similar"]:
+        proposed += f"; last results in {', '.join(s['group']['exercise_name'] for s in similar)}"
+    substitutes = " · ".join(
+        f"{other['group']['exercise_name']}, {written_load(other)}" for other in item["substitutes"]
+    )
+    what = proposed if name == written else f"{name} {proposed}"
+    return f"| {label} | {written} | {what} | {substitutes} |"
+
+
+@pytest.mark.parametrize(("text", "order"), [(THREE_DAYS, "ABC"), (FULL_BODY, "AB")])
+def test_the_document_shows_what_an_example_gives(demo: TestClient, text: str, order: str) -> None:
+    document = PLAN_DOCUMENT.read_text(encoding="utf-8")
+    assert f"```text\n{text}```" in document
+    saved = from_text(demo, text)
+    lines = {
+        part.splitlines()[0][0]: [
+            line.split(" start ")[0].split(" target ")[0].rsplit(" ", 1)[0]
+            for line in part.splitlines()[1:]
+        ]
+        for part in text.strip().split("\n\n")[1:]
+    }
+    rows = [
+        table_row(label, written, item)
+        for label in order
+        for written, item in zip(
+            lines[label], get(demo, NEXT, module=label)["proposal"]["items"], strict=True
+        )
+    ]
+    assert len(rows) == sum(len(module["items"]) for module in saved["modules"])
+    missing = [row for row in rows if row not in document]
+    assert missing == []
 
 
 # The rest of AST.

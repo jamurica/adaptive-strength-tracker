@@ -554,6 +554,24 @@ A profile is a named, versioned set of starting values for the proposals, the ta
 
 **Checks.** On the demo, 59 proposals of each profile: no broken limit and no gap to the optimum ([report](../research/profile-replay.md)). The demo followed no profile, so this says nothing about an effect of training.
 
+## Own training plan (rules `ast-own-plan-v1`)
+
+The owner's plan decides the exercises, the sets, the ranges and the order. AST adds loads, exercises for a muscle, substitutes and notes, with the rules above. The design with its reasons is [own-plan.md](plans/own-plan.md) (DECISIONS 093).
+
+**Which module a workout was.** A line counts as trained when the workout has its exercise, a similar one (the similarity of the V0.5 substitutes) or, for a muscle, an exercise with that main region. One exercise counts for one line. The module with the largest share of its lines wins, from one half on. With equal shares the one that explains more of the workout wins, then the one with more lines trained as written. If two are still equal, AST asks; only an accepted proposal for one of them answers without asking. A correction by the owner goes before everything.
+
+**What is next.** The place in the order after the last counted workout, by date. If another module was trained, the order goes on from its nearest place, and the modules in between are named as skipped. Only completed workouts after the last one known when the plan was saved count. Nothing is stored but the corrections.
+
+**Loads.** The V0.3 target with the range of the line. When this range differs from the one used so far, V0.3 works the load out again (DECISIONS 048). After a single session it is worked out from that result: e1RM and two repetitions above the lower end of the range. Without a session there is the owner's `start` load or none, and the last recorded results in at most two similar exercises stand beside it: same movement pattern and mechanics, a cosine of the muscle weights of at least 0.8, trained in the last 365 days. No load is estimated from them. [The study](../research/careful-start-replay.md) found no kind of pair that is reliable enough.
+
+**Exercises for a muscle.** Chosen once by the values of the V0.5 selection and then kept, so that the results can be compared. A swap for one workout does not change that.
+
+**Sets.** Those of the plan, also when V0.3 suggests fewer; then a note says so. Discomfort never removes an exercise that the plan names: it stays with a warning.
+
+**Comparison groups.** A line continues the group of the exercise that was trained last. A plan never starts another group for an exercise with history.
+
+**Checks.** A test compares the two examples of the plan, with every load and substitute, with what the demo gives. On the demo and on the user's history two rounds of a plan with the most trained exercises started no new group for an exercise with history. These checks say that the rules do what they state, not that they train better than another plan.
+
 ## Planned muscle, fatigue and decisions
 
 The Exercise–Muscle matrix (stored since V0.1.1) assigns 1.0 for primary and 0.5 for secondary sets by default, and 0.0 for unassigned muscles. Coefficients need not sum to one. They allocate counts for comparison across days. Direct sets, weighted sets and volume load are defined above (V0.2b), and body regions under V0.2c. Goal attainment, estimated stimulus, balance and fatigue are later work with their own definitions and legends. No EMG, hypertrophy or atrophy measurement is implied by these assignments.

@@ -1,6 +1,6 @@
 # Own training plan
 
-**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is being implemented on `feat/own-plan`; stage 2 waits for about a month of use.** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
+**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is implemented on `feat/own-plan` and waits for an independent review; stage 2 waits for about a month of use.** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
 
 ## 1. The idea and the user's rules
 
@@ -118,7 +118,7 @@ There is no second engine. A new function `propose_module` in `ast_app.planning`
 | Part | Behavior |
 | --- | --- |
 | Next workout | Without an active plan, the same code and answers as today. With one, the module takes the place of the selection; **Without the plan this time** gives today's proposal |
-| Saved proposals | Keep the plan revision and place they were made from. A waiting one is replaced for two new reasons: the plan changed, another module is next. Switching the plan off shows an earlier waiting proposal again, if it still applies |
+| Saved proposals | Keep the plan revision and place they were made from. A waiting one is replaced for two new reasons: the plan changed, another module is next. Switching the plan off shows an earlier waiting proposal again, if it still applies and no module was saved since: saving a proposal replaces every waiting one |
 | Goals | Unchanged. A target load in a plan is not a goal (stage 2) |
 | Profiles | Fill what the plan leaves open, and set the rules of progression |
 | Notes import | No new notation. The result names the module of each workout |
@@ -147,7 +147,7 @@ shoulders 3x10-15
 
 ## 6. Two examples on the demo
 
-Computed for 2026-12-18 and kept as fixed results of the tests. Many substitutes have no load, because the demo trains few exercises.
+Computed for 2026-12-18. A test reads the two texts and both tables from this page and compares them with the answers of the API. Many substitutes have no load, because the demo trains few exercises.
 
 ### A, B, C
 
@@ -176,18 +176,18 @@ biceps 3x8-12
 
 | Module | Line | Proposed | Substitutes |
 | --- | --- | --- | --- |
-| A | Barbell Bench Press | 4 × 5–8, 92.5 kg, aim 6 | Incline Dumbbell Press 34 kg per hand · Flat Dumbbell Bench Press, choose a load |
-| A | Seated Cable Row | 3 × 8–12, 70 kg, aim 10 | Pull-Up, body weight · Barbell Bent-Over Row, choose a load |
-| A | shoulders | Dumbbell Lateral Raise 3 × 10–15, 11 kg per hand, aim 13 | Two presses, choose a load |
-| A | triceps | Cable Triceps Pushdown 3 × 10–15, 32.5 kg, aim 13 | Two extensions, choose a load |
-| B | Barbell Back Squat | 4 × 5–8, 125 kg, aim 6 | Leg Press 205 kg · Barbell Front Squat, choose a load |
-| B | Barbell Romanian Deadlift | 3 × 6–10, 105 kg, aim 9 | Barbell Deadlift 135 kg · Seated Leg Curl 42.5 kg |
+| A | Barbell Bench Press | 4 × 5–8, 92.5 kg, aim 6 | Incline Dumbbell Press, 34 kg per hand · Flat Dumbbell Bench Press, choose a load |
+| A | Seated Cable Row | 3 × 8–12, 70 kg, aim 10 | Barbell Bent-Over Row, choose a load · Single-Arm Dumbbell Row, choose a load |
+| A | shoulders | Dumbbell Lateral Raise 3 × 10–15, 11 kg per hand, aim 13 | Dumbbell Arnold Press, choose a load · Barbell Behind-the-Neck Press, choose a load |
+| A | triceps | Cable Triceps Pushdown 3 × 10–15, 32.5 kg, aim 13 | Dumbbell Overhead Triceps Extension, choose a load · Cable Cross-Body Triceps Extension, choose a load |
+| B | Barbell Back Squat | 4 × 5–8, 125 kg, aim 6 | Leg Press, 205 kg · Barbell Front Squat, choose a load |
+| B | Barbell Romanian Deadlift | 3 × 6–10, 105 kg, aim 9 | Barbell Deadlift, 135 kg · Seated Leg Curl, 42.5 kg |
 | B | calves | Machine Standing Calf Raise 3 × 10–15, 70 kg, aim 15 | Dumbbell Standing Calf Raise, choose a load |
-| B | abs | Hanging Knee Raise 3 × 12–20, aim 15 | Captain's Chair Leg Raise, body weight |
-| C | Pull-Up | 3 × 6–12, aim 12 | Weighted Pull-Up +5 kg · Seated Cable Row 70 kg |
-| C | Flat Dumbbell Bench Press | 3 × 8–12, choose a load, 3 in reserve; last results in two similar exercises | Incline Dumbbell Press 32 kg per hand · Barbell Bench Press 77.5 kg |
-| C | Seated Dumbbell Shoulder Press | 3 × 8–12, 14 kg per hand (from the plan), 3 in reserve | Two presses, choose a load |
-| C | biceps | Dumbbell Biceps Curl 3 × 8–12, choose a load | Two curls, choose a load |
+| B | abs | Hanging Knee Raise 3 × 12–20, aim 15 | Captain's Chair Leg Raise, body weight · Russian Twist, body weight |
+| C | Pull-Up | 3 × 6–12, aim 12 | Weighted Pull-Up, +5 kg · Seated Cable Row, 70 kg |
+| C | Flat Dumbbell Bench Press | 3 × 8–12, choose a load, 3 in reserve; last results in Barbell Bench Press, Incline Dumbbell Press | Incline Dumbbell Press, 32 kg per hand · Barbell Bench Press, 77.5 kg |
+| C | Seated Dumbbell Shoulder Press | 3 × 8–12, 14 kg per hand (from the plan), 3 in reserve | Barbell Overhead Press, choose a load · Dumbbell Arnold Press, choose a load |
+| C | biceps | Dumbbell Biceps Curl 3 × 8–12, choose a load, 3 in reserve | Cable Biceps Curl, choose a load · EZ-Bar Curl, choose a load |
 
 If C is trained instead of B, the next module is A, and the page says that B was skipped.
 
@@ -213,15 +213,15 @@ abs 3x12-20
 
 | Module | Line | Proposed | Substitutes |
 | --- | --- | --- | --- |
-| A | Barbell Back Squat | 3 × 5–8, 125 kg, aim 6 | Leg Press 205 kg · Barbell Front Squat, choose a load |
-| A | chest | Barbell Bench Press 3 × 6–10, 82.5 kg, aim 6 | Incline Dumbbell Press 32 kg per hand · Flat Dumbbell Bench Press, choose a load |
-| A | back | Seated Cable Row 3 × 8–12, 70 kg, aim 10 | Pull-Up, body weight · Barbell Bent-Over Row, choose a load |
-| A | triceps | Cable Triceps Pushdown 2 × 10–15, 32.5 kg, aim 13 | Two extensions, choose a load |
-| B | hamstrings | Seated Leg Curl 3 × 6–10, 42.5 kg, aim 10 | Barbell Romanian Deadlift 105 kg |
-| B | Incline Dumbbell Press | 3 × 8–12, 32 kg per hand, aim 9 | Barbell Bench Press 77.5 kg · Flat Dumbbell Bench Press, choose a load |
-| B | back | Pull-Up 3 × 8–12, aim 12 | Weighted Pull-Up, no added load · Seated Cable Row 70 kg |
-| B | biceps | Dumbbell Biceps Curl 2 × 10–15, choose a load | Two curls, choose a load |
-| B | abs | Hanging Knee Raise 3 × 12–20, aim 15 | Captain's Chair Leg Raise, body weight |
+| A | Barbell Back Squat | 3 × 5–8, 125 kg, aim 6 | Leg Press, 205 kg · Barbell Front Squat, choose a load |
+| A | chest | Barbell Bench Press 3 × 6–10, 82.5 kg, aim 6 | Incline Dumbbell Press, 32 kg per hand · Flat Dumbbell Bench Press, choose a load |
+| A | back | Seated Cable Row 3 × 8–12, 70 kg, aim 10 | Barbell Bent-Over Row, choose a load · Single-Arm Dumbbell Row, choose a load |
+| A | triceps | Cable Triceps Pushdown 2 × 10–15, 32.5 kg, aim 13 | Dumbbell Overhead Triceps Extension, choose a load · Cable Cross-Body Triceps Extension, choose a load |
+| B | hamstrings | Seated Leg Curl 3 × 6–10, 42.5 kg, aim 10 | Barbell Romanian Deadlift, 105 kg |
+| B | Incline Dumbbell Press | 3 × 8–12, 32 kg per hand, aim 9 | Barbell Bench Press, 77.5 kg · Flat Dumbbell Bench Press, choose a load |
+| B | back | Pull-Up 3 × 8–12, aim 12 | Weighted Pull-Up, no added load · Seated Cable Row, 70 kg |
+| B | biceps | Dumbbell Biceps Curl 2 × 10–15, choose a load, 3 in reserve | Cable Biceps Curl, choose a load · EZ-Bar Curl, choose a load |
+| B | abs | Hanging Knee Raise 3 × 12–20, aim 15 | Captain's Chair Leg Raise, body weight · Russian Twist, body weight |
 
 "back" stands in both modules and gets two different exercises. The order is saved as A, B, so after A, B, A the next module is B.
 
@@ -248,7 +248,8 @@ Migration `0010_own_plans` adds tables and nullable columns. No existing row cha
 | `GET, POST /plans` · `GET, PUT, DELETE /plans/{id}` | Plans; `PUT` makes a revision and refuses an outdated one with 409 |
 | `POST /plans/parse` · `GET /plans/{id}/text` | Text to preview, plan to text |
 | `POST /plans/{id}/activate` · `/deactivate` | On and off |
-| `GET /plans/progress` | The plan that is on: counted workouts, the next module, what was skipped, what is asked |
+| `GET /plans/progress` · `GET /plans/{id}/progress` | The next module, the last counted workout, what was skipped, what is asked |
+| `GET /plans/{id}/workouts` | What the workouts since the plan was saved counted as |
 | `PUT, DELETE /plans/{id}/workouts/{workout_id}` | Correct a counted workout |
 | `GET /planning/next-workout?module=B` | The proposal, with a new field `plan` (null without a plan); `plan=off` for "without the plan this time" |
 | `POST /planning/proposals/{id}/swap` | New `scope`: `once` (default) or `plan` |
@@ -318,7 +319,15 @@ Flat Dumbbell Bench     3 × 8–12  own load, leave 3 in reserve
 | Form | 12 lines × 6.6 s (13 keys, 2 decisions, short wait), 3 modules × 5.3 s, opening, checking and saving 15 s | about 1 min 50 s |
 | Pasted text that already exists | Opening, pasting, reading the preview, two unclear names, saving | about 45 s |
 
-This is an estimate, not a measurement. The limit is checked in the browser at the end of stage 1. A third way, a plan made from recent workouts, was in the draft and is not part of stage 1.
+**Measured in the browser** on 2026-12-26 at the same speed (280 ms a key, 1.35 s a decision, 1.5 s a click with the mouse), with the first example on the demo:
+
+| Way | Counted | Time |
+| --- | --- | --- |
+| Form | 256 keys, 7 clicks, 30 decisions | 2 min 12 s |
+| Pasted text that already exists | 4 clicks, every line of the preview read | 26 s |
+| A, B, C to A, B, A, B | 4 clicks on the page, 5 from Next workout | 11 s |
+
+The speed is that of the model, not of a person. A third way, a plan made from recent workouts, was in the draft and is not part of stage 1.
 
 ## 9. Stage 2
 

@@ -217,6 +217,86 @@ test('workout screen', async ({ page }, testInfo) => {
   }
 })
 
+const ownPlan = `Plan: Three days
+Order: A, B, C
+
+A: Bench day
+Barbell Bench Press 4x5-8 target 100
+Seated Cable Row 3x8-12
+shoulders 3x10-15
+triceps 3x10-15
+
+B: Leg day
+Barbell Back Squat 4x5-8
+Barbell Romanian Deadlift 3x6-10
+calves 3x10-15
+abs 3x12-20
+
+C: Pull-up day
+Pull-Up 3x6-12
+Flat Dumbbell Bench Press 3x8-12
+Seated Dumbbell Shoulder Press 3x8-12 start 14
+biceps 3x8-12`
+
+// The first example of docs/plans/own-plan.md, two days after its module A. Nothing of it stays in the database.
+test('own plan', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'The user guide shows these pages on a desktop screen.')
+  const read = await (await page.request.post('/api/v1/plans/parse', { data: { text: ownPlan } })).json() as {
+    name: string; order: string[]; modules: { label: string; name: string; items: Record<string, unknown>[] }[]
+  }
+  const fields = ['exercise_id', 'muscle', 'sets', 'rep_min', 'rep_max', 'target_load_kg', 'start_load_kg']
+  const created = await page.request.post('/api/v1/plans', { data: {
+    name: read.name, order: read.order, activate: true,
+    modules: read.modules.map(({ label, name, items }) => ({
+      label, name, items: items.map((item) => Object.fromEntries(fields.map((field) => [field, item[field]]))),
+    })),
+  } })
+  expect(created.status()).toBe(201)
+  const plan = await created.json() as { id: string }
+  let workout = ''
+  try {
+    const sets = (weight: number, repetitions: number, count: number) => (
+      Array.from({ length: count }, () => ({ set_type: 'working', status: 'completed', weight_kg: weight, repetitions, rir: 2 }))
+    )
+    const trained = await page.request.post('/api/v1/workouts', { data: {
+      title: 'Synthetic · Bench day', performed_on: demoDay, status: 'completed',
+      exercises: [
+        { exercise_id: await exerciseId(page, 'Barbell Bench Press'), loading_convention: 'total', execution: 'bilateral', sets: sets(92.5, 6, 4) },
+        { exercise_id: await exerciseId(page, 'Seated Cable Row'), loading_convention: 'total', execution: 'bilateral', sets: sets(70, 10, 3) },
+      ],
+    } })
+    expect(trained.status()).toBe(201)
+    workout = (await trained.json() as { id: string }).id
+
+    await page.goto('/#/progression/plan')
+    await expect(page.getByRole('heading', { name: 'Change Three days' })).toBeVisible()
+    await resize(page, testInfo, await page.evaluate(() => document.documentElement.scrollHeight))
+    await capture(page, testInfo, 'my-plan')
+
+    await page.goto('/#/next-workout')
+    await page.getByLabel('Workout date').fill('2026-12-18')
+    const items = page.getByRole('region', { name: 'Proposed exercises' })
+    await expect(items.getByRole('heading', { name: 'B Leg day', level: 2 })).toBeVisible()
+    await expect(items).toHaveAttribute('aria-busy', 'false')
+    await expect(items).toContainText('Last: A Bench day on Dec 16, 2026')
+    await page.getByLabel('Workout date').blur()
+    await resize(page, testInfo, 1500)
+    await capture(page, testInfo, 'plan-workout')
+
+    // Module C has a start load and an exercise without history.
+    await page.getByRole('combobox', { name: 'Module' }).selectOption('C')
+    await expect(items.getByRole('heading', { name: 'C Pull-up day', level: 2 })).toBeVisible()
+    await expect(items).toHaveAttribute('aria-busy', 'false')
+    await page.emulateMedia({ media: 'print' })
+    await resize(page, testInfo, 500)
+    await expect(page.locator('.print-sheet')).toBeVisible()
+    await capture(page, testInfo, 'plan-print')
+  } finally {
+    if (workout) await page.request.delete(`/api/v1/workouts/${workout}`)
+    await page.request.delete(`/api/v1/plans/${plan.id}`)
+  }
+})
+
 test('next session', async ({ page }, testInfo) => {
   await resize(page, testInfo, 1500)
   await page.goto('/#/progression')

@@ -27,6 +27,7 @@ This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a3, f
 17. [Back up and restore the database](#17-back-up-and-restore-the-database)
 18. [Try AST with demo data](#18-try-ast-with-demo-data)
 19. [Settings](#19-settings)
+20. [Train by your own plan](#20-train-by-your-own-plan)
 
 ## The usual way: before and after a workout
 
@@ -38,7 +39,7 @@ AST is made for the PC at home. You look up what to do before a workout and ente
 2. Swap or reject what does not suit you. A swap also accepts the workout.
 3. Select **Accept and print**, or **Print** when the workout is already accepted. The sheet has an empty **Done** column. **Show on one page** shows the same table on the screen, to photograph it or copy it into your notebook. Only a proposal accepted before you train can be compared with the workout.
 
-If you already know what you will train, the tab **All targets** is enough ([section 14](#14-see-the-targets-of-all-exercises)).
+If you already know what you will train, the tab **All targets** is enough ([section 14](#14-see-the-targets-of-all-exercises)). If you follow a plan of your own, such as A, B, C, write it once in **My plan**; **Next workout** then shows its next module ([section 20](#20-train-by-your-own-plan)).
 
 **After the workout**, enter it in one of two ways:
 
@@ -277,6 +278,7 @@ After you finish a workout in the form or import one, **History** opens with a p
 
 - **Your proposal:** which exercises of the accepted proposal you trained, substituted or left out, and what you added.
 - **New records:** the values this workout improved, each with the previous value and its date. The most telling ones are shown; the exercise's name leads to [all its records](#9-records-and-the-strength-chart). An exercise without an earlier comparable result cannot improve anything, so it is only named, with its equipment: results with other equipment are not compared ([section 9](#9-records-and-the-strength-chart)).
+- **What it was in your plan,** for example "Counted as module B Leg day · Change", when [a plan of your own](#20-train-by-your-own-plan) is on.
 - **What next:** the next workout, which already takes this one into account. If you had accepted another proposal before you entered this workout, for example one for tomorrow while yesterday's workout was missing, the panel says that this one is new.
 
 A workout with an earlier date shows only records that still stand today. After an import of several workouts, the panel covers the last three. Later changes of your history also change the panel, because it is calculated each time it opens.
@@ -383,12 +385,13 @@ The **Period comparison** tab puts two periods side by side: period A is the ear
 
 ## 13. Choose the next workout
 
-**Next workout** in the navigation has two tabs, and they answer different questions:
+**Next workout** in the navigation has three tabs, and they answer different questions:
 
 | Tab | Question | What you get |
 | --- | --- | --- |
 | **Proposed workout** | *What* should I train? | One workout: a few exercises in order, with the reason and substitutes for each |
 | **All targets** ([section 14](#14-see-the-targets-of-all-exercises)), the former page "Next session" | *How much* should I do in an exercise? | A target of sets, repetitions and load for *every* exercise you train, without choosing among them |
+| **My plan** ([section 20](#20-train-by-your-own-plan)) | *Which plan* do I follow? | Your own modules and their order. While a plan is on, **Proposed workout** shows its next module; otherwise everything is as described in this section |
 
 The loads and repetitions of a proposed workout come from All targets. Two things can differ: the number of sets follows the size of the workout, and an exercise for a region you have not trained for more than 28 days starts carefully, with 2 sets at RIR 3 and never more load than last time. If you already know what you will train, All targets is enough. Bookmarks of the former page still open it.
 
@@ -556,7 +559,7 @@ One file holds everything you entered, for example for a new computer. The CSV f
 
 ### Everything in one file
 
-1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names and your settings with the training profile, with the exercises they use.
+1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names, your own training plans with every version, and your settings with the training profile, with the exercises they use.
 2. In the other AST, open the same place, select **Import a file** and choose the file. A table shows what it holds, how much of it would be added, how much is here already and how much is here with other values. Nothing is stored yet.
 3. Select **Import**. Everything is added, or nothing if something in the file is wrong.
 
@@ -567,7 +570,8 @@ Good to know:
 - A workout with the same date and the same sets is the same workout, also when you entered or imported it on both computers. It is not added again.
 - An exercise that is there keeps its muscles. If they differ from the file, the table names the exercise, because its muscle volume can differ.
 - A workout that you log set by set and have not saved yet is only on that device, so it is not in the file. Exercises you never used are not in it either.
-- A file from before the training profiles is accepted. Without a choice of your own the profile is then Hybrid.
+- A plan comes in switched off when another one is on here.
+- A file from before the own plans or the training profiles is accepted. Without a choice of your own the profile is then Hybrid.
 - Install the same or a newer version of AST on the other computer first.
 
 ### Workouts as CSV
@@ -749,3 +753,81 @@ The numbers are rules of thumb. Studies give their direction ([SOURCES.md](SOURC
 - **Accepted proposals with a workout after them**: for one training profile, the one with the most.
 
 If you have set limits in the file `.env`, they stay the default until you give your own value here.
+
+## 20. Train by your own plan
+
+A plan is a few modules, for example A, B and C, and the order in which you train them. A module lists exercises, or only muscles. You write the plan; AST adds the loads, chooses an exercise where you named a muscle, says which module is next and offers substitutes. It never changes the plan by itself.
+
+There are no weekdays. A missed workout breaks nothing: the next module simply waits. Without a plan that is on, AST works as in [section 13](#13-choose-the-next-workout).
+
+### Write the plan
+
+Open **Next workout** and select the tab **My plan**.
+
+[![My plan, synthetic demo data](images/my-plan-desktop.png)](images/my-plan-desktop.png)
+
+1. Type the **Name of the plan**, and a name for the module if you like. Enter goes on to the next field.
+2. In **Exercise or muscle**, type a part of the name and press Enter for the first suggestion. A muscle, such as `shoulders` or `barki`, leaves the exercise to AST.
+3. Fill in **Sets** and **Reps**, or leave them empty for AST. Progression needs a range, so `10` becomes `8-10`; the field shows what was read. Enter opens the next line, and Enter on an empty line ends the module.
+4. **Start kg** is your own load for the first session with an exercise you have not logged yet. **Target kg** is the load you want to reach; it is only kept for now and changes nothing.
+5. **Module** adds the next module. The **Order** follows by itself. Take a letter out or add one with a click: A, B, C becomes A, B, A, B with four clicks, the last one on **Save changes**.
+6. **Next workout** says where to begin. Select **Save and switch on**.
+
+You can save several plans; one can be on. **Switch off** returns to the workouts that AST chooses. A change makes a new version, and earlier workouts keep the version they followed.
+
+### Paste it as text
+
+**Paste text** takes a whole plan at once, in English or Polish:
+
+```text
+Plan: Three days
+Order: A, B, C
+
+A: Bench day
+Barbell Bench Press 4x5-8 target 100
+Seated Cable Row 3x8-12
+shoulders 3x10
+
+B: Leg day
+Barbell Back Squat 4x5-8
+calves 3x10-15
+
+C:
+Pull-Up 3x6-12
+Seated Dumbbell Shoulder Press 3x8-12 start 14
+```
+
+**What AST read** shows every line with its range, asks which exercise you mean when a name fits several, and names a line that it cannot read. The first number is always sets, so `80x8` is refused. **Fill in the form** puts the result into the form, where you save it. **Copy as text** gives a saved plan back as text. The whole notation is in [Own plan as text](PLAN_TEXT.md).
+
+### The next workout with a plan
+
+[![Next workout from a plan, synthetic demo data](images/plan-workout-desktop.png)](images/plan-workout-desktop.png)
+
+- The heading names the module, the plan and the module after it. **Module** shows another one; if you train it, the order goes on from there. **Without the plan this time** gives a workout that AST chooses, and the plan waits.
+- Sets and repetitions come from the plan, loads from your log by the same rules as in **All targets**. **Exercises** and **Sets per exercise** are therefore not asked.
+- An exercise that you have not logged gets no invented load. You see your start load, or **Your last results in similar exercises**, at most two, as they were logged. The load for the second session is worked out from the first one.
+- An exercise that AST chose for a muscle stays the same from one round to the next, until you swap it.
+- **Recorded discomfort** stays visible as a warning beside the exercise you named. You decide. For a muscle, AST chooses another exercise.
+- If the gym lacks an exercise, the first substitute takes its place in this workout, and the plan stays as it is.
+
+**When a rack is taken,** select **Busy**: the next substitute takes the place of the exercise, with its own load. Select it again for the one after it. Under **Substitutes** you can choose one yourself with **Use instead**. A swap is for this workout only. **Undo** takes it back, and **Change in the plan** makes it permanent, with the sets and the range of the line.
+
+**Accept and print** and **Accept** work as in [section 13](#accept-change-or-reject). **Print only** prints without saving anything. There is no **Reject…**, because the exercises are yours: change the plan instead. The sheet has each exercise with its load, the substitutes with theirs, and a place for the load and the repetitions of every set:
+
+[![Printed module of a plan, synthetic demo data](images/plan-print-desktop.png)](images/plan-print-desktop.png)
+
+### Which module a workout was
+
+You need not mark anything. After you save or import a workout, AST says **Counted as module B Leg day**. A workout counts as the module of which it has the most, if that is at least half of the lines. An exercise from the plan counts, a similar one too, and for a muscle any exercise for it.
+
+| What happened | What AST does (order A, B, C; A was last) |
+| --- | --- |
+| You trained C instead of B | A is next. The page says that B was skipped and when you last did it |
+| You trained A again | B is next |
+| You stopped after half of B or more | C is next |
+| You stopped earlier | B stays next. **Count it as done** changes that |
+| The workout fits two modules equally | AST asks which one it was. If you had accepted one of them before the workout, it was that one |
+| You trained something else | B stays next. The workout counts for your loads and records as always |
+| You enter, change or delete an earlier workout | The place in the order is worked out again |
+
+**Change** corrects the answer: another module, **Outside the plan**, or later **As AST counts it** to take the correction back. A workout from before the plan was saved does not count in it.

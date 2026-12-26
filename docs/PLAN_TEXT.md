@@ -65,7 +65,7 @@ B
   any exercise for abdominals | 3 × 12–20
 ```
 
-Numbers and dashes at the beginning of a line are left out.
+Numbers and dashes at the beginning of a line are left out. `Kolejność:` means `Order:`, and `cel` means `target`.
 
 ## One line
 
