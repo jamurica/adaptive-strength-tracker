@@ -294,7 +294,7 @@ def render(
         "## Targets",
         "",
         "One target per session of every comparison group, from the earlier sets. A saved range is "
-        "not assumed, so the one recalibration after a change of the profile is not in here.",
+        "not assumed, so the recalibration that a change of the profile can start is not in here.",
         "",
         *table(("Measure", *HEADER), target_rows(results)),
         "",
