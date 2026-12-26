@@ -725,7 +725,7 @@ The numbers are rules of thumb. Studies give their direction ([SOURCES.md](SOURC
 
 **What is saved does not change.** Workouts, records and goals never depend on the profile. Saved targets keep their load and range. A proposal that waits for its workout stays on **Next workout**; the page says which profile made it, and **Propose with …** makes a new one. **Back to the saved proposal** returns to the old one, as long as you have not accepted or saved the new one.
 
-**The first loads after a change.** When your last session of an exercise lies outside its new range, the next target can work out the load again from your estimated 1RM. Otherwise it goes on from your last load, and the load grows or falls with the new repetitions from session to session.
+**The first loads after a change.** When your last session of an exercise lies outside its new range, the next target can work out the load again from your estimated 1RM. In **Strength** and **Hypertrophy** such a load rises by at most 5% or one step at a time, so a change of the profile gives no sudden jump: after 100 kg × 8, Strength asks for 105 kg and lets the next sessions do the rest. Otherwise the target goes on from your last load, and the load grows or falls with the new repetitions from session to session. A return to **Hybrid** or **Maintenance** follows the usual rules without this limit, so after many repetitions in Hypertrophy a load can rise by more. Check it before you train.
 
 ### Your own values
 

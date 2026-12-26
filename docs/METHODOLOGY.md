@@ -546,7 +546,9 @@ A profile is a named, versioned set of starting values for the proposals, the ta
 
 **Weekly target.** The target of a region spreads the owner's usual weekly sets by the weights. The usual sets follow the number of sets in use, so with 4 sets the targets are higher and with 2 sets lower, while the number of exercises and workouts stays the owner's.
 
-**Change of a profile.** Saved targets, proposals and goals keep the rules they were made by, which are named with each of them. A changed range follows V0.3: the load is worked out again from the estimated 1RM when the last session lies outside the new range, else it goes on from the last load.
+**Change of a profile.** Saved targets, proposals and goals keep the rules they were made by, which are named with each of them. A changed range follows rule 4 of V0.3. The load is worked out again from the estimated 1RM when the last session lies far outside the new range, or when it lies outside it and the last saved target had another range. Otherwise it goes on from the last load.
+
+**No sudden jump.** In Strength and Hypertrophy a load that is worked out again (`recalibrate`) is at most 5% above the last working load, or one step above it when 5% is less than a step (`rise_limited`, DECISIONS 090). With body mass the 5% count on the effective load. Example: after 100 kg × 8, Strength (3–6) gives 105 kg and not 107.5 kg; if that is too light, the next sessions raise it further. A lower load is not limited. Hybrid and Maintenance use `ast-progression-v2`, which has no such limit, so a return from Hypertrophy can raise a load by more, as after a change of an own range.
 
 **Not in a profile:** the skeleton, the limits of a workout, rest between workouts, the target RIR, the number of exercises, and everything about goals and records.
 

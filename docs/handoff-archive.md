@@ -2973,3 +2973,65 @@ Full verification with the whole Playwright suite. No merge and no push, the use
   - Checkpoint 1, the plan: done, `d2e1dc0`.
   - Checkpoints 2 and 3, rules, migration `0009_profiles`, data file and API: done in one commit. VERIFIED: 1,312 pytest cases (two of them corrected and run again); Ruff; the 63 stored results of Hybrid, which the code of `fc12e5d` writes again byte for byte; every response of `fc12e5d` and of the branch on the same databases (demo 234, temporary copy of the user's database 258): only added fields differ.
   - Checkpoint 4, Settings, Next workout and Next session: done. VERIFIED: 217 Vitest cases, ESLint, tsc; `settings.spec.ts` and `next-workout.spec.ts` on desktop and mobile, 26 passed; axe-core and sideways scrolling on seven states of the three pages at 1366 and 390 px, no violation.
+
+## V0.5b · Training profiles, as it stood before the review · 2026-12-26
+
+Branch `feat/v0.5b-profiles` from `fc12e5d`. Plan: [plans/V0.5.md](plans/V0.5.md), section 9. Rules: DECISIONS 089. The request with stages A, B and C is in the [archive](handoff-archive.md), "Request of 2026-12-26"; A and B are finished and have their own sections there. **No merge, no push and no migration of the working database** before the user asks for it.
+
+| Checkpoint | Commit |
+| --- | --- |
+| 1 · Plan | `d2e1dc0` |
+| 2, 3 · Rules, migration `0009_profiles`, data file, API | `9451803` |
+| 4 · Settings, Next workout, Next session | `96581cd` |
+| 5 · Replay and sensitivity | `c1d33b3`, `eda4b79` |
+| 6 · Documents and screenshots, then the closing checks | `f1ddc12`, `48c5f35` and the last commit of the branch |
+
+**VERIFIED on 2026-12-26:**
+
+- **Hybrid as before.** 63 stored results (proposals, targets, map; 9 dates, 3 sizes), which the code of `fc12e5d` writes again byte for byte. Every API response of `fc12e5d` and of the branch on the same databases (demo 234, temporary copy of the user's database 258): only added fields differ.
+- **Backend:** 1321 pytest in five groups at the same time; Ruff check and format; `pip check`; Alembic on a scratch database `upgrade head`, `check`, `downgrade 0008_obliques`, `upgrade head`, `downgrade base`, `upgrade head`; seed 60, then 0.
+- **Frontend:** 217 Vitest, ESLint, `tsc`, build. Playwright on desktop and mobile, all 142 cases of the 18 files: 137 passed, 5 skipped, once in five parts with a database each and once in one run as in CI. The iPhone suite was not run; it belongs to CI.
+- **Pages:** axe-core on seven states of Settings, Next workout and Next session at 1366 and 390 px: no violation, nothing to scroll sideways, no error in the console.
+- **Replay on the demo** ([report](../research/profile-replay.md)): 59 proposals per profile, no broken limit, all equal to the optimum. Values changed by 20% change 8% of the proposals of Hybrid, 3% of Strength, 9% of Hypertrophy and 6% of Maintenance. It ran on a temporary copy of the user's database too, without a broken limit.
+- **Found in the closing checks:** a test of the data file from the stage before (`position=1` for the first set) failed about once in 33 runs, on `main` too. The program was right: the changed set could be the only one of its exercise, and then the file was not damaged. The test now always makes two sets share a place. Two cases for an unknown profile in a file were added.
+
+### Checklist for the review
+
+First without changing code.
+
+1. **Hybrid.** `PROFILES[hybrid]` holds nothing; `ast-plan-v2` and `ast-progression-v2` keep the configuration hashes `279b8b5c4489…` and `3f8633a38650…`. Compare `main` and the branch yourself on a copy with values in `.env`, own values and own ranges, not only on the demo. `tests/data/hybrid_results.json` must come from the old code: run `tests/hybrid_results.py` with the code of `fc12e5d`.
+2. **Order of the values** (plan 9.2) for each row: a choice for one workout, own, profile, `.env`, default. Both limits of the map come from one place, never one from each. Clear an own value while a profile is active.
+3. **The source on Settings** is the true one for each value and range, also with `.env` and with an own value equal to that of the profile.
+4. **The lists of exercises** in `planning/profiles.py` against the catalog: is each exercise in the right group; what do own, merged and inactive exercises get?
+5. **The preview** is what comes after **Use …**: ranges, next workout, levels of the map, counts. It stores nothing, also when it fails. Look at an empty database and at one with no workout in the last 28 days.
+6. **Saved results.** Change the profile with a waiting proposal, an accepted one, saved targets and goals: no stored row changes. Then a new workout, another gym, `profile=current`, a swap and an acceptance under the old profile, and the way back to Hybrid.
+7. **Loads after a changed range:** worked out again only when the last session lies outside the new range (the rule of V0.3). Do the texts say the same?
+8. **Migration** `0009_profiles` both ways on a copy with settings, and backups of `0008_obliques` with their restore.
+9. **Data file:** with a profile, without the column, with an unknown profile in the settings or in a proposal, into an empty database and into one with another profile.
+10. **Owner scoping** of `PUT /settings/profile`, `GET /settings/profiles/{name}/preview` and `GET /progression/rep-ranges/in-use`.
+11. **Values and sources:** does SOURCES support what the plan, METHODOLOGY and the page say, and is each value called a heuristic? No profile may be called better than another.
+12. **Pages** on desktop and mobile with the keyboard: choosing, preview, **Use**, **Keep**, focus afterwards, a failed request in between. Texts in `messages.ts`, USER_GUIDE section 19.
+13. **Replay:** run `research/profile_replay.py` again; the report must not change except for the line with the commit. Its checker does not use the code of the planner.
+
+## Review of the training profiles (V0.5b) · 2026-12-26 (stage A of the second request of the day)
+
+Independent review of `feat/v0.5b-profiles` (`8486305`) with the checklist above, first without changing code. The code of `main` (`fc12e5d`) ran from a worktree of its own. **No P1, 1 P2, 2 P3**, all fixed in `c0c0879` with tests; DECISIONS 090.
+
+| # | Finding | Fix |
+| --- | --- | --- |
+| P2 | **A jump of the load after a change of the profile.** The rule of V0.3 works a load out again from the estimated 1RM and takes the whole difference at once. On synthetic sets: 100 kg × 8 to 3–6 repetitions gave 107.5 kg (+7.5%), 180 kg × 8 gave 195 kg, and from the ranges of Hypertrophy to those of Strength up to +15%. After sets of many repetitions it could be more | `recalibration_max_rise` 5% in Strength and Hypertrophy, or one step where a step is larger. Reason `rise_limited` under **Why this target**; the preview and **All values of …** say it. Hybrid and Maintenance keep `ast-progression-v2` with the same hash |
+| P3 | **Settings called a range of 8–10 in Strength the default**, although the profile sets the ranges of all exercises (plan 9.2) | The source is the profile |
+| P3 | **Documents said that a load is worked out again whenever the last session lies outside the new range.** It is so when it lies far outside, or outside after a saved target with another range | METHODOLOGY, plan 9.4, USER_GUIDE |
+
+The number 141 of the last review was already corrected to 131 on this branch.
+
+**VERIFIED without a finding:**
+
+- **Hybrid as `main`:** every GET response of both codes in eight variants: demo and a temporary copy of the user's database, each plain, with a saved and swapped proposal and saved targets, with own values and ranges, and with values in `.env`. Only added fields differ, also after the fixes. `tests/hybrid_results.py` with the code of `main` writes the stored baseline byte for byte.
+- **There and back:** on copies with a waiting proposal, saved targets and own ranges, Strength, Hypertrophy, Maintenance, Hybrid and then no choice: no stored row outside `user_settings` changed, no preview stored anything, and all pages were the same at the end. The outcome of the proposal and of the targets after a workout is the same under every profile.
+- **Order and source** of each value with own values, `.env` and the profile, also an own value equal to that of the profile and `AST_TRAINING_PROFILE`.
+- **Migration** up, down and up on copies with settings: every other row and index the same, integrity and foreign keys ok, the warning for a lost choice.
+- **Data files:** one of the old code into an empty database (Hybrid, the same rows, a second import adds nothing) and into one with Strength (the choice stays); one with a profile and its results into an empty database (the same rows); the old code refuses it as a whole with a clear message.
+- **Preview** on an empty database, with and without the catalog.
+
+**Checks after the fixes:** 1335 pytest in five groups, 217 Vitest, Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to `0008_obliques`, up, down to base, up; seed 60, then 0. Playwright on desktop and mobile in six parts with a database each: 137 passed, 5 skipped. The replay again: the demo report has the new hashes and a row with the largest rise.

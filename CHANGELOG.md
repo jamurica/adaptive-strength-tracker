@@ -12,6 +12,8 @@ Migration `0009_profiles` adds an empty column to the own settings; no existing 
 - **Saved proposals, targets and goals do not change.** A proposal of another profile stays on **Next workout** with a note and a button for a new one.
 - API: `GET /settings` has `inherited` in place of `installation`, and `inherited_from`, `profile` and `profiles`. New: `PUT /settings/profile`, `GET /settings/profiles/{name}/preview`, `GET /progression/rep-ranges/in-use`, `profile=current` on `GET /planning/next-workout`.
 - `AST_TRAINING_PROFILE` sets the profile of an owner who chose none.
+- **No sudden jump of a load:** in Strength and Hypertrophy a load that is worked out again for another range rises by at most 5% or one step at a time (review, DECISIONS 090). Hybrid and Maintenance keep the rule from before.
+- **Settings** names the profile as the source of every range in Strength and Hypertrophy, also where the range equals the default (review).
 - `research/profile_replay.py` compares the four profiles on the demo or, privately, on your database.
 
 ### Review of the completions · 2026-12-26
