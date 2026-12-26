@@ -11,7 +11,7 @@ import {
   actionLabel, actionTone, aimLine, mainReason, reasonText, savedNote, setsText, targetLine, targetSections,
   warmUpText,
 } from './progression-format'
-import type { GroupTarget, NextSessionData, RepRangeSetting, SaveTargetsResult } from './types'
+import type { GroupTarget, NextSessionData, ProfileName, RepRangeSetting, SaveTargetsResult } from './types'
 import { Feedback, PageHeader, ResourceFeedback } from './ui'
 import { stagnationLine } from './goals-format'
 import { groupTitle } from './records-format'
@@ -22,8 +22,9 @@ export function ActionBadge({ group }: { group: Pick<GroupTarget, 'action'> }) {
   return <span className="action-badge" data-tone={actionTone(group.action)}>{actionLabel(group.action)}</span>
 }
 
-function RangeEditor({ group, notify, onChange }: {
+function RangeEditor({ group, profile, notify, onChange }: {
   group: GroupTarget
+  profile: ProfileName
   notify: (text: string) => void
   onChange: () => void
 }) {
@@ -45,7 +46,11 @@ function RangeEditor({ group, notify, onChange }: {
     <form className="range-editor" aria-label={copy.range.label(name)} onSubmit={submit}>
       <h3>{copy.range.title}</h3>
       <p className="muted">
-        {copy.range.current(group.rep_range.low, group.rep_range.high, labels.rangeSource[group.rep_range.source])}
+        {copy.range.current(
+          group.rep_range.low, group.rep_range.high,
+          group.rep_range.from_profile
+            ? copy.range.profile(labels.trainingProfile[profile]) : labels.rangeSource[group.rep_range.source],
+        )}
       </p>
       <div className="inline-form">
         <label>{copy.range.min}
@@ -69,8 +74,9 @@ function RangeEditor({ group, notify, onChange }: {
   )
 }
 
-function TargetRow({ group, notify, onChange }: {
+function TargetRow({ group, profile, notify, onChange }: {
   group: GroupTarget
+  profile: ProfileName
   notify: (text: string) => void
   onChange: () => void
 }) {
@@ -119,7 +125,7 @@ function TargetRow({ group, notify, onChange }: {
             {copy.rhythm(String(group.rhythm.rhythm_days), group.rhythm.days_since_last)}
           </p>
           <RangeEditor key={`${group.rep_range.low}-${group.rep_range.high}-${group.rep_range.source}`}
-            group={group} notify={notify} onChange={onChange} />
+            group={group} profile={profile} notify={notify} onChange={onChange} />
         </div>
       </details>
     </li>
@@ -213,13 +219,13 @@ export function NextSessionPage({ notify }: { notify: (text: string) => void }) 
               {section.groups.map((group) => (
                 <TargetRow
                   key={[group.group.exercise_id, group.group.equipment_id, group.group.loading_convention, group.group.execution].join('|')}
-                  group={group} notify={notify} onChange={resource.refresh}
+                  group={group} profile={data.profile} notify={notify} onChange={resource.refresh}
                 />
               ))}
             </ul>
           </section>
         ))}
-        {data && <p className="muted page-intro">{copy.rules(data.version, data.strength_version)}</p>}
+        {data && <p className="muted page-intro">{copy.rules(labels.trainingProfile[data.profile], data.version, data.strength_version)}</p>}
       </div>
       {data && <PrintSheet data={data} />}
     </>

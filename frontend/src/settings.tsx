@@ -6,9 +6,12 @@ import { DataFile } from './data-file'
 import { useAction, useResource, useUnsavedEntries } from './hooks'
 import { messages } from './messages'
 import { exerciseCounts, setCounts } from './planning-format'
-import { defaultText, limitsProblem, sameDraft, settingsDraft, settingsInput } from './settings-format'
+import {
+  defaultText, limitsProblem, rangeSourceText, sameDraft, settingsDraft, settingsInput, sourceText,
+} from './settings-format'
 import { RememberedNames } from './remembered-names'
-import type { RepRangeSetting, SettingsRead, SettingsValues } from './types'
+import { TrainingProfiles } from './training-profile'
+import type { ProfileName, RangeInUse, RepRangeSetting, SettingsRead, SettingsValues } from './types'
 import { Dialog, Feedback, PageHeader, ResourceFeedback } from './ui'
 import { ExercisePicker } from './workout'
 
@@ -17,9 +20,13 @@ const rangeCopy = messages.progression.range
 
 type Notify = (text: string) => void
 
-function ValuesForm({ settings, notify }: { settings: SettingsRead; notify: Notify }) {
-  const [saved, setSaved] = useState(settings)
-  const [draft, setDraft] = useState(() => settingsDraft(settings.own))
+/** The typed values stay while the profile changes below them; only the inherited ones are new. */
+function ValuesForm({ settings: saved, notify, onSaved }: {
+  settings: SettingsRead
+  notify: Notify
+  onSaved: (settings: SettingsRead) => void
+}) {
+  const [draft, setDraft] = useState(() => settingsDraft(saved.own))
   const [problem, setProblem] = useState<string | null>(null)
   const action = useAction()
   const changed = !sameDraft(draft, settingsDraft(saved.own))
@@ -37,26 +44,32 @@ function ValuesForm({ settings, notify }: { settings: SettingsRead; notify: Noti
     setProblem(wrong)
     if (wrong) return
     void action.run(() => write<SettingsRead>('/settings', 'PUT', values), (result) => {
-      setSaved(result)
+      onSaved(result)
       setDraft(settingsDraft(result.own))
       notify(copy.saved)
     })
   }
 
   const size = (field: 'default_exercises' | 'default_sets', label: string, counts: readonly number[]) => (
-    <label>{label}
-      <select value={draft[field]} onChange={(event) => update(field, event.currentTarget.value)}>
-        <option value="">{defaultText(saved, field)}</option>
-        {counts.map((value) => <option key={value} value={value}>{value}</option>)}
-      </select>
-    </label>
+    <div className="settings-field">
+      <label>{label}
+        <select value={draft[field]} aria-describedby={`source-${field}`} onChange={(event) => update(field, event.currentTarget.value)}>
+          <option value="">{defaultText(saved, field)}</option>
+          {counts.map((value) => <option key={value} value={value}>{value}</option>)}
+        </select>
+      </label>
+      {/* The first option says the same while nothing is chosen. */}
+      <span id={`source-${field}`} className="hint">{draft[field] !== '' && sourceText(saved, field, draft[field])}</span>
+    </div>
   )
   const number = (field: keyof SettingsValues, label: string, limits: { min: string; max: string; step: string }) => (
-    <label>{label}
-      <input type="number" inputMode="decimal" {...limits} value={draft[field]} placeholder={copy.empty}
-        onChange={(event) => update(field, event.currentTarget.value)} />
-      <span className="hint">{defaultText(saved, field)}</span>
-    </label>
+    <div className="settings-field">
+      <label>{label}
+        <input type="number" inputMode="decimal" {...limits} value={draft[field]} placeholder={copy.empty}
+          aria-describedby={`source-${field}`} onChange={(event) => update(field, event.currentTarget.value)} />
+      </label>
+      <span id={`source-${field}`} className="hint">{sourceText(saved, field, draft[field])}</span>
+    </div>
   )
   const group = (title: string, hint: string, fields: ReactNode) => (
     <fieldset className="settings-group" disabled={action.pending}>
@@ -144,13 +157,50 @@ function RangeDialog({ ranges, existing, onClose, onSave }: {
   )
 }
 
-function RepRanges({ notify }: { notify: Notify }) {
+/** The range of every exercise trained lately, with its source. */
+function RangesInUse({ profile }: { profile: ProfileName }) {
+  const used = useResource<RangeInUse[]>('/progression/rep-ranges/in-use')
+  return (
+    <details className="editor-details">
+      <summary>{copy.ranges.inUse}</summary>
+      <ResourceFeedback {...used} />
+      {used.data?.length === 0 && <p className="muted">{copy.ranges.inUseEmpty}</p>}
+      {used.data && used.data.length > 0 && (
+        <div className="table-scroll" role="region" tabIndex={0} aria-label={copy.ranges.inUse}>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th scope="col">{copy.ranges.exercise}</th><th scope="col">{copy.ranges.range}</th>
+                <th scope="col">{copy.ranges.from}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {used.data.map((item) => (
+                <tr key={item.exercise_id}>
+                  <th scope="row">{item.exercise_name}</th><td>{`${item.low}–${item.high}`}</td>
+                  <td>{rangeSourceText(item.source, profile)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  )
+}
+
+function RepRanges({ profile, revision, notify, onChange }: {
+  profile: ProfileName
+  revision: number
+  notify: Notify
+  onChange: () => void
+}) {
   const ranges = useResource<RepRangeSetting[]>('/progression/rep-ranges')
   const [editing, setEditing] = useState<RepRangeSetting | 'new' | null>(null)
   const action = useAction()
   const shown = ranges.latest
   return (
-    <section className="panel editor-section" aria-labelledby="settings-ranges">
+    <section className="panel editor-section records-group" aria-labelledby="settings-ranges">
       <div className="panel-heading">
         <h2 id="settings-ranges">{copy.ranges.title}</h2>
         <button type="button" className="button secondary" disabled={!shown} onClick={() => setEditing('new')}>
@@ -172,7 +222,7 @@ function RepRanges({ notify }: { notify: Notify }) {
                   aria-label={copy.ranges.remove(item.exercise_name)} onClick={() => {
                     void action.run(
                       () => write<void>(`/progression/rep-ranges/${encodeURIComponent(item.exercise_id)}`, 'DELETE'),
-                      () => { notify(rangeCopy.removed(item.exercise_name)); ranges.refresh() },
+                      () => { notify(rangeCopy.removed(item.exercise_name)); ranges.refresh(); onChange() },
                     )
                   }}><Trash2 size={17} aria-hidden="true" /></button>
               </span>
@@ -181,12 +231,14 @@ function RepRanges({ notify }: { notify: Notify }) {
         </ul>
       ))}
       <Feedback text={action.error} error />
+      <RangesInUse key={`${profile}-${revision}`} profile={profile} />
       {editing && (
         <RangeDialog ranges={shown ?? []} existing={editing === 'new' ? undefined : editing}
           onClose={() => setEditing(null)} onSave={(setting) => {
             notify(rangeCopy.saved(setting.exercise_name))
             setEditing(null)
             ranges.refresh()
+            onChange()
           }} />
       )}
     </section>
@@ -197,16 +249,27 @@ export function SettingsPage({ notify, atNames = false }: { notify: Notify; atNa
   const settings = useResource<SettingsRead>('/settings')
   // An import can bring ranges and names, so the lists are read again.
   const [imports, setImports] = useState(0)
+  const [rangeChanges, setRangeChanges] = useState(0)
+  // What a save on this page returned.
+  const [stored, setStored] = useState<SettingsRead | null>(null)
+  const shown = stored ?? settings.data
   return (
     <>
       <PageHeader title={copy.title} />
       <p className="muted page-intro">{copy.intro}</p>
       <ResourceFeedback {...settings} />
-      {settings.data && <ValuesForm settings={settings.data} notify={notify} />}
-      <RepRanges key={`ranges-${imports}`} notify={notify} />
+      {shown && (
+        <>
+          <TrainingProfiles settings={shown} revision={`${shown.updated_at}-${rangeChanges}`} notify={notify} onChange={setStored} />
+          <ValuesForm settings={shown} notify={notify} onSaved={setStored} />
+          <RepRanges key={`ranges-${imports}`} profile={shown.profile.name} revision={rangeChanges} notify={notify}
+            onChange={() => setRangeChanges((value) => value + 1)} />
+        </>
+      )}
       <RememberedNames key={`names-${imports}`} notify={notify} focused={atNames && imports === 0} />
       <DataFile notify={notify} onImport={() => {
         setImports((value) => value + 1)
+        setStored(null)
         settings.refresh()
       }} />
     </>

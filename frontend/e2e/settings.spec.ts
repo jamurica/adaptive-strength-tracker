@@ -4,6 +4,7 @@ import { ownExercise, removeWorkouts } from './isolation'
 /** Settings belong to the owner, so to every test of the run: each test puts the defaults back. */
 test.afterEach(async ({ request }) => {
   expect((await request.put('/api/v1/settings', { data: {} })).status()).toBe(200)
+  expect((await request.put('/api/v1/settings/profile', { data: { profile: null } })).status()).toBe(200)
 })
 
 test('own values are saved, used by the other pages and can be cleared', async ({ page }) => {
@@ -65,6 +66,97 @@ test('own values are saved, used by the other pages and can be cleared', async (
     muscle_map_moderate_from: null, muscle_map_high_above: null, body_mass_max_age_days: 14,
     default_exercises: null, default_sets: 2,
   })
+})
+
+test('a training profile shows what it changes before it is used, and own values go first', async ({ page, request }) => {
+  await page.goto('/#/settings')
+  const profiles = page.getByRole('region', { name: 'Training profile' })
+  const profile = (name: string) => profiles.getByRole('radio', { name: new RegExp(`^${name}`) })
+  const changes = profiles.getByRole('region', { name: 'What changes with Strength' })
+  const row = (name: string) => changes.getByRole('row').filter({ hasText: name })
+  const chosen = async () => (await (await request.get('/api/v1/settings')).json() as { profile: unknown }).profile
+  await expect(profiles.getByText('In use: Hybrid (the default).')).toBeVisible()
+  await expect(profiles.getByRole('radio')).toHaveCount(4)
+  await expect(profile('Hybrid')).toBeChecked()
+  await expect(changes).toHaveCount(0)
+
+  // Looking at another profile stores nothing.
+  await profile('Strength').check()
+  await expect(changes.getByText('Nothing is saved yet.')).toBeVisible()
+  await expect(row('Sets per exercise').getByRole('cell')).toHaveText(['Usual (from your last workouts)', '4 (profile)'])
+  await expect(row('Map: moderate from').getByRole('cell')).toHaveText(['10 (default)', '5 (profile)'])
+  await expect(changes.getByText('Your workouts, records, measurements and goals do not change.')).toBeVisible()
+  await profiles.getByText('All values of Strength').click()
+  await expect(profiles.getByText('Barbell Back Squat, Barbell Bench Press, Barbell Deadlift')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  expect(await chosen()).toEqual({ name: 'hybrid', source: 'default' })
+  await changes.getByRole('button', { name: 'Keep Hybrid' }).click()
+  await expect(changes).toHaveCount(0)
+  await expect(profile('Hybrid')).toBeFocused()
+  await profile('Maintenance').check()
+  await expect(profiles.getByText('Older adults kept less of their muscle size')).toBeVisible()
+
+  // A typed value that is not saved stays while the profile changes, and an own value goes first.
+  const from = page.getByLabel('Moderate from (sets per week)')
+  const above = page.getByLabel('High above (sets per week)')
+  await from.fill('6')
+  await profile('Strength').check()
+  await changes.getByRole('button', { name: 'Use Strength' }).click()
+  await expect(page.getByText('Strength is your training profile now.')).toBeVisible()
+  await expect(profiles.getByText('In use: Strength (your choice).')).toBeVisible()
+  await expect(profile('Strength')).toBeFocused()
+  await expect(from).toHaveValue('6')
+  await expect(page.getByText('Your value, in place of “Profile Strength: 5”')).toBeVisible()
+  await expect(page.getByText('Profile Strength: 10', { exact: true })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Sets per exercise' }).locator('option').first()).toHaveText('Profile Strength: 4')
+  await above.fill('8')
+  await page.getByRole('button', { name: 'Save settings' }).click()
+  await expect(page.getByText('Settings saved.')).toBeVisible()
+  await profile('Hypertrophy').check()
+  const next = profiles.getByRole('region', { name: 'What changes with Hypertrophy' })
+  await expect(next.getByRole('row').filter({ hasText: 'Map: high above' }).getByRole('cell'))
+    .toHaveText(['8 (your value)', '8 (your value)'])
+
+  await page.reload()
+  await expect(profile('Strength')).toBeChecked()
+  await expect(from).toHaveValue('6')
+  expect(await chosen()).toEqual({ name: 'strength', source: 'own' })
+  await page.goto('/#/analytics/map')
+  await expect(page.locator('.map-legend')).toContainText('8')
+})
+
+test('the ranges in use name where they come from', async ({ page, request }) => {
+  type Entry = { id: string; canonical_name: string }
+  const found = await (await request.get('/api/v1/exercises', { params: { limit: 200 } })).json() as Entry[]
+  const id = (name: string) => found.find((item) => item.canonical_name === name)!.id
+  const [squat, curl, bench] = [id('Barbell Back Squat'), id('EZ-Bar Curl'), id('Barbell Bench Press')]
+  const today = await page.evaluate(() => new Date().toLocaleDateString('sv'))
+  const entry = (exercise: string) => ({
+    exercise_id: exercise, loading_convention: 'total', execution: 'bilateral',
+    sets: [{ set_type: 'working', status: 'completed', weight_kg: 40, repetitions: 5 }],
+  })
+  const title = 'Synthetic ranges in use'
+  const logged = await request.post('/api/v1/workouts', {
+    data: { title, performed_on: today, status: 'completed', exercises: [squat, curl, bench].map(entry) },
+  })
+  expect(logged.status(), await logged.text()).toBe(201)
+  try {
+    expect((await request.put(`/api/v1/progression/rep-ranges/${bench}`, { data: { rep_min: 4, rep_max: 7 } })).status()).toBe(200)
+    expect((await request.put('/api/v1/settings/profile', { data: { profile: 'strength' } })).status()).toBe(200)
+    await page.goto('/#/settings')
+    await page.getByText('Ranges of the exercises you trained in the last year').click()
+    const table = page.getByRole('region', { name: 'Ranges of the exercises you trained in the last year' }).getByRole('table')
+    const cells = (name: string) => table.getByRole('row').filter({ hasText: name }).getByRole('cell')
+    await expect(cells('Barbell Back Squat')).toHaveText(['3–6', 'Profile Strength'])
+    await expect(cells('EZ-Bar Curl')).toHaveText(['8–10', 'Default'])
+    await expect(cells('Barbell Bench Press')).toHaveText(['4–7', 'Your range'])
+    await page.getByRole('button', { name: 'Remove the range for Barbell Bench Press' }).click()
+    await page.getByText('Ranges of the exercises you trained in the last year').click()
+    await expect(cells('Barbell Bench Press')).toHaveText(['3–6', 'Profile Strength'])
+  } finally {
+    await request.delete(`/api/v1/progression/rep-ranges/${bench}`)
+    await removeWorkouts(request, (workout) => workout.title === title)
+  }
 })
 
 test('leaving with changes that are not saved asks first', async ({ page }) => {

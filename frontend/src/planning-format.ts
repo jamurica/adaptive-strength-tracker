@@ -2,7 +2,7 @@ import { formatDate } from './dates'
 import { labels, locale, messages, planLabels } from './messages'
 import { loadText } from './progression-format'
 import type {
-  PlanChange, PlanItem, PlannedExercise, PlanOutcome, PlanSize, ProgressionAction, ProgressionReason, WorkoutProposal,
+  PlanChange, PlanItem, PlannedExercise, PlanOutcome, ProgressionAction, ProgressionReason, WorkoutProposal,
 } from './types'
 
 const copy = messages.planning
@@ -14,16 +14,18 @@ export const formatSets = (value: number) => numberFormat.format(value)
 export const exerciseCounts = Array.from({ length: 10 }, (_, index) => index + 1)
 export const setCounts = exerciseCounts.slice(0, 6)
 
-/** The first option of a size control: the owner's default or the usual size, with its number while it applies. */
-export function sizeOption(size: PlanSize, part: 'exercises' | 'sets'): string {
+/** The first option of a size control: the default of the owner or the profile, or the usual size, with its number. */
+export function sizeOption({ size, profile }: Pick<WorkoutProposal, 'size' | 'profile'>, part: 'exercises' | 'sets'): string {
   if (size[`${part}_from_settings`]) return copy.ownDefault(size[part])
+  if (part === 'sets' && size.sets_from_profile) return copy.profileDefault(labels.trainingProfile[profile], size.sets)
   return copy.usual(size[`${part}_chosen`] ? null : size[part])
 }
 
 /** The notes that still apply. A size given by the owner is not the default for a short history. */
 export function shownNotes(proposal: WorkoutProposal): ProgressionReason[] {
   const { size } = proposal
-  const given = (size.exercises_chosen || size.exercises_from_settings) && (size.sets_chosen || size.sets_from_settings)
+  const given = (size.exercises_chosen || size.exercises_from_settings)
+    && (size.sets_chosen || size.sets_from_settings || size.sets_from_profile)
   return given ? proposal.notes.filter((note) => note.code !== 'default_size') : proposal.notes
 }
 
@@ -34,9 +36,11 @@ export interface PlanChoice {
   gym: string | null
   exercises: number | null
   sets: number | null
+  /** A new proposal with the training profile in use, in place of a saved one of another profile. */
+  currentProfile: boolean
 }
 
-export const noChoice: PlanChoice = { asOf: null, gym: null, exercises: null, sets: null }
+export const noChoice: PlanChoice = { asOf: null, gym: null, exercises: null, sets: null, currentProfile: false }
 
 export function nextWorkoutPath(choice: PlanChoice): string {
   const query = new URLSearchParams()
@@ -44,6 +48,7 @@ export function nextWorkoutPath(choice: PlanChoice): string {
   if (choice.gym) query.set('gym', choice.gym)
   if (choice.exercises !== null) query.set('exercises', String(choice.exercises))
   if (choice.sets !== null) query.set('sets', String(choice.sets))
+  if (choice.currentProfile) query.set('profile', 'current')
   const text = query.toString()
   return `/planning/next-workout${text ? `?${text}` : ''}`
 }
@@ -56,11 +61,18 @@ export function withChoice(current: PlanChoice, shown: WorkoutProposal, change: 
   if ('asOf' in change && Object.keys(change).length === 1) return { ...current, ...change }
   return {
     asOf: current.asOf,
+    currentProfile: current.currentProfile,
     gym: shown.gym?.id ?? 'any',
     exercises: shown.size.exercises_chosen ? shown.size.exercises : null,
     sets: shown.size.sets_chosen ? shown.size.sets : null,
     ...change,
   }
+}
+
+/** A new proposal with the profile in use, for the day of the shown one unless that day has passed. */
+export function withCurrentProfile(current: PlanChoice, shown: WorkoutProposal, today: string): PlanChoice {
+  const kept = withChoice(current, shown, { currentProfile: true })
+  return { ...kept, asOf: shown.as_of >= today ? shown.as_of : current.asOf }
 }
 
 /** The body that stores exactly the proposal on the page; another result is refused by the server. */
@@ -76,7 +88,11 @@ export function saveInput(proposal: WorkoutProposal, accept: boolean) {
 }
 
 /** "3 sets × 5–8 reps · 82.5 kg". A missing load is said, never shown as body weight; `short` says it briefly. */
-export function plannedLine(item: PlannedExercise, short = false): string {
+export function plannedLine(
+  item: Pick<PlannedExercise, 'sets' | 'rep_low' | 'rep_high' | 'load_kg' | 'needs_own_load' | 'target_rir'>
+    & { group: Pick<PlannedExercise['group'], 'loading_convention'> },
+  short = false,
+): string {
   const load = item.needs_own_load
     ? (short ? copy.ownLoadShort : copy.ownLoad)(numberFormat.format(item.target_rir))
     : loadText(item.load_kg, item.group.loading_convention)

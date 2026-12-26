@@ -58,6 +58,7 @@ export const labels = {
     calves: 'Calves',
   },
   volumeLevel: { none: 'None', low: 'Low', moderate: 'Moderate', high: 'High' },
+  trainingProfile: { hybrid: 'Hybrid', strength: 'Strength', hypertrophy: 'Hypertrophy', maintenance: 'Maintenance' },
   muscleGroup: {
     chest: 'Chest',
     shoulders: 'Shoulders',
@@ -1021,8 +1022,8 @@ export const messages = {
     dateRequired: 'Choose a reference date to compute targets.',
     intro: 'Targets for every exercise trained recently, from your last sessions. Review them before training and adjust as needed. Saving them lets the tracker compare each target with the session that follows.',
     whatToTrain: 'Proposed workout chooses what to train; this tab gives the target of every exercise.',
-    rules: (version: string, strength: string) =>
-      `Rules ${version}; estimates from strength model ${strength}. Targets are suggestions, not medical or coaching advice.`,
+    rules: (profile: string, version: string, strength: string) =>
+      `Profile ${profile}, rules ${version}; estimates from strength model ${strength}. Targets are suggestions, not medical or coaching advice.`,
     empty: 'No exercise was trained recently enough before the reference date.',
     save: 'Save targets',
     saved: (count: number, superseded: number) =>
@@ -1070,6 +1071,7 @@ export const messages = {
       min: 'Lowest',
       max: 'Highest',
       save: 'Save range',
+      profile: (profile: string) => `Profile ${profile}`,
       reset: 'Use default',
       hint: 'Applies to this exercise in every group. If your last saved target used another range and your last session is outside the new one, the load is recalibrated.',
       saved: (exercise: string) => `Repetition range saved for ${exercise}.`,
@@ -1147,12 +1149,84 @@ export const messages = {
   },
   settings: {
     title: 'Settings',
-    intro: 'Your own values for this tracker. A field left empty follows the default.',
+    intro: 'Your training profile and your own values for this tracker. A field left empty follows the profile, then the default.',
     values: 'Values',
     save: 'Save settings',
     saved: 'Settings saved.',
-    empty: 'Default',
+    empty: 'Not set',
     defaultValue: (value: string) => `Default: ${value}`,
+    profileValue: (profile: string, value: string) => `Profile ${profile}: ${value}`,
+    installationValue: (value: string) => `Set for this installation: ${value}`,
+    ownValue: (instead: string) => `Your value, in place of “${instead}”`,
+    profile: {
+      title: 'Training profile',
+      intro: 'A set of starting values for the proposed workout, the targets and the muscle map. Your own values and ranges go first. The numbers are rules of thumb, not a measurement of what you need.',
+      choose: 'Profile',
+      inUse: 'In use',
+      source: {
+        own: 'your choice', profile: '', environment: 'set for this installation', recent_workouts: '', default: 'the default',
+      },
+      current: (profile: string, source: string) => `In use: ${profile} (${source}).`,
+      about: {
+        hybrid: 'Strength and muscle size together: the rules of this tracker without a change.',
+        strength: 'Fewer repetitions with more load in the big lifts, and priority for the muscles that do them.',
+        hypertrophy: 'More repetitions, more sets, and more room for the small muscles.',
+        maintenance: 'The same loads with fewer sets, for a time when training is not the priority.',
+      },
+      facts: (sets: string, low: number, high: number) => `${sets} · most exercises ${low}–${high} reps`,
+      sets: (value: number | null) => value === null ? 'Usual number of sets' : count(value, 'set'),
+      caution: {
+        hybrid: null,
+        strength: null,
+        hypertrophy: null,
+        maintenance: 'In the studies behind it, people kept their strength for months on much less training as long as the loads stayed. Older adults kept less of their muscle size, so they may need more sets.',
+      },
+      all: (profile: string) => `All values of ${profile}`,
+      version: (version: string) => `Values ${version}, chosen by judgment from published studies. A new version never changes what is saved.`,
+      weightsTitle: 'Weight of a region in the proposal',
+      weight: (value: string) => `Weight ${value}`,
+      rangesTitle: 'Repetition ranges',
+      otherExercises: 'Every other exercise, also your own',
+      limitsTitle: 'Muscle map limits',
+      limits: (from: string, above: string) => `Moderate from ${from}, high above ${above} sets per week`,
+      noLimits: 'As set for this installation',
+      changesTitle: (profile: string) => `What changes with ${profile}`,
+      changesIntro: 'Nothing is saved yet.',
+      valuesTable: 'Values',
+      value: 'Value',
+      names: {
+        default_sets: 'Sets per exercise', muscle_map_moderate_from: 'Map: moderate from', muscle_map_high_above: 'Map: high above',
+      },
+      with: (profile: string) => `With ${profile}`,
+      from: {
+        own: 'your value', profile: 'profile', environment: 'this installation', recent_workouts: 'from your last workouts', default: 'default',
+      },
+      usual: 'Usual',
+      ranges: (changed: number, trained: number) => changed === 0
+        ? `No range changes among the ${count(trained, 'exercise')} you trained in the last year.`
+        : `Another range for ${changed} of the ${count(trained, 'exercise')} you trained in the last year. Their next targets work out the load again.`,
+      ownRanges: (value: number) => value === 1
+        ? '1 exercise keeps your own range.' : `${value} exercises keep your own range.`,
+      rangeChange: (now: string, then: string) => `${now} → ${then} reps`,
+      workoutTitle: (date: string) => `Next workout on ${date}`,
+      sameWorkout: 'The proposed workout stays the same.',
+      noWorkout: 'No exercise fits.',
+      levelsTitle: 'Muscle map, last 28 days',
+      sameLevels: 'No region changes its level.',
+      level: (region: string, now: string, then: string, sets: string) => `${region}: ${now} → ${then} (${sets} sets a week)`,
+      staysTitle: 'What stays',
+      stays: 'Your workouts, records, measurements and goals do not change.',
+      staysSaved: (targets: number, proposals: number) => {
+        const parts = [
+          targets > 0 && count(targets, 'saved target'),
+          proposals > 0 && (proposals === 1 ? 'the workout that waits on Next workout' : `${proposals} workouts that wait`),
+        ].filter(Boolean)
+        return parts.length === 0 ? null : `Also unchanged: ${parts.join(' and ')}, as they were saved.`
+      },
+      use: (profile: string) => `Use ${profile}`,
+      keep: (profile: string) => `Keep ${profile}`,
+      used: (profile: string) => `${profile} is your training profile now.`,
+    },
     workout: {
       title: 'Size of the next workout',
       usualDefault: 'Usual, from your last workouts',
@@ -1173,7 +1247,14 @@ export const messages = {
     },
     ranges: {
       title: 'Repetition ranges',
-      intro: 'Exercises with a range of your own. All others use the default for the exercise.',
+      intro: 'Exercises with a range of your own. All others follow your training profile, then the default for the exercise.',
+      inUse: 'Ranges of the exercises you trained in the last year',
+      inUseEmpty: 'No exercise was trained in the last year.',
+      exercise: 'Exercise',
+      range: 'Repetitions',
+      from: 'From',
+      source: { own: 'Your range', default: 'Default' },
+      fromProfile: (profile: string) => `Profile ${profile}`,
       empty: 'No range of your own yet.',
       add: 'Add a range',
       reps: (low: number, high: number) => `${low}–${high} reps`,
@@ -1243,7 +1324,13 @@ export const messages = {
       `Usual size: the median of your last ${count(workouts, 'workout')}, about ${rate} a week.`,
     sizeDefault: 'Fewer than 3 workouts so far, so the usual size is 5 exercises of 3 sets.',
     ownDefault: (value: number) => `Your default (${value})`,
+    profileDefault: (profile: string, value: number) => `${profile} (${value})`,
     sizeOwn: 'Your default comes from',
+    sizeProfile: (profile: string) => `The number of sets comes from the profile ${profile} in`,
+    otherProfile: (made: string, now: string) =>
+      `This saved proposal was made with the profile ${made} and stays as it is. Your profile is ${now} now.`,
+    withProfile: (now: string) => `Propose with ${now}`,
+    backToSaved: 'Back to the saved proposal',
     gymTypes: {
       summary: (gym: string) => `Equipment at ${gym}`,
       none: '(no list saved yet)',
@@ -1299,6 +1386,7 @@ export const messages = {
         break_passed: 'So many days passed since your last workout that it counts as a break.',
         date_changed: 'You chose another date.',
         exercises_merged: 'Two of its exercises were merged in the library.',
+        profile_changed: 'You use another training profile.',
       },
       changes: 'Compared with the last saved proposal',
       same: 'The exercises are the same.',
@@ -1391,8 +1479,8 @@ export const messages = {
     exercise: 'Exercise',
     done: 'Done',
     noWarmUp: '–',
-    rules: (version: string) =>
-      `Rules ${version}. A suggestion from your logged sets, not medical or coaching advice.`,
+    rules: (profile: string, version: string) =>
+      `Profile ${profile}, rules ${version}. A suggestion from your logged sets, not medical or coaching advice.`,
   },
   goals: {
     title: 'Goals',

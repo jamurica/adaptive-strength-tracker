@@ -344,3 +344,59 @@ test('a gym limits the exercises and a rejection is kept with its reason', async
     await log.clean()
   }
 })
+
+test('a saved proposal stays after a change of the training profile, and a new one is made on request', async ({ page }, testInfo) => {
+  const day = dates(testInfo, 9)
+  const label = runLabel(testInfo)
+  const log = await Log.open(page.request)
+  const profile = async (name: string | null) => {
+    expect((await page.request.put(`${API}/settings/profile`, { data: { profile: name } })).status()).toBe(200)
+  }
+  try {
+    for (const [date, entries] of [[2, dayA], [5, dayB], [8, dayA], [11, dayB]] as const) {
+      await log.add(`Synthetic profile day ${date} (${label})`, day(date), entries)
+    }
+    await openPage(page, day(14), '5')
+    const list = page.getByRole('region', { name: 'Proposed exercises' })
+    await list.getByRole('button', { name: 'Accept', exact: true }).click()
+    await expect(list).toContainText('Accepted')
+    const saved = await list.locator('.plan-item h3').allTextContents()
+    const chest = list.locator('.plan-item').filter({ has: page.getByText('Chest', { exact: true }) })
+
+    await profile('strength')
+    await page.reload()
+    await expect(list).toContainText('was made with the profile Hybrid and stays as it is. Your profile is Strength now.')
+    await expect(list.locator('.plan-item h3')).toHaveText(saved)
+    await expect(chest).toContainText('3 sets')
+    await expect(page.getByText('Profile Hybrid, rules ast-plan-v2.')).toBeVisible()
+
+    // The new one is for the same day and is not saved before it is accepted.
+    await list.getByRole('button', { name: 'Propose with Strength' }).click()
+    await expect(page.getByRole('heading', { name: `Workout for ${shownDate(day(14))}`, level: 2 })).toBeVisible()
+    await expect(page.getByText('You use another training profile.')).toBeVisible()
+    await expect(list).toContainText('Not saved')
+    await expect(chest).toContainText('4 sets')
+    await expect(page.getByRole('combobox', { name: 'Sets per exercise' }).locator('option').first()).toHaveText('Strength (4)')
+    await expect(page.getByText('Profile Strength, rules ast-plan-v2-strength-v1.')).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+    await list.getByRole('button', { name: 'Back to the saved proposal' }).click()
+    await expect(list).toContainText('was made with the profile Hybrid')
+    await expect(list.locator('.plan-item h3')).toHaveText(saved)
+
+    await list.getByRole('button', { name: 'Propose with Strength' }).click()
+    await list.getByRole('button', { name: 'Accept', exact: true }).click()
+    await expect(list).toContainText('Accepted')
+    await expect(list.getByRole('button', { name: 'Propose with Strength' })).toHaveCount(0)
+    await expect(page.getByText('Profile Strength, rules ast-plan-v2-strength-v1.')).toBeVisible()
+
+    await page.getByRole('navigation', { name: 'Next workout views' }).getByRole('link', { name: 'All targets' }).click()
+    await page.getByLabel('Reference date').fill(day(14))
+    await expect(page.getByText('Profile Strength, rules ast-progression-v2-strength-v1;')).toBeVisible()
+    const bench = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Barbell Bench Press' }) })
+    await bench.locator('summary').click()
+    await expect(bench).toContainText('3–6 reps (Profile Strength)')
+  } finally {
+    await profile(null)
+    await log.clean()
+  }
+})

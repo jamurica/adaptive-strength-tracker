@@ -16,11 +16,12 @@ from sqlalchemy.orm import Session
 from ast_app.analytics import MapPeriod, VolumeLevel
 from ast_app.analytics.muscle_map import shown_value, volume_level
 from ast_app.database import get_session
-from ast_app.domain import GoalRecordStatus, ProfileName
+from ast_app.domain import GoalRecordStatus, LoadingConvention, ProfileName
 from ast_app.identity import CurrentUserId
 from ast_app.models import Goal
 from ast_app.next_workout import Live, Planner, Request, compute, stored_request
 from ast_app.observation_store import exercise_names
+from ast_app.planning import needs_own_load
 from ast_app.progression import (
     awaiting_targets,
     observations_by_key,
@@ -68,7 +69,10 @@ class PreviewItemRead(APIModel):
     sets: int
     rep_low: int
     rep_high: int
+    target_rir: float
+    loading_convention: LoadingConvention
     load_kg: float | None
+    needs_own_load: bool
 
 
 class LevelChangeRead(APIModel):
@@ -133,7 +137,10 @@ def items_read(live: Live, names: dict[str, str]) -> list[PreviewItemRead]:
             sets=item.candidate.sets,
             rep_low=item.candidate.rep_low,
             rep_high=item.candidate.rep_high,
+            target_rir=float(item.candidate.target_rir),
+            loading_convention=item.candidate.key.loading_convention,
             load_kg=optional_kg(item.candidate.load_kg),
+            needs_own_load=needs_own_load(item.candidate),
         )
         for item in live.proposal.items
     ]

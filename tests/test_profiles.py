@@ -521,6 +521,8 @@ def test_saved_targets_keep_their_range_and_their_rules(demo: TestClient, databa
 
 # The preview.
 
+PLANNED = ("sets", "rep_low", "rep_high", "target_rir", "load_kg", "needs_own_load")
+
 
 @pytest.mark.parametrize("name", OTHERS)
 def test_the_preview_stores_nothing_and_shows_what_happens(
@@ -535,7 +537,8 @@ def test_the_preview_stores_nothing_and_shows_what_happens(
     def exercises() -> list[tuple]:
         found = waiting(demo)["proposal"]["items"]
         return [
-            (item["group"]["exercise_name"], item["sets"], item["rep_low"], item["load_kg"])
+            (item["group"]["exercise_name"], item["group"]["loading_convention"])
+            + tuple(item[key] for key in PLANNED)
             for item in found
         ]
 
@@ -555,7 +558,8 @@ def test_the_preview_stores_nothing_and_shows_what_happens(
 
     def listed(items: list[dict]) -> list[tuple]:
         return [
-            (item["exercise_name"], item["sets"], item["rep_low"], item["load_kg"])
+            (item["exercise_name"], item["loading_convention"])
+            + tuple(item[key] for key in PLANNED)
             for item in items
         ]
 

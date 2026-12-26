@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
 import {
   changeLines, itemOutcomeText, nextWorkoutPath, noChoice, planNoteText, plannedAim, plannedLine, planOutcomeText,
-  planReasonText, saveInput, shownNotes, sizeOption, withChoice,
+  planReasonText, saveInput, shownNotes, sizeOption, withChoice, withCurrentProfile,
 } from '../src/planning-format'
 import type { PlanItem, WorkoutProposal } from '../src/types'
 
@@ -17,10 +17,10 @@ const item: PlanItem = {
   reasons: [], substitutes: [], replaced: [], avoided: false, outcome: null, trained_instead: null,
 }
 const proposal: WorkoutProposal = {
-  id: null, status: null, as_of: '2026-12-24', version: 'ast-plan-v2', gym: null,
+  id: null, status: null, as_of: '2026-12-24', version: 'ast-plan-v2', profile: 'hybrid', gym: null,
   size: {
     exercises: 6, sets: 3, sessions_per_week: 2.5, workouts: 8, exercises_chosen: true, sets_chosen: false,
-    exercises_from_settings: false, sets_from_settings: false,
+    exercises_from_settings: false, sets_from_settings: false, sets_from_profile: false,
   },
   items: [item], notes: [], regions: [], decision_reason: null, created_at: null, decided_at: null, outcome: null,
 }
@@ -29,14 +29,25 @@ const reason = (code: string, params: Record<string, string | number | null> = {
 describe('choices', () => {
   it('asks the server for its defaults until something is chosen', () => {
     expect(nextWorkoutPath(noChoice)).toBe('/planning/next-workout')
-    expect(nextWorkoutPath({ asOf: '2026-12-24', gym: 'any', exercises: 5, sets: 3 }))
+    expect(nextWorkoutPath({ ...noChoice, asOf: '2026-12-24', gym: 'any', exercises: 5, sets: 3 }))
       .toBe('/planning/next-workout?as_of=2026-12-24&gym=any&exercises=5&sets=3')
   })
 
+  it('keeps asking for the profile in use after another choice', () => {
+    const chosen = withChoice(noChoice, proposal, { currentProfile: true })
+    expect(nextWorkoutPath({ ...noChoice, currentProfile: true })).toBe('/planning/next-workout?profile=current')
+    expect(withChoice(chosen, proposal, { sets: 2 }).currentProfile).toBe(true)
+  })
+
+  it('proposes with the profile in use for the same day, but not for a day that has passed', () => {
+    const asOf = (today: string) => withCurrentProfile(noChoice, proposal, today).asOf
+    expect([asOf('2026-12-23'), asOf('2026-12-24'), asOf('2026-12-25')]).toEqual(['2026-12-24', '2026-12-24', null])
+  })
+
   it('keeps the shown gym and size when one of them changes', () => {
-    expect(withChoice(noChoice, proposal, { sets: 4 })).toEqual({ asOf: null, gym: 'any', exercises: 6, sets: 4 })
+    expect(withChoice(noChoice, proposal, { sets: 4 })).toEqual({ ...noChoice, gym: 'any', exercises: 6, sets: 4 })
     const atGym = { ...proposal, gym: { id: 'g', name: 'Synthetic gym' } }
-    expect(withChoice(noChoice, atGym, { exercises: null })).toEqual({ asOf: null, gym: 'g', exercises: null, sets: null })
+    expect(withChoice(noChoice, atGym, { exercises: null })).toEqual({ ...noChoice, gym: 'g' })
   })
 
   it('leaves the gym and size to the waiting proposal when only the date changes', () => {
@@ -53,10 +64,15 @@ describe('choices', () => {
 describe('where the size comes from', () => {
   const size = { ...proposal.size, exercises_chosen: false }
 
-  it('names the usual size, the own default and a choice', () => {
-    expect(sizeOption(size, 'exercises')).toBe('Usual (6)')
-    expect(sizeOption({ ...size, exercises_from_settings: true }, 'exercises')).toBe('Your default (6)')
-    expect(sizeOption(proposal.size, 'exercises')).toBe('Usual')
+  it('names the usual size, the own default, the profile and a choice', () => {
+    const option = (change: Partial<typeof size>, part: 'exercises' | 'sets') => (
+      sizeOption({ size: { ...size, ...change }, profile: 'strength' }, part)
+    )
+    expect(option({}, 'exercises')).toBe('Usual (6)')
+    expect(option({ exercises_from_settings: true }, 'exercises')).toBe('Your default (6)')
+    expect(option({ sets_from_profile: true }, 'sets')).toBe('Strength (3)')
+    expect(option({ sets_from_profile: true }, 'exercises')).toBe('Usual (6)')
+    expect(sizeOption(proposal, 'exercises')).toBe('Usual')
   })
 
   it('does not call a given size the default for a short history', () => {
@@ -67,6 +83,7 @@ describe('where the size comes from', () => {
     expect(codes({ exercises_from_settings: true })).toEqual(['default_size', 'no_substitute'])
     expect(codes({ exercises_from_settings: true, sets_from_settings: true })).toEqual(['no_substitute'])
     expect(codes({ exercises_from_settings: true, sets_chosen: true })).toEqual(['no_substitute'])
+    expect(codes({ exercises_from_settings: true, sets_from_profile: true })).toEqual(['no_substitute'])
   })
 })
 

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
-import { addedRows, dataLines, defaultText, limitsProblem, namesMatching, sameDraft, settingsDraft, settingsInput } from '../src/settings-format'
-import type { DataImportResult, RememberedName, SettingsRead, SettingsValues } from '../src/types'
+import {
+  addedRows, dataLines, defaultText, limitsProblem, namesMatching, rangeChangeText, rangeSourceText, sameDraft, sameWorkout,
+  settingsDraft, settingsInput, sourceText, valueText, weightGroups,
+} from '../src/settings-format'
+import type { DataImportResult, ProfilePreview, RememberedName, SettingsRead, SettingsValues, TrainingProfile } from '../src/types'
 
 const unset: SettingsValues = {
   muscle_map_moderate_from: null, muscle_map_high_above: null, body_mass_max_age_days: null,
@@ -9,7 +12,13 @@ const unset: SettingsValues = {
 }
 const settings: SettingsRead = {
   own: { ...unset, body_mass_max_age_days: 0 },
-  installation: { ...unset, muscle_map_moderate_from: 7.5, muscle_map_high_above: 20, body_mass_max_age_days: 30 },
+  inherited: { ...unset, muscle_map_moderate_from: 7.5, muscle_map_high_above: 20, body_mass_max_age_days: 30 },
+  inherited_from: {
+    muscle_map_moderate_from: 'default', muscle_map_high_above: 'default', body_mass_max_age_days: 'default',
+    default_exercises: 'recent_workouts', default_sets: 'recent_workouts',
+  },
+  profile: { name: 'hybrid', source: 'default' },
+  profiles: [],
   updated_at: null,
 }
 
@@ -40,7 +49,63 @@ describe('settings', () => {
     expect(defaultText(settings, 'muscle_map_moderate_from')).toBe('Default: 7.5')
     expect(defaultText(settings, 'body_mass_max_age_days')).toBe('Default: 30')
     expect(defaultText(settings, 'default_sets')).toBe('Usual, from your last workouts')
-    expect(defaultText({ ...settings, installation: { ...settings.installation, default_sets: 3 } }, 'default_sets')).toBe('Default: 3')
+  })
+
+  it('names the source of every value', () => {
+    const strength: SettingsRead = {
+      ...settings,
+      profile: { name: 'strength', source: 'own' },
+      inherited: { ...settings.inherited, default_sets: 4, default_exercises: 6 },
+      inherited_from: { ...settings.inherited_from, default_sets: 'profile', default_exercises: 'environment' },
+    }
+    expect(defaultText(strength, 'default_sets')).toBe('Profile Strength: 4')
+    expect(defaultText(strength, 'default_exercises')).toBe('Set for this installation: 6')
+    expect(sourceText(strength, 'default_sets', '')).toBe('Profile Strength: 4')
+    expect(sourceText(strength, 'default_sets', '3')).toBe('Your value, in place of “Profile Strength: 4”')
+    // A zero is a value.
+    expect(sourceText(strength, 'body_mass_max_age_days', '0')).toBe('Your value, in place of “Default: 30”')
+    expect(rangeSourceText('own', 'strength')).toBe('Your range')
+    expect(rangeSourceText('profile', 'strength')).toBe('Profile Strength')
+    expect(rangeSourceText('default', 'strength')).toBe('Default')
+  })
+})
+
+describe('training profiles', () => {
+  it('groups the regions by weight, the heaviest first', () => {
+    const profile: TrainingProfile = {
+      name: 'strength', version: 'strength-v1', sets: 4, map_limits: [5, 10], low: 8, high: 10, ranges: [],
+      weights: [
+        { region: 'forearms', weight: 0.25 }, { region: 'chest', weight: 1 }, { region: 'biceps', weight: 0.5 },
+        { region: 'lats', weight: 1 },
+      ],
+    }
+    expect(weightGroups(profile)).toEqual([
+      { weight: '1.0', regions: 'Chest, Lats' }, { weight: '0.5', regions: 'Biceps' }, { weight: '0.25', regions: 'Forearms' },
+    ])
+  })
+
+  it('shows a change with both values and their source', () => {
+    expect(valueText({ value: null, source: 'recent_workouts' })).toBe('Usual (from your last workouts)')
+    expect(valueText({ value: 4, source: 'profile' })).toBe('4 (profile)')
+    const change: ProfilePreview['ranges'][number] = {
+      exercise_id: 'bench', exercise_name: 'Barbell Bench Press', now: { low: 5, high: 8 }, then: { low: 3, high: 6 },
+    }
+    expect(rangeChangeText(change)).toBe('5–8 → 3–6 reps')
+  })
+
+  it('sees a workout with other sets as another workout', () => {
+    const one = { exercise_name: 'Barbell Bench Press', sets: 3 }
+    const preview = { workout_now: [one], workout_then: [{ ...one }] } as ProfilePreview
+    const other = { ...preview, workout_then: [{ ...one, sets: 4 }] } as ProfilePreview
+    expect([sameWorkout(preview), sameWorkout(other)]).toEqual([true, false])
+  })
+
+  it('names what stays only when there is something', () => {
+    const copy = messages.settings.profile
+    expect(copy.staysSaved(0, 0)).toBeNull()
+    expect(copy.staysSaved(1, 1)).toBe(
+      'Also unchanged: 1 saved target and the workout that waits on Next workout, as they were saved.',
+    )
   })
 })
 

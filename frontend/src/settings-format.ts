@@ -1,5 +1,9 @@
-import { messages } from './messages'
-import type { DataImportResult, DataTableResult, RememberedName, SettingsRead, SettingsValues } from './types'
+import type { BodyRegion } from './body-shapes'
+import { labels, locale, messages } from './messages'
+import type {
+  DataImportResult, DataTableResult, ProfilePreview, RangeInUse, RememberedName, SettingsRead, SettingsValues,
+  TrainingProfile,
+} from './types'
 
 const copy = messages.settings
 
@@ -41,11 +45,51 @@ export function limitsProblem(values: SettingsValues): string | null {
   return from !== null && above !== null && above < from ? copy.map.order : null
 }
 
-/** "Default: 10", also beside an own value, so it is clear what an empty field gives. */
+/** What an empty field gives and where it comes from: "Default: 10", "Profile Strength: 5". */
 export function defaultText(settings: SettingsRead, field: keyof SettingsValues): string {
-  const value = settings.installation[field]
-  return value === null ? copy.workout.usualDefault : copy.defaultValue(String(value))
+  const value = settings.inherited[field]
+  if (value === null) return copy.workout.usualDefault
+  switch (settings.inherited_from[field]) {
+    case 'profile': return copy.profileValue(labels.trainingProfile[settings.profile.name], String(value))
+    case 'environment': return copy.installationValue(String(value))
+    default: return copy.defaultValue(String(value))
+  }
 }
+
+/** The source of the value of a field as typed: the owner's, or what an empty field gives. */
+export function sourceText(settings: SettingsRead, field: keyof SettingsValues, typed: string): string {
+  const inherited = defaultText(settings, field)
+  return valueOf(typed) === null ? inherited : copy.ownValue(inherited)
+}
+
+const weightFormat = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 })
+
+/** The regions of a profile by weight, the heaviest first. */
+export function weightGroups(profile: TrainingProfile): { weight: string; regions: string }[] {
+  const groups = new Map<number, BodyRegion[]>()
+  for (const { region, weight } of profile.weights) groups.set(weight, [...(groups.get(weight) ?? []), region])
+  return [...groups].sort(([one], [other]) => other - one).map(([weight, regions]) => (
+    { weight: weightFormat.format(weight), regions: regions.map((region) => labels.bodyRegion[region]).join(', ') }
+  ))
+}
+
+const rangeText = ({ low, high }: { low: number; high: number }) => `${low}–${high}`
+
+/** "5–8 → 3–6 reps" */
+export const rangeChangeText = ({ now, then }: ProfilePreview['ranges'][number]) => (
+  copy.profile.rangeChange(rangeText(now), rangeText(then))
+)
+
+/** "4 (profile)"; without a number the size follows the last workouts. */
+export function valueText({ value, source }: ProfilePreview['values'][number]['now']): string {
+  return `${value ?? copy.profile.usual} (${copy.profile.from[source]})`
+}
+
+export const sameWorkout = ({ workout_now: now, workout_then: then }: ProfilePreview) => JSON.stringify(now) === JSON.stringify(then)
+
+export const rangeSourceText = (source: RangeInUse['source'], profile: SettingsRead['profile']['name']) => (
+  source === 'profile' ? copy.ranges.fromProfile(labels.trainingProfile[profile]) : copy.ranges.source[source]
+)
 
 /** The remembered names whose own text or exercise contains every typed word. */
 export function namesMatching(names: RememberedName[], query: string): RememberedName[] {

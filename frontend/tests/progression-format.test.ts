@@ -38,7 +38,7 @@ function group(
     action: 'increase_reps',
     target,
     reasons: [],
-    rep_range: { low: 5, high: 8, source: 'exercise_default' },
+    rep_range: { low: 5, high: 8, source: 'exercise_default', from_profile: false },
     last_session: {
       workout_id: `${title}-${day}`,
       workout_title: title,

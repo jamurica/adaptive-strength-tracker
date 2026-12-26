@@ -60,6 +60,7 @@ Full verification with the whole Playwright suite. No merge and no push, the use
 - **Stage C: in progress**, on `feat/v0.5b-profiles` from `fc12e5d`. Plan: [plans/V0.5.md](plans/V0.5.md), section 9.
   - Checkpoint 1, the plan: done, `d2e1dc0`.
   - Checkpoints 2 and 3, rules, migration `0009_profiles`, data file and API: done in one commit. VERIFIED: 1,312 pytest cases (two of them corrected and run again); Ruff; the 63 stored results of Hybrid, which the code of `fc12e5d` writes again byte for byte; every response of `fc12e5d` and of the branch on the same databases (demo 234, temporary copy of the user's database 258): only added fields differ.
+  - Checkpoint 4, Settings, Next workout and Next session: done. VERIFIED: 217 Vitest cases, ESLint, tsc; `settings.spec.ts` and `next-workout.spec.ts` on desktop and mobile, 26 passed; axe-core and sideways scrolling on seven states of the three pages at 1366 and 390 px, no violation.
 
 ## Environment
 

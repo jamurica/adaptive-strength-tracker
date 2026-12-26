@@ -2,13 +2,14 @@ import { Check, FileText, Printer, Repeat2, Save, Timer, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
-import { formatDate } from './dates'
+import { dateKey, formatDate } from './dates'
 import { NARROW, useAction, useMediaQuery, useResource } from './hooks'
 import { labels, messages, planLabels } from './messages'
 import { links } from './navigation'
 import {
-  changeLines, exerciseCounts, formatSets, itemOutcomeText, nextWorkoutPath, noChoice, planNoteText, plannedAim,
-  plannedLine, planOutcomeText, planReasonText, saveInput, setCounts, shownNotes, sizeOption, withChoice,
+  changeLines, exerciseCounts, formatSets, itemOutcomeText, nextWorkoutPath, noChoice, plannedAim, plannedLine,
+  planNoteText, planOutcomeText, planReasonText, saveInput, setCounts, shownNotes, sizeOption, withChoice,
+  withCurrentProfile,
 } from './planning-format'
 import type { PlanChoice } from './planning-format'
 import { PlanningTabs } from './planning-nav'
@@ -400,14 +401,14 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
             <label>{copy.exercises}
               <select value={proposal.size.exercises_chosen ? proposal.size.exercises : ''}
                 onChange={(event) => change(proposal, { exercises: Number(event.currentTarget.value) || null })}>
-                <option value="">{sizeOption(proposal.size, 'exercises')}</option>
+                <option value="">{sizeOption(proposal, 'exercises')}</option>
                 {exerciseCounts.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
             <label>{copy.sets}
               <select value={proposal.size.sets_chosen ? proposal.size.sets : ''}
                 onChange={(event) => change(proposal, { sets: Number(event.currentTarget.value) || null })}>
-                <option value="">{sizeOption(proposal.size, 'sets')}</option>
+                <option value="">{sizeOption(proposal, 'sets')}</option>
                 {setCounts.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
@@ -417,6 +418,10 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
                 : copy.sizeDefault}
               {(proposal.size.exercises_from_settings || proposal.size.sets_from_settings) && <>
                 {' '}{copy.sizeOwn} <a className="text-link" href={links.settings}>{messages.settings.title}</a>.
+              </>}
+              {proposal.size.sets_from_profile && <>
+                {' '}{copy.sizeProfile(labels.trainingProfile[proposal.profile])}{' '}
+                <a className="text-link" href={links.settings}>{messages.settings.title}</a>.
               </>}
               {!proposal.gym && ` ${copy.anyGymHint}`}
             </p>
@@ -437,6 +442,21 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
           <section ref={section} className="panel editor-section target-section" aria-label={copy.itemsLabel} aria-busy={busy}>
             <h2>{copy.statusFor(formatDate(proposal.as_of))}{proposal.gym && ` · ${proposal.gym.name}`}</h2>
             {data && data.regenerated.length > 0 && <p className="muted">{copy.regenerated.short}</p>}
+            {data && data.profile !== proposal.profile && (
+              <div className="plan-profile">
+                <p>{copy.otherProfile(labels.trainingProfile[proposal.profile], labels.trainingProfile[data.profile])}</p>
+                <button type="button" className="button secondary small" disabled={busy}
+                  onClick={() => setChoice(withCurrentProfile(choice, proposal, dateKey(new Date())))}>
+                  {copy.withProfile(labels.trainingProfile[data.profile])}
+                </button>
+              </div>
+            )}
+            {data?.regenerated.includes('profile_changed') && choice.currentProfile && (
+              <div className="plan-profile">
+                <button type="button" className="button secondary small" disabled={busy}
+                  onClick={() => setChoice(noChoice)}>{copy.backToSaved}</button>
+              </div>
+            )}
             {/* In sight all the time, because a swap is made far below. */}
             <div className="actions plan-actions">
               {isAccepted(proposal) && (
@@ -512,7 +532,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
         {proposal && <BalanceTable regions={proposal.regions} />}
         {!saved.latest && <ResourceFeedback {...saved} />}
         {saved.latest && <SavedProposals items={saved.latest.filter((item) => item.id !== proposal?.id)} />}
-        {proposal && <p className="muted page-intro">{copy.rules(proposal.version)}</p>}
+        {proposal && <p className="muted page-intro">{copy.rules(labels.trainingProfile[proposal.profile], proposal.version)}</p>}
       </div>
       {sheet && proposal && (
         <Dialog wide title={copy.sheetTitle} onClose={() => setSheet(false)}>

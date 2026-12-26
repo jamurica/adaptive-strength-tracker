@@ -787,6 +787,8 @@ export interface RepRangeUsed {
   low: number
   high: number
   source: RangeSource
+  /** The range is not the owner's, and the training profile changes it. */
+  from_profile: boolean
 }
 
 export interface ProgressionSet {
@@ -841,6 +843,7 @@ export interface GroupTarget {
 export interface NextSessionData {
   as_of: string
   version: string
+  profile: ProfileName
   strength_version: string
   groups: GroupTarget[]
 }
@@ -900,11 +903,73 @@ export interface SettingsValues {
   default_sets: number | null
 }
 
+export type ProfileName = 'hybrid' | 'strength' | 'hypertrophy' | 'maintenance'
+
+/** Where a value comes from. The environment is the configuration of the installation. */
+export type SettingSource = 'own' | 'profile' | 'environment' | 'recent_workouts' | 'default'
+
+/** Null values of a profile follow the installation or the last workouts. */
+export interface TrainingProfile {
+  name: ProfileName
+  version: string
+  sets: number | null
+  map_limits: [number, number] | null
+  weights: { region: BodyRegion; weight: number }[]
+  /** The range of every exercise that is not in `ranges`. */
+  low: number
+  high: number
+  ranges: { low: number; high: number; exercises: string[] }[]
+}
+
 export interface SettingsRead {
   own: SettingsValues
   /** What applies where nothing of the owner's is set. A null size follows the last workouts. */
-  installation: SettingsValues
+  inherited: SettingsValues
+  inherited_from: Record<keyof SettingsValues, SettingSource>
+  profile: { name: ProfileName; source: SettingSource }
+  profiles: TrainingProfile[]
   updated_at: string | null
+}
+
+export interface RangeInUse {
+  exercise_id: string
+  exercise_name: string
+  low: number
+  high: number
+  source: 'own' | 'profile' | 'default'
+}
+
+interface ValueInUse {
+  value: number | null
+  source: SettingSource
+}
+
+export interface PreviewExercise {
+  exercise_name: string
+  sets: number
+  rep_low: number
+  rep_high: number
+  target_rir: number
+  loading_convention: LoadingConvention
+  load_kg: number | null
+  needs_own_load: boolean
+}
+
+/** What another profile would change. Nothing is stored. */
+export interface ProfilePreview {
+  current: ProfileName
+  profile: ProfileName
+  values: { name: 'default_sets' | 'muscle_map_moderate_from' | 'muscle_map_high_above'; now: ValueInUse; then: ValueInUse }[]
+  ranges: { exercise_id: string; exercise_name: string; now: { low: number; high: number }; then: { low: number; high: number } }[]
+  trained_exercises: number
+  own_ranges: number
+  workout_on: string
+  workout_now: PreviewExercise[]
+  workout_then: PreviewExercise[]
+  levels: { region: BodyRegion; weighted_sets_per_week: number; now: VolumeLevel; then: VolumeLevel }[]
+  open_targets: number
+  waiting_proposals: number
+  goals: number
 }
 
 export interface NamedExercise {
@@ -1221,7 +1286,7 @@ export type ProposalStatus = 'proposed' | 'accepted' | 'modified' | 'rejected' |
 export type PlanItemOutcome = 'trained' | 'substituted' | 'not_trained'
 export type RegenerationReason =
   | 'workouts_changed' | 'gym_changed' | 'size_changed' | 'rules_changed' | 'break_passed' | 'date_changed'
-  | 'exercises_merged'
+  | 'exercises_merged' | 'profile_changed'
 
 /** `load_kg` is null for body weight, or with `needs_own_load` when no load can be given. */
 export interface PlannedExercise {
@@ -1271,6 +1336,7 @@ export interface PlanSize {
   /** Not chosen for this workout, but set on the page Settings. */
   exercises_from_settings: boolean
   sets_from_settings: boolean
+  sets_from_profile: boolean
 }
 
 export interface PlanOutcome {
@@ -1289,6 +1355,8 @@ export interface WorkoutProposal {
   status: ProposalStatus | null
   as_of: string
   version: string
+  /** The training profile that made it, which can differ from the one in use. */
+  profile: ProfileName
   gym: { id: string; name: string } | null
   size: PlanSize
   items: PlanItem[]
@@ -1311,6 +1379,8 @@ export interface NextWorkoutData {
   proposal: WorkoutProposal
   regenerated: RegenerationReason[]
   changes: PlanChange[]
+  /** The training profile in use. */
+  profile: ProfileName
 }
 
 export interface PlanGym {
