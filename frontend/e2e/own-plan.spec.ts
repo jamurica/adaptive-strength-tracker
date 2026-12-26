@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test'
-import { runLabel } from './isolation'
+import { runLabel, runSlot } from './isolation'
 
 const API = '/api/v1'
 
@@ -158,5 +158,175 @@ test('one of several plans is on, and its order changes with a few clicks', asyn
     await expectNoHorizontalOverflow(page)
   } finally {
     await removePlans(page.request, mine)
+  }
+})
+
+/**
+ * A module reads the whole log, and saving one needs a date after every workout. Each execution
+ * trains in its own year from 2900, later than every other test, and deletes what it logged.
+ */
+class PlanLog {
+  readonly created: string[] = []
+  constructor(
+    readonly request: APIRequestContext,
+    readonly exercises: Map<string, { id: string; loading_convention: string; execution: string }>,
+    readonly year: number,
+  ) {}
+
+  static async open(request: APIRequestContext, testInfo: TestInfo) {
+    const found = await (await request.get(`${API}/exercises`, { params: { limit: 200 } })).json() as
+      { id: string; canonical_name: string; loading_convention: string; execution: string }[]
+    return new PlanLog(request, new Map(found.map((item) => [item.canonical_name, item])), 2900 + runSlot(testInfo))
+  }
+
+  day(number: number) { return `${this.year}-05-${String(number).padStart(2, '0')}` }
+
+  shown(number: number) {
+    const date = new Date(2000, 4, number)
+    date.setFullYear(this.year)
+    return new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(date)
+  }
+
+  line(name: string, sets?: number, reps?: [number, number]) {
+    return { exercise_id: this.exercises.get(name)!.id, sets, rep_min: reps?.[0], rep_max: reps?.[1] }
+  }
+
+  async train(day: number, names: string[]) {
+    const response = await this.request.post(`${API}/workouts`, { data: {
+      title: 'Synthetic plan workout', performed_on: this.day(day), status: 'completed',
+      exercises: names.map((name) => {
+        const exercise = this.exercises.get(name)!
+        return {
+          exercise_id: exercise.id, loading_convention: exercise.loading_convention, execution: exercise.execution,
+          sets: Array.from({ length: 3 }, () => ({
+            set_type: 'working', status: 'completed', weight_kg: exercise.loading_convention === 'bodyweight' ? null : 40, repetitions: 8,
+          })),
+        }
+      }),
+    } })
+    expect(response.status()).toBe(201)
+    this.created.push((await response.json() as { id: string }).id)
+  }
+
+  /** Three modules; the second workout of each has loads, because all were trained once before. */
+  async plan(name: string) {
+    await this.train(1, ['Barbell Bench Press', 'Incline Dumbbell Press', 'Seated Cable Row', 'Barbell Back Squat', 'Pull-Up'])
+    await this.train(3, ['Barbell Bench Press', 'Incline Dumbbell Press', 'Seated Cable Row', 'Barbell Back Squat', 'Pull-Up'])
+    const response = await this.request.post(`${API}/plans`, { data: {
+      name, activate: true, order: ['A', 'B', 'C'],
+      modules: [
+        { label: 'A', name: 'Bench day', items: [this.line('Barbell Bench Press', 4, [5, 8]), this.line('Seated Cable Row', 3, [8, 12])] },
+        { label: 'B', name: 'Leg day', items: [this.line('Barbell Back Squat', 4, [5, 8]), { muscle: 'calves' }] },
+        { label: 'C', name: null, items: [this.line('Pull-Up', 3, [6, 12]), this.line('Dumbbell Biceps Curl', 2)] },
+      ],
+    } })
+    expect(response.status()).toBe(201)
+  }
+
+  async clean() {
+    for (const id of this.created) await this.request.delete(`${API}/workouts/${id}`)
+  }
+}
+
+test('the next module is printed, swapped once and swapped in the plan', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const log = await PlanLog.open(page.request, testInfo)
+  try {
+    await log.plan(`Swap ${mine}`)
+    await page.addInitScript(() => {
+      const target = window as unknown as { printed: number }
+      target.printed = 0
+      window.print = () => { target.printed += 1 }
+    })
+    const printed = () => page.evaluate(() => (window as unknown as { printed: number }).printed)
+    await page.goto('/#/next-workout')
+    const workout = page.getByRole('region', { name: 'Proposed exercises' })
+    await expect(workout.getByRole('heading', { name: 'A Bench day', level: 2 })).toBeVisible()
+    await expect(workout).toContainText(`Swap ${mine}, then B Leg day`)
+    // The size and the rejection belong to a workout that AST chooses.
+    await expect(page.getByLabel('Sets per exercise')).toHaveCount(0)
+    await expect(workout.getByRole('button', { name: 'Reject…' })).toHaveCount(0)
+    await expectNoHorizontalOverflow(page)
+
+    // Printing alone saves nothing. The sheet has the substitutes with loads and a place for every set.
+    await workout.getByRole('button', { name: 'Print only' }).click()
+    expect(await printed()).toBe(1)
+    await expect(workout).toContainText('Not saved')
+    const sheet = page.locator('.print-sheet')
+    await page.emulateMedia({ media: 'print' })
+    await expect(sheet.getByRole('heading', { name: /^A Bench day · .* · then B Leg day$/ })).toBeVisible()
+    const bench = sheet.getByRole('row', { name: /1\. Barbell Bench Press/ })
+    await expect(bench).toContainText(/4 sets × 5–8 reps · \d+(\.\d+)? kg/)
+    await expect(bench.locator('.sheet-or')).toHaveCount(2)
+    await expect(bench).toContainText(/or Incline Dumbbell Press: 4 sets × 5–8 reps · \d+(\.\d+)? kg per hand/)
+    await expect(bench.locator('.set-blanks > span')).toHaveCount(4)
+    await page.emulateMedia({ media: 'screen' })
+
+    // Busy takes the next substitute and leaves the plan. Undo goes back.
+    const first = workout.getByRole('listitem', { name: /^1\./ })
+    await first.getByRole('button', { name: /^Barbell Bench Press is taken, use / }).click()
+    await expect(first).toContainText('Instead of Barbell Bench Press, only for this workout.')
+    await expect(workout).toContainText('Accepted with changes')
+    expect((await savedPlan(page.request, `Swap ${mine}`)).revision).toBe(1)
+    await first.getByRole('button', { name: 'Back to Barbell Bench Press' }).click()
+    await expect(first.getByRole('heading')).toContainText('Barbell Bench Press')
+    await expect(first).not.toContainText('Instead of')
+
+    // The same exercise kept in the plan.
+    await first.getByRole('button', { name: 'Use Incline Dumbbell Press instead of Barbell Bench Press' }).click()
+    await first.getByRole('button', { name: 'Put Incline Dumbbell Press into the plan instead of Barbell Bench Press' }).click()
+    await expect(page.getByText('Incline Dumbbell Press is in your plan now instead of Barbell Bench Press.')).toBeVisible()
+    await expect(first).not.toContainText('Instead of')
+    const plan = await savedPlan(page.request, `Swap ${mine}`)
+    expect(plan.revision).toBe(2)
+    expect(plan.modules[0].items[0]).toMatchObject({ exercise_name: 'Incline Dumbbell Press', sets: 4, rep_min: 5, rep_max: 8 })
+    // Another module can be looked at while this one waits, and the saved one is still there.
+    await page.getByRole('combobox', { name: 'Module' }).selectOption('C')
+    await expect(workout.getByRole('heading', { name: 'C', level: 2, exact: true })).toBeVisible()
+    await expect(workout).toContainText('Your saved workout waits.')
+    await page.getByRole('combobox', { name: 'Module' }).selectOption('A')
+    await expect(workout).toContainText('Accepted with changes')
+    await expectNoHorizontalOverflow(page)
+  } finally {
+    await removePlans(page.request, mine)
+    await log.clean()
+  }
+})
+
+test('the page says what counted, what was skipped, and asks for what it cannot know', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const log = await PlanLog.open(page.request, testInfo)
+  try {
+    await log.plan(`Place ${mine}`)
+    await log.train(5, ['Barbell Bench Press', 'Seated Cable Row'])
+    await log.train(7, ['Pull-Up', 'Dumbbell Biceps Curl'])
+    await page.goto('/#/next-workout')
+    const workout = page.getByRole('region', { name: 'Proposed exercises' })
+    // C instead of B: the order goes on with A, and says that B was skipped.
+    await expect(workout.getByRole('heading', { name: 'A Bench day', level: 2 })).toBeVisible()
+    await expect(workout).toContainText(`Last: C on ${log.shown(7)}`)
+    await expect(workout).toContainText('B Leg day was skipped.')
+
+    // A correction moves the place at once.
+    await workout.getByRole('button', { name: `Change what the workout on ${log.shown(7)} counted as` }).click()
+    await workout.getByRole('combobox', { name: `What was the workout on ${log.shown(7)}?` }).selectOption({ label: 'Outside the plan' })
+    await expect(workout.getByRole('heading', { name: 'B Leg day', level: 2 })).toBeVisible()
+    await expect(workout).toContainText(`Last: A Bench day on ${log.shown(5)}`)
+
+    // Without the plan for once, and back.
+    await page.getByRole('button', { name: 'Without the plan this time' }).click()
+    await expect(workout).toContainText(`Chosen by AST. Place ${mine} is on and waits.`)
+    await expect(page.getByLabel('Sets per exercise')).toBeVisible()
+    await expect(workout.getByRole('button', { name: 'Reject…' })).toBeVisible()
+    await workout.getByRole('button', { name: 'Back to the plan' }).click()
+    await expect(workout.getByRole('heading', { name: 'B Leg day', level: 2 })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+
+    // The dashboard names the module too.
+    await page.goto('/#/')
+    await expect(page.locator('.next-summary')).toContainText(`B Leg day · Place ${mine}`)
+  } finally {
+    await removePlans(page.request, mine)
+    await log.clean()
   }
 })

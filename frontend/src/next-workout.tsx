@@ -1,4 +1,4 @@
-import { Check, FileText, Printer, Repeat2, Save, Timer, X } from 'lucide-react'
+import { Check, FileText, Printer, Repeat2, Save, Timer, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
@@ -7,11 +7,12 @@ import { NARROW, useAction, useMediaQuery, useResource } from './hooks'
 import { labels, messages, planLabels } from './messages'
 import { links } from './navigation'
 import {
-  changeLines, exerciseCounts, formatSets, itemOutcomeText, nextWorkoutPath, noChoice, plannedAim, plannedLine,
-  planNoteText, planOutcomeText, planReasonText, saveInput, setCounts, shownNotes, sizeOption, withChoice,
-  withCurrentProfile,
+  changeLines, exerciseCounts, formatSets, isWarning, itemOutcomeText, moduleTitle, nextWorkoutPath, noChoice,
+  plannedAim, plannedLine, planNoteText, planOutcomeText, planReasonText, saveInput, setCounts, shownNotes, sizeOption,
+  withChoice, withCurrentProfile,
 } from './planning-format'
 import type { PlanChoice } from './planning-format'
+import { ModuleChoice, ModuleTable, PlanPlaceNotes, SimilarResults, StandIn } from './plan-next'
 import { PlanningTabs } from './planning-nav'
 import { warmUpText } from './progression-format'
 import { groupTitle } from './records-format'
@@ -76,11 +77,13 @@ function GymEquipment({ gym, onSaved }: { gym: PlanGym; onSaved: (gym: PlanGym) 
   )
 }
 
+type SwapScope = 'once' | 'plan'
+
 function ItemRow({ item, position, disabled, onSwap }: {
   item: PlanItem
   position: number
   disabled: boolean
-  onSwap: (exerciseId: string, name: string) => void
+  onSwap: (exerciseId: string, name: string, scope?: SwapScope) => void
 }) {
   const name = item.group.exercise_name
   const warmUps = warmUpText(item.warm_ups)
@@ -89,13 +92,25 @@ function ItemRow({ item, position, disabled, onSwap }: {
   const offered = new Set([item.group.exercise_id, ...item.substitutes.map((found) => found.group.exercise_id)])
   const earlier = item.replaced.filter((found, index) => !offered.has(found.exercise_id)
     && item.replaced.findIndex((other) => other.exercise_id === found.exercise_id) === index)
+  const { plan } = item
+  const next = plan ? item.substitutes[0]?.group : undefined
   return (
     <li className="target-row plan-item" aria-label={copy.itemLabel(position, name)}>
       <div className="target-heading">
         <h3>{position}. <a className="text-link" href={links.progress(item.group.exercise_id)}>{name}</a></h3>
         <p className="muted plan-group">{groupTitle(item.group)}</p>
-        <span className="plan-place">{planLabels.place[item.place]}</span>
+        {!plan && <span className="plan-place">{planLabels.place[item.place]}</span>}
+        {plan?.muscle && plan.planned_id === item.group.exercise_id && <span className="plan-place">{planLabels.anyExercise(planLabels.muscle[plan.muscle])}</span>}
+        {next && (
+          <button type="button" className="button secondary small plan-busy" disabled={disabled}
+            aria-label={copy.plan.busyLabel(name, next.exercise_name)} onClick={() => onSwap(next.exercise_id, next.exercise_name)}>
+            <Repeat2 size={16} aria-hidden="true" />{copy.plan.busy}
+          </button>
+        )}
       </div>
+      {item.reasons.filter(isWarning).map((reason) => (
+        <p key={reason.code} className="plan-warning"><TriangleAlert size={18} aria-hidden="true" />{planReasonText(reason, item)}</p>
+      ))}
       <dl className="target-lines">
         {warmUps && <div><dt>{copy.warmUp}</dt><dd>{warmUps}</dd></div>}
         <div>
@@ -103,11 +118,14 @@ function ItemRow({ item, position, disabled, onSwap }: {
           <dd><strong>{plannedLine(item)}</strong></dd>
           {aim && <dd>{aim}</dd>}
         </div>
+        <SimilarResults item={item} />
         <div className="plan-why">
           <dt>{copy.why}</dt>
           <dd>
             <ul className="plan-reasons">
-              {item.reasons.map((reason, index) => <li key={`${reason.code}-${index}`}>{planReasonText(reason)}</li>)}
+              {item.reasons.filter((reason) => !isWarning(reason) && !(reason.code === 'plan_instead' && plan?.swapped)).map((reason, index) => (
+                <li key={`${reason.code}-${index}`}>{planReasonText(reason, item)}</li>
+              ))}
             </ul>
           </dd>
         </div>
@@ -134,7 +152,9 @@ function ItemRow({ item, position, disabled, onSwap }: {
           </dd>
         </div>
       </dl>
-      {item.replaced.length > 0 && (
+      <StandIn item={item} disabled={disabled} onKeep={() => onSwap(item.group.exercise_id, name, 'plan')}
+        onUndo={() => onSwap(plan!.planned_id, plan!.planned_name)} />
+      {!plan && item.replaced.length > 0 && (
         <div className="plan-swapped">
           <span className="saved-note">{copy.swappedFrom([...new Set(item.replaced.map((found) => found.exercise_name))].join(', '))}</span>
           {earlier.map((found) => (
@@ -232,7 +252,11 @@ function SavedProposals({ items }: { items: WorkoutProposal[] }) {
         {items.map((proposal) => (
           <li key={proposal.id} className="target-row" aria-label={text.label(formatDate(proposal.as_of))}>
             <div className="target-heading">
-              <h3>{copy.statusFor(formatDate(proposal.as_of))}{proposal.gym && ` · ${proposal.gym.name}`}</h3>
+              <h3>
+                {copy.statusFor(formatDate(proposal.as_of))}
+                {proposal.plan && ` · ${moduleTitle(proposal.plan.module, proposal.plan.module_name)}`}
+                {proposal.gym && ` · ${proposal.gym.name}`}
+              </h3>
               <StatusBadge status={proposal.status} />
             </div>
             {proposal.outcome ? (
@@ -290,11 +314,27 @@ function SheetTable({ proposal, toWrite }: { proposal: WorkoutProposal; toWrite:
   )
 }
 
+function sheetHeading({ plan, as_of, gym }: WorkoutProposal): string {
+  if (!plan) return copy.printHeading(formatDate(as_of), gym?.name ?? null)
+  return copy.plan.printHeading(
+    moduleTitle(plan.module, plan.module_name), formatDate(as_of), moduleTitle(plan.then, plan.then_name), gym?.name ?? null,
+  )
+}
+
 /** Printed instead of the page. */
 function PrintSheet({ proposal }: { proposal: WorkoutProposal }) {
+  if (proposal.plan) {
+    return (
+      <section className="print-sheet">
+        <h1>{sheetHeading(proposal)}</h1>
+        <p>{copy.plan.printNote(proposal.plan.plan_name, proposal.version)}</p>
+        <ModuleTable proposal={proposal} toWrite />
+      </section>
+    )
+  }
   return (
     <section className="print-sheet">
-      <h1>{copy.printHeading(formatDate(proposal.as_of), proposal.gym?.name ?? null)}</h1>
+      <h1>{sheetHeading(proposal)}</h1>
       <p>{copy.printNote(proposal.version)}</p>
       <SheetTable proposal={proposal} toWrite />
     </section>
@@ -316,6 +356,12 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
   const gym = proposal?.gym ? gyms.latest?.find((item) => item.id === proposal.gym?.id) : undefined
   const busy = action.pending || resource.pending
   const changes = data ? changeLines(data.changes) : []
+  // The own plan that is on, and the module of it on the page, if it is one.
+  const progress = data?.plan ?? null
+  const module = proposal?.plan ?? null
+  // Looking at another module is no news about the saved one, which still waits.
+  const looking = choice.module !== null && data?.regenerated.join() === 'module_changed'
+  const regenerated = !data || looking ? [] : data.regenerated
   // A decision removes the button that made it. The focus then goes to what replaced it, not to the top.
   const section = useRef<HTMLElement>(null)
   const focusNext = useRef<string | null>(null)
@@ -336,7 +382,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
   }, [busy, isStored])
 
   const refresh = () => { resource.refresh(); saved.refresh() }
-  const change = (shown: WorkoutProposal, value: Partial<PlanChoice>) => setChoice(withChoice(choice, shown, value))
+  const change = (shown: WorkoutProposal, value: Partial<PlanChoice>) => setChoice(withChoice(choice, shown, value, progress !== null))
 
   /**
    * A refused write means that the page is outdated, or that a proposal was stored just before, so
@@ -370,9 +416,18 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
     })
   }
 
-  async function swap(shown: WorkoutProposal, position: number, exerciseId: string) {
+  async function swap(shown: WorkoutProposal, position: number, exerciseId: string, scope: SwapScope) {
     const current = await stored(shown)
-    await write(proposalPath(current.id!, '/swap'), 'POST', { item_id: current.items[position].id, exercise_id: exerciseId })
+    await write(proposalPath(current.id!, '/swap'), 'POST', {
+      item_id: current.items[position].id, exercise_id: exerciseId, ...(scope === 'plan' && { scope }),
+    })
+  }
+
+  function swapText(item: PlanItem, name: string, exerciseId: string, scope: SwapScope): string {
+    const old = item.group.exercise_name
+    if (!item.plan) return copy.swapped(name, old)
+    if (scope === 'plan') return copy.plan.inPlanDone(name, item.plan.planned_name)
+    return exerciseId === item.plan.planned_id ? copy.plan.undone(name) : copy.plan.busyDone(name, item.plan.planned_name)
   }
 
   async function reject(shown: WorkoutProposal, reason: string, avoid: string[]) {
@@ -384,7 +439,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
     <>
       <div className="screen-only next-workout">
         <PageHeader title={copy.title} tabs={<PlanningTabs current={links.nextWorkout} />} />
-        <p className="muted plan-intro">{copy.intro} {copy.difference}</p>
+        <p className="muted plan-intro">{module ? copy.plan.intro : `${copy.intro} ${copy.difference}`}</p>
 
         {proposal && (
           <section className="panel history-controls plan-controls" aria-label={copy.controls}>
@@ -398,6 +453,11 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
                 {gyms.latest?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
+            {module && progress ? (
+              <ModuleChoice progress={progress} shown={module.module} busy={busy}
+                onModule={(label) => setChoice({ ...withChoice(choice, proposal, {}, true), module: label })}
+                onWithout={() => setChoice({ ...noChoice, asOf: choice.asOf, plan: 'off' })} />
+            ) : <>
             <label>{copy.exercises}
               <select value={proposal.size.exercises_chosen ? proposal.size.exercises : ''}
                 onChange={(event) => change(proposal, { exercises: Number(event.currentTarget.value) || null })}>
@@ -425,6 +485,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
               </>}
               {!proposal.gym && ` ${copy.anyGymHint}`}
             </p>
+            </>}
             {gym && (
               <GymEquipment key={`${gym.id}-${gym.equipment_types.join()}-${gym.assumed}`} gym={gym} onSaved={(value) => {
                 notify(copy.gymTypes.done(value.name))
@@ -440,13 +501,35 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
         {proposal && proposal.items.length === 0 && <div className="panel empty-state"><p>{copy.empty}</p></div>}
         {proposal && proposal.items.length > 0 && (
           <section ref={section} className="panel editor-section target-section" aria-label={copy.itemsLabel} aria-busy={busy}>
-            <h2>{copy.statusFor(formatDate(proposal.as_of))}{proposal.gym && ` · ${proposal.gym.name}`}</h2>
-            {data && data.regenerated.length > 0 && <p className="muted">{copy.regenerated.short}</p>}
+            {module ? (
+              <header className="plan-module">
+                <h2>{moduleTitle(module.module, module.module_name)}</h2>
+                <p>
+                  {copy.statusFor(formatDate(proposal.as_of))}{proposal.gym && ` · ${proposal.gym.name}`}
+                  {' · '}{module.plan_name}, {copy.plan.then(moduleTitle(module.then, module.then_name))}
+                </p>
+              </header>
+            ) : <h2>{copy.statusFor(formatDate(proposal.as_of))}{proposal.gym && ` · ${proposal.gym.name}`}</h2>}
+            {progress && !module && (
+              <div className="plan-profile">
+                <p>{copy.plan.outside(progress.plan_name)}</p>
+                <button type="button" className="button secondary small" disabled={busy}
+                  onClick={() => setChoice({ ...noChoice, plan: 'on' })}>{copy.plan.back}</button>
+              </div>
+            )}
+            {progress && <PlanPlaceNotes progress={progress} onChanged={(result) => {
+              notify(result.verdict === 'counted' && result.module
+                ? copy.counted.saved(moduleTitle(result.module, result.module_name)) : copy.counted.savedOutside)
+              if (module) setChoice({ ...choice, module: null, plan: null })
+              refresh()
+            }} />}
+            {looking && <p className="muted">{copy.plan.waits}</p>}
+            {regenerated.length > 0 && <p className="muted">{copy.regenerated.short}</p>}
             {data && data.profile !== proposal.profile && (
               <div className="plan-profile">
                 <p>{copy.otherProfile(labels.trainingProfile[proposal.profile], labels.trainingProfile[data.profile])}</p>
                 <button type="button" className="button secondary small" disabled={busy}
-                  onClick={() => setChoice(withCurrentProfile(choice, proposal, dateKey(new Date())))}>
+                  onClick={() => setChoice(withCurrentProfile(choice, proposal, dateKey(new Date()), progress !== null))}>
                   {copy.withProfile(labels.trainingProfile[data.profile])}
                 </button>
               </div>
@@ -480,38 +563,49 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
                   </button>
                 </>
               )}
+              {module && !isAccepted(proposal) && (
+                <button type="button" className="button secondary" disabled={busy} onClick={() => window.print()}>
+                  <Printer size={18} aria-hidden="true" />{copy.plan.printOnly}
+                </button>
+              )}
               <button type="button" className="button secondary" onClick={() => setSheet(true)}>
                 <FileText size={18} aria-hidden="true" />{copy.sheet}
               </button>
-              {!proposal.id && (
+              {!proposal.id && !module && (
                 <button type="button" className="button secondary" disabled={busy} onClick={() => {
                   void action.run(() => decide(() => stored(proposal)), () => { notify(copy.saved); refresh() })
                 }}><Save size={18} aria-hidden="true" />{copy.save}</button>
               )}
-              <button type="button" className="button secondary" disabled={busy} onClick={() => setRejecting(true)}>
-                <X size={18} aria-hidden="true" />{copy.reject}
-              </button>
+              {!module && (
+                <button type="button" className="button secondary" disabled={busy} onClick={() => setRejecting(true)}>
+                  <X size={18} aria-hidden="true" />{copy.reject}
+                </button>
+              )}
               <StatusBadge status={proposal.status} />
             </div>
             <ol className="target-list">
               {proposal.items.map((item, index) => (
-                <ItemRow key={item.place + index} item={item} position={index + 1} disabled={busy} onSwap={(exerciseId, name) => {
-                  void action.run(() => decide(() => swap(proposal, index, exerciseId)), () => {
-                    notify(copy.swapped(name, item.group.exercise_name))
+                <ItemRow key={item.place + index} item={item} position={index + 1} disabled={busy} onSwap={(exerciseId, name, scope = 'once') => {
+                  void action.run(() => decide(() => swap(proposal, index, exerciseId, scope)), () => {
+                    notify(swapText(item, name, exerciseId, scope))
                     focusNext.current = `.plan-item:nth-child(${index + 1}) h3 a`
                     refresh()
                   })
                 }} />
               ))}
             </ol>
-            <p className="hint">{proposal.id && `${copy.waiting} `}{copy.substituteHint}</p>
+            <p className="hint">
+              {module
+                ? <>{proposal.id && `${copy.plan.waiting} `}{copy.plan.hint}</>
+                : <>{proposal.id && `${copy.waiting} `}{copy.substituteHint}</>}
+            </p>
           </section>
         )}
-        {data && data.regenerated.length > 0 && (
+        {regenerated.length > 0 && (
           <section className="panel editor-section plan-changes" aria-label={copy.regenerated.title}>
             <h2>{copy.regenerated.title}</h2>
             <ul className="plan-reasons">
-              {data.regenerated.map((item) => <li key={item}>{copy.regenerated.reasons[item]}</li>)}
+              {regenerated.map((item) => <li key={item}>{copy.regenerated.reasons[item]}</li>)}
             </ul>
             {changes.length > 0 && (
               <>
@@ -537,8 +631,8 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
       {sheet && proposal && (
         <Dialog wide title={copy.sheetTitle} onClose={() => setSheet(false)}>
           <div className="sheet-view">
-            <h3>{copy.printHeading(formatDate(proposal.as_of), proposal.gym?.name ?? null)}</h3>
-            <SheetTable proposal={proposal} toWrite={false} />
+            <h3>{sheetHeading(proposal)}</h3>
+            {proposal.plan ? <ModuleTable proposal={proposal} toWrite={false} /> : <SheetTable proposal={proposal} toWrite={false} />}
           </div>
         </Dialog>
       )}

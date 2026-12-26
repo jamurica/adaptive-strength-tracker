@@ -3,7 +3,7 @@ import { formatDate } from './dates'
 import { useResource } from './hooks'
 import { messages, planLabels } from './messages'
 import { links } from './navigation'
-import { nextWorkoutPath, noChoice, plannedLine } from './planning-format'
+import { moduleTitle, nextWorkoutPath, noChoice, plannedLine } from './planning-format'
 import type { NextWorkoutData } from './types'
 import { ResourceFeedback } from './ui'
 
@@ -23,6 +23,7 @@ export function NextWorkoutSummary({ headingId, title, replaced = false, open, p
       <h2 id={headingId}>{title ?? (proposal ? messages.dash.nextOn(formatDate(proposal.as_of)) : messages.dash.nextTitle)}</h2>
       {!proposal && <ResourceFeedback {...resource} />}
       {proposal && title && <p>{formatDate(proposal.as_of)}</p>}
+      {proposal?.plan && <p>{moduleTitle(proposal.plan.module, proposal.plan.module_name)} · {proposal.plan.plan_name}</p>}
       {proposal?.status && <p>{planLabels.status[proposal.status]}</p>}
       {proposal && replaced && proposal.id === null && <p>{messages.result.replaced}</p>}
       {proposal && (proposal.items.length === 0 ? <p>{messages.planning.empty}</p> : (

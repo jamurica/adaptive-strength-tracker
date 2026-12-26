@@ -1293,7 +1293,7 @@ export type ProposalStatus = 'proposed' | 'accepted' | 'modified' | 'rejected' |
 export type PlanItemOutcome = 'trained' | 'substituted' | 'not_trained'
 export type RegenerationReason =
   | 'workouts_changed' | 'gym_changed' | 'size_changed' | 'rules_changed' | 'break_passed' | 'date_changed'
-  | 'exercises_merged' | 'profile_changed'
+  | 'exercises_merged' | 'profile_changed' | 'plan_changed' | 'module_changed'
 
 /** `load_kg` is null for body weight, or with `needs_own_load` when no load can be given. */
 export interface PlannedExercise {
@@ -1321,6 +1321,38 @@ export interface PlanItem extends PlannedExercise {
   avoided: boolean
   outcome: PlanItemOutcome | null
   trained_instead: string | null
+  /** Null outside an own plan. */
+  plan: ItemPlan | null
+}
+
+/** The last session of a similar exercise, as it was recorded. No load is worked out of it. */
+export interface SimilarResult {
+  group: NamedComparisonGroup
+  performed_on: string
+  sets: ProgressionSet[]
+}
+
+export interface ItemPlan {
+  /** What the plan has on this line. It differs from the exercise when something stands in for it. */
+  planned_id: string
+  planned_name: string
+  /** Set when the plan names only a muscle. */
+  muscle: PlanMuscle | null
+  /** The owner took another exercise for this workout. */
+  swapped: boolean
+  similar: SimilarResult[]
+}
+
+/** The module of an own plan that a proposal was made from. */
+export interface ProposalPlan {
+  /** Null when the plan was deleted. */
+  plan_id: string | null
+  plan_name: string
+  revision: number
+  module: string
+  module_name: string | null
+  then: string
+  then_name: string | null
 }
 
 export interface RegionBalance {
@@ -1373,6 +1405,8 @@ export interface WorkoutProposal {
   created_at: string | null
   decided_at: string | null
   outcome: PlanOutcome | null
+  /** Null for a workout that AST chose. */
+  plan: ProposalPlan | null
 }
 
 export interface PlanChange {
@@ -1388,6 +1422,8 @@ export interface NextWorkoutData {
   changes: PlanChange[]
   /** The training profile in use. */
   profile: ProfileName
+  /** The place in the own plan that is on. */
+  plan: PlanProgress | null
 }
 
 export interface PlanGym {

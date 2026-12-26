@@ -135,6 +135,9 @@ describe('starting a workout', () => {
     const plan = planOf(doc, entry.id)
     expect([plan.target?.load_kg, plan.previous?.sets.length]).toEqual([82.5, 1])
     expect(suggestSet(entry, plan)).toMatchObject({ weight: '82.5', repetitions: '7', rir: null })
+    // A module of an own plan names the workout.
+    const module = { module: 'B', module_name: 'Leg day' } as WorkoutProposal['plan']
+    expect(fromProposal({ ...proposal, plan: module }, context, options()).content.title).toBe('B Leg day')
   })
 
   it('offers only a saved, accepted proposal without a workout', () => {

@@ -1,8 +1,9 @@
 import { formatDate } from './dates'
 import { labels, locale, messages, planLabels } from './messages'
-import { loadText } from './progression-format'
+import { loadText, setsText } from './progression-format'
 import type {
-  PlanChange, PlanItem, PlannedExercise, PlanOutcome, ProgressionAction, ProgressionReason, WorkoutProposal,
+  PlanChange, PlanItem, PlanMuscle, PlannedExercise, PlanOutcome, ProgressionAction, ProgressionReason, SimilarResult,
+  WorkoutProposal,
 } from './types'
 
 const copy = messages.planning
@@ -38,9 +39,15 @@ export interface PlanChoice {
   sets: number | null
   /** A new proposal with the training profile in use, in place of a saved one of another profile. */
   currentProfile: boolean
+  /** A module of the own plan. Null is the next one. */
+  module: string | null
+  /** `off` is a workout without the plan that is on, and `on` goes back to it. */
+  plan: 'on' | 'off' | null
 }
 
-export const noChoice: PlanChoice = { asOf: null, gym: null, exercises: null, sets: null, currentProfile: false }
+export const noChoice: PlanChoice = {
+  asOf: null, gym: null, exercises: null, sets: null, currentProfile: false, module: null, plan: null,
+}
 
 export function nextWorkoutPath(choice: PlanChoice): string {
   const query = new URLSearchParams()
@@ -49,17 +56,27 @@ export function nextWorkoutPath(choice: PlanChoice): string {
   if (choice.exercises !== null) query.set('exercises', String(choice.exercises))
   if (choice.sets !== null) query.set('sets', String(choice.sets))
   if (choice.currentProfile) query.set('profile', 'current')
+  if (choice.module) query.set('module', choice.module)
+  if (choice.plan) query.set('plan', choice.plan)
   const text = query.toString()
   return `/planning/next-workout${text ? `?${text}` : ''}`
 }
 
 /**
  * One changed control keeps the others as they are on the page. Without this, a new gym would drop
- * the size that a saved proposal brought with it.
+ * the size that a saved proposal brought with it. `planOn` says that an own plan is on, so that the
+ * page stays with the module, or with the workout without the plan, that it shows.
  */
-export function withChoice(current: PlanChoice, shown: WorkoutProposal, change: Partial<PlanChoice>): PlanChoice {
-  if ('asOf' in change && Object.keys(change).length === 1) return { ...current, ...change }
+export function withChoice(
+  current: PlanChoice, shown: WorkoutProposal, change: Partial<PlanChoice>, planOn = false,
+): PlanChoice {
+  const place: Pick<PlanChoice, 'module' | 'plan'> = {
+    module: planOn ? shown.plan?.module ?? null : null,
+    plan: planOn && !shown.plan ? 'off' : null,
+  }
+  if ('asOf' in change && Object.keys(change).length === 1) return { ...current, ...place, ...change }
   return {
+    ...place,
     asOf: current.asOf,
     currentProfile: current.currentProfile,
     gym: shown.gym?.id ?? 'any',
@@ -70,8 +87,10 @@ export function withChoice(current: PlanChoice, shown: WorkoutProposal, change: 
 }
 
 /** A new proposal with the profile in use, for the day of the shown one unless that day has passed. */
-export function withCurrentProfile(current: PlanChoice, shown: WorkoutProposal, today: string): PlanChoice {
-  const kept = withChoice(current, shown, { currentProfile: true })
+export function withCurrentProfile(
+  current: PlanChoice, shown: WorkoutProposal, today: string, planOn = false,
+): PlanChoice {
+  const kept = withChoice(current, shown, { currentProfile: true }, planOn)
   return { ...kept, asOf: shown.as_of >= today ? shown.as_of : current.asOf }
 }
 
@@ -84,6 +103,7 @@ export function saveInput(proposal: WorkoutProposal, accept: boolean) {
     sets: proposal.size.sets_chosen ? proposal.size.sets : null,
     expected: proposal.items.map((item) => item.group.exercise_id),
     accept,
+    ...(proposal.plan && { module: proposal.plan.module }),
   }
 }
 
@@ -120,11 +140,41 @@ function regionOf(reason: ProgressionReason): string {
   return (labels.bodyRegion as Record<string, string>)[slug] ?? slug
 }
 
-/** Why an exercise is in the workout. */
-export function planReasonText(reason: ProgressionReason): string {
+function muscleOf(reason: ProgressionReason): string {
+  return planLabels.muscle[reason.params.muscle as PlanMuscle] ?? String(reason.params.muscle)
+}
+
+/** "B Leg day", or only "B". */
+export const moduleTitle = (label: string, name: string | null) => name ? `${label} ${name}` : label
+
+/** What the owner has to see before the workout, whatever else is written about an exercise. */
+export const isWarning = (reason: ProgressionReason) => reason.code === 'plan_discomfort' || reason.code === 'plan_not_here'
+
+/** "Barbell Bench Press: 80 kg × 8, 8, 7 (Dec 14, 2026)": recorded, with nothing worked out. Warm-ups say nothing here. */
+export function similarText(result: SimilarResult): string {
+  const working = result.sets.filter((item) => item.set_type === 'working' || item.set_type === 'amrap')
+  const sets = setsText(working.length ? working : result.sets, result.group.loading_convention)
+  return copy.plan.similarResult(result.group.exercise_name, sets, formatDate(result.performed_on))
+}
+
+/** Why an exercise is in the workout. `item` names the exercises that a reason of an own plan is about. */
+export function planReasonText(reason: ProgressionReason, item?: PlanItem): string {
   const text = copy.reasons
   const sets = (name: string) => formatSets(numberOf(reason, name))
   switch (reason.code) {
+    case 'plan_discomfort': {
+      const other = item?.plan && reason.params.exercise_id !== item.group.exercise_id ? item.plan.planned_name : null
+      return text.plan_discomfort(numberOf(reason, 'discomfort'), daysOf(reason), other)
+    }
+    case 'plan_not_here': return text.plan_not_here
+    case 'plan_instead': return text.plan_instead(item?.plan?.planned_name ?? '', String(reason.params.why))
+    case 'plan_trained_recently': return text.plan_trained_recently(regionOf(reason), daysOf(reason))
+    case 'plan_sets_kept': return text.plan_sets_kept(numberOf(reason, 'sets'), numberOf(reason, 'suggested'))
+    case 'plan_careful_start': return text.plan_careful_start(regionOf(reason), daysOf(reason), sets('target_rir'))
+    case 'plan_muscle_kept': return text.plan_muscle_kept(muscleOf(reason))
+    case 'plan_muscle_chosen': return text.plan_muscle_chosen(muscleOf(reason))
+    case 'plan_start_load': return text.plan_start_load
+    case 'plan_second_session': return text.plan_second_session(daysOf(reason))
     case 'direct_rotation': return text.direct_rotation(regionOf(reason).toLowerCase(), daysOf(reason))
     case 'region_untrained': return text.region_untrained(regionOf(reason), daysOf(reason))
     case 'careful_start': return text.careful_start(numberOf(reason, 'sets'), sets('target_rir'))
@@ -157,6 +207,7 @@ export function planNoteText(note: ProgressionReason): string {
     case 'left_out_trained_recently': return text.left_out_trained_recently(exercises)
     case 'left_out_repeated': return text.left_out_repeated(exercises)
     case 'no_substitute': return text.no_substitute(exercises)
+    case 'plan_muscle_empty': return text.plan_muscle_empty(muscleOf(note))
     default: return copy.reasons.unknown(note.code)
   }
 }

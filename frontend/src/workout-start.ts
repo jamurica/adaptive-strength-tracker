@@ -2,6 +2,7 @@ import { read } from './api'
 import { dateKey } from './dates'
 import { loadSteps } from './load-steps'
 import { messages } from './messages'
+import { moduleTitle } from './planning-format'
 import type { Equipment, Exercise, GroupTarget, NextSessionData, Workout, WorkoutProposal, WorkoutSummary } from './types'
 import {
   attemptedSets, contentKey, contentOf, emptyPlan, exerciseFromGroup, loggedExercise, newDeviceWorkout,
@@ -89,7 +90,8 @@ export function fromProposal(proposal: WorkoutProposal, context: StartContext, o
     const entry = loggedExercise(exerciseFromGroup(item), options.newId())
     return { entry, plan: { target: targetOf(item), substitutes: item.substitutes, ...helpFor(entry, context) } }
   })
-  return build(proposal.gym?.name ?? messages.newWorkoutName, items, proposal.id, options)
+  const module = proposal.plan && moduleTitle(proposal.plan.module, proposal.plan.module_name)
+  return build(module ?? proposal.gym?.name ?? messages.newWorkoutName, items, proposal.id, options)
 }
 
 /** The exercises and loads of an earlier workout as a plan. Observations and notes are not copied. */

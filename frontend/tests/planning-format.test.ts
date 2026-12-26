@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
 import {
-  changeLines, itemOutcomeText, nextWorkoutPath, noChoice, planNoteText, plannedAim, plannedLine, planOutcomeText,
-  planReasonText, saveInput, shownNotes, sizeOption, withChoice, withCurrentProfile,
+  changeLines, isWarning, itemOutcomeText, moduleTitle, nextWorkoutPath, noChoice, planNoteText, plannedAim, plannedLine, planOutcomeText,
+  planReasonText, saveInput, shownNotes, similarText, sizeOption, withChoice, withCurrentProfile,
 } from '../src/planning-format'
 import type { PlanItem, WorkoutProposal } from '../src/types'
 
@@ -14,7 +14,7 @@ const item: PlanItem = {
   },
   place: 'chest',
   sets: 3, rep_low: 5, rep_high: 8, target_reps: 6, target_rir: 2, load_kg: 82.5, needs_own_load: false, warm_ups: [],
-  reasons: [], substitutes: [], replaced: [], avoided: false, outcome: null, trained_instead: null,
+  reasons: [], substitutes: [], replaced: [], avoided: false, outcome: null, trained_instead: null, plan: null,
 }
 const proposal: WorkoutProposal = {
   id: null, status: null, as_of: '2026-12-24', version: 'ast-plan-v2', profile: 'hybrid', gym: null,
@@ -22,7 +22,7 @@ const proposal: WorkoutProposal = {
     exercises: 6, sets: 3, sessions_per_week: 2.5, workouts: 8, exercises_chosen: true, sets_chosen: false,
     exercises_from_settings: false, sets_from_settings: false, sets_from_profile: false,
   },
-  items: [item], notes: [], regions: [], decision_reason: null, created_at: null, decided_at: null, outcome: null,
+  items: [item], notes: [], regions: [], decision_reason: null, created_at: null, decided_at: null, outcome: null, plan: null,
 }
 const reason = (code: string, params: Record<string, string | number | null> = {}) => ({ code, params })
 
@@ -58,6 +58,69 @@ describe('choices', () => {
     expect(saveInput(proposal, true)).toEqual({
       as_of: '2026-12-24', gym_id: null, exercises: 6, sets: null, expected: ['bench'], accept: true,
     })
+  })
+})
+
+describe('a module of an own plan', () => {
+  const module = {
+    plan_id: 'p', plan_name: 'Three days', revision: 1, module: 'B', module_name: 'Leg day', then: 'C', then_name: null,
+  }
+  const shown: WorkoutProposal = { ...proposal, plan: module, size: { ...proposal.size, exercises_chosen: false } }
+
+  it('stays when another control changes', () => {
+    expect(nextWorkoutPath({ ...noChoice, module: 'B' })).toBe('/planning/next-workout?module=B')
+    expect(nextWorkoutPath({ ...noChoice, plan: 'off' })).toBe('/planning/next-workout?plan=off')
+    expect(withChoice(noChoice, shown, { gym: 'g' }, true)).toEqual({ ...noChoice, gym: 'g', module: 'B' })
+    expect(withChoice(noChoice, shown, { asOf: '2026-12-26' }, true)).toEqual({ ...noChoice, asOf: '2026-12-26', module: 'B' })
+    // So does a workout without the plan.
+    expect(withChoice(noChoice, proposal, { sets: 4 }, true)).toMatchObject({ plan: 'off', module: null, sets: 4 })
+    expect(withCurrentProfile(noChoice, shown, '2026-12-24', true)).toMatchObject({ module: 'B', currentProfile: true })
+  })
+
+  it('is saved as the module, and another workout without one', () => {
+    expect(saveInput(shown, false)).toMatchObject({ module: 'B', exercises: null, sets: null })
+    expect('module' in saveInput(proposal, false)).toBe(false)
+  })
+
+  it('is named by its letter and its name', () => {
+    expect([moduleTitle('B', 'Leg day'), moduleTitle('C', null)]).toEqual(['B Leg day', 'C'])
+  })
+
+  it('shows recorded results of a similar exercise without warm-ups', () => {
+    const set = { status: 'completed' as const, repetitions: 5, rir: null, muscular_failure: null }
+    const result = { group: item.group, performed_on: '2026-12-14', sets: [
+      { ...set, set_type: 'warm_up' as const, weight_kg: 45 }, { ...set, set_type: 'working' as const, weight_kg: 92.5 },
+    ] }
+    expect(similarText(result)).toBe('Barbell Bench Press: 92.5 kg × 5 (Dec 14, 2026)')
+    expect(similarText({ ...result, sets: result.sets.slice(0, 1) })).toContain('1 other set')
+  })
+
+  const inPlan: PlanItem = {
+    ...item, plan: { planned_id: 'squat', planned_name: 'Barbell Back Squat', muscle: null, swapped: false, similar: [] },
+  }
+  it.each([
+    [reason('plan_discomfort', { exercise_id: 'bench', discomfort: 6, days_since: 2 }), 'Discomfort 6 of 10, recorded 2 days before. Decide whether to train this exercise.'],
+    [reason('plan_discomfort', { exercise_id: 'squat', discomfort: 6, days_since: 0 }), 'Barbell Back Squat: discomfort 6 of 10, recorded on that day. Decide whether to train it.'],
+    [reason('plan_not_here'), 'This gym does not have it, and no similar exercise is available.'],
+    [reason('plan_instead', { exercise_id: 'squat', why: 'gym' }), 'This gym does not have Barbell Back Squat. Your plan stays as it is.'],
+    [reason('plan_instead', { exercise_id: 'squat', why: 'discomfort' }), 'Another exercise for this muscle, because of discomfort with Barbell Back Squat.'],
+    [reason('plan_instead', { exercise_id: 'squat', why: 'swapped' }), 'Only for this workout, instead of Barbell Back Squat.'],
+    [reason('plan_trained_recently', { region: 'chest', days_since: 1 }), 'Chest: also trained the day before.'],
+    [reason('plan_trained_recently', { region: 'chest', days_since: 0 }), 'Chest: also trained on that day.'],
+    [reason('plan_sets_kept', { sets: 4, suggested: 2 }), '4 sets from your plan. After your last sessions AST would do 2.'],
+    [reason('plan_careful_start', { region: 'calves', days_since: 36, target_rir: 3 }), 'Calves: last trained 36 days ago, so leave RIR 3.'],
+    [reason('plan_muscle_kept', { muscle: 'back' }), 'Your plan asks for back. The same exercise as last time.'],
+    [reason('plan_muscle_chosen', { muscle: 'back' }), 'Your plan asks for back. AST chose this exercise and will keep it.'],
+    [reason('plan_start_load', { load_kg: 14 }), 'The start load from your plan. You have not logged this exercise yet.'],
+    [reason('plan_second_session', { days_since: 3 }), 'Worked out from the first session, 3 days ago. The usual rules begin with the next one.'],
+  ])('explains %o', (value, expected) => {
+    expect(planReasonText(value, inPlan)).toBe(expected)
+  })
+
+  it('keeps warnings apart from explanations', () => {
+    expect(['plan_discomfort', 'plan_not_here', 'plan_instead'].map((code) => isWarning(reason(code)))).toEqual([true, true, false])
+    expect(planNoteText(reason('plan_muscle_empty', { muscle: 'adductors' })))
+      .toBe('Your plan asks for adductors, but the library has no exercise for it.')
   })
 })
 

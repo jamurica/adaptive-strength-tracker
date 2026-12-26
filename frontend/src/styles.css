@@ -532,12 +532,29 @@ select {
 .plan-swapped { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .plan-changes h3 { font-size: .9375rem; }
 
+/* A module of an own plan in Next workout. */
+.plan-without { align-self: end; }
+.plan-module { display: grid; gap: .125rem; }
+.plan-module p { color: var(--muted); overflow-wrap: anywhere; }
+.plan-place-notes { display: grid; gap: .5rem; justify-items: start; }
+.counted-as { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; min-width: 0; max-width: 100%; }
+.counted-as .text-link { min-height: 2rem; }
+.counted-choice { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; }
+.counted-choice select { width: auto; min-width: 11rem; max-width: 100%; }
+.plan-question { display: grid; gap: .5rem; justify-items: start; padding: .75rem; border: 1px solid #6b5a33; border-radius: .625rem; max-width: 100%; }
+.plan-warning { display: flex; align-items: center; gap: .5rem; color: #f0d7a4; font-weight: 650; }
+.plan-warning svg { flex-shrink: 0; }
+.plan-busy { margin-left: auto; }
+.plan-similar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .125rem; }
+
 /* The workout on one page: dark on light, as on paper, to photograph it. */
 .sheet-view { padding: 1rem; border-radius: .625rem; background: #fff; color: #000; overflow-x: auto; }
 .sheet-view h3 { margin-bottom: .5rem; }
 .sheet-view table { width: 100%; border-collapse: collapse; }
 .sheet-view th, .sheet-view td { border: 1px solid #000; padding: .25rem .5rem; text-align: left; vertical-align: top; font-size: .9375rem; line-height: 1.35; }
 .sheet-view th span, .sheet-view td span { display: block; font-weight: 400; }
+.sheet-or { margin-top: .125rem; }
+.sheet-warning { font-style: italic; }
 @media (max-width: 40rem) {
   .sheet-view { padding: .375rem; }
   .sheet-view table { table-layout: fixed; }
@@ -786,4 +803,10 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   .print-sheet thead th { font-weight: 700; }
   .print-sheet th span, .print-sheet td span { display: block; font-weight: 400; }
   .print-sheet .done-cell { width: 30%; }
+  .module-sheet th[scope='row'] { width: 24%; }
+  .module-sheet .done-cell { width: 27%; }
+  .module-sheet .set-blanks { display: grid; gap: .35rem; }
+  .module-sheet .set-blanks > span { white-space: nowrap; }
+  .module-sheet .set-blanks i { display: inline-block; width: 1.5cm; height: 1.1em; border-bottom: 1px solid #000; }
+  .module-sheet .sheet-or { padding-left: .5rem; font-size: 9.5pt; }
 }
