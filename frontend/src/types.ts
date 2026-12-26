@@ -1288,7 +1288,7 @@ export interface ForecastSnapshot {
 
 // V0.5a next workout (rules ast-plan-v2): what to train. The targets come from V0.3.
 
-export type PlanPlace = 'legs_glutes' | 'chest' | 'back' | 'arms_shoulders' | 'free'
+export type PlanPlace = 'legs_glutes' | 'chest' | 'back' | 'arms_shoulders' | 'free' | 'plan'
 export type ProposalStatus = 'proposed' | 'accepted' | 'modified' | 'rejected' | 'superseded'
 export type PlanItemOutcome = 'trained' | 'substituted' | 'not_trained'
 export type RegenerationReason =
@@ -1412,4 +1412,109 @@ export interface DataProgress {
   counts: DataCount[]
   /** The profile of the counted proposals. */
   proposal_profile: ProfileName
+}
+
+// Own training plans (DECISIONS 093).
+
+export type PlanMuscle =
+  | 'chest' | 'back' | 'lats' | 'upper_back' | 'shoulders' | 'arms' | 'biceps' | 'triceps' | 'forearms' | 'abdominals'
+  | 'obliques' | 'lower_back' | 'traps_neck' | 'legs' | 'quadriceps' | 'hamstrings' | 'glutes' | 'adductors' | 'calves'
+
+/** An exercise or a muscle, never both. What is null is left to AST. */
+export interface OwnPlanItemInput {
+  exercise_id: string | null
+  muscle: PlanMuscle | null
+  sets: number | null
+  rep_min: number | null
+  rep_max: number | null
+  target_load_kg: number | null
+  start_load_kg: number | null
+  /** How the loads are logged. Null: as the exercise is usually logged. */
+  loading_convention: LoadingConvention | null
+}
+
+export interface OwnPlanItem extends OwnPlanItemInput {
+  exercise_name: string | null
+}
+
+interface OwnPlanModuleOf<Item> {
+  label: string
+  name: string | null
+  items: Item[]
+}
+
+export interface OwnPlanInput {
+  name: string
+  order: string[]
+  modules: OwnPlanModuleOf<OwnPlanItemInput>[]
+  /** Where the next workout is in the order. Null goes on where the plan is. */
+  next_place: number | null
+}
+
+export interface OwnPlan {
+  id: string
+  name: string
+  active: boolean
+  activated_at: string | null
+  created_at: string
+  revision: number
+  revised_at: string
+  order: string[]
+  modules: OwnPlanModuleOf<OwnPlanItem>[]
+}
+
+export interface PlanTextIssue {
+  code: string
+  severity: 'error' | 'note'
+  message: string
+  line: number | null
+  token: string
+}
+
+export interface PlanTextLine extends OwnPlanItem {
+  line: number
+  written: string
+  name: string
+  match: 'personal_alias' | 'catalog' | 'uncertain' | 'unrecognized' | 'muscle'
+  candidates: { id: string; name: string; status: 'active' | 'pending' }[]
+}
+
+export interface PlanTextRead {
+  name: string | null
+  order: string[]
+  modules: (OwnPlanModuleOf<PlanTextLine> & { line: number })[]
+  issues: PlanTextIssue[]
+  ready: boolean
+}
+
+/** What a workout was in a plan. */
+export interface CountedWorkout {
+  workout_id: string
+  workout_title: string | null
+  performed_on: string
+  verdict: 'counted' | 'outside' | 'unclear'
+  decided_by: 'content' | 'proposal' | 'owner'
+  /** The module it counts as, or the closest one when it does not count. */
+  module: string | null
+  module_name: string | null
+  choices: string[]
+  trained: number
+  lines: number
+  missing: { exercise_name: string | null; muscle: PlanMuscle | null }[]
+  revision: number
+}
+
+export interface PlanProgress {
+  plan_id: string
+  plan_name: string
+  revision: number
+  order: string[]
+  next_place: number
+  next: string
+  next_name: string | null
+  last: CountedWorkout | null
+  skipped: { label: string; name: string | null; last_done: string | null }[]
+  question: CountedWorkout | null
+  not_counted: CountedWorkout | null
+  modules: { label: string; name: string | null; last_done: string | null; then: string; in_order: boolean }[]
 }

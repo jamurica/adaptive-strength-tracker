@@ -240,6 +240,7 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
         ("/settings/profiles/strength/preview", {}),
         ("/notebook/names", {}),
         ("/plans", {}),
+        ("/plans/progress", {}),
         ("/data-progress", {}),
         (WORKOUT_CSV, {}),
         (BODY_CSV, {}),
@@ -297,7 +298,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 79
+    assert len(scoped) == 84
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -324,7 +325,7 @@ def test_a_second_owner_changes_no_response_of_the_first(
     # Neither owner has goals, saved proposals, settings, remembered names or plans here, so these
     # are empty, and both have as much data for the next stages; their own tests cover them.
     empty = ("/goals ", "/planning/proposals ", "/settings ", "/notebook/names ", "/data-progress ")
-    empty += ("/plans ",)
+    empty += ("/plans ", "/plans/progress ")
     assert all(foreign[key] != text for key, text in before.items() if not key.startswith(empty))
 
 

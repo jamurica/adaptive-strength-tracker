@@ -1,0 +1,264 @@
+import { ClipboardCopy, ClipboardPaste, Plus, Save, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { read, write } from './api'
+import { formatDate } from './dates'
+import { useAction, useResource, useUnsavedEntries } from './hooks'
+import { messages } from './messages'
+import { links, navigate } from './navigation'
+import { carriedPlace, draftOf, draftOfText, draftProblem, newPlan, planInput, sameDraft } from './plan-draft'
+import type { DraftProblem, PlanDraft } from './plan-draft'
+import { PlanForm } from './plan-form'
+import { PlanPaste } from './plan-paste'
+import { PlanningTabs } from './planning-nav'
+import type { Exercise, OwnPlan, PlanProgress } from './types'
+import { Dialog, Feedback, PageHeader, ResourceFeedback } from './ui'
+
+const copy = messages.myPlan
+const planPath = (id: string, action = '') => `/plans/${encodeURIComponent(id)}${action}`
+
+function problemText(problem: DraftProblem): string {
+  const text = copy.problems
+  switch (problem.code) {
+    case 'order': return text.order
+    case 'empty': return text.empty(problem.module)
+    case 'unpicked': return text.unpicked(problem.module, problem.text)
+    case 'reps': return text.reps(problem.module, problem.text)
+    case 'repeated': return text.repeated(problem.module, problem.text)
+  }
+}
+
+/** Every saved plan. One of them can be on. */
+function SavedPlans({ plans, selected, busy, onOpen, onNew, onSwitch, onRemove, onCopy }: {
+  plans: OwnPlan[]
+  selected: string | null
+  busy: boolean
+  onOpen: (plan: OwnPlan) => void
+  onNew: () => void
+  onSwitch: (plan: OwnPlan) => void
+  onRemove: (plan: OwnPlan) => void
+  onCopy: (plan: OwnPlan) => void
+}) {
+  const text = copy.list
+  return (
+    <section className="panel editor-section own-plans" aria-labelledby="own-plans">
+      <header className="panel-heading">
+        <h2 id="own-plans">{text.title}</h2>
+        <button type="button" className="button secondary small" disabled={busy} onClick={onNew}><Plus size={16} aria-hidden="true" />{text.new}</button>
+      </header>
+      <ul>
+        {plans.map((plan) => (
+          <li key={plan.id} aria-current={plan.id === selected || undefined}>
+            <button type="button" className="text-link" aria-label={text.open(plan.name)} disabled={busy} onClick={() => onOpen(plan)}>{plan.name}</button>
+            <span className="action-badge" data-tone={plan.active ? 'increase' : 'none'}>{plan.active ? text.on : text.off}</span>
+            <span className="muted">{plan.order.join(', ')} · {text.revision(plan.revision)}</span>
+            <span className="actions">
+              <button type="button" className="button secondary small" disabled={busy}
+                aria-label={text.forPlan(plan.active ? text.switchOff : text.switchOn, plan.name)} onClick={() => onSwitch(plan)}>
+                {plan.active ? text.switchOff : text.switchOn}
+              </button>
+              <button type="button" className="icon-button" disabled={busy} aria-label={text.forPlan(text.copy, plan.name)} title={text.copy} onClick={() => onCopy(plan)}>
+                <ClipboardCopy size={18} aria-hidden="true" />
+              </button>
+              <button type="button" className="icon-button" disabled={busy} aria-label={text.forPlan(text.remove, plan.name)} title={text.remove} onClick={() => onRemove(plan)}>
+                <Trash2 size={18} aria-hidden="true" />
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
+  /** Null for a new plan. */
+  plan: OwnPlan | null
+  plans: OwnPlan[]
+  library: Exercise[]
+  /** Tells the page whether leaving this form would lose something. */
+  unsaved: RefObject<boolean>
+  onSaved: (plan: OwnPlan, switchedOn: boolean) => void
+  onAdded: (exercise: Exercise) => void
+}) {
+  const [saved] = useState(() => plan ? draftOf(plan) : newPlan())
+  const [draft, setDraft] = useState<PlanDraft>(saved)
+  // The place that the owner chose for the next workout. Null goes on where the plan is.
+  const [chosen, setChosen] = useState<number | null>(null)
+  const [pasting, setPasting] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const section = useRef<HTMLElement>(null)
+  const action = useAction()
+  const progress = useResource<PlanProgress>(plan ? planPath(plan.id, '/progress') : null)
+  const changed = !sameDraft(draft, saved)
+  const dirty = changed || chosen !== null
+  useUnsavedEntries(dirty)
+  useEffect(() => {
+    unsaved.current = dirty
+    return () => { unsaved.current = false }
+  }, [unsaved, dirty])
+  const other = plans.find((item) => item.active && item.id !== plan?.id)
+  const automatic = progress.latest ? carriedPlace(progress.latest.order, progress.latest.next_place, draft.order) : 0
+  const last = progress.latest?.last
+
+  function change(next: PlanDraft) {
+    setProblem(null)
+    setDraft(next)
+  }
+
+  function save(switchOn: boolean) {
+    const found = draftProblem(draft)
+    if (found) {
+      setProblem(problemText(found))
+      const target = found.code === 'empty' ? `[data-module="${found.module}"] [data-field="name"]`
+        : found.code === 'order' ? '.own-places-add button' : `[data-line="${found.line}"] [data-field="${found.code === 'reps' ? 'reps' : 'name'}"]`
+      section.current?.querySelector<HTMLElement>(target)?.focus()
+      return
+    }
+    // A number that is no number, such as 11 sets, is explained by the browser at its field.
+    const invalid = [...(section.current?.querySelectorAll('input') ?? [])].find((field) => !field.validity.valid)
+    if (invalid) {
+      invalid.reportValidity()
+      return
+    }
+    setProblem(null)
+    const body = planInput(draft, chosen)
+    void action.run(async () => {
+      if (!plan) return write<OwnPlan>('/plans', 'POST', { ...body, activate: switchOn })
+      const result = await write<OwnPlan>(planPath(plan.id), 'PUT', { ...body, revision: plan.revision })
+      return switchOn ? write<OwnPlan>(planPath(plan.id, '/activate'), 'POST') : result
+    }, (result) => onSaved(result, switchOn))
+  }
+
+  return (
+    <>
+      {pasting && (
+        <PlanPaste replaces={!sameDraft(draft, newPlan())} onClose={() => setPasting(false)} onUse={(text) => {
+          change(draftOfText(text, draft.name))
+          setChosen(null)
+          setPasting(false)
+          window.setTimeout(() => section.current?.querySelector<HTMLElement>(text.ready ? '.own-save .primary' : '[aria-invalid="true"]')?.focus())
+        }} />
+      )}
+      <section ref={section} className="panel editor-section own-editor" aria-labelledby="own-editor" hidden={pasting}>
+        <header className="panel-heading">
+          <h2 id="own-editor">{plan ? copy.form.edit(plan.name) : copy.form.new}</h2>
+          <button type="button" className="button secondary small" onClick={() => setPasting(true)}>
+            <ClipboardPaste size={16} aria-hidden="true" />{copy.paste.open}
+          </button>
+        </header>
+        <PlanForm draft={draft} library={library} onAdded={onAdded} onChange={change} onOrder={(next) => { setChosen(null); change(next) }} />
+        <div className="own-save">
+          <label>{copy.next.label}
+            <select value={chosen ?? automatic} onChange={(event) => {
+              const place = Number(event.currentTarget.value)
+              setChosen(place === automatic ? null : place)
+            }}>
+              {draft.order.map((label, index) => (
+                <option key={`${label}-${index}`} value={index}>
+                  {copy.next.option(index + 1, label, draft.modules.find((module) => module.label === label)?.name.trim() || null)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="actions">
+            {plan?.active ? (
+              <button type="button" className="button primary" disabled={action.pending || !dirty} onClick={() => save(false)}>
+                <Save size={18} aria-hidden="true" />{copy.form.save}
+              </button>
+            ) : (
+              <>
+                <button type="button" className="button primary" disabled={action.pending} onClick={() => save(true)}>
+                  <Save size={18} aria-hidden="true" />{copy.form.saveOn}
+                </button>
+                <button type="button" className="button secondary" disabled={action.pending || (plan !== null && !dirty)} onClick={() => save(false)}>
+                  {copy.form.saveOnly}
+                </button>
+              </>
+            )}
+            {plan && dirty && (
+              <button type="button" className="button subtle" disabled={action.pending} onClick={() => { setChosen(null); change(saved) }}>{copy.form.discard}</button>
+            )}
+          </div>
+          <p className="hint">
+            {plan && progress.latest && (last?.module ? copy.next.last(last.module, formatDate(last.performed_on)) : copy.next.first)}
+            {other && !plan?.active && ` ${copy.form.switchesOff(other.name)}`}
+          </p>
+          <Feedback text={problem ?? action.error} error />
+        </div>
+      </section>
+    </>
+  )
+}
+
+export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
+  const plans = useResource<OwnPlan[]>('/plans')
+  const library = useResource<Exercise[]>('/exercises?limit=200')
+  const [added, setAdded] = useState<Exercise[]>([])
+  // Undefined until the owner chooses: the plan that is on, else the first one.
+  const [selected, setSelected] = useState<string | null | undefined>(undefined)
+  const [shownText, setShownText] = useState<{ name: string; text: string } | null>(null)
+  const action = useAction()
+  const list = plans.latest
+  const known = library.latest
+  const shown = selected === null ? null
+    : list?.find((plan) => plan.id === selected) ?? list?.find((plan) => plan.active) ?? list?.[0] ?? null
+  const exercises = known ? [...known, ...added.filter((item) => !known.some((other) => other.id === item.id))] : null
+  const unsaved = useRef(false)
+
+  /** Another plan takes the place of the form, so unsaved entries are asked about first. */
+  function open(id: string | null) {
+    if (id !== null && id === shown?.id) return
+    if (unsaved.current && !window.confirm(copy.form.confirmDiscard)) return
+    setSelected(id)
+  }
+
+  function done(text: string) {
+    notify(text)
+    plans.refresh()
+  }
+
+  return (
+    <>
+      <PageHeader title={copy.title} tabs={<PlanningTabs current={links.myPlan} />} />
+      <p className="muted page-intro">{copy.intro}</p>
+      {!list && <ResourceFeedback {...plans} />}
+      {!exercises && list && <ResourceFeedback {...library} />}
+      <Feedback text={action.error} error />
+      {list && list.length > 0 && (
+        <SavedPlans plans={list} selected={shown?.id ?? null} busy={action.pending || plans.pending} onOpen={(plan) => open(plan.id)} onNew={() => open(null)}
+          onSwitch={(plan) => void action.run(() => write<OwnPlan>(planPath(plan.id, plan.active ? '/deactivate' : '/activate'), 'POST'),
+            () => done(plan.active ? copy.list.switchedOff(plan.name) : copy.list.switchedOn(plan.name)))}
+          onRemove={(plan) => {
+            if (!window.confirm(copy.list.confirmRemove(plan.name))) return
+            void action.run(() => write(planPath(plan.id), 'DELETE'), () => { setSelected(undefined); done(copy.list.removed(plan.name)) })
+          }}
+          onCopy={(plan) => void action.run(async () => {
+            const { text } = await read<{ text: string }>(planPath(plan.id, '/text'))
+            try {
+              await navigator.clipboard.writeText(text)
+              return null
+            } catch {
+              return text
+            }
+          }, (text) => { if (text === null) notify(copy.list.copied(plan.name)); else setShownText({ name: plan.name, text }) })} />
+      )}
+      {list && exercises && (
+        <Editor key={shown ? `${shown.id}-${shown.revision}` : 'new'} plan={shown} plans={list} library={exercises} unsaved={unsaved}
+          onAdded={(exercise) => setAdded((current) => [...current, exercise])}
+          onSaved={(plan, switchedOn) => {
+            setSelected(plan.id)
+            done(switchedOn ? copy.form.savedOn(plan.name) : copy.form.saved(plan.name))
+            // What it is for comes next: the workout of its first module.
+            if (switchedOn) navigate(links.nextWorkout)
+          }} />
+      )}
+      {shownText && (
+        <Dialog title={copy.list.text(shownText.name)} onClose={() => setShownText(null)}>
+          <p>{copy.list.notCopied}</p>
+          <textarea rows={12} readOnly value={shownText.text} aria-label={copy.list.text(shownText.name)} onFocus={(event) => event.currentTarget.select()} />
+        </Dialog>
+      )}
+    </>
+  )
+}

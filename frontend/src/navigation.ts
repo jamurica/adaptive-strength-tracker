@@ -16,6 +16,7 @@ export const links = {
   analyticsMap: '#/analytics/map',
   nextWorkout: '#/next-workout',
   progression: '#/progression',
+  myPlan: '#/progression/plan',
   progressionHistory: '#/progression/history',
   goals: '#/goals',
   goal: (id: string) => `#/goals/${encodeURIComponent(id)}`,

@@ -40,6 +40,9 @@ const NotebookImportPage = lazy(
   () => import('./notebook-import').then((module) => ({ default: module.NotebookImportPage })),
 )
 
+// The plan is set up once and changed now and then.
+const MyPlanPage = lazy(() => import('./my-plan').then((module) => ({ default: module.MyPlanPage })))
+
 // Settings change now and then, so the page loads on demand.
 const SettingsPage = lazy(() => import('./settings').then((module) => ({ default: module.SettingsPage })))
 
@@ -47,7 +50,7 @@ const navigation = [
   { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
   { href: links.train, label: messages.train.title, icon: Timer, section: '#/train/' },
   { href: links.history, label: messages.history, icon: CalendarDays, section: '#/history/' },
-  // One entry with two tabs: the proposed workout and the targets of all exercises.
+  // One entry with three tabs: the proposed workout, the own plan and the targets of all exercises.
   { href: links.nextWorkout, label: messages.planning.title, icon: ListChecks, section: links.progression },
   { href: links.goals, label: messages.goals.title, icon: Flag, section: '#/goals/' },
   { href: links.library, label: messages.library, icon: LibraryBig },
@@ -109,6 +112,7 @@ export function App() {
   else if (route === links.analyticsCompare) page = <PeriodComparisonPage />
   else if (route === links.nextWorkout) page = <NextWorkoutPage notify={setNotice} />
   else if (route === links.progression) page = <NextSessionPage notify={setNotice} />
+  else if (route === links.myPlan) page = <MyPlanPage notify={setNotice} />
   else if (route === links.progressionHistory) page = <ProgressionHistoryPage />
   else if (route === links.goals) page = <GoalsPage notify={setNotice} />
   else if (goalMatch) page = <GoalPage key={goalMatch[1]} goalId={goalMatch[1]} notify={setNotice} />
