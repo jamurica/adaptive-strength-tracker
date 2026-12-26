@@ -3035,3 +3035,17 @@ The number 141 of the last review was already corrected to 131 on this branch.
 - **Preview** on an empty database, with and without the catalog.
 
 **Checks after the fixes:** 1335 pytest in five groups, 217 Vitest, Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to `0008_obliques`, up, down to base, up; seed 60, then 0. Playwright on desktop and mobile in six parts with a database each: 137 passed, 5 skipped. The replay again: the demo report has the new hashes and a row with the largest rise.
+
+**Merge and CI:** `feat/v0.5b-profiles` was fast-forwarded into `main` with the local commit `fc12e5d`, pushed (`debdbc3`) and deleted; it was never on `origin`. CI run 36: `verify` in 13 min 16 s and `iphone` in 4 min, both green.
+
+## The user's database at `0009_profiles` · 2026-12-26 (stage B of the second request of the day)
+
+After stage A with a green CI. AST was stopped: no listener on its ports and no process of it. The file had the same checksum as at the start of the session.
+
+- **Backup** in the backup folder of the weekly task: integrity ok, 0 foreign key violations, 25 of 25 tables and all indexes the same as in the database.
+- **Trial** on a separate copy of the backup: migration to `0009_profiles`, `alembic check` finds nothing to do, every row the same and only the empty column new. Then 950 API responses of the code of `fc12e5d` on the old copy and of the present code on the migrated one: only added fields, the renamed `installation` and the time of the export differ.
+- **Migration:** the same step on the database. Integrity ok, 0 foreign key violations, all tables the same as in the backup and as in the trial. The 950 responses are those of the trial. The profile is Hybrid as the default; no choice is stored. No new workout since the last migration, and no seed was needed: the 60 exercises were there.
+- **Second copy** on the other disk in the new version, stored and read back. `restore --output` into a temporary file: every check passed, 25 of 25 tables the same as in the database.
+- **AST started with the shortcut** in 2.5 s: the dashboard, Next workout and Settings ("In use: Hybrid (the default).") open without an error, a failed request or a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
+
+The temporary copies, responses and pictures are deleted. The scheduled tasks are unchanged.

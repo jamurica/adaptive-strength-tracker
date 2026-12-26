@@ -8,9 +8,8 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Train** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Next:** the active request below, then the stages that wait for data ([ROADMAP.md](ROADMAP.md)).
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 35 for `e4f0ff2` on `main` (stage A): **both jobs succeeded**, `verify` in 11 min 47 s and `iphone` in 4 min 17 s.
-- **Working database** `.ast-local/ast.sqlite3`: at `0008_obliques` with 60 catalog exercises since 2026-12-26, no goals and no saved proposal. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
-- **Local only:** `main` is one commit ahead of `origin/main` (`fc12e5d`, documents of the migration of the working database), and `feat/v0.5b-profiles` stands on it. Neither is pushed.
+- **CI:** "Verify" run 36 for `debdbc3` on `main` (training profiles after the review): **both jobs succeeded**, `verify` in 13 min 16 s and `iphone` in 4 min.
+- **Working database** `.ast-local/ast.sqlite3`: at `0009_profiles` with 60 catalog exercises since 2026-12-26, profile Hybrid (the default, no choice stored), no goals and no saved proposal. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
 ## Active request
@@ -58,8 +57,8 @@ Verification, commit, push, CI.
 
 ### Progress
 
-- **Stage A: review and fixes done**, 1 P2 and 2 P3, no P1 ([archive](handoff-archive.md), "Review of the training profiles"; DECISIONS 090). Merge, push and CI: next.
-- **Stage B:** not started.
+- **Stage A: review and fixes done**, 1 P2 and 2 P3, no P1 ([archive](handoff-archive.md), "Review of the training profiles"; DECISIONS 090). Merged into `main` with `fc12e5d`, pushed (`debdbc3`), branch deleted, CI green in both jobs.
+- **Stage B: done.** The user's database is at `0009_profiles`, backed up before and after ([archive](handoff-archive.md), "The user's database at `0009_profiles`").
 - **Stage C:** not started.
 
 ## Environment
@@ -90,5 +89,4 @@ Verification, commit, push, CI.
 
 ## Next executable step
 
-1. Stage A: merge `feat/v0.5b-profiles` into `main`, push, delete the branch, check CI with the iPhone job.
-2. Stage B, then stage C, as written above. Until stage B is done the shortcut does not start: `start.ps1` refuses a database with an older migration than the code.
+Stage C, as written above: version 0.6.0a3, CHANGELOG, documents, screenshots, the local Polish guides, the conditions in ROADMAP; then full verification, commit, push and CI.
