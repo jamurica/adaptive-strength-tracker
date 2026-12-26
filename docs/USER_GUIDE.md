@@ -235,7 +235,7 @@ Limits: the screen works only in the browser of the computer that runs AST. Usin
 If you keep a paper notebook, you can type or paste many workouts at once.
 
 1. Select **Import notebook** on the dashboard or in **History**.
-2. Paste the text into **Notebook text**. A date line such as `12.03` or `12.03 Gym name` starts each workout, followed by one exercise per line with its sets in the [notebook notation](NOTEBOOK_NOTATION.md#a-notebook-with-many-workouts). Lines without sets, such as `Bike 10 min`, are skipped with a warning.
+2. Paste the text into **Notebook text**. A date line such as `12.03` or `12.03 Gym name` starts each workout, followed by one exercise per line with its sets in the [notebook notation](NOTEBOOK_NOTATION.md#a-notebook-with-many-workouts). Lines without sets, such as `Bike 10 min`, are skipped with a warning. A line such as `sleep 7, energy 3, soreness 2` (or `sen 7, energia 3, zakwasy 2`) below the date records [how you felt](NOTEBOOK_NOTATION.md#sleep-energy-and-soreness); every part is optional.
 3. Choose the **Gym** if the date lines do not name it. It counts for every workout without a gym on its date line, works as if its name were written there, and is optional.
 4. Check the **Year**. Dates are written without one, so this year is used, and a date earlier in the calendar than the one before it moves to the next year. A date after today is reported.
 
@@ -245,10 +245,10 @@ The preview below the text shows what will be imported. A line at the bottom of 
 
 5. **Exercise names**: each name in the text is matched to the catalog and marked **Remembered**, **Recognized**, **Uncertain** or **Unrecognized**. For each name that is not recognized, select one of the likely exercises, choose it in the list, search the catalog below it, or choose **New provisional exercise**. Tick **Remember** to have the name recognized in your next import. Recognized names are folded into one line; open it to check or change them.
 6. **Equipment and loading**: check the equipment, loading convention and execution of each exercise. With a gym, AST suggests or asks [as in the form](#the-gym-of-a-workout) and says when a choice starts a separate group. One answer counts for every workout at that gym in the text. The import waits for the answers. Without a gym nothing is suggested. Loads are kept as written.
-7. **Workouts**: check each workout's date, title, gym and sets. A workout's title is what its date line says, else the gym, else "Notebook workout" with the date. If the words on the date line are none of your gyms, for example "Push day", AST says so and you can choose the gym there. Untick **Import this workout** to leave one out.
+7. **Workouts**: check each workout's date, title, gym, sleep, energy and soreness (**Readiness**) and sets. A value that cannot be read is named with its line, and the import waits until you correct the text. A workout's title is what its date line says, else the gym, else "Notebook workout" with the date. If the words on the date line are none of your gyms, for example "Push day", AST says so and you can choose the gym there. Untick **Import this workout** to leave one out.
    - A workout already in your history with the same date and sets is left out unless you include it, so pasting the same page twice adds nothing unnoticed.
    - A different workout on a date that already has one is marked; both are kept if you import it.
-8. When the preview says "Ready to import.", select **Import N workouts**. Everything is written at once, or nothing is if an error occurs. Imported workouts carry the note "Imported from a notebook." You then see [what they changed](#after-this-workout).
+8. When the preview says "Ready to import.", select **Import N workouts**. Everything is written at once, or nothing is if an error occurs. Imported workouts carry the note "Imported from a notebook." You then see [what they changed](#after-this-workout). If working sets have no RIR, the message at the edge of the window adds one line, for example "12 working sets without an RIR." It asks for nothing.
 
 To see or correct the names you had remembered before, follow **See and change remembered names** beside the names, or open **Settings** ([section 19](#19-settings)). They open in a new tab, and your text stays.
 
@@ -741,5 +741,11 @@ The numbers are rules of thumb. Studies give their direction ([SOURCES.md](SOURC
 **Names remembered from notes** lists every name for which you ticked **Remember** in an [import of a notebook](#5-import-pages-of-a-paper-notebook), with its exercise. The pencil points a name to another exercise, and the bin forgets it. Both apply to your next import; workouts that are saved keep their exercises. When the library knows the name as another exercise, the line says so, because without your choice the import takes that one.
 
 **All your data in one file** exports everything you entered and imports such a file: see [section 16](#16-move-or-export-your-data).
+
+**Data for the next stages**, at the end of the page, counts the records that planned features wait for: how many are recorded, needed and missing. These are only numbers. The [roadmap](ROADMAP.md#what-waits-for-data) says what each is for.
+
+- **Workouts with RIR**: completed workouts in which at least 80% of the completed working sets have an RIR, and the calendar weeks (Monday to Sunday) with such a workout.
+- **Workouts with sleep, energy and soreness**: all three values are entered. Below it: how many of them also have RIR, and how many have an energy below and above your own median.
+- **Accepted proposals with a workout after them**: for one training profile, the one with the most.
 
 If you have set limits in the file `.env`, they stay the default until you give your own value here.

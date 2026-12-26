@@ -558,6 +558,82 @@ warning line_without_sets (line 7): Bieżnia 30 min
 warning workout_without_exercises (line 6): 2026-03-16
 ```
 
+### Sleep, energy and soreness
+
+One line below the date records how you felt: `sen 7, energia 3, zakwasy 2`, or in English `sleep 7, energy 3, soreness 2`. The values go into **Readiness and notes** of the workout, with the same scales:
+
+| Word | Value |
+| --- | --- |
+| `sen`, `sleep` | Hours of sleep, 0–24, with a dot for decimals: `7.5`. `7.5h` works too |
+| `energia`, `energy` | A whole number from 1 (low) to 5 (high) |
+| `zakwasy`, `soreness` | A whole number from 1 (low) to 5 (high) |
+
+Every part is optional, the order is free, and a missing part stays empty, never 0. The line can stand anywhere below the date of its workout. A colon or a dash with a space after it may follow the word.
+
+```notebook year=2026 today=2026-12-22
+19.03 City Gym
+sen 7, energia 3, zakwasy 2
+Bench press 80x8 r2
+20.03
+Sleep 7.5; soreness 1
+Squat 100x5(3)
+21.03
+Squat 100x5
+```
+
+```result
+Workout 2026-03-19 · City Gym
+  sleep 7 h · energy 3 · soreness 2
+  Bench press
+    80 kg × 8 · RIR 2
+Workout 2026-03-20
+  sleep 7.5 h · soreness 1
+  Squat
+    100 kg × 5
+    100 kg × 5
+    100 kg × 5
+Workout 2026-03-21
+  Squat
+    100 kg × 5
+```
+
+A value outside its scale, a decimal comma, a part without one of the words and a value given twice are errors:
+
+```notebook year=2026 today=2026-12-22
+22.03
+sen 7,5, energia 6, stres 3
+Bench press 80x8
+zakwasy 2, zakwasy 3
+```
+
+```result
+Workout 2026-03-22
+  soreness 2
+  Bench press
+    80 kg × 8
+error invalid_sleep (line 2): sen 7,5
+error invalid_energy (line 2): energia 6
+error unrecognized_readiness (line 2): stres 3
+error repeated_readiness (line 4): zakwasy 3
+```
+
+A line belongs here only when it starts with one of these words, has no sets and gives one of the words a number. So an exercise can still be called `Energy`, and a line without any number is skipped with a warning, like every name without sets:
+
+```notebook year=2026 today=2026-12-22
+23.03
+sen dobry
+Energy 80x8
+```
+
+```result
+Workout 2026-03-23
+  Energy
+    80 kg × 8
+warning name_without_sets (line 2): sen dobry
+```
+
+Two or more of these values on the date line are an error (`date_line_with_readiness`), and so is a readiness line before the first date (`readiness_before_date`). A single one on the date line is read as the name of a gym, such as "Energy 24".
+
 ### Supersets
 
 `Superset {` or `Superseria {`, in any case and also written `Super set` or `Super seria`, opens a superset, and `}` closes it. The brace may stand on its own line, and the closing brace may end the last exercise line. The exercises keep their order, and each gets the exercise note "Superset 1 with …", which names the other exercises of that superset.
@@ -760,8 +836,8 @@ These steps happen after the text is read. They are described in [README.md](../
 - **Equipment and convention:** check them for each exercise and gym. The gym is on the date line or chosen in the preview. If you always used the same equipment for the exercise there, AST suggests it, unless you did the exercise without equipment since. If you used several, it asks and the import waits. If your choice starts a separate comparison group, the preview says so. Without a gym it suggests nothing. It never converts loads with a mechanical ratio.
 - **Uncertain names:** a name is offered a catalog exercise only when the two are clearly similar.
 - **Errors that depend on the convention**, such as a weight without repetitions, are shown once the name is resolved, because the convention follows the chosen exercise.
-- **Duplicates:** a workout with the same date and the same exercises, weights and repetitions as one you already have, or as another in the same text, is not imported unless you tick it. RIR and notes are not compared. A different workout on a date that already has one is imported, with a notice.
-- **Import:** all included workouts are saved as completed workouts in one transaction, or nothing is saved. Each gets the note "Imported from a notebook."
+- **Duplicates:** a workout with the same date and the same exercises, weights and repetitions as one you already have, or as another in the same text, is not imported unless you tick it. RIR, notes and sleep, energy and soreness are not compared, so pasting a workout again does not add them: use **Edit** in **History**. A different workout on a date that already has one is imported, with a notice.
+- **Import:** all included workouts are saved as completed workouts in one transaction, or nothing is saved. Each gets the note "Imported from a notebook." If working sets have no RIR, the message after the import adds one line with their number.
 
 ## Quick reference
 
@@ -780,6 +856,7 @@ These steps happen after the text is read. They are described in [README.md](../
 | `(text)` | set note |
 | `+14` | 14 kg of assistance (convention assistance) |
 | `DD.MM gym` | a new workout (import) |
+| `sen 7, energia 3, zakwasy 2` or `sleep 7, energy 3, soreness 2` | hours of sleep, energy 1–5 and soreness 1–5 of the workout (import) |
 | `Superset {` … `}` | a superset (import) |
 | `dropset` in a name | later sets are drop sets (import) |
 | `do odciny` in a name | every set RIR 0 with muscular failure (import) |

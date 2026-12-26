@@ -26,7 +26,7 @@
 
 These stages need records that do not exist yet. Code cannot replace them: on synthetic data every rule looks good. Each stage has a condition that can be counted, and none starts before it, unless the user decides otherwise (DECISIONS 091). The numbers are rules of thumb of this project, not results of studies.
 
-Only completed workouts count, no drafts and no demo data. A **workout with RIR** is one in which at least 80% of the completed working sets have an RIR.
+Only completed workouts count, no drafts and no demo data. A **workout with RIR** is one in which at least 80% of the completed working sets have an RIR. Its weeks are the calendar weeks with at least one such workout, so a break does not count (DECISIONS 092). **Settings** shows the counts of the first two stages and of the accepted proposals under **Data for the next stages**.
 
 | Stage | Starts with | Why this much |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Only completed workouts count, no drafts and no demo data. A **workout with RIR*
 | **Personal models** (V1.0) | **100 workouts over at least 12 months, 60 of them with RIR**, and 5 comparison groups with 20 sessions each | The last quarter is kept apart for the test. A model has to beat the simple forecasts there |
 | **The Epley convention at one repetition** (V1.0, DECISIONS 029) | **10 singles at RIR 0 or 1**, in 2 exercises, each with a set of 3–8 repetitions with RIR of the same group in the 14 days before | It compares an estimate with a lift that was measured |
 
-**What to record for it:** RIR in every working set (`r2` or `(!)` in the [notebook notation](NOTEBOOK_NOTATION.md)); sleep, energy and soreness under **Readiness and notes** of the workout form, for an imported workout through **Edit**; the proposal accepted and the targets saved before the workout.
+**What to record for it:** RIR in every working set (`r2` or `(!)` in the [notebook notation](NOTEBOOK_NOTATION.md)); sleep, energy and soreness as [one line in the notes](NOTEBOOK_NOTATION.md#sleep-energy-and-soreness) or under **Readiness and notes** of the workout form; the proposal accepted and the targets saved before the workout.
 
 The first stage whose condition is met comes first. A stage begins with a count of its data in its plan.
 
