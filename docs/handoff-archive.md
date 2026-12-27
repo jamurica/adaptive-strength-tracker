@@ -3503,3 +3503,44 @@ User request, without supervision. English only in the repository, no private da
 - **A heavier but failed workout in the week** can hold its load for one session longer than on ordinary days, because a load falls only after two weaker ordinary sessions (as decided in 105).
 
 **Report at the end:** each stage apart, findings, hashes, tests, CI, the state of the working database and its copies, decisions for the user.
+
+## The lighter week on `main`, release 0.6.0a6 and the working database at 0012 · 2026-12-27
+
+Stages A and B of the request "The lighter week on `main`, the working database, a simulated year". The tasks and the state of A are moved unchanged.
+
+**Stage A · Bring in the lighter week.** The review is done, so check only its fixes (`4e90c2b`) and that without a lighter week the results are identical to `main`. Also:
+
+- the case that was left open, a more careful load after the week (for example 102.5 kg instead of 115 kg): find the cause. If it can be removed simply and without an effect on other results, fix it with a test; otherwise leave it, describe it in METHODOLOGY and show the reason on the page;
+- dialogs: the keyboard starts in the first field and not at **Close**; in dialogs without fields, at the safe action.
+
+Full verification, merge into `main`, push, delete the merged branch, CI with the iPhone suite. Confirm the CI result of the release 0.6.0a5 in this file as well. Then a new version number and the CHANGELOG.
+
+**Stage B · The working database, only after stage A is done and its CI is green.**
+
+- Make sure that AST is stopped. If it runs, do not stop it by force; skip stage B.
+- Make a copy, check it, and try migration 0012 on a separate copy.
+- When everything agrees, migrate the working database and compare the results before and after. The user may have added workouts or a plan meanwhile; that is no disagreement. Do not switch a lighter week on.
+- Make the second copy on C: and check that it can be restored; start AST with its shortcut, check it and close it.
+- At any disagreement leave the database unchanged or restore the copy, and describe it in the report.
+
+**State of A, VERIFIED on 2026-12-27:** merged into `main` by fast-forward and pushed (`a58bb0e`), the branch `feat/lighter-week` is deleted.
+
+- **The fixes of the review** (`4e90c2b`): read again, no finding.
+- **Without a lighter week as on `main`:** one demo database with a plan, goals, saved targets and proposals, made by the code of `main` and read by both: 327 answers. The only differences are the new empty fields, the two shares, the count for the next stages and the empty table of the data file. After four weeks that were switched on and undone the answers are the same again.
+- **The more careful load after the week: found and fixed.** After sets far above the range the ordinary load is worked out again and rises, for example from 100 to 125 kg. Its 90% (112.5 kg) is still above the last load, and with the usual number of sets the workout was read as a heavier one in spite of the week. It happens with one module as well: in 34 of 300 random plans, and in 79 of 300 with the exercise in two modules. A lighter target above the last load now has fewer sets than usual, or with one usual set the last load, so its other results stay as they were. 0 of 1167 and 0 of 720 after it; three more tests. The only targets that still differ are those where the days without the exercise make a gap, as described.
+- **Dialogs:** the keyboard starts in the first field, without a field at the button that changes nothing, and in the page to photograph at Close. Checked in nine dialogs by the browser tests.
+- 1839 pytest, 291 Vitest, Playwright on desktop and mobile in six parts: 169 passed, 5 skipped. Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to 0011 and to the base, and up; the seed twice.
+
+**Correction to the comparison of A, on 2026-12-27.** 44 of the 327 questions had a wrong parameter (`plan=false` instead of `plan=off`, and a profile that this address does not take), so both versions refused them and nothing was compared there. Repeated with right questions, and with all four training profiles: 393 answers on the demo, none refused. The only differences are again the new empty fields.
+
+**Release 0.6.0a6** (`f124031`), pushed. CI run 50: `verify` in 20 min 41 s and `iphone` in 7 min 5 s, both succeeded.
+
+**State of B, VERIFIED on 2026-12-27**, with the code of the release 0.6.0a6 and after its CI had passed:
+
+- **Before:** nothing listened on the ports of AST, no process of it ran, and no other program had the file open. The database was unchanged since the last stage: 35 workouts, no plan, no goals and no saved proposal.
+- **Copy** with `scripts/backup_db.py` into the folder of the weekly task, without deleting an older one: integrity ok, all 30 tables the same as the original.
+- **Trial on another copy:** 0011 to 0012 changes no row. 28 tables are the same, `lighter_weeks` is new and empty, and `user_settings`, which has no row, has two more columns. 392 answers of the API by the old code before and by the new code after, with all four profiles: the only differences are the new empty fields, the two shares, the count for the next stages, the version and the time of the export. 33 questions are refused by both, because they ask for a module and there is no plan.
+- **The working database:** the same numbers, and its answers are those of the trial (391 of 392, the other one is the time of the export). No lighter week is switched on.
+- **Second copy** on the other disk with `scripts/offsite_backup.py copy`, read back; `restore` into a temporary file: integrity ok, all 31 tables the same as the working database.
+- **AST started with the shortcut,** in 33 s while eight processes of the simulation used the processor: twelve pages open without an error and without a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
+- The temporary copies are deleted.

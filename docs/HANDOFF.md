@@ -6,10 +6,10 @@ The current state only. Finished stages, with their commands, findings and resul
 
 - **Release:** 0.6.0a6 on `main` ([CHANGELOG](../CHANGELOG.md)): [a lighter week by hand](plans/lighter-week.md) (DECISIONS 105 and 106) with migration `0012_lighter_weeks`, and windows that start in their first field.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** stages B and C of the active request below. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
+- **Next:** stage C of the active request below, on the local branch `research/year-simulation`. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 49 for `a58bb0e`, the merged lighter week: **both jobs succeeded**, `verify` in 21 min 32 s and `iphone` in 5 min 40 s. Run 48 for `6907511`, the release 0.6.0a5, succeeded too (20 min 7 s and 5 min 41 s). The limit of `verify` is 25 minutes, and pytest takes 12 of them; its time varies by some minutes from run to run. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
-- **Working database** `.ast-local/ast.sqlite3`: at `0011_plan_targets_and_hints` since 2026-12-27, with the 121 exercises of 0.6.0a5 since the same day ([archive](handoff-archive.md), "The working database with the larger catalog"), profile Hybrid (the default, no choice stored), no goals, no saved proposal and no plan. A copy from before the exercises and a second copy from after them are checked. Change it only at the user's request, after a backup.
+- **CI:** "Verify" run 50 for `f124031`, the release 0.6.0a6: **both jobs succeeded**, `verify` in 20 min 41 s and `iphone` in 7 min 5 s. Run 49 for `a58bb0e`, the merged lighter week, succeeded too (21 min 32 s and 5 min 40 s), and so did run 48 for `6907511`, the release 0.6.0a5 (20 min 7 s and 5 min 41 s). The limit of `verify` is 25 minutes, and pytest takes 12 of them; its time varies by some minutes from run to run. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). The commits after `f124031` change only documents and are not pushed.
+- **Working database** `.ast-local/ast.sqlite3`: at `0012_lighter_weeks` since 2026-12-27, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan and no lighter week. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "The lighter week on `main`, release 0.6.0a6 and the working database at 0012"). Change it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
 ## Environment
@@ -28,20 +28,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 User request, without supervision. English only in the repository, no private data or paths in it. The working database changes only in stage B; everything else uses the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every stage. When a limit comes near, write the whole content of the remaining stages here and stop. End on `main`.
 
-**Stage A · Bring in the lighter week.** The review is done, so check only its fixes (`4e90c2b`) and that without a lighter week the results are identical to `main`. Also:
-
-- the case that was left open, a more careful load after the week (for example 102.5 kg instead of 115 kg): find the cause. If it can be removed simply and without an effect on other results, fix it with a test; otherwise leave it, describe it in METHODOLOGY and show the reason on the page;
-- dialogs: the keyboard starts in the first field and not at **Close**; in dialogs without fields, at the safe action.
-
-Full verification, merge into `main`, push, delete the merged branch, CI with the iPhone suite. Confirm the CI result of the release 0.6.0a5 in this file as well. Then a new version number and the CHANGELOG.
-
-**Stage B · The working database, only after stage A is done and its CI is green.**
-
-- Make sure that AST is stopped. If it runs, do not stop it by force; skip stage B.
-- Make a copy, check it, and try migration 0012 on a separate copy.
-- When everything agrees, migrate the working database and compare the results before and after. The user may have added workouts or a plan meanwhile; that is no disagreement. Do not switch a lighter week on.
-- Make the second copy on C: and check that it can be restored; start AST with its shortcut, check it and close it.
-- At any disagreement leave the database unchanged or restore the copy, and describe it in the report.
+**Stages A and B are done** on 2026-12-27: the lighter week is on `main`, released as 0.6.0a6 with a green CI, and the working database is at 0012. Tasks and results are in the [archive](handoff-archive.md), "The lighter week on `main`, release 0.6.0a6 and the working database at 0012".
 
 **Stage C · A simulated year of use,** branch `research/year-simulation` from the new `main`. The aim is to find errors and odd behaviour, not to prove that the rules are good for a person; the report says so. First write down what counts as an error, only then run:
 
@@ -54,14 +41,6 @@ Full verification, merge into `main`, push, delete the merged branch, CI with th
 Fix errors that disagree with the described rules, with tests. When an odd result agrees with a rule, do not change the rule: describe an example, how often it happens and a proposal. Results in `research/`, a fast version of the simulation among the tests. No merge and no push; a checklist for the review in this file.
 
 **Report at the end:** each stage apart, hashes, tests, CI, the state of the working database and its copies, the errors found by weight, proposals for changed rules with examples, decisions for the user.
-
-**State of A, VERIFIED on 2026-12-27:** merged into `main` by fast-forward and pushed (`a58bb0e`), the branch `feat/lighter-week` is deleted.
-
-- **The fixes of the review** (`4e90c2b`): read again, no finding.
-- **Without a lighter week as on `main`:** one demo database with a plan, goals, saved targets and proposals, made by the code of `main` and read by both: 327 answers. The only differences are the new empty fields, the two shares, the count for the next stages and the empty table of the data file. After four weeks that were switched on and undone the answers are the same again.
-- **The more careful load after the week: found and fixed.** After sets far above the range the ordinary load is worked out again and rises, for example from 100 to 125 kg. Its 90% (112.5 kg) is still above the last load, and with the usual number of sets the workout was read as a heavier one in spite of the week. It happens with one module as well: in 34 of 300 random plans, and in 79 of 300 with the exercise in two modules. A lighter target above the last load now has fewer sets than usual, or with one usual set the last load, so its other results stay as they were. 0 of 1167 and 0 of 720 after it; three more tests. The only targets that still differ are those where the days without the exercise make a gap, as described.
-- **Dialogs:** the keyboard starts in the first field, without a field at the button that changes nothing, and in the page to photograph at Close. Checked in nine dialogs by the browser tests.
-- 1839 pytest, 291 Vitest, Playwright on desktop and mobile in six parts: 169 passed, 5 skipped. Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to 0011 and to the base, and up; the seed twice.
 
 ## Open issues
 
@@ -78,5 +57,5 @@ Fix errors that disagree with the described rules, with tests. When an odd resul
 
 ## Next executable step
 
-1. Stage B of the active request when the CI of the release is green, then stage C. Until migration 0012 has run on the working database, AST on this computer cannot start from `main`: the code needs the new table.
+1. Stage C of the active request, on the local branch `research/year-simulation`: the results and the checklist for its review are in this file on that branch.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.
