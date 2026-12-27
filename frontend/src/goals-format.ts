@@ -126,6 +126,7 @@ export function noteText(reason: ProgressionReason): string {
   const t = copy.notes
   switch (reason.code) {
     case 'low_confidence_series': return t.low_confidence_series
+    case 'lighter_sessions': return t.lighter_sessions(n(reason, 'sessions'))
     case 'recent_break': return t.recent_break(n(reason, 'days'), formatDate(text(reason, 'resumed_on')))
     case 'target_outside_rep_range': {
       const low = reason.params.spread_low_pct

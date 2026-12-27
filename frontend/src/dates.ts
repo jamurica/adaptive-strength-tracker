@@ -22,6 +22,12 @@ export function formatDate(key: string, options: Intl.DateTimeFormatOptions = { 
   return new Intl.DateTimeFormat(locale, options).format(fromDateKey(key))
 }
 
+/** The day `amount` days after a day, or before it with a negative amount. */
+export function addDays(key: string, amount: number): string {
+  const [year, month, day] = key.split('-').map(Number)
+  return dateKey(calendarDate(year, month - 1, day + amount))
+}
+
 export function firstOfMonth(date: Date): Date {
   return calendarDate(date.getFullYear(), date.getMonth(), 1)
 }

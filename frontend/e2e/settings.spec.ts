@@ -36,6 +36,9 @@ test('own values are saved, used by the other pages and can be cleared', async (
   await page.getByLabel('Oldest measurement used (days before the workout)').fill('14')
   await exercises.selectOption('4')
   await sets.selectOption('2')
+  const lighterLoad = page.getByLabel('Load (% of the ordinary one)')
+  await expect(page.locator('#source-lighter_load_percent')).toHaveText('Default: 90')
+  await lighterLoad.fill('85')
   await save.click()
   await expect(page.getByText('Settings saved.')).toBeVisible()
   await expect(save).toBeDisabled()
@@ -44,6 +47,7 @@ test('own values are saved, used by the other pages and can be cleared', async (
   await page.reload()
   await expect(from).toHaveValue('4')
   await expect(sets).toHaveValue('2')
+  await expect(lighterLoad).toHaveValue('85')
 
   await page.goto('/#/analytics/map')
   await expect(page.locator('.map-legend')).toContainText('6.5')
@@ -53,6 +57,8 @@ test('own values are saved, used by the other pages and can be cleared', async (
   // Another number for this workout goes before the default, and the first option leads back to it. Both
   // are chosen here, because a proposal that another test left waiting keeps the size it was saved with.
   await page.goto('/#/next-workout')
+  await page.locator('.lighter-week summary').click()
+  await expect(page.getByText('It keeps about 85% of the load and 60% of the sets.')).toBeVisible()
   for (const [control, own] of [[exercises, 'Your default (4)'], [sets, 'Your default (2)']] as const) {
     await control.selectOption('3')
     await expect(control).toHaveValue('3')
@@ -66,12 +72,13 @@ test('own values are saved, used by the other pages and can be cleared', async (
   await from.fill('')
   await above.fill('')
   await exercises.selectOption('')
+  await lighterLoad.fill('')
   await save.click()
   await expect(save).toBeDisabled()
   const stored = await (await page.request.get('/api/v1/settings')).json() as { own: Record<string, number | null> }
   expect(stored.own).toEqual({
     muscle_map_moderate_from: null, muscle_map_high_above: null, body_mass_max_age_days: 14,
-    default_exercises: null, default_sets: 2,
+    default_exercises: null, default_sets: 2, lighter_load_percent: null, lighter_sets_percent: null,
   })
 })
 
@@ -307,16 +314,18 @@ test('settings count the data for the next stages, numbers only', async ({ page,
   const section = page.getByRole('region', { name: 'Data for the next stages' })
   const rows = section.locator('tbody').getByRole('row')
   await expect(rows).toHaveCount(counts.length)
-  expect(counts.map((item) => item.needed)).toEqual([24, 8, 30, 20, 10, 10, 20])
+  expect(counts.map((item) => item.needed)).toEqual([24, 8, 30, 20, 10, 10, 20, 2])
   const first = rows.filter({ hasText: 'Workouts with RIR' })
   await expect(first.getByRole('cell').nth(1)).toHaveText('24')
-  await expect(rows.last()).toContainText('Accepted proposals with a workout after them (')
-  // With no proposal to count, the last row names the profile in use, also after a change on this page.
-  if (counts.at(-1)!.recorded === 0) {
-    await expect(rows.last()).toContainText('(Hybrid)')
+  await expect(rows.last()).toContainText('Lighter weeks, or breaks of at least 7 days')
+  const proposals = rows.filter({ hasText: 'Accepted proposals with a workout after them (' })
+  await expect(proposals).toHaveCount(1)
+  // With no proposal to count, their row names the profile in use, also after a change on this page.
+  if (counts.find((item) => item.key === 'proposals_with_outcome')!.recorded === 0) {
+    await expect(proposals).toContainText('(Hybrid)')
     await page.getByRole('radio', { name: /^Maintenance/ }).check()
     await page.getByRole('button', { name: 'Use Maintenance' }).click()
-    await expect(rows.last()).toContainText('(Maintenance)')
+    await expect(proposals).toContainText('(Maintenance)')
   }
   // Also on a phone narrower than the one of this project, such as an iPhone.
   for (const width of [390, 320]) {

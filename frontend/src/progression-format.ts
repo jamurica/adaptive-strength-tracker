@@ -87,12 +87,13 @@ export function reasonText(
     case 'no_lighter_load': return text.no_lighter_load(load('load_kg'))
     case 'below_smallest_available': return text.below_smallest_available(load('load_kg'))
     case 'rir_ignored': return text.rir_ignored(n('sets'))
+    case 'lighter_sessions': return text.lighter_sessions(n('sessions'))
     default: return text.unknown(reason.code)
   }
 }
 
 /** Notes that support the decision rather than explain it. */
-const supporting = new Set(['sets_typical', 'rir_ignored'])
+const supporting = new Set(['sets_typical', 'rir_ignored', 'lighter_sessions'])
 
 /** The reason codes that explain each action, in order of preference (user decision). */
 const actionReasons: Record<ProgressionAction, string[]> = {

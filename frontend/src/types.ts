@@ -910,6 +910,9 @@ export interface SettingsValues {
   body_mass_max_age_days: number | null
   default_exercises: number | null
   default_sets: number | null
+  /** What stays of the ordinary load and number of sets in a lighter week, in percent. */
+  lighter_load_percent: number | null
+  lighter_sets_percent: number | null
 }
 
 export type ProfileName = 'hybrid' | 'strength' | 'hypertrophy' | 'maintenance'
@@ -1297,7 +1300,7 @@ export type ProposalStatus = 'proposed' | 'accepted' | 'modified' | 'rejected' |
 export type PlanItemOutcome = 'trained' | 'substituted' | 'not_trained'
 export type RegenerationReason =
   | 'workouts_changed' | 'gym_changed' | 'size_changed' | 'rules_changed' | 'break_passed' | 'date_changed'
-  | 'exercises_merged' | 'profile_changed' | 'plan_changed' | 'module_changed'
+  | 'exercises_merged' | 'profile_changed' | 'plan_changed' | 'module_changed' | 'lighter_week_changed'
 
 /** `load_kg` is null for body weight, or with `needs_own_load` when no load can be given. */
 export interface PlannedExercise {
@@ -1312,12 +1315,22 @@ export interface PlannedExercise {
   warm_ups: WarmUp[]
 }
 
+/** What an exercise has outside a lighter week. */
+export interface OrdinaryTarget {
+  sets: number
+  target_reps: number | null
+  target_rir: number
+  load_kg: number | null
+}
+
 export interface PlanSubstitute extends PlannedExercise {
   other_equipment: boolean
 }
 
 export interface PlanItem extends PlannedExercise {
   id: string | null
+  /** Null outside a lighter week. */
+  ordinary: OrdinaryTarget | null
   place: PlanPlace
   reasons: ProgressionReason[]
   substitutes: PlanSubstitute[]
@@ -1411,6 +1424,33 @@ export interface WorkoutProposal {
   outcome: PlanOutcome | null
   /** Null for a workout that AST chose. */
   plan: ProposalPlan | null
+  /** The shares of a lighter week, in percent. Null outside one. */
+  lighter: LighterShares | null
+}
+
+/** What a workout keeps in a lighter week, in percent of the ordinary load and number of sets. */
+export interface LighterShares {
+  load_percent: number
+  sets_percent: number
+}
+
+/** Up to 7 days that the owner switched on. Both days belong to it. */
+export interface LighterWeek {
+  id: string
+  starts_on: string
+  ends_on: string
+  state: 'upcoming' | 'current' | 'past'
+  /** Completed workouts dated in it. */
+  workouts: number
+  can_end: boolean
+  /** Ending it now leaves today in it, because a workout of today is logged. */
+  keeps_today: boolean
+}
+
+export interface LighterWeeks extends LighterShares {
+  today: string
+  /** The newest first. */
+  weeks: LighterWeek[]
 }
 
 export interface PlanChange {
@@ -1442,7 +1482,7 @@ export interface PlanGym {
 /** What is recorded for one condition of the roadmap, and what is missing. */
 export interface DataCount {
   key: 'rir_workouts' | 'rir_weeks' | 'readiness_workouts' | 'readiness_with_rir' | 'energy_below_median' | 'energy_above_median'
-    | 'proposals_with_outcome'
+    | 'proposals_with_outcome' | 'lighter_weeks_or_breaks'
   recorded: number
   needed: number
   missing: number

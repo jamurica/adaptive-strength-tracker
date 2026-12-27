@@ -8,7 +8,7 @@ import type { DataImportResult, ProfilePreview, RememberedName, SettingsRead, Se
 
 const unset: SettingsValues = {
   muscle_map_moderate_from: null, muscle_map_high_above: null, body_mass_max_age_days: null,
-  default_exercises: null, default_sets: null,
+  default_exercises: null, default_sets: null, lighter_load_percent: null, lighter_sets_percent: null,
 }
 const settings: SettingsRead = {
   own: { ...unset, body_mass_max_age_days: 0 },
@@ -16,6 +16,7 @@ const settings: SettingsRead = {
   inherited_from: {
     muscle_map_moderate_from: 'default', muscle_map_high_above: 'default', body_mass_max_age_days: 'default',
     default_exercises: 'recent_workouts', default_sets: 'recent_workouts',
+    lighter_load_percent: 'default', lighter_sets_percent: 'default',
   },
   profile: { name: 'hybrid', source: 'default' },
   profiles: [],

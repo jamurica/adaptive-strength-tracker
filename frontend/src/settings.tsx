@@ -93,6 +93,10 @@ function ValuesForm({ settings: saved, notify, onSaved }: {
       {group(copy.body.title, copy.body.hint, (
         number('body_mass_max_age_days', copy.body.age, { min: '0', max: '365', step: '1' })
       ))}
+      {group(copy.lighter.title, copy.lighter.hint, <>
+        {number('lighter_load_percent', copy.lighter.load, { min: '50', max: '95', step: '1' })}
+        {number('lighter_sets_percent', copy.lighter.sets, { min: '30', max: '80', step: '1' })}
+      </>)}
       <Feedback text={problem ?? action.error} error />
       <button type="submit" className="button primary" disabled={action.pending || !changed}>
         {action.pending ? messages.saving : copy.save}

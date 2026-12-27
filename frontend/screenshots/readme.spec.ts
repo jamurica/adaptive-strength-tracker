@@ -183,6 +183,32 @@ test('next workout print', async ({ page }, testInfo) => {
   await capture(page, testInfo, 'next-workout-print')
 })
 
+// The server's own date can be later than the demo, so the page is told the day of the demo.
+test('lighter week', async ({ page }, testInfo) => {
+  const added = await page.request.post('/api/v1/lighter-weeks', { data: { starts_on: '2026-12-17' } })
+  expect(added.status()).toBe(201)
+  const { weeks: [week] } = await added.json() as { weeks: { id: string }[] }
+  try {
+    await page.route('**/lighter-weeks', async (route) => {
+      const response = await route.fetch()
+      const data = await response.json() as { weeks: object[] }
+      await route.fulfill({ response, json: { ...data, today: '2026-12-18', weeks: data.weeks.map((item) => ({ ...item, state: 'current', can_end: true })) } })
+    })
+    await openNextWorkout(page)
+    await page.locator('.lighter-week summary').click()
+    await resize(page, testInfo, 1500)
+    if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.lighter-week'))
+    await capture(page, testInfo, 'lighter-week')
+    if (testInfo.project.name === 'mobile') return
+    await page.emulateMedia({ media: 'print' })
+    await resize(page, testInfo, 620)
+    await expect(page.locator('.print-sheet .sheet-lighter')).toBeVisible()
+    await capture(page, testInfo, 'lighter-week-print')
+  } finally {
+    await page.request.delete(`/api/v1/lighter-weeks/${week.id}`)
+  }
+})
+
 // Two days after the last demo workout. The database keeps no trace but a rejected proposal.
 test('workout screen', async ({ page }, testInfo) => {
   const day = '2026-12-18'

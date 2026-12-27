@@ -87,7 +87,10 @@ export function TrainPage() {
             <ResourceFeedback {...next} />
             {proposal && (
               <>
-                <p className="muted">{copy.proposal.for(formatDate(proposal.as_of), proposal.gym?.name ?? null)}</p>
+                <p className="muted">
+                  {copy.proposal.for(formatDate(proposal.as_of), proposal.gym?.name ?? null)}
+                  {proposal.lighter && ` · ${messages.lighterWeek.name}`}
+                </p>
                 <ul className="train-list">{proposal.items.map((item) => <li key={item.group.exercise_id}>{item.group.exercise_name}</li>)}</ul>
                 {proposalStarted ? <p className="hint">{copy.proposal.started}</p> : (
                   <button type="button" className="button primary" disabled={action.pending}

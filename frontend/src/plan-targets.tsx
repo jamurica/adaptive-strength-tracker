@@ -1,7 +1,9 @@
 import { Check, Target } from 'lucide-react'
 import { useState } from 'react'
 import { write } from './api'
+import { dateKey } from './dates'
 import { useAction, useResource } from './hooks'
+import { OrdinaryTargetsNote } from './lighter-week'
 import { messages } from './messages'
 import { links } from './navigation'
 import { goalOf, shownSteps, targetNotes, targetPace, targetsPath } from './plan-targets-format'
@@ -73,6 +75,7 @@ export function PlanTargetsPanel({ plan }: { plan: OwnPlan }) {
     <section className="panel editor-section own-targets" aria-labelledby="own-targets">
       <h2 id="own-targets">{text.title}</h2>
       <p className="muted">{text.intro}{resource.latest?.targets.some((target) => target.pace?.recent) && ` ${text.paceIntro}`}</p>
+      <OrdinaryTargetsNote day={dateKey(new Date())} />
       {!resource.latest && <ResourceFeedback {...resource} />}
       <ul className="target-list">
         {resource.latest?.targets.map((target) => (

@@ -14,7 +14,7 @@ const item: PlanItem = {
   },
   place: 'chest',
   sets: 3, rep_low: 5, rep_high: 8, target_reps: 6, target_rir: 2, load_kg: 82.5, needs_own_load: false, warm_ups: [],
-  reasons: [], substitutes: [], replaced: [], avoided: false, outcome: null, trained_instead: null, plan: null,
+  reasons: [], substitutes: [], replaced: [], avoided: false, outcome: null, trained_instead: null, plan: null, ordinary: null,
 }
 const proposal: WorkoutProposal = {
   id: null, status: null, as_of: '2026-12-24', version: 'ast-plan-v4', profile: 'hybrid', gym: null,
@@ -23,6 +23,7 @@ const proposal: WorkoutProposal = {
     exercises_from_settings: false, sets_from_settings: false, sets_from_profile: false,
   },
   items: [item], notes: [], regions: [], decision_reason: null, created_at: null, decided_at: null, outcome: null, plan: null,
+  lighter: null,
 }
 const reason = (code: string, params: Record<string, string | number | null> = {}) => ({ code, params })
 

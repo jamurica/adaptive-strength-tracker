@@ -24,6 +24,7 @@ export function NextWorkoutSummary({ headingId, title, replaced = false, open, p
       {!proposal && <ResourceFeedback {...resource} />}
       {proposal && title && <p>{formatDate(proposal.as_of)}</p>}
       {proposal?.plan && <p>{moduleTitle(proposal.plan.module, proposal.plan.module_name)} · {proposal.plan.plan_name}</p>}
+      {proposal?.lighter && <p>{messages.lighterWeek.name}</p>}
       {proposal?.status && <p>{planLabels.status[proposal.status]}</p>}
       {proposal && replaced && proposal.id === null && <p>{messages.result.replaced}</p>}
       {proposal && (proposal.items.length === 0 ? <p>{messages.planning.empty}</p> : (

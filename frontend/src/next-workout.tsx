@@ -1,9 +1,11 @@
-import { Check, FileText, Printer, Repeat2, Save, Timer, TriangleAlert, X } from 'lucide-react'
+import { Check, Feather, FileText, Printer, Repeat2, Save, Timer, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
 import { dateKey, formatDate } from './dates'
 import { NARROW, useAction, useMediaQuery, useResource } from './hooks'
+import { LighterWeekControl } from './lighter-week'
+import { ordinaryText } from './lighter-week-format'
 import { labels, messages, planLabels } from './messages'
 import { links } from './navigation'
 import {
@@ -91,6 +93,7 @@ function ItemRow({ item, position, target, disabled, onSwap }: {
   const name = item.group.exercise_name
   const warmUps = warmUpText(item.warm_ups)
   const aim = plannedAim(item)
+  const ordinary = ordinaryText(item)
   // The exercises swapped out here can come back, unless they are among the substitutes again.
   const offered = new Set([item.group.exercise_id, ...item.substitutes.map((found) => found.group.exercise_id)])
   const earlier = item.replaced.filter((found, index) => !offered.has(found.exercise_id)
@@ -120,6 +123,7 @@ function ItemRow({ item, position, target, disabled, onSwap }: {
           <dt>{copy.target}</dt>
           <dd><strong>{plannedLine(item)}</strong></dd>
           {aim && <dd>{aim}</dd>}
+          {ordinary && <dd className="muted">{ordinary}</dd>}
           {target && <dd className="muted">{targetBrief(target)}</dd>}
         </div>
         <SimilarResults item={item} />
@@ -260,6 +264,7 @@ function SavedProposals({ items }: { items: WorkoutProposal[] }) {
                 {copy.statusFor(formatDate(proposal.as_of))}
                 {proposal.plan && ` · ${moduleTitle(proposal.plan.module, proposal.plan.module_name)}`}
                 {proposal.gym && ` · ${proposal.gym.name}`}
+                {proposal.lighter && ` · ${messages.lighterWeek.name}`}
               </h3>
               <StatusBadge status={proposal.status} />
             </div>
@@ -325,12 +330,18 @@ function sheetHeading({ plan, as_of, gym }: WorkoutProposal): string {
   )
 }
 
+/** Under the heading of a sheet, so that nobody takes the numbers for the ordinary ones later. */
+const SheetNote = ({ proposal }: { proposal: WorkoutProposal }) => (
+  proposal.lighter ? <p className="sheet-lighter">{messages.lighterWeek.proposal}</p> : null
+)
+
 /** Printed instead of the page. */
 function PrintSheet({ proposal }: { proposal: WorkoutProposal }) {
   if (proposal.plan) {
     return (
       <section className="print-sheet">
         <h1>{sheetHeading(proposal)}</h1>
+        <SheetNote proposal={proposal} />
         <p>{copy.plan.printNote(proposal.plan.plan_name, proposal.version)}</p>
         <ModuleTable proposal={proposal} toWrite />
       </section>
@@ -339,6 +350,7 @@ function PrintSheet({ proposal }: { proposal: WorkoutProposal }) {
   return (
     <section className="print-sheet">
       <h1>{sheetHeading(proposal)}</h1>
+      <SheetNote proposal={proposal} />
       <p>{copy.printNote(proposal.version)}</p>
       <SheetTable proposal={proposal} toWrite />
     </section>
@@ -499,6 +511,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
                 resource.refresh()
               }} />
             )}
+            <LighterWeekControl notify={notify} onChanged={refresh} />
           </section>
         )}
         {!data && <ResourceFeedback {...resource} />}
@@ -516,6 +529,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
                 </p>
               </header>
             ) : <h2>{copy.statusFor(formatDate(proposal.as_of))}{proposal.gym && ` · ${proposal.gym.name}`}</h2>}
+            {proposal.lighter && <p className="lighter-note"><Feather size={18} aria-hidden="true" />{messages.lighterWeek.proposal}</p>}
             {progress && !module && (
               <div className="plan-profile">
                 <p>{copy.plan.outside(progress.plan_name)}</p>
@@ -640,6 +654,7 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
         <Dialog wide title={copy.sheetTitle} onClose={() => setSheet(false)}>
           <div className="sheet-view">
             <h3>{sheetHeading(proposal)}</h3>
+            <SheetNote proposal={proposal} />
             {proposal.plan ? <ModuleTable proposal={proposal} toWrite={false} /> : <SheetTable proposal={proposal} toWrite={false} />}
           </div>
         </Dialog>

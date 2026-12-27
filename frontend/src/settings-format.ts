@@ -19,6 +19,8 @@ export function settingsDraft(values: SettingsValues): SettingsDraft {
     body_mass_max_age_days: textOf(values.body_mass_max_age_days),
     default_exercises: textOf(values.default_exercises),
     default_sets: textOf(values.default_sets),
+    lighter_load_percent: textOf(values.lighter_load_percent),
+    lighter_sets_percent: textOf(values.lighter_sets_percent),
   }
 }
 
@@ -31,6 +33,8 @@ export function settingsInput(draft: SettingsDraft): SettingsValues {
     body_mass_max_age_days: valueOf(draft.body_mass_max_age_days),
     default_exercises: valueOf(draft.default_exercises),
     default_sets: valueOf(draft.default_sets),
+    lighter_load_percent: valueOf(draft.lighter_load_percent),
+    lighter_sets_percent: valueOf(draft.lighter_sets_percent),
   }
 }
 

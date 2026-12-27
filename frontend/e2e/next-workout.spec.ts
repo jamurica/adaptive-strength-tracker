@@ -400,3 +400,136 @@ test('a saved proposal stays after a change of the training profile, and a new o
     await log.clean()
   }
 })
+
+/** Only the weeks of this test: they change the proposals of every later test on the same days. */
+async function removeWeeks(request: APIRequestContext, mine: (firstDay: string) => boolean) {
+  const { weeks } = await (await request.get(`${API}/lighter-weeks`)).json() as { weeks: { id: string; starts_on: string }[] }
+  for (const week of weeks.filter((item) => mine(item.starts_on))) await request.delete(`${API}/lighter-weeks/${week.id}`)
+}
+
+test('a lighter week lowers the same exercises, and its workouts leave the targets alone', async ({ page }, testInfo) => {
+  const day = dates(testInfo, 11)
+  const label = runLabel(testInfo)
+  const log = await Log.open(page.request)
+  const target = async (date: string) => {
+    const { groups } = await (await page.request.get(`${API}/progression/next-session`, { params: { as_of: date } })).json() as {
+      groups: { group: { exercise_name: string }; action: string; target: unknown }[]
+    }
+    const found = groups.find((item) => item.group.exercise_name === 'Barbell Bench Press')!
+    return { action: found.action, target: found.target }
+  }
+  try {
+    for (const [date, entries] of [[2, dayA], [5, dayB], [8, dayA], [11, dayB]] as const) {
+      await log.add(`Synthetic plan day ${date} (${label})`, day(date), entries)
+    }
+    await openPage(page, day(14), '4')
+    const list = page.getByRole('region', { name: 'Proposed exercises' })
+    const names = () => list.locator('.plan-item h3 a').allTextContents()
+    const ordinary = await names()
+    await expect(list.getByText('On an ordinary day')).toHaveCount(0)
+    await list.getByRole('button', { name: 'Accept', exact: true }).click()
+    await expect(list.locator('.action-badge')).toHaveText('Accepted')
+
+    const control = page.locator('.lighter-week')
+    const summary = control.locator('summary')
+    await expect(summary).toContainText('Lighter week')
+    await summary.click()
+    await expect(control.getByText('AST does not suggest it and does not judge how tired you are.')).toBeVisible()
+    await control.getByLabel('First lighter day').fill(day(13))
+    await expect(control.getByText(`7 days, until ${shownDate(day(19))}.`)).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+    await control.getByRole('button', { name: 'Switch on' }).click()
+
+    // The accepted workout is made again: the same exercises, each beside its ordinary target.
+    await expect(list.getByText('Lighter week: the same exercises with fewer sets and lighter loads.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Why this is a new proposal' }))
+      .toContainText('A lighter week was switched on, changed or undone.')
+    await expect(list.getByText('On an ordinary day:')).toHaveCount(4)
+    expect(await names()).toEqual(ordinary)
+    await expect(list.locator('.plan-item').first()).toContainText(/2 sets × .+On an ordinary day: 3 sets, /)
+    await expectNoHorizontalOverflow(page)
+    await page.getByRole('button', { name: 'Show on one page' }).click()
+    await expect(page.getByRole('dialog', { name: 'Workout on one page' })).toContainText('Lighter week: the same exercises')
+    await page.keyboard.press('Escape')
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.locator('.print-sheet .sheet-lighter')).toHaveText('Lighter week: the same exercises with fewer sets and lighter loads.')
+    await page.emulateMedia({ media: 'screen' })
+
+    // A light workout changes no target. The page All targets says that it shows the ordinary ones.
+    const before = await target(day(21))
+    await log.add(`Synthetic light day (${label})`, day(14), { 'Barbell Bench Press': [70, 6] })
+    expect(await target(day(21))).toEqual(before)
+    await page.getByRole('navigation', { name: 'Next workout views' }).getByRole('link', { name: 'All targets' }).click()
+    await page.getByLabel('Reference date', { exact: true }).fill(day(19))
+    await expect(page.getByText(`This day is in a lighter week, until ${shownDate(day(19))}.`)).toBeVisible()
+    await page.getByLabel('Reference date', { exact: true }).fill(day(20))
+    await expect(page.locator('.target-row').first()).toBeVisible()
+    await expect(page.getByText('This day is in a lighter week')).toHaveCount(0)
+    const bench = page.locator('.target-row').filter({ has: page.getByRole('link', { name: 'Barbell Bench Press', exact: true }) })
+    await bench.getByText('Why this target').click()
+    await expect(bench).toContainText('1 session of a lighter week is left out here')
+
+    // Other days leave the workout out of the week, and then its lighter load counts.
+    await page.goto('/#/next-workout')
+    await summary.click()
+    const row = control.getByRole('listitem').filter({ hasText: shownDate(day(13)) })
+    await expect(row).toContainText('1 workout')
+    await row.getByRole('button', { name: /^Change the days of / }).click()
+    const dialog = page.getByRole('dialog', { name: 'Change the days' })
+    await dialog.getByLabel('First lighter day').fill(day(15))
+    await expect(dialog.getByLabel('Last lighter day')).toHaveValue(day(21))
+    await dialog.getByLabel('Last lighter day').fill(day(16))
+    await dialog.getByRole('button', { name: 'Save the days' }).click()
+    await expect(dialog).toBeHidden()
+    const moved = control.getByRole('listitem').filter({ hasText: `${shownDate(day(15))} – ${shownDate(day(16))}` })
+    await expect(moved).toContainText('0 workouts')
+    expect(await target(day(21))).not.toEqual(before)
+
+    // Two weeks cannot share a day, and the refusal names the other one.
+    await control.getByLabel('First lighter day').fill(day(12))
+    await control.getByRole('button', { name: 'Switch on' }).click()
+    await expect(page.getByRole('alert')).toContainText(`The lighter week from ${day(15)} to ${day(16)} has some of these days.`)
+
+    await moved.getByRole('button', { name: /^Undo / }).click()
+    await expect(moved).toHaveCount(0)
+    await expect(summary).toBeFocused()
+  } finally {
+    await removeWeeks(page.request, (first) => first.startsWith(day(1).slice(0, 5)))
+    await log.clean()
+  }
+})
+
+test('a lighter week from today is named on the dashboard and ends with one click', async ({ page }) => {
+  const isToday = async () => {
+    const { today, weeks } = await (await page.request.get(`${API}/lighter-weeks`)).json() as {
+      today: string; weeks: { starts_on: string }[]
+    }
+    return { today, on: weeks.some((week) => week.starts_on === today) }
+  }
+  const { today } = await isToday()
+  try {
+    await page.goto('/#/next-workout')
+    const control = page.locator('.lighter-week')
+    const summary = control.locator('summary')
+    await summary.focus()
+    await page.keyboard.press('Enter')
+    await control.getByLabel('First lighter day').fill(today)
+    await control.getByRole('button', { name: 'Switch on' }).press('Enter')
+    await expect(summary).toContainText('Lighter week until')
+    const row = control.getByRole('listitem').filter({ hasText: '· now' })
+    await expect(row).toHaveCount(1)
+
+    await page.goto('/#/')
+    await expect(page.locator('.next-summary')).toContainText('Lighter week')
+
+    await page.goto('/#/next-workout')
+    await summary.click()
+    await row.getByRole('button', { name: 'End now' }).click()
+    // Nothing was trained in it, so nothing is left of it.
+    await expect(row).toHaveCount(0)
+    expect((await isToday()).on).toBe(false)
+    await expect(page.locator('.lighter-note')).toHaveCount(0)
+  } finally {
+    await removeWeeks(page.request, (first) => first === today)
+  }
+})

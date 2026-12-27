@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { write } from './api'
 import { dateKey, formatDate } from './dates'
 import { useAction, useResource } from './hooks'
+import { OrdinaryTargetsNote } from './lighter-week'
 import { labels, messages } from './messages'
 import { links } from './navigation'
 import { PlanningTabs } from './planning-nav'
@@ -209,6 +210,7 @@ export function NextSessionPage({ notify }: { notify: (text: string) => void }) 
         </div>
         <Feedback text={save.error} error />
         {!asOf && <p className="muted">{copy.dateRequired}</p>}
+        {asOf && <OrdinaryTargetsNote day={asOf} />}
         <ResourceFeedback {...resource} />
         {data && data.groups.length === 0 && <div className="panel empty-state"><p>{copy.empty}</p></div>}
         {data && data.groups.length > 0 && !savable && <p className="muted">{copy.nothingToSave}</p>}
