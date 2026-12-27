@@ -434,6 +434,12 @@ class Report:
 Key = tuple[str, str | None, str, str]
 
 
+def action_of(item: Mapping) -> str | None:
+    """The action of V0.3 that a proposed exercise comes from."""
+    found = [entry["params"] for entry in item["reasons"] if entry["code"] == "v03_target"]
+    return found[0].get("action") if found else None
+
+
 def key_of(group: Mapping) -> Key:
     return (
         group["exercise_id"],
@@ -465,6 +471,8 @@ class Trained:
     followed: bool
     # Every set was recorded with five or more repetitions in reserve.
     said_easy: bool
+    # Why the rules could not lower the load for this session, if they could not.
+    held: str | None = None
 
 
 PLAN = (
@@ -558,6 +566,7 @@ class Year:
         self.module_of: dict[str, str] = {}
         self.shares: dict[date, float] = {}
         self.rules_changed = START
+        self.saved_on = START
         self.goal_ids: list[str] = []
         self.workouts = 0
         self.without_plan: list[tuple[date, date | None]] = [(START, None)]
@@ -965,6 +974,7 @@ class Year:
                     followed,
                 )  # fmt: skip
             )
+            self.trained[-1].held = self.why_held(item, key, load)
         if not entries:
             return None
         if module is not None and len(entries) * 2 < planned + 1:
@@ -978,6 +988,16 @@ class Year:
             "proposal": proposal["id"],
             "planned": planned,
         }
+
+    def why_held(self, item: Json, key: Key, load: float | None) -> str | None:
+        """What keeps a load that was too heavy twice: described rules, or AST does not know."""
+        if self.paper:
+            return "the last workouts are still on paper"
+        if action_of(item) == "hold_discomfort":
+            return "discomfort"
+        if not load or self.loads(key[0], key[1]).cut(load, load) is None:
+            return "no lighter load"
+        return None
 
     def do_sets(
         self, key: Key, load: float | None, sets: int, target: int | None, low: int, high: int,
@@ -1260,8 +1280,7 @@ class Year:
             for code in (entry["code"] for entry in item["reasons"]):
                 self.report.messages[f"workout: {code}"] += 1
             codes = {entry["code"] for entry in item["reasons"]}
-            known = self.sessions(key, day)
-            hurt = bool(known) and (known[0].discomfort or 0) >= 2
+            hurt = action_of(item) == "hold_discomfort"
             self.report.check(
                 # After discomfort the rule repeats the last session, whatever its repetitions.
                 "L5 after discomfort" if hurt else "L5",
@@ -1359,6 +1378,9 @@ class Year:
             codes = {e["code"] for e in old["reasons"]}
             if new is None or read or "break_days" in codes:
                 continue
+            if "range_changed" in codes and self.saved_on >= first:
+                # Saving changes such a target, with a lighter week and without one (T3).
+                continue
             hurt = [s for s in sessions if s.day >= first and (s.discomfort or 0) >= 2]
             if hurt:
                 continue
@@ -1367,13 +1389,29 @@ class Year:
                 before=(old["action"], old["target"]), after=(new["action"], new["target"]),
             )  # fmt: skip
 
+    def save_targets(self, day: date) -> None:
+        before = self.targets(day)
+        if not any(item["target"] for item in before.values()):
+            return  # The button is off.
+        self.program.ask("POST", "/progression/recommendations", json={})
+        self.saved_on = day
+        for key, new in self.targets(day).items():
+            old = before[key]
+            self.report.check(
+                "T3", old["target"] == new["target"], exercise=old["group"]["exercise_name"],
+                before=(old["action"], old["target"]), after=(new["action"], new["target"]),
+                codes=[entry["code"] for entry in old["reasons"]], range=new["rep_range"],
+                last=[(row["weight_kg"], row["repetitions"]) for row in old["last_session"]["sets"]],
+                lighter=self.is_lighter(day),
+            )  # fmt: skip
+
     def sunday(self, day: date) -> None:
         """The pages of a quiet evening."""
         Clock.set(day, 23 if self.person.has("midnight") else 20, 50)
         self.enter_paper(day)
         program, get = self.program, self.program.get
         if self.person.has("saved_targets") and ((day - START).days // 7) % 2:
-            program.ask("POST", "/progression/recommendations", json={})
+            self.save_targets(day)
         if not self.checks:
             return
         dashboard = get("/dashboard")
@@ -1451,7 +1489,7 @@ class Year:
                 if isinstance(value, (int, float)):
                     share = value / goal["level"] - 1
                     self.report.check(
-                        "C3", abs(share) < 0.5, why="a forecast far from the level",
+                        "C3 far forecast", abs(share) < 0.5,
                         exercise=exercise, value=value, level=goal["level"], on=entry["on"],
                     )  # fmt: skip
 
@@ -1502,12 +1540,13 @@ def look_back(year: Year) -> None:
 
         for found in runs(items, lambda item, now: below(item)
                           and (not now or item.load == now[-1].load)):  # fmt: skip
-            if (
-                len(found) >= 3
-                and all(item.followed for item in found[1:])
-                and key[2] != "bodyweight"
-            ):
+            if len(found) < 3 or key[2] == "bodyweight":
+                continue
+            held = [item.held for item in found[2:] if item.followed]
+            if None in held:
                 report.find("L8", **show(found))
+            elif held:
+                report.find("L8 with a reason", why=held[0], **show(found))
         for found in runs(items, lambda item, now: below(item)):
             if len(found) >= 4:
                 own = "" if all(item.followed for item in found) else " with an own load"
@@ -1886,6 +1925,79 @@ def run_people(
             return list(pool.map(_one, tasks))
 
 
+# What each check says when it finds something, in the order of the report.
+ERROR_CHECKS = {
+    "S1": "Server error, or a refusal of a request that a page sends",
+    "L1": "Proposed load that does not exist on the equipment",
+    "L2": "Target other than the described rules give (with L3 and L4)",
+    "L5": "Repetitions outside the range",
+    "L8": "Three sessions in a row below the range at one load",
+    "M1": "Another module than the next one of the plan",
+    "C1": "Another load in All targets than in Next workout",
+    "C2": "Number in a reason that is not the one of the history",
+    "C3": "Messages that exclude each other",
+    "D2": "Other targets after the same year is entered again (with D1)",
+    "D3": "Another target after a lighter week than before it",
+    "D4": "Data file: something lost, doubled or changed",
+    "D5": "Record, set or workout of a week counted wrong",
+    "D6": "Damaged database",
+    "T1": "Workout on another day than its own, or not found by its proposal",
+    "T2": "Wrong outcome of a saved target",
+    "G1": "Equipment of another gym",
+}
+ODD_CHECKS = {
+    "L12": "More repetitions gave a lower target than fewer would",
+    "C5": "Another load in All targets than in the workout of the own plan",
+    "C4": "“Declining” while the hidden strength grew by more than 1%",
+    "C3 declining and heavier": "“Declining” beside a heavier target",
+    "C3 stalled and heavier": "“Stalled” beside a heavier target",
+    "C3 far forecast": "Trend of a goal more than 50% away from the level",
+    "T3": "Saving the targets changes them",
+    "L13": "The same load again after a session far below the range",
+    "L5 after discomfort": "Repetitions outside the range, repeated after discomfort",
+    "L6": "Jump of more than 10% and two steps",
+    "L7": "Drop of more than 15%",
+    "L8 with a reason": "Below the range three times at one load: late entry, discomfort, no lighter load",
+    "L9": "Too heavy in four sessions in a row, done as proposed",
+    "L9 with an own load": "The same, with a load of the person's own",
+    "L10": "The same load for 8 weeks while the strength grew by 5%",
+    "L11": "Six repetitions in reserve in six sessions in a row",
+    "L11 with RIR 5 or more in every set": "The same, and AST was told so",
+    "M2": "Region without a weighted set for 28 days",
+}
+
+
+def summary(results: Sequence[Json]) -> list[str]:
+    """The findings of all people as Markdown."""
+    counts, checked, people = Counter(), Counter(), Counter()
+    for item in results:
+        counts.update(item["counts"])
+        checked.update(item["checked"])
+        people.update(name for name, count in item["counts"].items() if count)
+    workouts = sum(item["workouts"] for item in results)
+    sets = sum(item["sets"] for item in results)
+    lines = [
+        f"{len(results)} people, {workouts} workouts, {sets} sets, AST {ast_app.__version__}.",
+    ]
+    for title, checks in (("Error", ERROR_CHECKS), ("Odd", ODD_CHECKS)):
+        lines += [
+            "",
+            f"| # | {title} | Found | Checked | People | Per 100 workouts |",
+            "| --- | --- | ---: | ---: | ---: | ---: |",
+        ]
+        lines += [
+            f"| {name.split()[0]} | {text} | {counts[name]} | {checked[name] or '–'} | "
+            f"{people[name]} | {100 * counts[name] / max(1, workouts):.1f} |"
+            for name, text in checks.items()
+        ]
+    other = sorted(counts.keys() - ERROR_CHECKS.keys() - ODD_CHECKS.keys())
+    lines += [f"Not in a table: {name} {counts[name]}" for name in other]
+    lines += [
+        f"Person {item['person']} stopped: {item['stopped']}" for item in results if item["stopped"]
+    ]
+    return lines
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--people", type=int, default=48)
@@ -1910,17 +2022,7 @@ def main() -> None:
     )
     if options.json:
         options.json.write_text(json.dumps(results, default=str), encoding="utf-8")
-    counts, checked = Counter(), Counter()
-    for item in results:
-        counts.update(item["counts"])
-        checked.update(item["checked"])
-    print(f"{len(results)} people, {sum(item['workouts'] for item in results)} workouts, "
-          f"AST {ast_app.__version__}")  # fmt: skip
-    for name in sorted(counts.keys() | checked.keys()):
-        print(f"{name}: {counts[name]} of {checked[name] or '-'}")
-    for item in results:
-        if item["stopped"]:
-            print(f"Person {item['person']} stopped: {item['stopped']}")
+    print("\n".join(summary(results)))
 
 
 if __name__ == "__main__":

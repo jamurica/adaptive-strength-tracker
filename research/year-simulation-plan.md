@@ -86,3 +86,12 @@ All after the first eight people (seed 20261227). No limit was raised and no fin
 - **New: C5.** With an own plan, **All targets** gives another load than the proposed workout for the same exercise.
 - **New: T2.** The next session, the decision and the result of every saved target, worked out again from the description. Kind: error.
 - **New: a proposal for the rule behind L12** can be tried with `--proposal`. It changes the rule in the simulation only.
+
+After the first run of 48 people:
+
+- **S1: the person looks at the button.** Three people pressed **Save targets** after a pause of 8 weeks, when there was no target, and AST refused with 422. The page switches the button off then, so no page sends this request.
+- **L5 follows the action, not the last session.** The rule for discomfort repeats the last *ordinary* session, also when one of a lighter week came after it.
+- **L8 has reasons.** Two sessions in a row below the range do not lower the load when they are still on paper, after discomfort, and when no lighter load exists. These are counted apart, as odd. Without such a reason L8 is still an error.
+- **C3: a trend far from the level** is counted apart, as odd. The described trend is a straight line.
+- **New: T3.** Saving the targets changes them.
+- **D3 found something, and it is now odd, not an error.** This is the one finding that changed its kind. In 4 of 987 targets the one after a lighter week was another one than before it. The cause is not the week: the repetition range had changed shortly before, and the person saved the targets during the week. Saving alone does the same without a lighter week (T3), and rule 4 of V0.3 says so word for word ("range changed since the last saved target"). D3 therefore leaves out an exercise whose load was being worked out again for a new range, when targets were saved during the week. Whoever reads "the target after the week is the one from before it" more strictly will call it an error.
