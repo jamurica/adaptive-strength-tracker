@@ -10,6 +10,7 @@ from datetime import date
 from typing import Any
 from uuid import UUID
 
+from ast_app import own_plans
 from ast_app.domain import PlanMuscle
 from ast_app.models import PlanProposal, PlanProposalItem
 from ast_app.own_plan_progress import FollowedPlan
@@ -132,7 +133,7 @@ def plan_reasons(row: PlanProposal, followed: FollowedPlan, wanted: str) -> list
     if not of_plan(row, followed):
         return ["plan_changed"]
     found = []
-    if row.plan_revision_id != followed.revision.id:
+    if not own_plans.same_workouts(followed.plan, row.plan_revision):
         found.append("plan_changed")
     if row.plan_module != wanted:
         found.append("module_changed")

@@ -1,4 +1,4 @@
-"""The next workout: live and saved proposals, their decisions and outcomes (V0.5a, ``ast-plan-v3``).
+"""The next workout: live and saved proposals, their decisions and outcomes (V0.5a, ``ast-plan-v4``).
 
 GET responses compute from the owner's current history and write nothing (DECISIONS 013). A
 proposal is stored only on request, with the basis that decides whether it is shown again
@@ -1347,7 +1347,7 @@ def swap_in_module(
     if row.plan_revision is None:
         raise HTTPException(409, "The plan of this workout was deleted. Make a new proposal.")
     plan = row.plan_revision.plan
-    if row.plan_revision_id != plan.current.id:
+    if not own_plans.same_workouts(plan, row.plan_revision):
         raise HTTPException(409, "The plan changed after this proposal was made. Make a new one.")
     if new in {item.exercise_id for item in items if item is not old}:
         raise HTTPException(409, "This exercise is in the workout already.")

@@ -1,6 +1,6 @@
 """The workout of a module of an own plan: what the plan decides and what AST adds.
 
-Pure rules on a synthetic history (``ast-own-plan-v1``, docs/plans/own-plan.md, section 4).
+Pure rules on a synthetic history (``ast-own-plan-v2``, docs/plans/own-plan.md, section 4).
 """
 
 from collections.abc import Iterable, Mapping
@@ -162,7 +162,7 @@ def test_named_exercises_stay_in_their_order_with_the_sets_and_range_of_the_line
     # What the line leaves open comes from the usual size and the usual range.
     assert (row.sets, row.rep_low, row.rep_high) == (3, 8, 10)
     assert {item.item.place for item in found.items} == {"plan"}
-    assert found.proposal.version == "ast-own-plan-v1"
+    assert found.proposal.version == "ast-own-plan-v2"
 
 
 def test_loads_are_those_of_v03_with_the_range_of_the_line() -> None:
@@ -445,6 +445,28 @@ def test_an_exercise_named_anywhere_in_the_plan_is_left_to_its_line() -> None:
     assert name(only(propose(modules, upper_history(), "A"))) != ROW
 
 
+def test_an_own_exercise_of_another_module_goes_before_one_that_was_never_done() -> None:
+    history = [
+        item
+        for back in (4, 9)
+        for item in workout(
+            DAY - timedelta(days=back),
+            {DEADLIFT: ("100", [5, 5]), "dumbbell-hammer-curl": ("14", [10, 10])},
+            label="-own",
+        )
+    ]
+    modules = {
+        "A": [line(DEADLIFT), line("dumbbell-hammer-curl")],
+        "B": [line("*lower_back"), line("*forearms"), line("*abdominals")],
+        "C": [line("*abdominals")],
+    }
+    found = [name(item) for item in propose(modules, history, "B").items]
+    # The library has a back extension and wrist curls, but the owner never did them.
+    assert found == [DEADLIFT, "dumbbell-hammer-curl", "hanging-knee-raise"]
+    # The same basic exercise in two modules, not one from the rest of the catalog.
+    assert name(only(propose(modules, history, "C"))) == "hanging-knee-raise"
+
+
 def test_a_muscle_line_keeps_what_was_trained_there() -> None:
     modules = {"A": [line(BENCH), line("*shoulders", 3)]}
     before = DAY - timedelta(days=10)
@@ -567,7 +589,7 @@ def test_an_exercise_without_known_muscles_can_stand_in_a_plan() -> None:
 
 
 def test_the_rules_of_a_plan_keep_the_needs_and_drop_the_limits() -> None:
-    assert RULES.version == "ast-own-plan-v1"
+    assert RULES.version == "ast-own-plan-v2"
     assert dict(RULES.region_weights)["obliques"] == 0
     assert RULES.total_weight == pytest.approx(sum(w for _s, w in RULES.region_weights))
     assert own_plan_rules() is RULES

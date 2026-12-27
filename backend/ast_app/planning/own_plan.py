@@ -1,4 +1,4 @@
-"""An own training plan: its modules, their order and what comes next (``ast-own-plan-v1``).
+"""An own training plan: its modules, their order and what comes next (``ast-own-plan-v2``).
 
 A plan names the exercises, and AST fills in what it leaves open. Which module a workout was and
 which one is next is worked out from the workouts on every request, so a workout that is deleted,
@@ -19,7 +19,7 @@ from ast_app.planning.config import DEFAULT_PLAN_CONFIG
 from ast_app.planning.selection import EPSILON
 from ast_app.planning.substitutes import share_similarity
 
-VERSION = "ast-own-plan-v1"
+VERSION = "ast-own-plan-v2"
 # From this share of its lines on, a workout counts as a module (decision 4).
 MIN_SHARE = Fraction(1, 2)
 # How far back "last done" looks for a module that was not trained since the plan was saved.

@@ -1,4 +1,4 @@
-"""The workout of one module of an own plan (``ast-own-plan-v1``, DECISIONS 093).
+"""The workout of one module of an own plan (``ast-own-plan-v2``, DECISIONS 093).
 
 There is no second engine. Loads and repetitions come from the V0.3 rules with the range of the
 line, the exercise for a muscle from the values of the V0.5 selection, and the substitutes from the
@@ -272,7 +272,8 @@ class _Maker:
     ) -> str | None:
         """The exercise of most value for a muscle: an own one first, then a basic one.
 
-        One that another module has is taken only when nothing else is left.
+        One that another module has comes after those, but before the rest of the catalog: an
+        exercise that the owner never did does not replace an own one (DECISIONS 103).
         """
         options = [
             item
@@ -284,6 +285,7 @@ class _Maker:
         ranked = sorted(
             options,
             key=lambda item: (
+                item.source == Source.OUTSIDE,
                 item.exercise_id in elsewhere,
                 order.index(item.source),
                 not self.progress.likeness.is_main(muscle, item.exercise_id),

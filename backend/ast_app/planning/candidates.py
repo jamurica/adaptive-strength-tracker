@@ -80,7 +80,8 @@ class Source(StrEnum):
 class Blocked(StrEnum):
     DISCOMFORT = "discomfort"
     TRAINED_RECENTLY = "trained_recently"
-    # In the last workouts so often that it would exceed the variety limit, and replaceable.
+    # In the last workouts so often that it would exceed the variety limit, and replaceable by an own
+    # or a basic exercise.
     REPEATED = "repeated"
 
 
@@ -319,11 +320,18 @@ def _repeated(counted: Sequence[SetObservation], config: PlanConfig) -> frozense
 
 
 def _vary(found: Sequence[Candidate], repeated: Collection[str]) -> tuple[Candidate, ...]:
-    """Rest a repeated exercise when another one can stand in for it."""
+    """Rest a repeated exercise when an own or a basic one can stand in for it (DECISIONS 103).
+
+    One from the rest of the catalog stays a substitute.
+    """
     rested, opened = set(), set()
     for item in found:
         if item.exercise_id in repeated and item.eligible and item.blocked is None:
-            others = _alternatives(item, found, without=repeated)
+            others = [
+                other
+                for other in _alternatives(item, found, without=repeated)
+                if other.source in (Source.HISTORY, Source.BASIC)
+            ]
             if others:
                 rested.add(item.exercise_id)
                 opened |= _opened(others)

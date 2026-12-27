@@ -268,7 +268,7 @@ def test_the_next_module_is_the_next_workout(demo: TestClient) -> None:
         "then": "B",
         "then_name": "Leg day",
     }
-    assert proposal["version"] == "ast-own-plan-v1"
+    assert proposal["version"] == "ast-own-plan-v2"
     assert (found["regenerated"], found["changes"]) == ([], [])
     assert names(proposal)[:2] == [BENCH, ROW]
     size = proposal["size"]
@@ -335,6 +335,41 @@ def test_a_change_of_the_plan_makes_a_new_proposal(demo: TestClient) -> None:
     # Where the owner puts the next workout is a change too.
     change(demo, plan, next_place=2)
     assert get(demo, NEXT)["proposal"]["plan"]["module"] == "C"
+
+
+def test_a_target_or_its_date_leaves_an_accepted_workout_alone(demo: TestClient) -> None:
+    """A target decides nothing (DECISIONS 097), so nothing that was accepted is lost."""
+    plan = from_text(demo, THREE_DAYS)
+    accepted = save(demo, "A", accept=True)
+    bench, row = plan["modules"][0]["items"][:2]
+    bench["target_by"] = "2027-06-30"
+    row |= {"target_load_kg": 90, "loading_convention": "total"}
+    plan = change(demo, plan)
+    bench = plan["modules"][0]["items"][0]
+    bench |= {"target_load_kg": 105, "target_by": None}
+    plan = change(demo, plan)
+    assert plan["revision"] == 3
+    shown = get(demo, NEXT)
+    assert (shown["proposal"], shown["regenerated"]) == (accepted, [])
+    # It can still be changed on its page, for this workout and in the plan.
+    swapped = busy(demo, accepted, 1)
+    assert swapped["status"] == "modified" and get(demo, NEXT)["proposal"] == swapped
+    new = swapped["items"][2]["substitutes"][0]["group"]["exercise_id"]
+    assert swap(demo, swapped, 2, new, scope="plan")["plan"]["revision"] == 4
+    [plan] = get(demo, "/plans")
+    assert [item["target_load_kg"] for item in plan["modules"][0]["items"][:2]] == [105, 90]
+    # A first load is another workout, also beside a target.
+    plan["modules"][0]["items"][0]["start_load_kg"] = 60
+    change(demo, plan)
+    assert get(demo, NEXT)["regenerated"] == ["plan_changed"]
+
+
+def test_a_place_after_a_target_is_a_change_of_the_plan(demo: TestClient) -> None:
+    plan = from_text(demo, THREE_DAYS)
+    save(demo, "A", accept=True)
+    plan["modules"][0]["items"][0]["target_load_kg"] = 110
+    plan = change(demo, plan, next_place=0)
+    assert get(demo, NEXT)["regenerated"] == ["plan_changed"]
 
 
 def test_a_chosen_module_of_one_plan_says_nothing_about_another_plan(demo: TestClient) -> None:
@@ -711,10 +746,10 @@ def test_a_module_that_waits_moves_with_the_data_file(
     row["inputs"]["plan"]["next"] = "A"
     # The rules of a plan are compared like all others.
     known = data_file.rules_here()
-    assert "ast-own-plan-v1" in known
-    changed = known | {"ast-own-plan-v1": "0" * 64}
+    assert "ast-own-plan-v2" in known
+    changed = known | {"ast-own-plan-v2": "0" * 64}
     monkeypatch.setattr(data_file, "rules_here", lambda: changed)
-    assert "ast-own-plan-v1" in send(empty, "POST", "/transfer/data", data, 409)["detail"]
+    assert "ast-own-plan-v2" in send(empty, "POST", "/transfer/data", data, 409)["detail"]
     monkeypatch.setattr(data_file, "rules_here", lambda: known)
     send(empty, "POST", "/transfer/data", data)
     assert get(empty, NEXT) == get(demo, NEXT)

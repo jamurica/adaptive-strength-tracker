@@ -1,4 +1,4 @@
-"""Replay and simulation of the next workout proposals (``ast-plan-v3``, plan V0.5).
+"""Replay and simulation of the next workout proposals (``ast-plan-v4``, plan V0.5).
 
 By default the script builds the synthetic demo database in a temporary folder and writes
 ``research/planning-replay.md``. For every training date of the demo, the rules see only the sets
@@ -433,7 +433,8 @@ def violations(
         for name in twice & in_history
         if _primary(entries[name])
         and not rests(entries[name])
-        and (found := alternatives(name, twice))
+        # Only an own or a basic exercise makes another one rest (DECISIONS 103).
+        and (found := alternatives(name, twice) & (in_history | set(config.basic_exercises)))
     }
     # The gym has no own and no basic exercise for the main region of these.
     fallback = {name for name in available if _primary(entries[name])}

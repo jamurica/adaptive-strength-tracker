@@ -101,10 +101,10 @@ def test_hybrid_is_the_rules_of_ast_and_nothing_else() -> None:
     ("name", "plan", "targets"),
     [
         # Hybrid and Maintenance: the hashes of the rules of AST.
-        ("hybrid", "801e7c8f68fe508e", "6ea72172c1b0baea"),
-        ("strength", "e08b4b2d8eb6235a", "982e6b566a81b576"),
-        ("hypertrophy", "93ff5cec8ef12abb", "62c2eba8c7d7f92e"),
-        ("maintenance", "801e7c8f68fe508e", "6ea72172c1b0baea"),
+        ("hybrid", "7d48dbf413b5e4c0", "6ea72172c1b0baea"),
+        ("strength", "ce9dfaba461efacf", "982e6b566a81b576"),
+        ("hypertrophy", "ae0935f66b449740", "62c2eba8c7d7f92e"),
+        ("maintenance", "7d48dbf413b5e4c0", "6ea72172c1b0baea"),
     ],
 )
 def test_one_version_has_one_content(name: str, plan: str, targets: str) -> None:
@@ -115,7 +115,7 @@ def test_one_version_has_one_content(name: str, plan: str, targets: str) -> None
     own = f"-{PROFILES[profile].version}" if profile not in ("hybrid", "maintenance") else ""
     # Version 2 of these has ranges for the exercises of version 2 of the catalog.
     assert PROFILES[profile].version == f"{name}-v{2 if own else 1}"
-    assert [item.version for item in rules] == [f"ast-plan-v3{own}", f"ast-progression-v3{own}"]
+    assert [item.version for item in rules] == [f"ast-plan-v4{own}", f"ast-progression-v3{own}"]
 
 
 @pytest.mark.parametrize(
@@ -486,7 +486,7 @@ def saved(demo: TestClient) -> dict:
 def test_a_saved_proposal_stays_after_a_change_of_the_profile(
     demo: TestClient, database: Path, saved: dict, name: ProfileName
 ) -> None:
-    assert (saved["profile"], saved["version"]) == ("hybrid", "ast-plan-v3")
+    assert (saved["profile"], saved["version"]) == ("hybrid", "ast-plan-v4")
     before = stored(database, "user_settings")
     choose(demo, name)
     shown = waiting(demo)
@@ -523,7 +523,7 @@ def test_a_saved_proposal_is_swapped_by_the_rules_it_was_made_with(
         "exercise_id": item["substitutes"][0]["group"]["exercise_id"],
     }
     swapped = send(demo, "POST", f"{SAVED}/{saved['id']}/swap", payload)
-    assert (swapped["profile"], swapped["version"]) == ("hybrid", "ast-plan-v3")
+    assert (swapped["profile"], swapped["version"]) == ("hybrid", "ast-plan-v4")
     new = swapped["items"][index]
     assert new["group"] == item["substitutes"][0]["group"]
     assert (new["sets"], new["rep_low"], new["rep_high"]) == (
@@ -566,11 +566,11 @@ def test_after_the_workout_the_new_profile_proposes_the_next_one(
     found = waiting(demo)
     assert found["regenerated"] == ["workouts_changed", "profile_changed"]
     assert found["proposal"]["profile"] == "strength"
-    assert found["proposal"]["version"] == "ast-plan-v3-strength-v2"
+    assert found["proposal"]["version"] == "ast-plan-v4-strength-v2"
     old = get(demo, f"{SAVED}/{saved['id']}")
     assert {**old, "outcome": None, "items": None} == {**saved, "outcome": None, "items": None}
     second = send(demo, "POST", SAVED, {})
-    assert (second["profile"], second["version"]) == ("strength", "ast-plan-v3-strength-v2")
+    assert (second["profile"], second["version"]) == ("strength", "ast-plan-v4-strength-v2")
     assert second["size"]["sets_from_profile"] and second["size"]["sets"] == 4
     choose(demo, None)
     assert waiting(demo)["proposal"] == second
@@ -702,15 +702,15 @@ def test_the_profile_and_its_results_are_in_the_file(demo: TestClient, empty: Te
     content = get(demo, "/transfer/data.json")
     assert content["tables"]["user_settings"][0]["training_profile"] == "strength"
     versions = {row["version"] for row in content["tables"]["model_versions"]}
-    assert {"ast-plan-v3-strength-v2", "ast-progression-v3-strength-v2"} <= versions
+    assert {"ast-plan-v4-strength-v2", "ast-progression-v3-strength-v2"} <= versions
     upload(empty, content)
     assert get(empty, "/settings")["profile"] == {"name": "strength", "source": "own"}
     copied = get(empty, f"{SAVED}/{saved['id']}")
-    assert (copied["profile"], copied["version"]) == ("strength", "ast-plan-v3-strength-v2")
+    assert (copied["profile"], copied["version"]) == ("strength", "ast-plan-v4-strength-v2")
     assert get(empty, "/transfer/data.json")["tables"].keys() == content["tables"].keys()
     # Other rules under the same version are refused.
     for row in content["tables"]["model_versions"]:
-        if row["version"] == "ast-plan-v3-strength-v2":
+        if row["version"] == "ast-plan-v4-strength-v2":
             row["config"]["default_sets"] = 6
             text = json.dumps(row["config"], sort_keys=True, separators=(",", ":"))
             row["config_hash"] = hashlib.sha256(text.encode()).hexdigest()

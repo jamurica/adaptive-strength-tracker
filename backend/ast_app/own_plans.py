@@ -441,6 +441,38 @@ def content_of(revision: TrainingPlanRevision) -> Content:
     ]
 
 
+def same_workouts(plan: TrainingPlan, revision: TrainingPlanRevision) -> bool:
+    """Whether the plan still asks for the workouts of this revision (DECISIONS 103).
+
+    A target load and its date only say where the owner wants to be, so they change no workout.
+    """
+
+    def asked(item: TrainingPlanRevision) -> Content:
+        places, modules = content_of(item)
+        return places, [
+            (
+                label,
+                name,
+                [
+                    replace(
+                        line,
+                        target_load_kg=None,
+                        target_by=None,
+                        # Without a load of its own the line does not say how one is logged.
+                        loading_convention=line.loading_convention
+                        if line.start_load_kg is not None
+                        else None,
+                    )
+                    for line in lines
+                ],
+            )
+            for label, name, lines in modules
+        ]
+
+    later = [item for item in plan.revisions if item.number > revision.number]
+    return all(item.first_place is None and asked(item) == asked(revision) for item in later)
+
+
 def content_with_exercise(
     revision: TrainingPlanRevision, label: str, index: int, exercise_id: str
 ) -> Content:

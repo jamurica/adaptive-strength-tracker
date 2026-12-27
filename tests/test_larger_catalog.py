@@ -19,6 +19,7 @@ from ast_app.domain import LoadingConvention, normalize_name, personal_name_key
 from ast_app.models import LOCAL_USER_ID, Exercise, ExerciseAlias
 from ast_app.notebook import CANDIDATES, LATER_CANDIDATES, match_names
 from ast_app.planning.plan_text import MUSCLE_WORDS
+from ast_app.schemas import ExerciseInput
 from ast_app.starter_catalog import added_exercises, catalog_source, later_names, load_catalog
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -252,6 +253,28 @@ def test_an_update_keeps_the_exercises_and_changes_of_the_user(
     assert "Flat Barbell Press" not in names_of(first_catalog, bench["id"])
 
 
+def test_an_own_exercise_without_the_polish_letters_is_the_same_one(
+    client: TestClient, first_catalog: Session
+) -> None:
+    own = client.post(f"{API}/exercises", json={"canonical_name": "Wioslowanie polsztanga"}).json()
+    pull = client.post(f"{API}/exercises", json={"canonical_name": "Sciaganie wlasne"}).json()
+    # The user has the Polish name of the lat pulldown for an exercise of their own.
+    name = {"name": "Sciaganie drazka wyciagu do klatki"}
+    client.post(f"{API}/exercises/{pull['id']}/aliases", json=name)
+    done = update(first_catalog)
+    assert done.kept == [("T-Bar Row", "Wioslowanie polsztanga")]
+    [polish] = RECORDS["lat-pulldown"].polish_names
+    assert done.taken == [(polish, "Lat Pulldown", "Sciaganie wlasne")]
+    assert (len(done.added), done.names) == (60, 59)
+    text = {"text": "01.12\nWiosłowanie półsztangą 60x8", "year": 2026, "today": "2026-12-27"}
+    [found] = client.post(f"{API}/notebook/preview", json=text).json()["names"]
+    names = [found["exercise_name"], *(item["name"] for item in found["candidates"])]
+    assert "Wioslowanie polsztanga" in names and "T-Bar Row" not in names
+    again = update(first_catalog)
+    assert (again.added, again.names, again.taken) == ([], 0, [])
+    assert names_of(first_catalog, own["id"]) == {"Wioslowanie polsztanga"}
+
+
 def test_a_second_update_adds_nothing_and_brings_no_deleted_name_back(
     client: TestClient, first_catalog: Session
 ) -> None:
@@ -306,12 +329,15 @@ def test_the_command_says_what_it_did(
     capsys: pytest.CaptureFixture,
 ) -> None:
     seed.create_exercise(first_catalog, RECORDS["crunch"].exercise_input())
+    own = ExerciseInput(canonical_name="Arnoldki")
+    seed.create_exercise(first_catalog, own)
     first_catalog.commit()
     monkeypatch.setattr(seed, "Settings", lambda: settings)
     seed.main()
     assert capsys.readouterr().out.splitlines() == [
-        "Added 60 exercises, and 60 names of exercises that were there.",
+        "Added 60 exercises, and 59 names of exercises that were there.",
         "Not added: Crunch. The catalog has one of its names already, for Crunch.",
+        'Not added: the name "Arnoldki" of Dumbbell Arnold Press. The catalog has it for Arnoldki.',
     ]
 
 

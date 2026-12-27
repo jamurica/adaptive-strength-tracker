@@ -1,4 +1,4 @@
-"""The next workout rules (ast-plan-v3): limits, determinism, stability, untrained regions."""
+"""The next workout rules (ast-plan-v4): limits, determinism, stability, untrained regions."""
 
 import ast
 import importlib.util
@@ -63,6 +63,7 @@ from ast_app.planning import (
     workout_outcome,
 )
 from ast_app.planning.regions import counted_sets
+from ast_app.planning.substitutes import find_substitutes
 
 DAY = date(2026, 6, 1)
 CONFIG = DEFAULT_PLAN_CONFIG
@@ -662,7 +663,7 @@ def test_a_substitute_keeps_its_place_filled() -> None:
             assert all(s.candidate.trains(regions[item.place]) for s in item.substitutes)
 
 
-# Variety (DECISIONS 069).
+# Variety (DECISIONS 069 and 103).
 
 
 def twice(entries: dict[str, tuple[str | None, list[int]]]) -> list[SetObservation]:
@@ -695,7 +696,7 @@ def test_once_in_the_last_two_workouts_is_no_reason_to_rest() -> None:
     )
 
 
-def test_without_an_own_alternative_basic_exercises_and_then_the_catalog_open() -> None:
+def test_an_exercise_rests_for_a_basic_one_but_never_for_the_rest_of_the_catalog() -> None:
     def candidates(
         slug: str, load: str | None, config: PlanConfig = CONFIG
     ) -> dict[str, Candidate]:
@@ -710,14 +711,53 @@ def test_without_an_own_alternative_basic_exercises_and_then_the_catalog_open() 
     assert raises["hanging-knee-raise"].eligible
     other = starter_id("dumbbell-standing-calf-raise")
     without = tuple(item for item in CONFIG.basic_exercises if item != other)
-    for config, source in (
-        (CONFIG, Source.BASIC),
-        (replace(CONFIG, basic_exercises=without), Source.OUTSIDE),
-    ):
-        calves = candidates("machine-standing-calf-raise", "50", config)
-        assert calves["machine-standing-calf-raise"].blocked == Blocked.REPEATED
-        assert calves["dumbbell-standing-calf-raise"].source == source
-        assert calves["dumbbell-standing-calf-raise"].eligible
+    calves = candidates("machine-standing-calf-raise", "50")
+    assert calves["machine-standing-calf-raise"].blocked == Blocked.REPEATED
+    assert calves["dumbbell-standing-calf-raise"].source == Source.BASIC
+    assert calves["dumbbell-standing-calf-raise"].eligible
+    # Without the basic one only exercises are left that the owner never did.
+    calves = candidates(
+        "machine-standing-calf-raise", "50", replace(CONFIG, basic_exercises=without)
+    )
+    assert calves["machine-standing-calf-raise"].blocked is None
+    assert calves["dumbbell-standing-calf-raise"].source == Source.OUTSIDE
+    trained = {name for name, item in calves.items() if item.trains({"calves"}) and item.eligible}
+    assert trained == {"machine-standing-calf-raise"}
+
+
+def test_a_third_shrug_in_a_row_has_the_catalog_only_as_its_substitute() -> None:
+    entries = {"dumbbell-shrug": ("30", [10] * 3), "barbell-bench-press": ("80", [6] * 3)}
+    inputs = prepare(twice(entries), CATALOG, as_of=DAY)
+    found = {SLUGS[item.exercise_id]: item for item in inputs.candidates}
+    assert found["barbell-bench-press"].blocked == Blocked.REPEATED
+    assert found["dumbbell-shrug"].blocked is None and found["dumbbell-shrug"].eligible
+    others = {"barbell-shrug", "smith-machine-shrug", "ez-bar-upright-row"}
+    assert not any(found[name].eligible for name in others)
+    swapped = selection_problem(inputs, CONFIG, outside=True)
+    index = {SLUGS[item.exercise_id]: n for n, item in enumerate(swapped.candidates)}
+    offered = find_substitutes(swapped, [index["dumbbell-shrug"]], index["dumbbell-shrug"], CONFIG)
+    assert {SLUGS[item.candidate.exercise_id] for item in offered} <= others
+    assert len(offered) == 2
+
+
+def test_the_catalog_joins_only_where_the_gym_has_nothing_own_or_basic() -> None:
+    entries = {"dumbbell-shrug": ("30", [10] * 3), "machine-standing-calf-raise": ("50", [12] * 3)}
+    gym = Gym(gym_id="gym", equipment_types=frozenset({EquipmentType.BARBELL}))
+    inputs = prepare(twice(entries), CATALOG, as_of=DAY, gym=gym)
+    found = {SLUGS[item.exercise_id]: item for item in inputs.candidates}
+    # No dumbbells here: the barbell shrug may be proposed, although it was never done.
+    assert found["dumbbell-shrug"].source == Source.UNAVAILABLE
+    assert found["barbell-shrug"].eligible and found["barbell-shrug"].source == Source.OUTSIDE
+    # An exercise that comes in like this does not make an own one of another region rest.
+    row = twice({"barbell-bent-over-row": ("60", [8] * 3)})
+    rows = {
+        SLUGS[item.exercise_id]: item
+        for item in prepare(
+            row, CATALOG, as_of=DAY, gym=gym, config=replace(CONFIG, basic_exercises=())
+        ).candidates
+    }
+    assert rows["t-bar-row"].source == Source.OUTSIDE
+    assert rows["barbell-bent-over-row"].blocked is None
 
 
 def test_an_exercise_without_an_alternative_does_not_rest() -> None:
@@ -730,13 +770,32 @@ def test_an_exercise_without_an_alternative_does_not_rest() -> None:
     assert raises.blocked is None and raises.eligible
 
 
-def test_simulated_workouts_never_repeat_an_exercise_three_times(tools: ModuleType) -> None:
+def test_simulated_workouts_repeat_only_what_nothing_own_or_basic_replaces(
+    tools: ModuleType,
+) -> None:
     source = tools.History(tuple(upper_history()), CATALOG)
     workouts, _ = tools.simulate(source, start=DAY, workouts=15)
     assert [text for item in workouts for text in item.broken] == []
     done = [set(item.proposal.exercise_ids) for item in workouts]
-    for first, second, third in zip(done, done[1:], done[2:], strict=False):
-        assert not first & second & third
+    repeated = {
+        SLUGS[name]
+        for first, second, third in zip(done, done[1:], done[2:], strict=False)
+        for name in first & second & third
+    }
+    # No other basic exercise trains the hamstrings directly, and this history has none, so the
+    # deadlift may stay (DECISIONS 103). Everything else takes turns.
+    assert repeated == {"barbell-romanian-deadlift"}
+    basic = CONFIG.basic_exercises
+    hamstrings = {
+        SLUGS[item.exercise_id]
+        for item in CATALOG
+        if item.exercise_id in basic
+        and any(
+            share.muscle == "hamstrings" and share.role == MuscleRole.PRIMARY
+            for share in item.muscles
+        )
+    }
+    assert hamstrings == repeated
     # Each of the three takes its turn, so all are trained directly.
     direct = Counter(
         item.candidate.main_region
@@ -1644,9 +1703,9 @@ def test_the_heuristic_stays_close_to_the_optimum(tools: ModuleType) -> None:
 
 
 def test_the_rules_have_the_hash_of_the_saved_proposals() -> None:
-    """Saved proposals name ``ast-plan-v3``, so its content must not change without a new version."""
-    assert CONFIG.version == "ast-plan-v3"
-    assert CONFIG.payload_hash().startswith("801e7c8f68fe508e")
+    """Saved proposals name ``ast-plan-v4``, so its content must not change without a new version."""
+    assert CONFIG.version == "ast-plan-v4"
+    assert CONFIG.payload_hash().startswith("7d48dbf413b5e4c0")
 
 
 def test_the_configuration_hash_follows_every_value() -> None:

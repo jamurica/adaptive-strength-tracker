@@ -1290,7 +1290,7 @@ export interface ForecastSnapshot {
   snapshot: GoalForecast & { config_hash: string }
 }
 
-// V0.5a next workout (rules ast-plan-v2): what to train. The targets come from V0.3.
+// V0.5a next workout (rules ast-plan-v4): what to train. The targets come from V0.3.
 
 export type PlanPlace = 'legs_glutes' | 'chest' | 'back' | 'arms_shoulders' | 'free' | 'plan'
 export type ProposalStatus = 'proposed' | 'accepted' | 'modified' | 'rejected' | 'superseded'
