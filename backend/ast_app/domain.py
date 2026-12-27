@@ -194,6 +194,7 @@ def personal_name_key(value: str) -> str:
     """The key of a notebook name and of a personal alias: ``normalize_name`` that also folds
     letters without a decomposition, so "Łydki" and "Lydki" are one name.
 
-    Catalog keys keep ``normalize_name``; changing them would need a data migration.
+    Catalog keys keep ``normalize_name``; changing them would need a data migration. The search of
+    the catalog folds them while it reads.
     """
     return normalize_name(value.translate(UNDECOMPOSED_LETTERS))

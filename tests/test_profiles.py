@@ -26,6 +26,7 @@ from ast_app.analytics import (
     resolve_rep_range,
 )
 from ast_app.analytics.loads import harder
+from ast_app.analytics.model import HARD_ABDOMINALS, MANY_REPETITIONS
 from ast_app.config import Settings
 from ast_app.data_file import ADDED_LATER
 from ast_app.domain import (
@@ -47,7 +48,7 @@ from ast_app.planning.profiles import (
     plan_rules,
     progression_rules,
 )
-from ast_app.seed import load_catalog
+from ast_app.starter_catalog import load_catalog
 from fastapi.testclient import TestClient
 from hybrid_results import LAST, RESULTS, collected
 from pydantic import ValidationError
@@ -80,10 +81,11 @@ def test_the_lists_of_exercises_follow_the_catalog() -> None:
             or CATALOG[slug].loading_convention == LoadingConvention.ADDED
         )
     }
-    assert free == {*HEAVY_LIFTS, *FREE_WEIGHT_COMPOUNDS, "barbell-behind-the-neck-press"}
+    left_out = {"barbell-behind-the-neck-press", "ez-bar-upright-row", "dumbbell-goblet-squat"}
+    assert free == {*HEAVY_LIFTS, *FREE_WEIGHT_COMPOUNDS} | left_out
     light = {slug for slug in loaded if CATALOG[slug].mechanics == Mechanics.ISOLATION}
     assert set(LIGHT_EXERCISES) == light | {"cable-face-pull"}
-    assert set(BODYWEIGHT_ABDOMINALS) <= set(CATALOG)
+    assert {*BODYWEIGHT_ABDOMINALS, *MANY_REPETITIONS, *HARD_ABDOMINALS} <= set(CATALOG)
     for listed in (HEAVY_LIFTS, FREE_WEIGHT_COMPOUNDS, LIGHT_EXERCISES):
         assert len(set(listed)) == len(listed)
 
@@ -98,11 +100,11 @@ def test_hybrid_is_the_rules_of_ast_and_nothing_else() -> None:
 @pytest.mark.parametrize(
     ("name", "plan", "targets"),
     [
-        # Hybrid and Maintenance: the hashes from before the profiles.
-        ("hybrid", "279b8b5c4489746a", "3f8633a38650a595"),
-        ("strength", "87ee71467b9b9819", "bab9e874508a691a"),
-        ("hypertrophy", "1e7d1f79dc93281b", "f16b88ab181cf0e4"),
-        ("maintenance", "279b8b5c4489746a", "3f8633a38650a595"),
+        # Hybrid and Maintenance: the hashes of the rules of AST.
+        ("hybrid", "801e7c8f68fe508e", "6ea72172c1b0baea"),
+        ("strength", "e08b4b2d8eb6235a", "982e6b566a81b576"),
+        ("hypertrophy", "93ff5cec8ef12abb", "62c2eba8c7d7f92e"),
+        ("maintenance", "801e7c8f68fe508e", "6ea72172c1b0baea"),
     ],
 )
 def test_one_version_has_one_content(name: str, plan: str, targets: str) -> None:
@@ -111,8 +113,9 @@ def test_one_version_has_one_content(name: str, plan: str, targets: str) -> None
     rules = plan_rules(profile), progression_rules(profile)
     assert [item.payload_hash()[:16] for item in rules] == [plan, targets]
     own = f"-{PROFILES[profile].version}" if profile not in ("hybrid", "maintenance") else ""
-    assert PROFILES[profile].version == f"{name}-v1"
-    assert [item.version for item in rules] == [f"ast-plan-v2{own}", f"ast-progression-v2{own}"]
+    # Version 2 of these has ranges for the exercises of version 2 of the catalog.
+    assert PROFILES[profile].version == f"{name}-v{2 if own else 1}"
+    assert [item.version for item in rules] == [f"ast-plan-v3{own}", f"ast-progression-v3{own}"]
 
 
 @pytest.mark.parametrize(
@@ -126,6 +129,13 @@ def test_one_version_has_one_content(name: str, plan: str, targets: str) -> None
         ("dumbbell-lateral-raise", (8, 10), (8, 10), (10, 15)),
         ("push-up", (8, 10), (8, 10), (8, 12)),
         ("hanging-knee-raise", (12, 20), (12, 20), (12, 20)),
+        ("barbell-sumo-deadlift", (5, 8), (3, 6), (6, 10)),
+        ("incline-barbell-bench-press", (8, 10), (5, 8), (8, 12)),
+        ("ez-bar-upright-row", (8, 10), (8, 10), (8, 12)),
+        ("lying-leg-curl", (8, 10), (8, 10), (10, 15)),
+        ("crunch", (12, 20), (12, 20), (12, 20)),
+        ("kettlebell-swing", (12, 20), (12, 20), (12, 20)),
+        ("hanging-leg-raise", (8, 15), (8, 15), (8, 15)),
         ("an exercise of the owner", (8, 10), (8, 10), (8, 12)),
     ],
 )
@@ -449,7 +459,7 @@ def test_the_ranges_in_use_name_their_source(demo: TestClient) -> None:
     targets = get(demo, "/progression/next-session", as_of=DAY.isoformat())
     assert (targets["profile"], targets["version"]) == (
         "strength",
-        "ast-progression-v2-strength-v1",
+        "ast-progression-v3-strength-v2",
     )
     used = {
         item["group"]["exercise_name"]: tuple(item["rep_range"].values())
@@ -476,7 +486,7 @@ def saved(demo: TestClient) -> dict:
 def test_a_saved_proposal_stays_after_a_change_of_the_profile(
     demo: TestClient, database: Path, saved: dict, name: ProfileName
 ) -> None:
-    assert (saved["profile"], saved["version"]) == ("hybrid", "ast-plan-v2")
+    assert (saved["profile"], saved["version"]) == ("hybrid", "ast-plan-v3")
     before = stored(database, "user_settings")
     choose(demo, name)
     shown = waiting(demo)
@@ -513,7 +523,7 @@ def test_a_saved_proposal_is_swapped_by_the_rules_it_was_made_with(
         "exercise_id": item["substitutes"][0]["group"]["exercise_id"],
     }
     swapped = send(demo, "POST", f"{SAVED}/{saved['id']}/swap", payload)
-    assert (swapped["profile"], swapped["version"]) == ("hybrid", "ast-plan-v2")
+    assert (swapped["profile"], swapped["version"]) == ("hybrid", "ast-plan-v3")
     new = swapped["items"][index]
     assert new["group"] == item["substitutes"][0]["group"]
     assert (new["sets"], new["rep_low"], new["rep_high"]) == (
@@ -556,11 +566,11 @@ def test_after_the_workout_the_new_profile_proposes_the_next_one(
     found = waiting(demo)
     assert found["regenerated"] == ["workouts_changed", "profile_changed"]
     assert found["proposal"]["profile"] == "strength"
-    assert found["proposal"]["version"] == "ast-plan-v2-strength-v1"
+    assert found["proposal"]["version"] == "ast-plan-v3-strength-v2"
     old = get(demo, f"{SAVED}/{saved['id']}")
     assert {**old, "outcome": None, "items": None} == {**saved, "outcome": None, "items": None}
     second = send(demo, "POST", SAVED, {})
-    assert (second["profile"], second["version"]) == ("strength", "ast-plan-v2-strength-v1")
+    assert (second["profile"], second["version"]) == ("strength", "ast-plan-v3-strength-v2")
     assert second["size"]["sets_from_profile"] and second["size"]["sets"] == 4
     choose(demo, None)
     assert waiting(demo)["proposal"] == second
@@ -583,11 +593,11 @@ def test_saved_targets_keep_their_range_and_their_rules(demo: TestClient, databa
 
     log_deadlift(demo, DAY + timedelta(days=1))
     later = send(demo, "POST", TARGETS, {"as_of": (DAY + timedelta(days=1)).isoformat()})
-    assert {item["version"] for item in later["saved"]} == {"ast-progression-v2-strength-v1"}
+    assert {item["version"] for item in later["saved"]} == {"ast-progression-v3-strength-v2"}
     found = {item["id"]: item for item in get(demo, TARGETS, limit=100)}
     [old] = [item for item in before if item["group"] == deadlift["group"]][:1]
     after = found[old["id"]]
-    assert (after["version"], after["target"]) == ("ast-progression-v2", old["target"])
+    assert (after["version"], after["target"]) == ("ast-progression-v3", old["target"])
     assert after["outcome"]["status"] == "evaluated"
 
 
@@ -692,15 +702,15 @@ def test_the_profile_and_its_results_are_in_the_file(demo: TestClient, empty: Te
     content = get(demo, "/transfer/data.json")
     assert content["tables"]["user_settings"][0]["training_profile"] == "strength"
     versions = {row["version"] for row in content["tables"]["model_versions"]}
-    assert {"ast-plan-v2-strength-v1", "ast-progression-v2-strength-v1"} <= versions
+    assert {"ast-plan-v3-strength-v2", "ast-progression-v3-strength-v2"} <= versions
     upload(empty, content)
     assert get(empty, "/settings")["profile"] == {"name": "strength", "source": "own"}
     copied = get(empty, f"{SAVED}/{saved['id']}")
-    assert (copied["profile"], copied["version"]) == ("strength", "ast-plan-v2-strength-v1")
+    assert (copied["profile"], copied["version"]) == ("strength", "ast-plan-v3-strength-v2")
     assert get(empty, "/transfer/data.json")["tables"].keys() == content["tables"].keys()
     # Other rules under the same version are refused.
     for row in content["tables"]["model_versions"]:
-        if row["version"] == "ast-plan-v2-strength-v1":
+        if row["version"] == "ast-plan-v3-strength-v2":
             row["config"]["default_sets"] = 6
             text = json.dumps(row["config"], sort_keys=True, separators=(",", ":"))
             row["config_hash"] = hashlib.sha256(text.encode()).hexdigest()

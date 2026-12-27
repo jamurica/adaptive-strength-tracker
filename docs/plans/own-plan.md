@@ -179,16 +179,16 @@ biceps 3x8-12
 | --- | --- | --- | --- |
 | A | Barbell Bench Press | 4 × 5–8, 92.5 kg, aim 6 | Incline Dumbbell Press, 34 kg per hand · Flat Dumbbell Bench Press, choose a load |
 | A | Seated Cable Row | 3 × 8–12, 70 kg, aim 10 | Barbell Bent-Over Row, choose a load · Single-Arm Dumbbell Row, choose a load |
-| A | shoulders | Dumbbell Lateral Raise 3 × 10–15, 11 kg per hand, aim 13 | Dumbbell Arnold Press, choose a load · Barbell Behind-the-Neck Press, choose a load |
-| A | triceps | Cable Triceps Pushdown 3 × 10–15, 32.5 kg, aim 13 | Dumbbell Overhead Triceps Extension, choose a load · Cable Cross-Body Triceps Extension, choose a load |
+| A | shoulders | Dumbbell Lateral Raise 3 × 10–15, 11 kg per hand, aim 13 | Machine Lateral Raise, choose a load · Cable Lateral Raise, choose a load |
+| A | triceps | Cable Triceps Pushdown 3 × 10–15, 32.5 kg, aim 13 | Dumbbell Overhead Triceps Extension, choose a load · EZ-Bar French Press, choose a load |
 | B | Barbell Back Squat | 4 × 5–8, 125 kg, aim 6 | Leg Press, 205 kg · Barbell Front Squat, choose a load |
-| B | Barbell Romanian Deadlift | 3 × 6–10, 105 kg, aim 9 | Barbell Deadlift, 135 kg · Seated Leg Curl, 42.5 kg |
-| B | calves | Machine Standing Calf Raise 3 × 10–15, 70 kg, aim 15 | Dumbbell Standing Calf Raise, choose a load |
-| B | abs | Hanging Knee Raise 3 × 12–20, aim 15 | Captain's Chair Leg Raise, body weight · Russian Twist, body weight |
+| B | Barbell Romanian Deadlift | 3 × 6–10, 105 kg, aim 9 | Barbell Deadlift, 135 kg · Dumbbell Romanian Deadlift, choose a load |
+| B | calves | Machine Standing Calf Raise 3 × 10–15, 70 kg, aim 15 | Dumbbell Standing Calf Raise, choose a load · Single-Leg Calf Raise, body weight |
+| B | abs | Hanging Knee Raise 3 × 12–20, aim 15 | Hanging Leg Raise, body weight · Cable Crunch, choose a load |
 | C | Pull-Up | 3 × 6–12, aim 12 | Weighted Pull-Up, +5 kg · Seated Cable Row, 70 kg |
-| C | Flat Dumbbell Bench Press | 3 × 8–12, choose a load, 3 in reserve; last results in Barbell Bench Press, Incline Dumbbell Press | Incline Dumbbell Press, 32 kg per hand · Barbell Bench Press, 77.5 kg |
-| C | Seated Dumbbell Shoulder Press | 3 × 8–12, 14 kg per hand (from the plan), 3 in reserve | Barbell Overhead Press, choose a load · Dumbbell Arnold Press, choose a load |
-| C | biceps | Dumbbell Biceps Curl 3 × 8–12, choose a load, 3 in reserve | Cable Biceps Curl, choose a load · EZ-Bar Curl, choose a load |
+| C | Flat Dumbbell Bench Press | 3 × 8–12, choose a load, 3 in reserve; last results in Barbell Bench Press, Incline Dumbbell Press | Barbell Bench Press, 77.5 kg · Incline Dumbbell Press, 32 kg per hand |
+| C | Seated Dumbbell Shoulder Press | 3 × 8–12, 14 kg per hand (from the plan), 3 in reserve | Barbell Overhead Press, choose a load · Machine Shoulder Press, choose a load |
+| C | biceps | Dumbbell Biceps Curl 3 × 8–12, choose a load, 3 in reserve | Cable Biceps Curl, choose a load · Barbell Curl, choose a load |
 
 If C is trained instead of B, the next module is A, and the page says that B was skipped.
 
@@ -217,12 +217,12 @@ abs 3x12-20
 | A | Barbell Back Squat | 3 × 5–8, 125 kg, aim 6 | Leg Press, 205 kg · Barbell Front Squat, choose a load |
 | A | chest | Barbell Bench Press 3 × 6–10, 82.5 kg, aim 6 | Incline Dumbbell Press, 32 kg per hand · Flat Dumbbell Bench Press, choose a load |
 | A | back | Seated Cable Row 3 × 8–12, 70 kg, aim 10 | Barbell Bent-Over Row, choose a load · Single-Arm Dumbbell Row, choose a load |
-| A | triceps | Cable Triceps Pushdown 2 × 10–15, 32.5 kg, aim 13 | Dumbbell Overhead Triceps Extension, choose a load · Cable Cross-Body Triceps Extension, choose a load |
-| B | hamstrings | Seated Leg Curl 3 × 6–10, 42.5 kg, aim 10 | Barbell Romanian Deadlift, 105 kg |
+| A | triceps | Cable Triceps Pushdown 2 × 10–15, 32.5 kg, aim 13 | Dumbbell Overhead Triceps Extension, choose a load · EZ-Bar French Press, choose a load |
+| B | hamstrings | Seated Leg Curl 3 × 6–10, 42.5 kg, aim 10 | Barbell Romanian Deadlift, 105 kg · Lying Leg Curl, choose a load |
 | B | Incline Dumbbell Press | 3 × 8–12, 32 kg per hand, aim 9 | Barbell Bench Press, 77.5 kg · Flat Dumbbell Bench Press, choose a load |
 | B | back | Pull-Up 3 × 8–12, aim 12 | Weighted Pull-Up, no added load · Seated Cable Row, 70 kg |
-| B | biceps | Dumbbell Biceps Curl 2 × 10–15, choose a load, 3 in reserve | Cable Biceps Curl, choose a load · EZ-Bar Curl, choose a load |
-| B | abs | Hanging Knee Raise 3 × 12–20, aim 15 | Captain's Chair Leg Raise, body weight · Russian Twist, body weight |
+| B | biceps | Dumbbell Biceps Curl 2 × 10–15, choose a load, 3 in reserve | Cable Biceps Curl, choose a load · Barbell Curl, choose a load |
+| B | abs | Hanging Knee Raise 3 × 12–20, aim 15 | Hanging Leg Raise, body weight · Cable Crunch, choose a load |
 
 "back" stands in both modules and gets two different exercises. The order is saved as A, B, so after A, B, A the next module is B.
 

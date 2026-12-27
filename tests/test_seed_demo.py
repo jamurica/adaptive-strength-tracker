@@ -130,7 +130,7 @@ def test_the_last_seven_days_show_every_map_level(
         if item["canonical_name"] == "Dumbbell Shrug"
     ]
     # The dumbbell shrug comes from the starter catalog; the demo adds no exercise of its own.
-    assert shrug["source"] == "AST starter catalog v1"
+    assert shrug["source"] == "AST starter catalog v2"
 
 
 def test_the_demo_goals_fill_the_goals_pages(

@@ -1,89 +1,96 @@
-from uuid import NAMESPACE_URL, uuid5
+"""Add the starter catalog to a database, or bring the catalog of an older one up to date.
 
-from pydantic import Field, TypeAdapter
+Only additions: a missing exercise when nothing there has one of its names, and once the names that
+a later version of the catalog gave to an exercise that is still as AST made it. Nothing else of an
+existing exercise changes, and an exercise of the user is never touched.
+"""
+
+from dataclasses import dataclass, field
+
 from sqlalchemy.orm import Session
 
 from ast_app.catalog import create_exercise, find_exact_exercise, make_alias
-from ast_app.config import ROOT_DIR, Settings
+from ast_app.config import Settings
 from ast_app.database import make_engine
-from ast_app.domain import MuscleRole, normalize_name
+from ast_app.domain import ExerciseStatus
 from ast_app.models import Exercise
-from ast_app.schemas import (
-    ExerciseInput,
-    ExerciseMetadata,
-    MuscleAssignmentInput,
-    MuscleSlug,
-    Name,
-    validate_searchable_name,
+from ast_app.starter_catalog import (
+    CATALOG_VERSION,
+    StarterExercise,
+    catalog_source,
+    load_catalog,
 )
 
-CATALOG_PATH = ROOT_DIR / "data" / "exercises" / "starter.json"
-CATALOG_SOURCE = "AST starter catalog v1"
+CATALOG_SOURCE = catalog_source(CATALOG_VERSION)
+FIRST_SOURCE = catalog_source(1)
 
 
-class StarterExercise(ExerciseMetadata):
-    """Starter record. Muscle lists hold vocabulary slugs with default heuristic weights."""
+@dataclass
+class CatalogUpdate:
+    """What an update did. ``kept`` pairs a catalog exercise that was not added with the one there."""
 
-    slug: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-    aliases: list[Name]
-    primary_muscles: list[MuscleSlug] = Field(default_factory=list)
-    secondary_muscles: list[MuscleSlug] = Field(default_factory=list)
+    added: list[str] = field(default_factory=list)
+    names: int = 0
+    kept: list[tuple[str, str]] = field(default_factory=list)
 
-    def exercise_input(self) -> ExerciseInput:
-        roles = [(slug, MuscleRole.PRIMARY) for slug in self.primary_muscles]
-        roles += [(slug, MuscleRole.SECONDARY) for slug in self.secondary_muscles]
-        return ExerciseInput.model_validate(
-            {
-                **self.model_dump(
-                    exclude={"slug", "aliases", "primary_muscles", "secondary_muscles"}
-                ),
-                "muscles": [MuscleAssignmentInput(muscle=slug, role=role) for slug, role in roles],
-            }
+
+def update_exercise(session: Session, exercise: Exercise, record: StarterExercise) -> int:
+    """Add the names of version 2 to an exercise of version 1, once.
+
+    The source then names version 2, so an alias that the user deletes later does not come back. An
+    exercise that the user renamed or merged may mean something else now, and stays as it is.
+    """
+    if (
+        record.since != 1
+        or exercise.source != FIRST_SOURCE
+        or exercise.status != ExerciseStatus.ACTIVE
+        or exercise.canonical_name != record.canonical_name
+    ):
+        return 0
+    free = [name for name in record.polish_names if find_exact_exercise(session, name) is None]
+    exercise.source = CATALOG_SOURCE
+    exercise.aliases.extend(make_alias(name, is_canonical=False) for name in free)
+    return len(free)
+
+
+def update_catalog(session: Session) -> CatalogUpdate:
+    """Add what is missing. An exercise that has one of the names already is the same one."""
+    done = CatalogUpdate()
+    for record in load_catalog():
+        exercise = session.get(Exercise, record.exercise_id)
+        if exercise is not None:
+            done.names += update_exercise(session, exercise, record)
+            continue
+        names = (record.canonical_name, *record.other_names)
+        same = next(filter(None, (find_exact_exercise(session, name) for name in names)), None)
+        if same is not None:
+            done.kept.append((record.canonical_name, same.canonical_name))
+            continue
+        exercise = create_exercise(
+            session, record.exercise_input(), exercise_id=record.exercise_id, source=CATALOG_SOURCE
         )
-
-
-def load_catalog() -> list[StarterExercise]:
-    records = TypeAdapter(list[StarterExercise]).validate_json(CATALOG_PATH.read_bytes())
-    slugs = set()
-    names = set()
-    for record in records:
-        if record.slug in slugs:
-            raise ValueError(f"Duplicate starter exercise slug: {record.slug}")
-        slugs.add(record.slug)
-        for name in (record.canonical_name, *record.aliases):
-            key = normalize_name(validate_searchable_name(name))
-            if key in names:
-                raise ValueError(f"Duplicate starter exercise name: {name}")
-            names.add(key)
-    return records
+        exercise.aliases.extend(make_alias(name, is_canonical=False) for name in record.other_names)
+        done.added.append(record.canonical_name)
+    session.flush()
+    return done
 
 
 def seed_catalog(session: Session) -> int:
-    created = 0
-    for record in load_catalog():
-        exercise_id = str(uuid5(NAMESPACE_URL, f"urn:ast:exercise:{record.slug}"))
-        if session.get(Exercise, exercise_id) is not None:
-            continue
-        if find_exact_exercise(session, record.canonical_name) is not None:
-            continue
-        payload = record.exercise_input()
-        exercise = create_exercise(session, payload, exercise_id=exercise_id, source=CATALOG_SOURCE)
-        for alias in record.aliases:
-            if find_exact_exercise(session, alias) is None:
-                exercise.aliases.append(make_alias(alias, is_canonical=False))
-        created += 1
-    session.flush()
-    return created
+    return len(update_catalog(session).added)
 
 
 def main() -> None:
     engine = make_engine(Settings())
     try:
         with Session(engine) as session, session.begin():
-            created = seed_catalog(session)
+            done = update_catalog(session)
     finally:
         engine.dispose()
-    print(f"Added {created} starter exercises.")
+    print(
+        f"Added {len(done.added)} exercises, and {done.names} names of exercises that were there."
+    )
+    for name, there in done.kept:
+        print(f"Not added: {name}. The catalog has one of its names already, for {there}.")
 
 
 if __name__ == "__main__":

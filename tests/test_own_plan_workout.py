@@ -467,11 +467,24 @@ def test_every_muscle_of_a_plan_has_an_exercise_in_the_library() -> None:
         muscle: propose({"A": [line(f"*{muscle.value}", 3, "8-12")]}).items for muscle in PlanMuscle
     }
     assert all(item.item.candidate.load_kg is None for items in found.values() for item in items)
-    # The adductors only help in the exercises of the library, so the page says that none is there.
-    assert [muscle for muscle, items in found.items() if not items] == [PlanMuscle.ADDUCTORS]
-    # No exercise has these as its main muscle. One with them among the primary ones counts.
-    assert name(found[PlanMuscle.FOREARMS][0]) == "dumbbell-hammer-curl"
-    assert name(found[PlanMuscle.LOWER_BACK][0]) == DEADLIFT
+    assert all(found.values())
+    # Since version 2 of the catalog also these have an exercise of their own.
+    small = (PlanMuscle.FOREARMS, PlanMuscle.LOWER_BACK, PlanMuscle.ADDUCTORS)
+    assert [name(found[muscle][0]) for muscle in small] == [
+        "ez-bar-reverse-curl",
+        "back-extension",
+        "machine-hip-adduction",
+    ]
+
+
+def test_an_own_exercise_goes_before_a_new_one_for_a_small_muscle() -> None:
+    history = [
+        item
+        for back in (4, 9)
+        for item in workout(DAY - timedelta(days=back), {DEADLIFT: ("100", [5, 5])}, label="-own")
+    ]
+    [item] = propose({"A": [line("*lower_back", 3, "8-12")]}, history).items
+    assert name(item) == DEADLIFT and item.item.candidate.load_kg is not None
 
 
 def test_a_muscle_without_any_exercise_is_said_and_the_rest_stays() -> None:

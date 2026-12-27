@@ -368,7 +368,7 @@ test('a saved proposal stays after a change of the training profile, and a new o
     await expect(list).toContainText('was made with the profile Hybrid and stays as it is. Your profile is Strength now.')
     await expect(list.locator('.plan-item h3')).toHaveText(saved)
     await expect(chest).toContainText('3 sets')
-    await expect(page.getByText('Profile Hybrid, rules ast-plan-v2.')).toBeVisible()
+    await expect(page.getByText('Profile Hybrid, rules ast-plan-v3.')).toBeVisible()
 
     // The new one is for the same day and is not saved before it is accepted.
     await list.getByRole('button', { name: 'Propose with Strength' }).click()
@@ -377,7 +377,7 @@ test('a saved proposal stays after a change of the training profile, and a new o
     await expect(list).toContainText('Not saved')
     await expect(chest).toContainText('4 sets')
     await expect(page.getByRole('combobox', { name: 'Sets per exercise' }).locator('option').first()).toHaveText('Strength (4)')
-    await expect(page.getByText('Profile Strength, rules ast-plan-v2-strength-v1.')).toBeVisible()
+    await expect(page.getByText('Profile Strength, rules ast-plan-v3-strength-v2.')).toBeVisible()
     await expectNoHorizontalOverflow(page)
     await list.getByRole('button', { name: 'Back to the saved proposal' }).click()
     await expect(list).toContainText('was made with the profile Hybrid')
@@ -387,11 +387,11 @@ test('a saved proposal stays after a change of the training profile, and a new o
     await list.getByRole('button', { name: 'Accept', exact: true }).click()
     await expect(list).toContainText('Accepted')
     await expect(list.getByRole('button', { name: 'Propose with Strength' })).toHaveCount(0)
-    await expect(page.getByText('Profile Strength, rules ast-plan-v2-strength-v1.')).toBeVisible()
+    await expect(page.getByText('Profile Strength, rules ast-plan-v3-strength-v2.')).toBeVisible()
 
     await page.getByRole('navigation', { name: 'Next workout views' }).getByRole('link', { name: 'All targets' }).click()
     await page.getByLabel('Reference date').fill(day(14))
-    await expect(page.getByText('Profile Strength, rules ast-progression-v2-strength-v1;')).toBeVisible()
+    await expect(page.getByText('Profile Strength, rules ast-progression-v3-strength-v2;')).toBeVisible()
     const bench = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Barbell Bench Press' }) })
     await bench.locator('summary').click()
     await expect(bench).toContainText('3–6 reps (Profile Strength)')

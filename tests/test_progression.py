@@ -1,4 +1,4 @@
-"""Pure progression rules ast-progression-v2: deterministic scenarios on synthetic sets."""
+"""Pure progression rules ast-progression-v3: deterministic scenarios on synthetic sets."""
 
 import json
 import random
@@ -836,7 +836,7 @@ def test_same_inputs_in_any_order_give_the_same_snapshot() -> None:
         "target_rir": "2",
         "warm_ups": [{"load_kg": "40", "repetitions": 5}, {"load_kg": "57.5", "repetitions": 3}],
     }
-    assert expected["version"] == "ast-progression-v2"
+    assert expected["version"] == "ast-progression-v3"
     assert len(expected["sessions"]) == 2
     assert expected["loads"]["source"] == "default_grid"
 

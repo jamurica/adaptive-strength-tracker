@@ -190,6 +190,11 @@ class ExerciseRead(ExerciseMetadata):
     unmapped_muscle_labels: list[UnmappedMuscleLabel]
 
 
+class ExerciseListRead(ExerciseRead):
+    # Whether the owner has logged it, for the order of the lists.
+    logged: bool
+
+
 class ExerciseRequestRead(APIModel):
     id: UUID
     exercise_id: UUID

@@ -41,7 +41,11 @@ def share_similarity(first: Iterable[MuscleShare], second: Iterable[MuscleShare]
 def find_substitutes(
     problem: Problem, chosen: Sequence[int], index: int, config: PlanConfig
 ) -> tuple[Substitute, ...]:
-    """Up to ``max_substitutes`` for one chosen exercise, best first."""
+    """Up to ``max_substitutes`` for one chosen exercise, best first.
+
+    Of equally good ones, those on equipment that neither the exercise nor a better substitute uses
+    come first: a taken machine is the usual reason to swap.
+    """
     item = problem.candidates[index]
     rest = [other for other in chosen if other != index]
     ranked: list[tuple[float, int, Substitute]] = []
@@ -67,8 +71,18 @@ def find_substitutes(
         )
         ranked.append((round(score, 9), other, found))
     ranked.sort(key=lambda entry: (-entry[0], entry[1]))
-    best = [entry[2] for entry in ranked[: config.max_substitutes]]
-    # A missing machine is the usual reason to swap, so one alternative uses other equipment.
+    best: list[Substitute] = []
+    used = {item.exercise.equipment_type}
+    while len(best) < min(config.max_substitutes, len(ranked)):
+        left = [entry for entry in ranked if entry[2] not in best]
+        equal = [entry[2] for entry in left if entry[0] == left[0][0]]
+        found = next(
+            (entry for entry in equal if entry.candidate.exercise.equipment_type not in used),
+            equal[0],
+        )
+        best.append(found)
+        used.add(found.candidate.exercise.equipment_type)
+    # One alternative uses other equipment, also when it is less similar.
     if best and not any(entry.other_equipment for entry in best):
         other_type = next((entry[2] for entry in ranked if entry[2].other_equipment), None)
         if other_type is not None:

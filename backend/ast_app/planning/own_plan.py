@@ -12,7 +12,6 @@ from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from fractions import Fraction
-from functools import cached_property
 
 from ast_app.analytics.volume import MuscleAssignments, MuscleShare
 from ast_app.domain import LoadingConvention, PlanMuscle
@@ -56,6 +55,9 @@ MUSCLE_REGIONS: Mapping[PlanMuscle, tuple[str, ...]] = {
     PlanMuscle.ADDUCTORS: ("adductors",),
     PlanMuscle.CALVES: ("calves",),
 }
+# Trained mostly together with something larger: a deadlift is work for the lower back and a hammer
+# curl for the forearms. Fixed here, so that a larger library does not change what counted before.
+ANY_PRIMARY = frozenset({PlanMuscle.FOREARMS, PlanMuscle.LOWER_BACK})
 
 
 # The plan.
@@ -163,22 +165,20 @@ class Likeness:
             self._known[pair] = found >= self.min_similarity - EPSILON
         return self._known[pair]
 
-    @cached_property
-    def main_regions(self) -> frozenset[str]:
-        """The regions that at least one exercise of the library has as its main one."""
-        return frozenset(regions[0] for regions in self.primary.values() if regions)
+    def is_main(self, muscle: PlanMuscle, exercise_id: str) -> bool:
+        """Whether the main region of the exercise is one of the muscle."""
+        primary = self.primary.get(exercise_id, ())
+        return bool(primary) and primary[0] in MUSCLE_REGIONS[muscle]
 
     def trains(self, muscle: PlanMuscle, exercise_id: str) -> bool:
         """Whether the exercise is one for this muscle: its main region is one of the muscle.
 
-        No exercise has the forearms or the lower back as its main region. There any primary muscle
-        counts.
+        For the muscles of ``ANY_PRIMARY`` any primary muscle counts.
         """
-        wanted = MUSCLE_REGIONS[muscle]
-        primary = self.primary.get(exercise_id, ())
-        if self.main_regions.isdisjoint(wanted):
-            return not set(primary).isdisjoint(wanted)
-        return bool(primary) and primary[0] in wanted
+        if muscle in ANY_PRIMARY:
+            primary = self.primary.get(exercise_id, ())
+            return not set(primary).isdisjoint(MUSCLE_REGIONS[muscle])
+        return self.is_main(muscle, exercise_id)
 
     def covers(self, line: PlanLine, exercise_id: str) -> bool:
         """Whether training the exercise is training the line."""

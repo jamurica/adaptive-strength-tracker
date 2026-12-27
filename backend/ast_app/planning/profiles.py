@@ -11,16 +11,30 @@ from decimal import Decimal
 from functools import lru_cache
 
 from ast_app.analytics import DEFAULT_PROGRESSION_CONFIG, ProgressionConfig
+from ast_app.analytics.model import HARD_ABDOMINALS, MANY_REPETITIONS
 from ast_app.domain import ProfileName
 from ast_app.planning.config import DEFAULT_PLAN_CONFIG, PlanConfig, starter_id
 
 # Barbell lifts that have a range of their own in the rules of AST too.
-HEAVY_LIFTS = ("barbell-bench-press", "barbell-back-squat", "barbell-deadlift")
-# Compound exercises whose load can rise in small steps: a barbell, dumbbells or added weight. The
-# press behind the neck is left out on purpose, so no profile asks for a heavier one.
+HEAVY_LIFTS = (
+    "barbell-bench-press",
+    "barbell-back-squat",
+    "barbell-deadlift",
+    "barbell-sumo-deadlift",
+)
+# Compound exercises whose load can rise in small steps: a barbell, dumbbells or added weight. Left
+# out on purpose, so no profile asks for a heavier one: the press behind the neck, the upright row,
+# and the goblet squat, which the arms limit before the legs.
 FREE_WEIGHT_COMPOUNDS = (
     "barbell-front-squat",
     "barbell-bent-over-row",
+    "barbell-lunge",
+    "close-grip-bench-press",
+    "incline-barbell-bench-press",
+    "t-bar-row",
+    "weighted-dip",
+    "dumbbell-lunge",
+    "dumbbell-romanian-deadlift",
     "barbell-hip-thrust",
     "barbell-overhead-press",
     "barbell-romanian-deadlift",
@@ -36,6 +50,38 @@ FREE_WEIGHT_COMPOUNDS = (
 )
 # Exercises of one joint with a load, and the face pull, which is as light.
 LIGHT_EXERCISES = (
+    "barbell-curl",
+    "barbell-shrug",
+    "barbell-wrist-curl",
+    "ez-bar-preacher-curl",
+    "ez-bar-reverse-curl",
+    "ez-bar-skull-crusher",
+    "cable-chest-fly",
+    "cable-crunch",
+    "cable-glute-kickback",
+    "cable-hammer-curl",
+    "cable-hip-abduction",
+    "cable-hip-adduction",
+    "cable-lateral-raise",
+    "cable-overhead-triceps-extension",
+    "cable-rear-delt-fly",
+    "straight-arm-cable-pulldown",
+    "dumbbell-chest-fly",
+    "dumbbell-front-raise",
+    "dumbbell-rear-delt-fly",
+    "dumbbell-triceps-kickback",
+    "dumbbell-wrist-curl",
+    "incline-dumbbell-curl",
+    "leg-press-calf-raise",
+    "lying-leg-curl",
+    "machine-back-extension",
+    "machine-crunch",
+    "machine-hip-abduction",
+    "machine-hip-adduction",
+    "machine-lateral-raise",
+    "machine-seated-calf-raise",
+    "machine-torso-rotation",
+    "smith-machine-shrug",
     "ez-bar-curl",
     "ez-bar-french-press",
     "cable-biceps-curl",
@@ -66,6 +112,12 @@ LIGHT_EXERCISES = (
 MAX_RISE = Decimal("0.05")
 # Abdominals with body weight progress only by repetitions (DECISIONS 069), in every profile.
 BODYWEIGHT_ABDOMINALS = ("captains-chair-leg-raise", "hanging-knee-raise")
+# Exercises whose range comes from what they are, not from the aim of the training.
+IN_EVERY_PROFILE = (
+    (BODYWEIGHT_ABDOMINALS, 12, 20),
+    (MANY_REPETITIONS, 12, 20),
+    (HARD_ABDOMINALS, 8, 15),
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -102,7 +154,7 @@ PROFILES: dict[ProfileName, TrainingProfile] = {
         TrainingProfile(name=ProfileName.HYBRID, version="hybrid-v1"),
         TrainingProfile(
             name=ProfileName.STRENGTH,
-            version="strength-v1",
+            version="strength-v2",
             # The regions that the squat, the hinge, the presses and the rows train directly, then
             # those that help in them.
             region_weights=(
@@ -126,14 +178,14 @@ PROFILES: dict[ProfileName, TrainingProfile] = {
             exercise_rep_ranges=_ranges(
                 (HEAVY_LIFTS, 3, 6),
                 (FREE_WEIGHT_COMPOUNDS, 5, 8),
-                (BODYWEIGHT_ABDOMINALS, 12, 20),
+                *IN_EVERY_PROFILE,
             ),
             sets=4,
             map_limits=(Decimal(5), Decimal(10)),
         ),
         TrainingProfile(
             name=ProfileName.HYPERTROPHY,
-            version="hypertrophy-v1",
+            version="hypertrophy-v2",
             # Every region is a goal of its own, so the small ones count half instead of a quarter.
             region_weights=(
                 ("chest", 1.0),
@@ -156,7 +208,7 @@ PROFILES: dict[ProfileName, TrainingProfile] = {
             exercise_rep_ranges=_ranges(
                 (HEAVY_LIFTS, 6, 10),
                 (LIGHT_EXERCISES, 10, 15),
-                (BODYWEIGHT_ABDOMINALS, 12, 20),
+                *IN_EVERY_PROFILE,
             ),
             sets=4,
             map_limits=(Decimal(12), Decimal(20)),

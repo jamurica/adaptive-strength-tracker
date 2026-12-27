@@ -17,10 +17,10 @@ comparison group. Several devices are a question that blocks the import until it
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, NamedTuple, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -75,12 +75,15 @@ from ast_app.schemas import (
     WorkoutInput,
     WorkoutSetInput,
 )
+from ast_app.starter_catalog import later_names
 
 router = APIRouter(prefix="/notebook", tags=["Notebook import"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
 
 TEXT_MAX_LENGTH = 200_000
 CANDIDATES = 3
+# Suggestions by the names that version 2 of the catalog added, after the others.
+LATER_CANDIDATES = 2
 # A catalog exercise found only by similarity, not by a shared word or prefix, must score at
 # least this (rapidfuzz WRatio, 0–100) to be offered as a candidate.
 FUZZY_CANDIDATE_SCORE = 80
@@ -425,14 +428,31 @@ def workout_spans(text: str, sources: list[NotebookWorkout]) -> list[tuple[int, 
     return spans
 
 
-def active_exercises(session: Session) -> list[Exercise]:
-    return list(
-        session.scalars(
-            select(Exercise)
-            .where(Exercise.status != ExerciseStatus.MERGED)
-            .options(selectinload(Exercise.aliases))
-        )
+class NamedExercise(NamedTuple):
+    """The names of an exercise, prepared once for all the names of a text."""
+
+    exercise: Exercise
+    names: frozenset[str]
+    # Those that version 2 of the starter catalog added, with folded letters.
+    later_names: frozenset[str]
+
+
+def named_exercises(session: Session) -> list[NamedExercise]:
+    """The active and pending exercises by name."""
+    added = later_names()
+    exercises = session.scalars(
+        select(Exercise)
+        .where(Exercise.status != ExerciseStatus.MERGED)
+        .options(selectinload(Exercise.aliases))
     )
+    named = []
+    for exercise in sorted(exercises, key=lambda item: item.canonical_name.casefold()):
+        names = frozenset(alias.normalized_name for alias in exercise.aliases)
+        later = names & added.get(exercise.id, frozenset())
+        named.append(
+            NamedExercise(exercise, names - later, frozenset(map(personal_name_key, later)))
+        )
+    return named
 
 
 def chosen_exercise(session: Session, exercise_id: UUID) -> Exercise:
@@ -453,6 +473,43 @@ def strong_candidate(rank: tuple[int, float]) -> bool:
     """A shared word or prefix, or a fuzzy score of at least ``FUZZY_CANDIDATE_SCORE``."""
     level, score = rank
     return level > 0 or score >= FUZZY_CANDIDATE_SCORE
+
+
+def best_candidates(
+    exercises: Iterable[tuple[Exercise, frozenset[str]]], key: str
+) -> list[tuple[tuple[int, float], Exercise]]:
+    """The exercises with a name that fits, best first, in the given order when equal."""
+    ranked = [
+        (rank, exercise)
+        for exercise, names in exercises
+        if strong_candidate(
+            rank := catalog.name_rank(names, key, similar_from=FUZZY_CANDIDATE_SCORE)
+        )
+    ]
+    ranked.sort(key=lambda item: item[0], reverse=True)
+    return ranked
+
+
+def find_candidates(
+    exercises: Sequence[NamedExercise], key: str
+) -> tuple[Exercise | None, list[Exercise]]:
+    """The exercise of a Polish name written without its letters, else suggestions.
+
+    First the same ones in the same order as before version 2 of the catalog. Then up to
+    ``LATER_CANDIDATES`` that its names fit at least as well, so a new exercise is offered and never
+    takes the place of an old one.
+    """
+    later = best_candidates(((item.exercise, item.later_names) for item in exercises), key)
+    if later and later[0][0] == catalog.EXACT:
+        return later[0][1], []
+    first = best_candidates(((item.exercise, item.names) for item in exercises), key)[:CANDIDATES]
+    found = [exercise for _rank, exercise in first]
+    more = [
+        exercise
+        for rank, exercise in later
+        if exercise not in found and (not first or rank >= first[0][0])
+    ]
+    return None, found + more[:LATER_CANDIDATES]
 
 
 def plan_names(
@@ -488,7 +545,7 @@ def match_names(
             )
         )
     }
-    exercises: list[Exercise] | None = None
+    exercises: list[NamedExercise] | None = None
     plans: dict[str, NamePlan] = {}
     for key, spelling in spellings.items():
         alias = personal.get(key)
@@ -503,13 +560,10 @@ def match_names(
             match = "catalog"
         else:
             if exercises is None:
-                exercises = active_exercises(session)
-            ranked = [(catalog.search_rank(exercise, key), exercise) for exercise in exercises]
-            ranked = [item for item in ranked if key and strong_candidate(item[0])]
-            ranked.sort(key=lambda item: (item[0], item[1].canonical_name.casefold()))
-            ranked.sort(key=lambda item: item[0], reverse=True)
-            candidates = [exercise for _rank, exercise in ranked[:CANDIDATES]]
-            match = "uncertain" if candidates else "unrecognized"
+                exercises = named_exercises(session)
+            if key:
+                matched, candidates = find_candidates(exercises, key)
+            match = "catalog" if matched else "uncertain" if candidates else "unrecognized"
         choice = by_key.get(key)
         chosen = matched
         new = False

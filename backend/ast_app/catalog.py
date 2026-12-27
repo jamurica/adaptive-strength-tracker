@@ -1,3 +1,4 @@
+from collections.abc import Collection, Sequence
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -7,7 +8,8 @@ from sqlalchemy import String, cast, delete, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from ast_app.database import get_session
-from ast_app.domain import ExerciseStatus, RequestStatus, normalize_name
+from ast_app.domain import ExerciseStatus, RequestStatus, normalize_name, personal_name_key
+from ast_app.identity import CurrentUserId
 from ast_app.models import (
     Exercise,
     ExerciseAlias,
@@ -32,6 +34,7 @@ from ast_app.muscles import (
 from ast_app.schemas import (
     AliasRead,
     ExerciseInput,
+    ExerciseListRead,
     ExerciseMergeInput,
     ExerciseMetadata,
     ExerciseMusclesUpdate,
@@ -136,24 +139,74 @@ def add_pending_exercise(
     return exercise
 
 
-def search_rank(exercise: Exercise, query: str) -> tuple[int, float]:
-    names = [alias.normalized_name for alias in exercise.aliases]
+# The rank of a name that is the same.
+EXACT = (3, 100)
+
+
+def name_rank(names: Collection[str], query: str, *, similar_from: int) -> tuple[int, float]:
+    """How well the best of the normalized names fits: exact, prefix, part, or similar letters.
+
+    Letters less similar than ``similar_from`` (rapidfuzz WRatio, 0–100) count as 0.
+    """
     if query in names:
-        return (3, 100)
+        return EXACT
     if any(name.startswith(query) for name in names):
         return (2, 100)
     if any(query in name for name in names):
         return (1, 100)
-    return (0, max((fuzz.WRatio(query, name, score_cutoff=65) for name in names), default=0))
+    return (
+        0,
+        max((fuzz.WRatio(query, name, score_cutoff=similar_from) for name in names), default=0),
+    )
+
+
+def search_rank(exercise: Exercise, words: Sequence[str]) -> tuple[int, float]:
+    """The place in the search of the library: the same name, a name that starts so, one with
+    every word at the start of a word in any order, one with every word somewhere, else 0 and how
+    similar the letters are."""
+    query = " ".join(words)
+    best: tuple[int, float] = (0, 0)
+    for alias in exercise.aliases:
+        name = personal_name_key(alias.normalized_name)
+        if name == query:
+            return (4, 100)
+        if name.startswith(query):
+            rank = (3, 100.0)
+        elif all(any(part.startswith(word) for part in name.split()) for word in words):
+            rank = (2, 100.0)
+        elif all(word in name for word in words):
+            rank = (1, 100.0)
+        else:
+            rank = (0, fuzz.WRatio(query, name, score_cutoff=65))
+        best = max(best, rank)
+    return best
+
+
+def logged_exercises(session: Session, user_id: str) -> set[str]:
+    """The exercises of the workouts of this owner."""
+    return set(
+        session.scalars(
+            select(WorkoutExercise.exercise_id)
+            .join(Workout, Workout.id == WorkoutExercise.workout_id)
+            .where(Workout.user_id == user_id)
+            .distinct()
+        )
+    )
 
 
 @router.get("/exercises")
 def list_exercises(
     session: DatabaseSession,
+    user_id: CurrentUserId,
     q: Annotated[str, Query(max_length=120)] = "",
-    limit: Annotated[int, Query(ge=1, le=200)] = 100,
-) -> list[ExerciseRead]:
-    query = normalize_name(q)
+    limit: Annotated[int, Query(ge=1, le=500)] = 500,
+) -> list[ExerciseListRead]:
+    """The library by name, or what a search finds, best first.
+
+    Of equally good results the owner's logged exercises come first. Similar letters count only when
+    no name has the words, so a search for "dip" does not end in unrelated names.
+    """
+    query = personal_name_key(q)
     if q.strip() and not query:
         return []
     exercises = session.scalars(
@@ -161,12 +214,19 @@ def list_exercises(
         .where(Exercise.status != ExerciseStatus.MERGED)
         .options(*EXERCISE_RELATIONS)
     ).all()
+    logged = logged_exercises(session, user_id)
     ordered = sorted(exercises, key=lambda exercise: exercise.canonical_name.casefold())
     if query:
-        ranked = [(search_rank(exercise, query), exercise) for exercise in ordered]
-        ranked.sort(key=lambda result: result[0], reverse=True)
-        ordered = [exercise for rank, exercise in ranked if rank > (0, 0)]
-    return [exercise_response(exercise) for exercise in ordered[:limit]]
+        words = query.split()
+        ranked = [(search_rank(exercise, words), exercise) for exercise in ordered]
+        named = any(rank[0] > 0 for rank, _ in ranked)
+        ranked = [item for item in ranked if (item[0][0] > 0 if named else item[0][1] > 0)]
+        ranked.sort(key=lambda item: (item[0], item[1].id in logged), reverse=True)
+        ordered = [exercise for _rank, exercise in ranked]
+    return [
+        ExerciseListRead(**dict(exercise_response(exercise)), logged=exercise.id in logged)
+        for exercise in ordered[:limit]
+    ]
 
 
 @router.post("/exercises", status_code=201)

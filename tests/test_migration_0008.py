@@ -192,14 +192,22 @@ def test_the_downgrade_says_what_was_assigned_by_hand(
 
 
 def test_a_new_database_and_an_upgraded_one_have_the_same_catalog(
-    catalog_database: tuple[Config, Engine], settings: Settings
+    catalog_database: tuple[Config, Engine],
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Also after a downgrade and a second upgrade, for the new exercises too."""
+    """Also after a downgrade and a second upgrade, for the new exercises too.
+
+    The revision knows the catalog of its time. An exercise that came later keeps its other muscles
+    after such a way back, as an exercise of the user does.
+    """
+    first = [record for record in load_catalog() if record.since == 1]
+    monkeypatch.setattr("ast_app.seed.load_catalog", lambda: first)
     config, engine = catalog_database
     command.upgrade(config, "head")
     with Session(engine) as session, session.begin():
         # The knee raise is there already.
-        assert seed_catalog(session) == len(RECORDS) - 1
+        assert seed_catalog(session) == len(first) - 1
     fresh = make_engine(settings)
     try:
         with Session(fresh) as session, session.begin():

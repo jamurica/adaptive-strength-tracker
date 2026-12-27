@@ -1,4 +1,4 @@
-"""The next workout rules (ast-plan-v2): limits, determinism, stability, untrained regions."""
+"""The next workout rules (ast-plan-v3): limits, determinism, stability, untrained regions."""
 
 import ast
 import importlib.util
@@ -183,6 +183,18 @@ def item_of(proposal: WorkoutProposal, slug: str):
 # Size and regions.
 
 
+def without_other_calves(slug: str) -> list[CatalogExercise]:
+    """The catalog with one exercise for the calves."""
+    return [
+        item
+        for item in CATALOG
+        if item.exercise_id == starter_id(slug)
+        or all(
+            share.muscle != "calves" or share.role != MuscleRole.PRIMARY for share in item.muscles
+        )
+    ]
+
+
 def without_obliques(catalog: tuple[CatalogExercise, ...]) -> tuple[CatalogExercise, ...]:
     return tuple(
         replace(item, muscles=tuple(s for s in item.muscles if s.muscle != "obliques"))
@@ -215,7 +227,7 @@ def test_the_obliques_have_no_share_and_change_no_proposal() -> None:
         assert not named & {starter_id(slug) for slug in ("russian-twist", "cable-woodchop")}
         # The two leg raises share one more muscle now, but are no closer to each other than before.
         [raised] = [item for item in with_them.items if "abdominals" in item.candidate.primary]
-        [other] = [f for f in raised.substitutes if "abdominals" in f.candidate.primary]
+        [other] = [f for f in raised.substitutes if SLUGS[f.candidate.exercise_id] in trunk]
         assert other.similarity == pytest.approx(1.5 / (2.25 * 1.25) ** 0.5)
 
 
@@ -614,7 +626,7 @@ def test_a_place_without_equipment_at_the_gym_is_free_and_says_why() -> None:
     gym = Gym(gym_id="gym", equipment_types=frozenset({EquipmentType.KETTLEBELL}))
     size = WorkoutSize(exercises=4, sets=3, sessions_per_week=2.5)
     proposal = propose_workout(full_history(), CATALOG, as_of=DAY, gym=gym, size=size)
-    assert slugs(proposal) == ["kettlebell-goblet-squat"]
+    assert slugs(proposal) == ["kettlebell-goblet-squat", "kettlebell-swing"]
     empty = [item.values for item in proposal.notes if item.code == "place_unfilled"]
     assert empty == [
         {"place": place, "why": "not_available"} for place in ("chest", "back", "arms_shoulders")
@@ -710,9 +722,7 @@ def test_without_an_own_alternative_basic_exercises_and_then_the_catalog_open() 
 
 def test_an_exercise_without_an_alternative_does_not_rest() -> None:
     history = twice({"machine-standing-calf-raise": ("50", [12] * 3)})
-    catalog = [
-        item for item in CATALOG if item.exercise_id != starter_id("dumbbell-standing-calf-raise")
-    ]
+    catalog = without_other_calves("machine-standing-calf-raise")
     inputs = prepare(history, catalog, as_of=DAY)
     raises = next(
         i for i in inputs.candidates if i.exercise_id == starter_id("machine-standing-calf-raise")
@@ -1151,6 +1161,44 @@ def test_a_substitute_never_takes_the_load_of_the_exercise_it_replaces() -> None
     assert all(item.load_kg is None and item.target_reps is None for item in without_history)
 
 
+def test_of_equal_substitutes_those_on_other_equipment_come_first() -> None:
+    size = WorkoutSize(exercises=8, sets=3, sessions_per_week=2.5)
+    entries = {**UPPER, "hanging-knee-raise": (None, [12, 12])}
+    history = [
+        item
+        for number in range(12)
+        for item in workout(DAY - timedelta(days=3 + 3 * number), entries)
+    ]
+    proposal = propose_workout(history, CATALOG, as_of=DAY, size=size)
+    raised = item_of(proposal, "dumbbell-lateral-raise")
+    assert [found.similarity for found in raised.substitutes] == [pytest.approx(1)] * len(
+        raised.substitutes
+    )
+    kinds = [found.candidate.exercise.equipment_type for found in raised.substitutes]
+    assert sorted(kinds) == [EquipmentType.CABLE, EquipmentType.MACHINE]
+
+
+def test_the_exercises_of_version_2_of_the_catalog_push_out_no_own_exercise() -> None:
+    records = json.loads((ROOT_DIR / "data/exercises/starter.json").read_text(encoding="utf-8"))
+    later = {starter_id(item["slug"]) for item in records if item.get("since") == 2}
+    first = [item for item in CATALOG if item.exercise_id not in later]
+    assert (len(first), len(CATALOG)) == (60, 121)
+    history, offered = full_history(), 0
+    own = {item.key.exercise_id for item in history}
+    for days, count in itertools.product((0, 2, 5, 9, 20), (3, 5, 8)):
+        size = WorkoutSize(exercises=count, sets=3, sessions_per_week=2.5)
+        day = DAY + timedelta(days=days)
+        old, new = (
+            propose_workout(history, entries, as_of=day, size=size) for entries in (first, CATALOG)
+        )
+        for before, after in zip(old.items, new.items, strict=True):
+            if before.candidate.exercise_id in own:
+                assert after.candidate == before.candidate
+            assert before.candidate.load_kg == after.candidate.load_kg
+            offered += sum(f.candidate.exercise_id in later for f in after.substitutes)
+    assert offered
+
+
 def test_a_missing_substitute_is_said_not_invented() -> None:
     history = upper_history()
     legs = {"barbell-back-squat": ("100", [5] * 3), "barbell-romanian-deadlift": ("80", [8] * 3)}
@@ -1159,9 +1207,7 @@ def test_a_missing_substitute_is_said_not_invented() -> None:
     history += workout(
         DAY - timedelta(days=40), {"machine-standing-calf-raise": ("50", [12] * 3)}, label="-calf"
     )
-    catalog = [
-        item for item in CATALOG if item.exercise_id != starter_id("dumbbell-standing-calf-raise")
-    ]
+    catalog = without_other_calves("machine-standing-calf-raise")
     proposal = propose_workout(history, catalog, as_of=DAY, size=FIVE)
     assert item_of(proposal, "machine-standing-calf-raise").substitutes == ()
     assert "no_substitute" in {note.code for note in proposal.notes}
@@ -1598,9 +1644,9 @@ def test_the_heuristic_stays_close_to_the_optimum(tools: ModuleType) -> None:
 
 
 def test_the_rules_have_the_hash_of_the_saved_proposals() -> None:
-    """Saved proposals name ``ast-plan-v2``, so its content must not change without a new version."""
-    assert CONFIG.version == "ast-plan-v2"
-    assert CONFIG.payload_hash().startswith("279b8b5c4489746a")
+    """Saved proposals name ``ast-plan-v3``, so its content must not change without a new version."""
+    assert CONFIG.version == "ast-plan-v3"
+    assert CONFIG.payload_hash().startswith("801e7c8f68fe508e")
 
 
 def test_the_configuration_hash_follows_every_value() -> None:

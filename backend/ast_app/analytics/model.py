@@ -183,6 +183,19 @@ BARBELL_BACK_SQUAT_ID = _exercise_id("barbell-back-squat")
 BARBELL_DEADLIFT_ID = _exercise_id("barbell-deadlift")
 CAPTAINS_CHAIR_LEG_RAISE_ID = _exercise_id("captains-chair-leg-raise")
 HANGING_KNEE_RAISE_ID = _exercise_id("hanging-knee-raise")
+# The ranges that came with version 2 of the starter catalog (DECISIONS 102). The profiles use the
+# same lists. Body weight that most people move often, and the swing, whose load rarely changes.
+MANY_REPETITIONS = (
+    "crunch",
+    "decline-sit-up",
+    "back-extension",
+    "bench-dip",
+    "glute-bridge",
+    "single-leg-calf-raise",
+    "kettlebell-swing",
+)
+# Harder exercises for the abdominals, still without a load to add.
+HARD_ABDOMINALS = ("hanging-leg-raise", "ab-wheel-rollout")
 # Default dumbbell ladder per hand (user decision): 1 kg steps to 10 kg, then 2 kg steps to 50 kg.
 DUMBBELL_LADDER_KG = tuple(Decimal(value) for value in (*range(1, 11), *range(12, 51, 2)))
 KETTLEBELL_LADDER_KG = tuple(Decimal(value) for value in (*range(4, 17, 2), *range(20, 49, 4)))
@@ -196,7 +209,7 @@ class ProgressionConfig:
     version with its hash, so a changed payload under an old version is refused.
     """
 
-    version: str = "ast-progression-v2"
+    version: str = "ast-progression-v3"
     # Repetition ranges: the user's setting, else a default per exercise, else the general default.
     default_rep_range: tuple[int, int] = (8, 10)
     # Heavy barbell lifts default to 5–8 (user decisions, 2026-12-21).
@@ -207,6 +220,10 @@ class ProgressionConfig:
         # v2 (DECISIONS 069): abdominals with body weight progress only by repetitions.
         (CAPTAINS_CHAIR_LEG_RAISE_ID, 12, 20),
         (HANGING_KNEE_RAISE_ID, 12, 20),
+        # v3: only exercises that version 2 of the starter catalog added.
+        (_exercise_id("barbell-sumo-deadlift"), 5, 8),
+        *((_exercise_id(slug), 12, 20) for slug in MANY_REPETITIONS),
+        *((_exercise_id(slug), 8, 15) for slug in HARD_ABDOMINALS),
     )
     max_repetitions: int = 20
     min_sessions: int = 2

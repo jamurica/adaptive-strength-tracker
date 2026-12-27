@@ -37,7 +37,7 @@ UPPER_B = {
 
 @pytest.fixture
 def catalog(client: TestClient, run_seed: Callable[[], int]) -> dict[str, dict]:
-    assert run_seed() == 60
+    assert run_seed() == 121
     found = client.get(f"{API}/exercises", params={"limit": 200}).json()
     return {item["canonical_name"]: item for item in found}
 
@@ -153,7 +153,7 @@ def test_a_live_proposal_fills_the_skeleton_and_writes_nothing(
     result = upcoming(client, exercises=5)
     proposal = result["proposal"]
     assert (proposal["id"], proposal["status"], proposal["outcome"]) == (None, None, None)
-    assert (proposal["as_of"], proposal["version"]) == ("2026-11-30", "ast-plan-v2")
+    assert (proposal["as_of"], proposal["version"]) == ("2026-11-30", "ast-plan-v3")
     assert (result["regenerated"], result["changes"]) == ([], [])
     assert proposal["size"] == {
         "exercises": 5,
@@ -614,7 +614,7 @@ def test_a_proposal_of_the_first_rules_stays_readable_and_gets_an_outcome(
     assert get(client, f"{SAVED}/{saved['id']}")["version"] == "ast-plan-v1"
     result = upcoming(client)
     assert result["regenerated"] == ["rules_changed"]
-    assert result["proposal"]["version"] == "ast-plan-v2"
+    assert result["proposal"]["version"] == "ast-plan-v3"
     # Its exercises cannot be exchanged under other rules, but it can still be decided.
     item = saved["items"][0]
     swap = {
@@ -626,7 +626,7 @@ def test_a_proposal_of_the_first_rules_stays_readable_and_gets_an_outcome(
     # A saved proposal of the current rules stands next to the first rules version.
     log(client, catalog, DAY, UPPER_A)
     assert outcome_day(client, saved) == DAY.isoformat()
-    assert save(client, DAY + timedelta(days=2))["version"] == "ast-plan-v2"
+    assert save(client, DAY + timedelta(days=2))["version"] == "ast-plan-v3"
     assert count(settings, ModelVersion) == 2
 
 

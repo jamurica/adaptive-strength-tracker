@@ -1,4 +1,4 @@
-"""The next workout: live and saved proposals, their decisions and outcomes (V0.5a, ``ast-plan-v2``).
+"""The next workout: live and saved proposals, their decisions and outcomes (V0.5a, ``ast-plan-v3``).
 
 GET responses compute from the owner's current history and write nothing (DECISIONS 013). A
 proposal is stored only on request, with the basis that decides whether it is shown again

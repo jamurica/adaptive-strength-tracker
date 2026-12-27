@@ -1,4 +1,4 @@
-"""Versioned parameters of the next workout proposal, ``ast-plan-v2`` (plan V0.5, section 3).
+"""Versioned parameters of the next workout proposal, ``ast-plan-v3`` (plan V0.5, section 3).
 
 The region weights and limits are heuristics for spreading training over the body, not physiology.
 Change ``version`` whenever a value changes, so a stored proposal can be traced to its rules.
@@ -125,7 +125,7 @@ SKELETON = (
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PlanConfig:
-    version: str = "ast-plan-v2"
+    version: str = "ast-plan-v3"
     regions: tuple[BodyRegion, ...] = PLAN_REGIONS
     region_weights: tuple[tuple[str, float], ...] = HYBRID_WEIGHTS
     # Muscles that give no credit to their map region: hip flexors belong to the quadriceps region

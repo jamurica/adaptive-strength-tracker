@@ -286,6 +286,7 @@ class _Maker:
             key=lambda item: (
                 item.exercise_id in elsewhere,
                 order.index(item.source),
+                not self.progress.likeness.is_main(muscle, item.exercise_id),
                 -round(self.values[item.exercise_id][0], 9),
                 item.exercise_id,
             ),

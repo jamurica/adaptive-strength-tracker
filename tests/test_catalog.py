@@ -1,7 +1,8 @@
 from collections.abc import Callable
 from uuid import NAMESPACE_URL, uuid5
 
-from ast_app.seed import CATALOG_SOURCE, load_catalog
+from ast_app.seed import CATALOG_SOURCE
+from ast_app.starter_catalog import load_catalog
 from fastapi.testclient import TestClient
 
 API = "/api/v1"
@@ -19,11 +20,11 @@ def test_seed_adds_the_whole_starter_catalog_with_ids_from_slugs(
     client: TestClient, run_seed: Callable[[], int]
 ) -> None:
     catalog = load_catalog()
-    assert len(catalog) == 60
-    assert run_seed() == 60
+    assert len(catalog) == 121
+    assert run_seed() == 121
     assert run_seed() == 0
     seeded = {item["id"]: item for item in client.get(f"{API}/exercises").json()}
-    assert len(seeded) == 60
+    assert len(seeded) == 121
     for record in catalog:
         # Imports refer to these identifiers, so a slug must never change.
         exercise = seeded[str(uuid5(NAMESPACE_URL, f"urn:ast:exercise:{record.slug}"))]
@@ -31,7 +32,8 @@ def test_seed_adds_the_whole_starter_catalog_with_ids_from_slugs(
         assert exercise["source"] == CATALOG_SOURCE
         for field in METADATA:
             assert exercise[field] == getattr(record, field), (record.slug, field)
-        assert set(record.aliases) <= {alias["name"] for alias in exercise["aliases"]}
+        assert {*record.other_names} == {alias["name"] for alias in exercise["aliases"]}
+        assert exercise["description"] == record.description
         roles = {(item["muscle"], item["role"]) for item in exercise["muscles"]}
         assert roles == {(slug, "primary") for slug in record.primary_muscles} | {
             (slug, "secondary") for slug in record.secondary_muscles

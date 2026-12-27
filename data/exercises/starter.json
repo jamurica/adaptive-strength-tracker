@@ -18,6 +18,9 @@
     "aliases": [
       "Bench Press",
       "Flat Barbell Press"
+    ],
+    "polish_names": [
+      "Wyciskanie sztangi na ławce płaskiej"
     ]
   },
   {
@@ -38,6 +41,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "Incline DB Press"
+    ],
+    "polish_names": [
+      "Wyciskanie hantli na ławce skośnej"
     ]
   },
   {
@@ -60,6 +66,9 @@
     "aliases": [
       "Pushup",
       "Press-Up"
+    ],
+    "polish_names": [
+      "Pompki"
     ]
   },
   {
@@ -81,6 +90,9 @@
     "loading_convention": "total",
     "aliases": [
       "Back Squat"
+    ],
+    "polish_names": [
+      "Przysiad ze sztangą na plecach"
     ]
   },
   {
@@ -102,6 +114,9 @@
     "loading_convention": "total",
     "aliases": [
       "Front Squat"
+    ],
+    "polish_names": [
+      "Przysiad przedni ze sztangą"
     ]
   },
   {
@@ -126,6 +141,9 @@
     "aliases": [
       "Conventional Deadlift",
       "Deadlift"
+    ],
+    "polish_names": [
+      "Martwy ciąg klasyczny"
     ]
   },
   {
@@ -148,6 +166,9 @@
     "aliases": [
       "Romanian Deadlift",
       "Barbell RDL"
+    ],
+    "polish_names": [
+      "Rumuński martwy ciąg ze sztangą"
     ]
   },
   {
@@ -170,6 +191,9 @@
     "loading_convention": "total",
     "aliases": [
       "Hex Bar Deadlift"
+    ],
+    "polish_names": [
+      "Martwy ciąg ze sztangą heksagonalną"
     ]
   },
   {
@@ -190,6 +214,9 @@
     "loading_convention": "total",
     "aliases": [
       "Machine Leg Press"
+    ],
+    "polish_names": [
+      "Wypychanie nóg na suwnicy"
     ]
   },
   {
@@ -211,6 +238,9 @@
     "aliases": [
       "DB Split Squat",
       "Dumbbell Rear-Foot-Elevated Split Squat"
+    ],
+    "polish_names": [
+      "Przysiad bułgarski z hantlami"
     ]
   },
   {
@@ -228,6 +258,9 @@
     "loading_convention": "total",
     "aliases": [
       "Machine Leg Extension"
+    ],
+    "polish_names": [
+      "Prostowanie nóg na maszynie"
     ]
   },
   {
@@ -247,6 +280,9 @@
     "loading_convention": "total",
     "aliases": [
       "Seated Hamstring Curl"
+    ],
+    "polish_names": [
+      "Uginanie nóg siedząc na maszynie"
     ]
   },
   {
@@ -264,6 +300,9 @@
     "loading_convention": "total",
     "aliases": [
       "Standing Calf Machine"
+    ],
+    "polish_names": [
+      "Wspięcia na palce stojąc na maszynie"
     ]
   },
   {
@@ -286,6 +325,9 @@
     "aliases": [
       "Overhead Press",
       "Barbell OHP"
+    ],
+    "polish_names": [
+      "Wyciskanie sztangi nad głowę"
     ]
   },
   {
@@ -306,6 +348,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "Seated DB Press"
+    ],
+    "polish_names": [
+      "Wyciskanie hantli nad głowę siedząc"
     ]
   },
   {
@@ -325,6 +370,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "DB Lateral Raise"
+    ],
+    "polish_names": [
+      "Wznosy hantli bokiem"
     ]
   },
   {
@@ -347,6 +395,9 @@
     "aliases": [
       "Pullup",
       "Pronated Pull-Up"
+    ],
+    "polish_names": [
+      "Podciąganie na drążku nachwytem"
     ]
   },
   {
@@ -368,6 +419,9 @@
     "loading_convention": "added",
     "aliases": [
       "Added-Load Pull-Up"
+    ],
+    "polish_names": [
+      "Podciąganie na drążku z obciążeniem"
     ]
   },
   {
@@ -389,6 +443,9 @@
     "loading_convention": "assistance",
     "aliases": [
       "Machine-Assisted Pull-Up"
+    ],
+    "polish_names": [
+      "Podciąganie na drążku ze wspomaganiem"
     ]
   },
   {
@@ -410,6 +467,9 @@
     "loading_convention": "total",
     "aliases": [
       "Cable Lat Pulldown"
+    ],
+    "polish_names": [
+      "Ściąganie drążka wyciągu do klatki"
     ]
   },
   {
@@ -432,6 +492,9 @@
     "loading_convention": "total",
     "aliases": [
       "Barbell Row"
+    ],
+    "polish_names": [
+      "Wiosłowanie sztangą w opadzie"
     ]
   },
   {
@@ -454,6 +517,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "One-Arm DB Row"
+    ],
+    "polish_names": [
+      "Wiosłowanie hantlem jednorącz"
     ]
   },
   {
@@ -475,6 +541,9 @@
     "loading_convention": "total",
     "aliases": [
       "Cable Row"
+    ],
+    "polish_names": [
+      "Wiosłowanie na wyciągu siedząc"
     ]
   },
   {
@@ -495,6 +564,9 @@
     "loading_convention": "total",
     "aliases": [
       "Face Pull"
+    ],
+    "polish_names": [
+      "Przyciąganie liny wyciągu do twarzy"
     ]
   },
   {
@@ -515,6 +587,9 @@
     "aliases": [
       "DB Curl",
       "Dumbbell Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramion z hantlami"
     ]
   },
   {
@@ -533,6 +608,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "Hammer Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramion młotkowe z hantlami"
     ]
   },
   {
@@ -551,6 +629,9 @@
     "aliases": [
       "Triceps Pushdown",
       "Cable Pressdown"
+    ],
+    "polish_names": [
+      "Prostowanie ramion na wyciągu"
     ]
   },
   {
@@ -571,6 +652,9 @@
     "loading_convention": "total",
     "aliases": [
       "Hip Thrust"
+    ],
+    "polish_names": [
+      "Wypychanie bioder ze sztangą"
     ]
   },
   {
@@ -592,6 +676,9 @@
     "loading_convention": "bodyweight",
     "aliases": [
       "Hanging Bent-Knee Raise"
+    ],
+    "polish_names": [
+      "Unoszenie kolan w zwisie"
     ]
   },
   {
@@ -613,6 +700,9 @@
     "loading_convention": "total",
     "aliases": [
       "KB Goblet Squat"
+    ],
+    "polish_names": [
+      "Przysiad z kettlebell przy klatce"
     ]
   },
   {
@@ -634,6 +724,9 @@
     "aliases": [
       "Flat DB Press",
       "Dumbbell Bench Press"
+    ],
+    "polish_names": [
+      "Wyciskanie hantli na ławce płaskiej"
     ]
   },
   {
@@ -654,6 +747,9 @@
     "loading_convention": "total",
     "aliases": [
       "Smith Bench Press"
+    ],
+    "polish_names": [
+      "Wyciskanie na suwnicy Smitha leżąc"
     ]
   },
   {
@@ -674,6 +770,9 @@
     "loading_convention": "total",
     "aliases": [
       "Smith Incline Bench Press"
+    ],
+    "polish_names": [
+      "Wyciskanie na suwnicy Smitha na ławce skośnej"
     ]
   },
   {
@@ -694,6 +793,9 @@
     "loading_convention": "total",
     "aliases": [
       "Machine Bench Press"
+    ],
+    "polish_names": [
+      "Wyciskanie na maszynie leżąc"
     ]
   },
   {
@@ -714,6 +816,9 @@
     "aliases": [
       "Pec Deck",
       "Machine Fly"
+    ],
+    "polish_names": [
+      "Rozpiętki na maszynie"
     ]
   },
   {
@@ -734,6 +839,9 @@
     "aliases": [
       "Machine Rear Delt Fly",
       "Reverse Machine Fly"
+    ],
+    "polish_names": [
+      "Odwrotne rozpiętki na maszynie"
     ]
   },
   {
@@ -755,6 +863,9 @@
     "loading_convention": "total",
     "aliases": [
       "V-Bar Lat Pulldown"
+    ],
+    "polish_names": [
+      "Ściąganie wyciągu wąskim chwytem"
     ]
   },
   {
@@ -776,6 +887,9 @@
     "loading_convention": "total",
     "aliases": [
       "One-Arm Cable Pulldown"
+    ],
+    "polish_names": [
+      "Ściąganie wyciągu jednorącz"
     ]
   },
   {
@@ -797,6 +911,9 @@
     "loading_convention": "total",
     "aliases": [
       "Cable Cross Pulldown"
+    ],
+    "polish_names": [
+      "Ściąganie skrzyżowanych linek wyciągu"
     ]
   },
   {
@@ -819,6 +936,9 @@
     "aliases": [
       "Iso-Lateral Row",
       "Plate-Loaded Row"
+    ],
+    "polish_names": [
+      "Wiosłowanie na maszynie"
     ]
   },
   {
@@ -840,6 +960,9 @@
     "loading_convention": "total",
     "aliases": [
       "High Row Machine"
+    ],
+    "polish_names": [
+      "Przyciąganie z góry na maszynie"
     ]
   },
   {
@@ -861,6 +984,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "Chest-Supported Dumbbell Row"
+    ],
+    "polish_names": [
+      "Wiosłowanie hantlami leżąc na ławce"
     ]
   },
   {
@@ -880,6 +1006,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "DB Shrug"
+    ],
+    "polish_names": [
+      "Szrugsy z hantlami"
     ]
   },
   {
@@ -900,6 +1029,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "Arnold Press"
+    ],
+    "polish_names": [
+      "Arnoldki"
     ]
   },
   {
@@ -921,6 +1053,9 @@
     "loading_convention": "total",
     "aliases": [
       "Behind-the-Neck Press"
+    ],
+    "polish_names": [
+      "Wyciskanie sztangi zza karku"
     ]
   },
   {
@@ -941,6 +1076,9 @@
     "aliases": [
       "EZ Curl",
       "Cambered Bar Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramion ze sztangą łamaną"
     ]
   },
   {
@@ -960,6 +1098,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "DB Preacher Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramienia z hantlem na modlitewniku"
     ]
   },
   {
@@ -979,6 +1120,9 @@
     "loading_convention": "total",
     "aliases": [
       "Preacher Curl Machine"
+    ],
+    "polish_names": [
+      "Uginanie ramion na maszynie z modlitewnikiem"
     ]
   },
   {
@@ -998,6 +1142,9 @@
     "loading_convention": "total",
     "aliases": [
       "Low Cable Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramion na wyciągu"
     ]
   },
   {
@@ -1015,6 +1162,9 @@
     "loading_convention": "total",
     "aliases": [
       "One-Arm Pushdown"
+    ],
+    "polish_names": [
+      "Prostowanie ramienia na wyciągu jednorącz"
     ]
   },
   {
@@ -1032,6 +1182,9 @@
     "loading_convention": "total",
     "aliases": [
       "Cross-Body Cable Extension"
+    ],
+    "polish_names": [
+      "Prostowanie ramienia na wyciągu w poprzek ciała"
     ]
   },
   {
@@ -1049,6 +1202,9 @@
     "loading_convention": "total",
     "aliases": [
       "Seated Dumbbell Overhead Extension"
+    ],
+    "polish_names": [
+      "Prostowanie ramion z hantlem nad głową"
     ]
   },
   {
@@ -1067,6 +1223,9 @@
     "aliases": [
       "EZ-Bar Overhead Triceps Extension",
       "French Press"
+    ],
+    "polish_names": [
+      "Wyciskanie francuskie siedząc"
     ]
   },
   {
@@ -1088,6 +1247,9 @@
     "aliases": [
       "Seated Dip Machine",
       "Triceps Press Machine"
+    ],
+    "polish_names": [
+      "Pompki na maszynie siedząc"
     ]
   },
   {
@@ -1105,6 +1267,9 @@
     "loading_convention": "total",
     "aliases": [
       "Triceps Extension Machine"
+    ],
+    "polish_names": [
+      "Prostowanie ramion na maszynie"
     ]
   },
   {
@@ -1126,6 +1291,9 @@
     "aliases": [
       "Vertical Knee Raise",
       "Roman Chair Leg Raise"
+    ],
+    "polish_names": [
+      "Unoszenie nóg w podporze"
     ]
   },
   {
@@ -1143,6 +1311,9 @@
     "loading_convention": "per_hand",
     "aliases": [
       "DB Standing Calf Raise"
+    ],
+    "polish_names": [
+      "Wspięcia na palce stojąc z hantlami"
     ]
   },
   {
@@ -1163,6 +1334,9 @@
     "aliases": [
       "Cable Wood Chop",
       "Woodchopper"
+    ],
+    "polish_names": [
+      "Drwal na wyciągu"
     ]
   },
   {
@@ -1183,6 +1357,9 @@
     "aliases": [
       "DB Side Bend",
       "Side Bend"
+    ],
+    "polish_names": [
+      "Skłony boczne z hantlem"
     ]
   },
   {
@@ -1202,6 +1379,1506 @@
     "loading_convention": "bodyweight",
     "aliases": [
       "Seated Russian Twist"
+    ],
+    "polish_names": [
+      "Skręty tułowia siedząc"
+    ]
+  },
+  {
+    "slug": "incline-barbell-bench-press",
+    "since": 2,
+    "canonical_name": "Incline Barbell Bench Press",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "pectorals"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids",
+      "triceps"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Bench press on a bench raised to about 30 degrees.",
+    "aliases": [
+      "Incline Barbell Press"
+    ],
+    "polish_names": [
+      "Wyciskanie sztangi na ławce skośnej"
+    ]
+  },
+  {
+    "slug": "close-grip-bench-press",
+    "since": 2,
+    "canonical_name": "Close-Grip Bench Press",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [
+      "pectorals",
+      "anterior_deltoids"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Flat bench press with the hands about shoulder width apart and the elbows close to the body.",
+    "aliases": [
+      "Close-Grip Barbell Bench Press",
+      "Narrow-Grip Bench Press"
+    ],
+    "polish_names": [
+      "Wyciskanie sztangi wąskim chwytem"
+    ]
+  },
+  {
+    "slug": "seated-machine-chest-press",
+    "since": 2,
+    "canonical_name": "Seated Machine Chest Press",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "pectorals"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids",
+      "triceps"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Pressing the handles of a chest press machine forward from a seat.",
+    "aliases": [
+      "Seated Chest Press",
+      "Chest Press Machine"
+    ],
+    "polish_names": [
+      "Wyciskanie na maszynie siedząc"
+    ]
+  },
+  {
+    "slug": "cable-chest-fly",
+    "since": 2,
+    "canonical_name": "Cable Chest Fly",
+    "category": "Strength",
+    "movement_pattern": "Horizontal adduction",
+    "primary_muscles": [
+      "pectorals"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Bringing two cable handles together in front of the chest with slightly bent arms.",
+    "aliases": [
+      "Cable Crossover",
+      "Cable Fly"
+    ],
+    "polish_names": [
+      "Rozpiętki na wyciągu",
+      "Krzyżowanie linek wyciągu"
+    ]
+  },
+  {
+    "slug": "dumbbell-chest-fly",
+    "since": 2,
+    "canonical_name": "Dumbbell Chest Fly",
+    "category": "Strength",
+    "movement_pattern": "Horizontal adduction",
+    "primary_muscles": [
+      "pectorals"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "description": "Lowering two dumbbells to the sides on a flat bench and bringing them together again.",
+    "aliases": [
+      "Dumbbell Fly",
+      "DB Fly"
+    ],
+    "polish_names": [
+      "Rozpiętki z hantlami"
+    ]
+  },
+  {
+    "slug": "parallel-bar-dip",
+    "since": 2,
+    "canonical_name": "Parallel Bar Dip",
+    "category": "Bodyweight",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "pectorals",
+      "triceps"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Lowering the body between two parallel bars and pressing it up again.",
+    "aliases": [
+      "Chest Dip",
+      "Bodyweight Dip"
+    ],
+    "polish_names": [
+      "Pompki na poręczach"
+    ]
+  },
+  {
+    "slug": "weighted-dip",
+    "since": 2,
+    "canonical_name": "Weighted Dip",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "pectorals",
+      "triceps"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "added",
+    "description": "Parallel bar dip with extra weight on a belt.",
+    "aliases": [
+      "Added-Load Dip"
+    ],
+    "polish_names": [
+      "Pompki na poręczach z obciążeniem"
+    ]
+  },
+  {
+    "slug": "assisted-dip",
+    "since": 2,
+    "canonical_name": "Assisted Dip",
+    "category": "Strength",
+    "movement_pattern": "Horizontal push",
+    "primary_muscles": [
+      "pectorals",
+      "triceps"
+    ],
+    "secondary_muscles": [
+      "anterior_deltoids"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "assistance",
+    "description": "Dip on a machine whose platform carries a part of the body weight.",
+    "aliases": [
+      "Machine-Assisted Dip"
+    ],
+    "polish_names": [
+      "Pompki na poręczach ze wspomaganiem"
+    ]
+  },
+  {
+    "slug": "chin-up",
+    "since": 2,
+    "canonical_name": "Chin-Up",
+    "category": "Bodyweight",
+    "movement_pattern": "Vertical pull",
+    "primary_muscles": [
+      "lats",
+      "upper_back"
+    ],
+    "secondary_muscles": [
+      "biceps",
+      "forearms"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Pulling the body up to a bar with the palms facing back.",
+    "aliases": [
+      "Chinup",
+      "Underhand Pull-Up"
+    ],
+    "polish_names": [
+      "Podciąganie na drążku podchwytem"
+    ]
+  },
+  {
+    "slug": "inverted-row",
+    "since": 2,
+    "canonical_name": "Inverted Row",
+    "category": "Bodyweight",
+    "movement_pattern": "Horizontal pull",
+    "primary_muscles": [
+      "upper_back",
+      "lats"
+    ],
+    "secondary_muscles": [
+      "posterior_deltoids",
+      "biceps"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Pulling the chest up to a low bar while the heels stay on the floor.",
+    "aliases": [
+      "Bodyweight Row",
+      "Australian Pull-Up"
+    ],
+    "polish_names": [
+      "Wiosłowanie w zwisie pod drążkiem"
+    ]
+  },
+  {
+    "slug": "t-bar-row",
+    "since": 2,
+    "canonical_name": "T-Bar Row",
+    "category": "Strength",
+    "movement_pattern": "Horizontal pull",
+    "primary_muscles": [
+      "upper_back",
+      "lats"
+    ],
+    "secondary_muscles": [
+      "posterior_deltoids",
+      "biceps",
+      "spinal_erectors"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Rowing a bar that is fixed at one end, bent over it. The load is the weight on the free end.",
+    "aliases": [
+      "Landmine Row"
+    ],
+    "polish_names": [
+      "Wiosłowanie półsztangą"
+    ]
+  },
+  {
+    "slug": "straight-arm-cable-pulldown",
+    "since": 2,
+    "canonical_name": "Straight-Arm Cable Pulldown",
+    "category": "Strength",
+    "movement_pattern": "Shoulder extension",
+    "primary_muscles": [
+      "lats"
+    ],
+    "secondary_muscles": [
+      "posterior_deltoids"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Pulling a high cable bar down to the thighs with straight arms.",
+    "aliases": [
+      "Straight-Arm Pulldown",
+      "Cable Pullover"
+    ],
+    "polish_names": [
+      "Ściąganie drążka wyciągu prostymi rękami"
+    ]
+  },
+  {
+    "slug": "barbell-shrug",
+    "since": 2,
+    "canonical_name": "Barbell Shrug",
+    "category": "Strength",
+    "movement_pattern": "Scapular elevation",
+    "primary_muscles": [
+      "trapezius"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Lifting the shoulders straight up with a barbell in the hands.",
+    "aliases": [
+      "BB Shrug"
+    ],
+    "polish_names": [
+      "Szrugsy ze sztangą"
+    ]
+  },
+  {
+    "slug": "smith-machine-shrug",
+    "since": 2,
+    "canonical_name": "Smith Machine Shrug",
+    "category": "Strength",
+    "movement_pattern": "Scapular elevation",
+    "primary_muscles": [
+      "trapezius"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Lifting the shoulders straight up with the guided bar of a Smith machine.",
+    "aliases": [
+      "Smith Shrug"
+    ],
+    "polish_names": [
+      "Szrugsy na suwnicy Smitha"
+    ]
+  },
+  {
+    "slug": "back-extension",
+    "since": 2,
+    "canonical_name": "Back Extension",
+    "category": "Bodyweight",
+    "movement_pattern": "Trunk extension",
+    "primary_muscles": [
+      "spinal_erectors"
+    ],
+    "secondary_muscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Lowering and raising the upper body on a back extension bench.",
+    "aliases": [
+      "Hyperextension",
+      "45-Degree Back Extension"
+    ],
+    "polish_names": [
+      "Unoszenie tułowia na ławce rzymskiej"
+    ]
+  },
+  {
+    "slug": "machine-back-extension",
+    "since": 2,
+    "canonical_name": "Machine Back Extension",
+    "category": "Strength",
+    "movement_pattern": "Trunk extension",
+    "primary_muscles": [
+      "spinal_erectors"
+    ],
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Pushing the pad of a machine back with the upper body from a seat.",
+    "aliases": [
+      "Lower Back Machine"
+    ],
+    "polish_names": [
+      "Prostowanie tułowia na maszynie"
+    ]
+  },
+  {
+    "slug": "dumbbell-rear-delt-fly",
+    "since": 2,
+    "canonical_name": "Dumbbell Rear Delt Fly",
+    "category": "Strength",
+    "movement_pattern": "Horizontal abduction",
+    "primary_muscles": [
+      "posterior_deltoids"
+    ],
+    "secondary_muscles": [
+      "upper_back"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "description": "Lifting two dumbbells to the sides, bent over or chest down on an incline bench.",
+    "aliases": [
+      "Bent-Over Dumbbell Reverse Fly",
+      "DB Rear Delt Fly"
+    ],
+    "polish_names": [
+      "Odwrotne rozpiętki z hantlami"
+    ]
+  },
+  {
+    "slug": "cable-rear-delt-fly",
+    "since": 2,
+    "canonical_name": "Cable Rear Delt Fly",
+    "category": "Strength",
+    "movement_pattern": "Horizontal abduction",
+    "primary_muscles": [
+      "posterior_deltoids"
+    ],
+    "secondary_muscles": [
+      "upper_back"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Pulling two crossed cables apart at shoulder height.",
+    "aliases": [
+      "Cable Reverse Fly"
+    ],
+    "polish_names": [
+      "Odwrotne rozpiętki na wyciągu"
+    ]
+  },
+  {
+    "slug": "cable-lateral-raise",
+    "since": 2,
+    "canonical_name": "Cable Lateral Raise",
+    "category": "Strength",
+    "movement_pattern": "Shoulder abduction",
+    "primary_muscles": [
+      "lateral_deltoids"
+    ],
+    "secondary_muscles": [
+      "upper_back"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "description": "Lifting a low cable handle to the side, one arm at a time.",
+    "aliases": [
+      "Single-Arm Cable Lateral Raise"
+    ],
+    "polish_names": [
+      "Wznosy ramienia bokiem na wyciągu"
+    ]
+  },
+  {
+    "slug": "machine-lateral-raise",
+    "since": 2,
+    "canonical_name": "Machine Lateral Raise",
+    "category": "Strength",
+    "movement_pattern": "Shoulder abduction",
+    "primary_muscles": [
+      "lateral_deltoids"
+    ],
+    "secondary_muscles": [
+      "upper_back"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Lifting the pads of a machine to the sides with the upper arms.",
+    "aliases": [
+      "Lateral Raise Machine"
+    ],
+    "polish_names": [
+      "Wznosy ramion bokiem na maszynie"
+    ]
+  },
+  {
+    "slug": "machine-shoulder-press",
+    "since": 2,
+    "canonical_name": "Machine Shoulder Press",
+    "category": "Strength",
+    "movement_pattern": "Vertical push",
+    "primary_muscles": [
+      "anterior_deltoids",
+      "triceps"
+    ],
+    "secondary_muscles": [
+      "lateral_deltoids"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Pressing the handles of a shoulder press machine overhead from a seat.",
+    "aliases": [
+      "Shoulder Press Machine"
+    ],
+    "polish_names": [
+      "Wyciskanie nad głowę na maszynie"
+    ]
+  },
+  {
+    "slug": "dumbbell-front-raise",
+    "since": 2,
+    "canonical_name": "Dumbbell Front Raise",
+    "category": "Strength",
+    "movement_pattern": "Shoulder flexion",
+    "primary_muscles": [
+      "anterior_deltoids"
+    ],
+    "secondary_muscles": [
+      "lateral_deltoids"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "description": "Lifting two dumbbells forward to shoulder height.",
+    "aliases": [
+      "DB Front Raise"
+    ],
+    "polish_names": [
+      "Wznosy hantli w przód"
+    ]
+  },
+  {
+    "slug": "ez-bar-upright-row",
+    "since": 2,
+    "canonical_name": "EZ-Bar Upright Row",
+    "category": "Strength",
+    "movement_pattern": "Shoulder abduction",
+    "primary_muscles": [
+      "lateral_deltoids",
+      "trapezius"
+    ],
+    "secondary_muscles": [
+      "biceps"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Pulling a bar up along the body to the lower chest, with the elbows leading.",
+    "aliases": [
+      "Upright Row",
+      "Barbell Upright Row"
+    ],
+    "polish_names": [
+      "Podciąganie sztangi wzdłuż tułowia"
+    ]
+  },
+  {
+    "slug": "barbell-curl",
+    "since": 2,
+    "canonical_name": "Barbell Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Curling a straight barbell while standing.",
+    "aliases": [
+      "Barbell Biceps Curl",
+      "Straight-Bar Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramion ze sztangą prostą"
+    ]
+  },
+  {
+    "slug": "incline-dumbbell-curl",
+    "since": 2,
+    "canonical_name": "Incline Dumbbell Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "description": "Curling two dumbbells while leaning back on an incline bench.",
+    "aliases": [
+      "Incline DB Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramion z hantlami na ławce skośnej"
+    ]
+  },
+  {
+    "slug": "ez-bar-preacher-curl",
+    "since": 2,
+    "canonical_name": "EZ-Bar Preacher Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "biceps"
+    ],
+    "secondary_muscles": [
+      "forearms"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Curling a cambered bar with the upper arms on a preacher bench.",
+    "aliases": [
+      "Barbell Preacher Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramion ze sztangą na modlitewniku"
+    ]
+  },
+  {
+    "slug": "cable-hammer-curl",
+    "since": 2,
+    "canonical_name": "Cable Hammer Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "biceps",
+      "forearms"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Curling a rope on a low cable with the thumbs up.",
+    "aliases": [
+      "Rope Hammer Curl",
+      "Rope Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramion młotkowe z liną wyciągu"
+    ]
+  },
+  {
+    "slug": "barbell-wrist-curl",
+    "since": 2,
+    "canonical_name": "Barbell Wrist Curl",
+    "category": "Strength",
+    "movement_pattern": "Wrist flexion",
+    "primary_muscles": [
+      "forearms"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "barbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Curling a barbell with the wrists only, the forearms on a bench or the thighs.",
+    "aliases": [
+      "Wrist Curl"
+    ],
+    "polish_names": [
+      "Uginanie nadgarstków ze sztangą"
+    ]
+  },
+  {
+    "slug": "dumbbell-wrist-curl",
+    "since": 2,
+    "canonical_name": "Dumbbell Wrist Curl",
+    "category": "Strength",
+    "movement_pattern": "Wrist flexion",
+    "primary_muscles": [
+      "forearms"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "description": "Curling dumbbells with the wrists only, the forearms on a bench or the thighs.",
+    "aliases": [
+      "DB Wrist Curl"
+    ],
+    "polish_names": [
+      "Uginanie nadgarstków z hantlami"
+    ]
+  },
+  {
+    "slug": "ez-bar-reverse-curl",
+    "since": 2,
+    "canonical_name": "EZ-Bar Reverse Curl",
+    "category": "Strength",
+    "movement_pattern": "Elbow flexion",
+    "primary_muscles": [
+      "forearms"
+    ],
+    "secondary_muscles": [
+      "biceps"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Curling a bar with the palms facing down.",
+    "aliases": [
+      "Reverse Curl",
+      "Barbell Reverse Curl"
+    ],
+    "polish_names": [
+      "Uginanie ramion nachwytem"
+    ]
+  },
+  {
+    "slug": "cable-overhead-triceps-extension",
+    "since": 2,
+    "canonical_name": "Cable Overhead Triceps Extension",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Straightening the arms overhead against a cable, facing away from it.",
+    "aliases": [
+      "Rope Overhead Triceps Extension"
+    ],
+    "polish_names": [
+      "Prostowanie ramion nad głową na wyciągu"
+    ]
+  },
+  {
+    "slug": "ez-bar-skull-crusher",
+    "since": 2,
+    "canonical_name": "EZ-Bar Skull Crusher",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "barbell",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Lowering a cambered bar to the forehead on a flat bench and straightening the arms.",
+    "aliases": [
+      "Skull Crusher",
+      "Lying Triceps Extension"
+    ],
+    "polish_names": [
+      "Wyciskanie francuskie leżąc"
+    ]
+  },
+  {
+    "slug": "dumbbell-triceps-kickback",
+    "since": 2,
+    "canonical_name": "Dumbbell Triceps Kickback",
+    "category": "Strength",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "dumbbell",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "per_hand",
+    "description": "Straightening the arm backwards with a dumbbell, bent over.",
+    "aliases": [
+      "Triceps Kickback",
+      "DB Kickback"
+    ],
+    "polish_names": [
+      "Prostowanie ramienia z hantlem w opadzie"
+    ]
+  },
+  {
+    "slug": "bench-dip",
+    "since": 2,
+    "canonical_name": "Bench Dip",
+    "category": "Bodyweight",
+    "movement_pattern": "Elbow extension",
+    "primary_muscles": [
+      "triceps"
+    ],
+    "secondary_muscles": [
+      "pectorals",
+      "anterior_deltoids"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Dip with the hands behind the body on a bench and the heels on the floor.",
+    "aliases": [
+      "Triceps Bench Dip"
+    ],
+    "polish_names": [
+      "Pompki tyłem na ławce"
+    ]
+  },
+  {
+    "slug": "crunch",
+    "since": 2,
+    "canonical_name": "Crunch",
+    "category": "Bodyweight",
+    "movement_pattern": "Trunk flexion",
+    "primary_muscles": [
+      "abdominals"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "bodyweight",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Curling the shoulders off the floor while the lower back stays down.",
+    "aliases": [
+      "Floor Crunch",
+      "Abdominal Crunch"
+    ],
+    "polish_names": [
+      "Spięcia brzucha leżąc"
+    ]
+  },
+  {
+    "slug": "decline-sit-up",
+    "since": 2,
+    "canonical_name": "Decline Sit-Up",
+    "category": "Bodyweight",
+    "movement_pattern": "Trunk flexion",
+    "primary_muscles": [
+      "abdominals"
+    ],
+    "secondary_muscles": [
+      "hip_flexors"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Sitting up from a decline bench with the feet held.",
+    "aliases": [
+      "Decline Bench Sit-Up"
+    ],
+    "polish_names": [
+      "Brzuszki na ławce skośnej"
+    ]
+  },
+  {
+    "slug": "cable-crunch",
+    "since": 2,
+    "canonical_name": "Cable Crunch",
+    "category": "Strength",
+    "movement_pattern": "Trunk flexion",
+    "primary_muscles": [
+      "abdominals"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Curling the upper body down against a high cable while kneeling.",
+    "aliases": [
+      "Kneeling Cable Crunch"
+    ],
+    "polish_names": [
+      "Spięcia brzucha na wyciągu",
+      "Allahy"
+    ]
+  },
+  {
+    "slug": "machine-crunch",
+    "since": 2,
+    "canonical_name": "Machine Crunch",
+    "category": "Strength",
+    "movement_pattern": "Trunk flexion",
+    "primary_muscles": [
+      "abdominals"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Curling the upper body forward against the pad of a machine.",
+    "aliases": [
+      "Ab Crunch Machine"
+    ],
+    "polish_names": [
+      "Spięcia brzucha na maszynie"
+    ]
+  },
+  {
+    "slug": "hanging-leg-raise",
+    "since": 2,
+    "canonical_name": "Hanging Leg Raise",
+    "category": "Bodyweight",
+    "movement_pattern": "Trunk flexion",
+    "primary_muscles": [
+      "abdominals",
+      "hip_flexors"
+    ],
+    "secondary_muscles": [
+      "forearms",
+      "obliques"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Lifting straight legs to the front while hanging from a bar.",
+    "aliases": [
+      "Hanging Straight-Leg Raise"
+    ],
+    "polish_names": [
+      "Unoszenie prostych nóg w zwisie"
+    ]
+  },
+  {
+    "slug": "ab-wheel-rollout",
+    "since": 2,
+    "canonical_name": "Ab Wheel Rollout",
+    "category": "Bodyweight",
+    "movement_pattern": "Trunk stabilization",
+    "primary_muscles": [
+      "abdominals"
+    ],
+    "secondary_muscles": [
+      "lats"
+    ],
+    "equipment_type": "other",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Rolling a wheel forward from the knees and pulling it back with a tight trunk.",
+    "aliases": [
+      "Ab Roller"
+    ],
+    "polish_names": [
+      "Rolowanie kółkiem na brzuch"
+    ]
+  },
+  {
+    "slug": "machine-torso-rotation",
+    "since": 2,
+    "canonical_name": "Machine Torso Rotation",
+    "category": "Strength",
+    "movement_pattern": "Trunk rotation",
+    "primary_muscles": [
+      "obliques"
+    ],
+    "secondary_muscles": [
+      "abdominals"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "description": "Turning the upper body against the resistance of a machine, one side at a time.",
+    "aliases": [
+      "Rotary Torso Machine"
+    ],
+    "polish_names": [
+      "Skręty tułowia na maszynie"
+    ]
+  },
+  {
+    "slug": "machine-hack-squat",
+    "since": 2,
+    "canonical_name": "Machine Hack Squat",
+    "category": "Strength",
+    "movement_pattern": "Squat",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "secondary_muscles": [
+      "adductors"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Squat on a sloped machine with the back against its sled.",
+    "aliases": [
+      "Hack Squat"
+    ],
+    "polish_names": [
+      "Przysiad na hack maszynie"
+    ]
+  },
+  {
+    "slug": "smith-machine-squat",
+    "since": 2,
+    "canonical_name": "Smith Machine Squat",
+    "category": "Strength",
+    "movement_pattern": "Squat",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "secondary_muscles": [
+      "adductors"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Back squat with the guided bar of a Smith machine.",
+    "aliases": [
+      "Smith Squat"
+    ],
+    "polish_names": [
+      "Przysiad na suwnicy Smitha"
+    ]
+  },
+  {
+    "slug": "dumbbell-goblet-squat",
+    "since": 2,
+    "canonical_name": "Dumbbell Goblet Squat",
+    "category": "Strength",
+    "movement_pattern": "Squat",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "secondary_muscles": [
+      "adductors",
+      "upper_back"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Squat with one dumbbell held upright in front of the chest.",
+    "aliases": [
+      "DB Goblet Squat"
+    ],
+    "polish_names": [
+      "Przysiad z hantlem przy klatce"
+    ]
+  },
+  {
+    "slug": "dumbbell-lunge",
+    "since": 2,
+    "canonical_name": "Dumbbell Lunge",
+    "category": "Strength",
+    "movement_pattern": "Lunge",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "secondary_muscles": [
+      "adductors"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "unilateral",
+    "loading_convention": "per_hand",
+    "description": "Stepping forward into a lunge with a dumbbell in each hand, in place or walking.",
+    "aliases": [
+      "Dumbbell Walking Lunge",
+      "DB Lunge"
+    ],
+    "polish_names": [
+      "Wykroki z hantlami"
+    ]
+  },
+  {
+    "slug": "barbell-lunge",
+    "since": 2,
+    "canonical_name": "Barbell Lunge",
+    "category": "Strength",
+    "movement_pattern": "Lunge",
+    "primary_muscles": [
+      "quadriceps",
+      "glutes"
+    ],
+    "secondary_muscles": [
+      "adductors"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "description": "Stepping forward into a lunge with a barbell on the upper back, in place or walking.",
+    "aliases": [
+      "Barbell Walking Lunge"
+    ],
+    "polish_names": [
+      "Wykroki ze sztangą"
+    ]
+  },
+  {
+    "slug": "lying-leg-curl",
+    "since": 2,
+    "canonical_name": "Lying Leg Curl",
+    "category": "Strength",
+    "movement_pattern": "Knee flexion",
+    "primary_muscles": [
+      "hamstrings"
+    ],
+    "secondary_muscles": [
+      "calves"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Curling the pad of a machine toward the glutes while lying face down.",
+    "aliases": [
+      "Lying Hamstring Curl",
+      "Prone Leg Curl"
+    ],
+    "polish_names": [
+      "Uginanie nóg leżąc na maszynie"
+    ]
+  },
+  {
+    "slug": "dumbbell-romanian-deadlift",
+    "since": 2,
+    "canonical_name": "Dumbbell Romanian Deadlift",
+    "category": "Strength",
+    "movement_pattern": "Hip hinge",
+    "primary_muscles": [
+      "hamstrings",
+      "glutes"
+    ],
+    "secondary_muscles": [
+      "spinal_erectors",
+      "forearms"
+    ],
+    "equipment_type": "dumbbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "per_hand",
+    "description": "Hinging at the hips with two dumbbells and nearly straight legs.",
+    "aliases": [
+      "Dumbbell RDL",
+      "DB RDL"
+    ],
+    "polish_names": [
+      "Rumuński martwy ciąg z hantlami"
+    ]
+  },
+  {
+    "slug": "cable-pull-through",
+    "since": 2,
+    "canonical_name": "Cable Pull-Through",
+    "category": "Strength",
+    "movement_pattern": "Hip hinge",
+    "primary_muscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "secondary_muscles": [
+      "spinal_erectors"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Straightening the hips against a low cable that runs between the legs.",
+    "aliases": [
+      "Rope Pull-Through"
+    ],
+    "polish_names": [
+      "Przeciąganie liny wyciągu między nogami"
+    ]
+  },
+  {
+    "slug": "kettlebell-swing",
+    "since": 2,
+    "canonical_name": "Kettlebell Swing",
+    "category": "Strength",
+    "movement_pattern": "Hip hinge",
+    "primary_muscles": [
+      "glutes",
+      "hamstrings"
+    ],
+    "secondary_muscles": [
+      "spinal_erectors",
+      "forearms"
+    ],
+    "equipment_type": "kettlebell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Swinging a kettlebell to chest height by straightening the hips.",
+    "aliases": [
+      "KB Swing",
+      "Two-Hand Kettlebell Swing"
+    ],
+    "polish_names": [
+      "Wymachy kettlebell oburącz"
+    ]
+  },
+  {
+    "slug": "barbell-sumo-deadlift",
+    "since": 2,
+    "canonical_name": "Barbell Sumo Deadlift",
+    "category": "Strength",
+    "movement_pattern": "Hip hinge",
+    "primary_muscles": [
+      "glutes",
+      "quadriceps",
+      "hamstrings"
+    ],
+    "secondary_muscles": [
+      "adductors",
+      "spinal_erectors",
+      "upper_back",
+      "forearms"
+    ],
+    "equipment_type": "barbell",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Deadlift with a wide stance and the hands inside the knees.",
+    "aliases": [
+      "Sumo Deadlift"
+    ],
+    "polish_names": [
+      "Martwy ciąg sumo"
+    ]
+  },
+  {
+    "slug": "machine-hip-thrust",
+    "since": 2,
+    "canonical_name": "Machine Hip Thrust",
+    "category": "Strength",
+    "movement_pattern": "Hip extension",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "secondary_muscles": [
+      "hamstrings",
+      "adductors"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Pushing the hips up against the belt or pad of a hip thrust machine.",
+    "aliases": [
+      "Hip Thrust Machine",
+      "Glute Bridge Machine"
+    ],
+    "polish_names": [
+      "Wypychanie bioder na maszynie"
+    ]
+  },
+  {
+    "slug": "glute-bridge",
+    "since": 2,
+    "canonical_name": "Glute Bridge",
+    "category": "Bodyweight",
+    "movement_pattern": "Hip extension",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "secondary_muscles": [
+      "hamstrings"
+    ],
+    "equipment_type": "bodyweight",
+    "mechanics": "compound",
+    "execution": "bilateral",
+    "loading_convention": "bodyweight",
+    "description": "Lifting the hips off the floor with the feet flat and the knees bent.",
+    "aliases": [
+      "Floor Glute Bridge"
+    ],
+    "polish_names": [
+      "Unoszenie bioder leżąc"
+    ]
+  },
+  {
+    "slug": "cable-glute-kickback",
+    "since": 2,
+    "canonical_name": "Cable Glute Kickback",
+    "category": "Strength",
+    "movement_pattern": "Hip extension",
+    "primary_muscles": [
+      "glutes"
+    ],
+    "secondary_muscles": [
+      "hamstrings"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "description": "Pushing one leg back against a low cable with an ankle strap.",
+    "aliases": [
+      "Cable Hip Extension"
+    ],
+    "polish_names": [
+      "Odwodzenie nogi w tył na wyciągu"
+    ]
+  },
+  {
+    "slug": "machine-hip-abduction",
+    "since": 2,
+    "canonical_name": "Machine Hip Abduction",
+    "category": "Strength",
+    "movement_pattern": "Hip abduction",
+    "primary_muscles": [
+      "abductors"
+    ],
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Pushing the knees apart against the pads of a machine from a seat.",
+    "aliases": [
+      "Hip Abductor Machine"
+    ],
+    "polish_names": [
+      "Odwodzenie nóg na maszynie"
+    ]
+  },
+  {
+    "slug": "cable-hip-abduction",
+    "since": 2,
+    "canonical_name": "Cable Hip Abduction",
+    "category": "Strength",
+    "movement_pattern": "Hip abduction",
+    "primary_muscles": [
+      "abductors"
+    ],
+    "secondary_muscles": [
+      "glutes"
+    ],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "description": "Lifting one leg to the side against a low cable with an ankle strap.",
+    "aliases": [
+      "Standing Cable Hip Abduction"
+    ],
+    "polish_names": [
+      "Odwodzenie nogi w bok na wyciągu"
+    ]
+  },
+  {
+    "slug": "machine-hip-adduction",
+    "since": 2,
+    "canonical_name": "Machine Hip Adduction",
+    "category": "Strength",
+    "movement_pattern": "Hip adduction",
+    "primary_muscles": [
+      "adductors"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Squeezing the knees together against the pads of a machine from a seat.",
+    "aliases": [
+      "Hip Adductor Machine"
+    ],
+    "polish_names": [
+      "Przywodzenie nóg na maszynie"
+    ]
+  },
+  {
+    "slug": "cable-hip-adduction",
+    "since": 2,
+    "canonical_name": "Cable Hip Adduction",
+    "category": "Strength",
+    "movement_pattern": "Hip adduction",
+    "primary_muscles": [
+      "adductors"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "cable",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "total",
+    "description": "Pulling one leg inwards against a low cable with an ankle strap.",
+    "aliases": [
+      "Standing Cable Hip Adduction"
+    ],
+    "polish_names": [
+      "Przywodzenie nogi na wyciągu"
+    ]
+  },
+  {
+    "slug": "machine-seated-calf-raise",
+    "since": 2,
+    "canonical_name": "Machine Seated Calf Raise",
+    "category": "Strength",
+    "movement_pattern": "Ankle plantarflexion",
+    "primary_muscles": [
+      "calves"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Lifting the heels from a seat with the load on the knees.",
+    "aliases": [
+      "Seated Calf Raise"
+    ],
+    "polish_names": [
+      "Wspięcia na palce siedząc"
+    ]
+  },
+  {
+    "slug": "leg-press-calf-raise",
+    "since": 2,
+    "canonical_name": "Leg Press Calf Raise",
+    "category": "Strength",
+    "movement_pattern": "Ankle plantarflexion",
+    "primary_muscles": [
+      "calves"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "machine",
+    "mechanics": "isolation",
+    "execution": "bilateral",
+    "loading_convention": "total",
+    "description": "Pushing the platform of a leg press with the balls of the feet, the knees nearly straight.",
+    "aliases": [
+      "Calf Press"
+    ],
+    "polish_names": [
+      "Wspięcia na palce na suwnicy do nóg"
+    ]
+  },
+  {
+    "slug": "single-leg-calf-raise",
+    "since": 2,
+    "canonical_name": "Single-Leg Calf Raise",
+    "category": "Bodyweight",
+    "movement_pattern": "Ankle plantarflexion",
+    "primary_muscles": [
+      "calves"
+    ],
+    "secondary_muscles": [],
+    "equipment_type": "bodyweight",
+    "mechanics": "isolation",
+    "execution": "unilateral",
+    "loading_convention": "bodyweight",
+    "description": "Lifting the heel of one foot on a step, without a load.",
+    "aliases": [
+      "Bodyweight Calf Raise"
+    ],
+    "polish_names": [
+      "Wspięcia na palce jednej nogi"
     ]
   }
 ]

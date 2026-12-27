@@ -40,7 +40,6 @@ UNSCOPED = {
     ("POST", "/notation/sets"),
     ("GET", "/health"),
     ("GET", "/muscles"),
-    ("GET", "/exercises"),
     ("POST", "/exercises"),
     ("GET", "/exercise-requests"),
     ("POST", "/exercise-requests"),
@@ -208,6 +207,8 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
         for window in ("all", "30")
     ]
     return [
+        # The shared catalog, with the marks of what this owner has logged.
+        ("/exercises", {}),
         ("/workouts", {}),
         ("/equipment", {}),
         ("/equipment/history", {}),
@@ -298,7 +299,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 88
+    assert len(scoped) == 89
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
