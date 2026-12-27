@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test'
-import { runLabel, runSlot } from './isolation'
+import { ownExercise, removeWorkouts, runLabel, runSlot } from './isolation'
 
 const API = '/api/v1'
 
@@ -194,6 +194,46 @@ test('a form that is not saved stays while other plans are switched on and remov
     await expect(page.getByRole('heading', { name: `Change Shown ${mine}` })).toBeVisible()
   } finally {
     await removePlans(page.request, mine)
+  }
+})
+
+test('a target load is shown as steps', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const exercise = await ownExercise(page.request, testInfo, 'target press')
+  const logged = await page.request.post(`${API}/workouts`, { data: {
+    title: `Synthetic target ${mine}`, performed_on: '2026-02-02', status: 'completed',
+    exercises: [{ exercise_id: exercise.id, loading_convention: 'total', execution: 'bilateral',
+      sets: [{ set_type: 'working', status: 'completed', weight_kg: 60, repetitions: 8 }] }],
+  } })
+  expect(logged.status()).toBe(201)
+  try {
+    await page.goto('/#/progression/plan')
+    await page.getByRole('button', { name: 'New plan' }).or(page.getByRole('heading', { name: 'New plan' })).first().click()
+    await page.getByLabel('Name of the plan').fill(`Steps ${mine}`)
+    const name = page.getByLabel('Exercise or muscle, A line 1')
+    await name.fill(exercise.name)
+    await page.getByRole('option', { name: exercise.name }).click()
+    await page.getByLabel('Sets, A line 1').fill('3')
+    await page.getByLabel('Reps, A line 1').fill('6-10')
+    await page.getByLabel('Target kg, A line 1').fill('66')
+    // Nothing is shown for a target that is not saved.
+    const panel = page.getByRole('region', { name: 'Steps to your targets' })
+    await expect(panel).toHaveCount(0)
+    await page.getByRole('button', { name: 'Save only' }).click()
+    await expect(panel).toContainText('Module A · 66 kg for 6 reps or more in one set')
+    const steps = panel.getByRole('list', { name: `Steps for ${exercise.name}` }).getByRole('listitem')
+    await expect(steps).toHaveText(['60 kgstart', '62.5 kgnext', '65 kgnot done yet', '67.5 kgnot done yet'])
+    await expect(panel).toContainText('Next step: 62.5 kg.')
+    await expect(panel).toContainText('66 kg is not one of the available loads. 67.5 kg is the first one that reaches it.')
+    await expectNoHorizontalOverflow(page)
+
+    // Without the target the panel goes.
+    await page.getByLabel('Target kg, A line 1').fill('')
+    await page.getByRole('button', { name: 'Save only' }).click()
+    await expect(panel).toHaveCount(0)
+  } finally {
+    await removePlans(page.request, mine)
+    await removeWorkouts(page.request, (workout) => workout.title === `Synthetic target ${mine}`)
   }
 })
 

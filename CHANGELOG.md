@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Own training plan, stage 2** ([plan](docs/plans/own-plan.md), [guide](docs/USER_GUIDE.md#steps-to-a-target-load)):
+
+- **Steps to a target load:** the available loads on the way to it, the done ones with their date, and the next one. A target never raises a load sooner. `GET /plans/{id}/targets`.
+
+**Fixed:** of two workouts on one day, a proposal that AST chose is compared with the one that fits it better, and of equal ones with the one entered first (DECISIONS 096).
+
 ## 0.6.0a4 · Your own training plan, and how you felt in the notes · 2026-12-27
 
 Everything since 0.6.0a3. The main points:

@@ -47,6 +47,7 @@ The own training plan (stage 1, rules `ast-own-plan-v1`, [plans/own-plan.md](pla
 - `planning/plan_text.py` reads and writes the text of a plan ([PLAN_TEXT.md](PLAN_TEXT.md)); `own_plan_text.py` has its endpoints and matches names with the function of the notebook import.
 - `own_plans.py` stores plans and their revisions. A revision is never changed; every change of the content adds one.
 - `own_plan_progress.py` joins the plan, the workouts, the corrections and the accepted proposals for the pure rules, on every request. `own_plan_workouts.py` has the endpoints of the place and of the corrections.
+- `forecasting/target_path.py` is pure: the steps to a target load, from the scale of the V0.3 target and the counted sets. `own_plan_targets.py` joins it with the plan, on every request. Next workout does not use either (DECISIONS 097).
 - `plan_proposals.py` holds what a proposal keeps about its module, and `next_workout.py` uses it in the same endpoints. Without a plan that is on, only the empty fields `plan` are new.
 - In the browser `plan-draft.ts` holds the form as data, `plan-form.tsx` and `plan-paste.tsx` its parts, `plan-next.tsx` what a plan adds to Next workout with the sheet, and `counted-as.tsx` what a workout counted as, on Next workout and after a save or an import (`use-counted.ts`).
 
@@ -157,6 +158,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | POST /plans/parse | `{text, names[]}` | The lines that were read, names to choose and issues with their line. Stores nothing |
 | GET /plans/{id}/text | | The plan as text, which reads back as the same plan |
 | GET /plans/progress, /plans/{id}/progress | | The next module, the last counted workout, what was skipped and what only the owner can answer. Null without a plan that is on |
+| GET /plans/{id}/targets | Optional `as_of` | The steps to every target load of the plan: `state`, `start`, `steps[]` with the set that did each, `next_load_kg`, and the load of the next workout |
 | GET /plans/{id}/workouts | Optional `workout` (repeated) and `limit` | What workouts since the plan was saved counted as, newest first |
 | PUT, DELETE /plans/{id}/workouts/{workout_id} | `{module}`, null for outside the plan | The corrected workout; `DELETE` leaves it to the rules again. 409 for a draft or a workout from before the plan |
 | GET /planning/gyms | | `Gym[]` with `equipment_types`, `assumed` and the number of registered `devices` |

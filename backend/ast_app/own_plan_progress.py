@@ -47,6 +47,8 @@ class FollowedPlan:
     progress: Progress
     # The exercise that the plan had for one trained instead, by workout and exercise.
     swapped: Mapping[tuple[str, str], str]
+    # Every version of the plan, the oldest first.
+    revisions: tuple[PlanRevision, ...]
 
     @property
     def revision(self) -> TrainingPlanRevision:
@@ -135,14 +137,15 @@ def follow_plan(
 ) -> FollowedPlan:
     """``rows`` are the live proposals of the owner, newest first."""
     accepted, swapped = followed_proposals(planner, plan, rows)
+    revisions = tuple(pure_revision(row) for row in plan.revisions)
     progress = follow(
-        [pure_revision(row) for row in plan.revisions],
+        revisions,
         done_workouts(planner),
         likeness(planner),
         marks={mark.workout_id: mark.module for mark in plan.marks},
         accepted=accepted,
     )
-    return FollowedPlan(plan=plan, progress=progress, swapped=swapped)
+    return FollowedPlan(plan=plan, progress=progress, swapped=swapped, revisions=revisions)
 
 
 # Reading.

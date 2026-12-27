@@ -13,12 +13,13 @@ import {
 } from './planning-format'
 import type { PlanChoice } from './planning-format'
 import { ModuleChoice, ModuleTable, PlanPlaceNotes, SimilarResults, StandIn } from './plan-next'
+import { targetBrief, targetsPath } from './plan-targets-format'
 import { PlanningTabs } from './planning-nav'
 import { warmUpText } from './progression-format'
 import { groupTitle } from './records-format'
 import { useStartWorkout } from './start-action'
 import type {
-  EquipmentType, NextWorkoutData, PlanGym, PlanItem, ProposalStatus, RegionBalance, WorkoutProposal,
+  EquipmentType, NextWorkoutData, PlanGym, PlanItem, PlanTarget, PlanTargets, ProposalStatus, RegionBalance, WorkoutProposal,
 } from './types'
 import { Dialog, Feedback, PageHeader, ResourceFeedback } from './ui'
 import { fromProposal, isAccepted } from './workout-start'
@@ -79,9 +80,11 @@ function GymEquipment({ gym, onSaved }: { gym: PlanGym; onSaved: (gym: PlanGym) 
 
 type SwapScope = 'once' | 'plan'
 
-function ItemRow({ item, position, disabled, onSwap }: {
+function ItemRow({ item, position, target, disabled, onSwap }: {
   item: PlanItem
   position: number
+  /** The target load that the plan has for this exercise. */
+  target?: PlanTarget
   disabled: boolean
   onSwap: (exerciseId: string, name: string, scope?: SwapScope) => void
 }) {
@@ -117,6 +120,7 @@ function ItemRow({ item, position, disabled, onSwap }: {
           <dt>{copy.target}</dt>
           <dd><strong>{plannedLine(item)}</strong></dd>
           {aim && <dd>{aim}</dd>}
+          {target && <dd className="muted">{targetBrief(target)}</dd>}
         </div>
         <SimilarResults item={item} />
         <div className="plan-why">
@@ -352,6 +356,8 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
   const action = useAction()
   const starting = useStartWorkout()
   const data = resource.latest
+  const planId = data?.proposal.plan?.plan_id ?? null
+  const targets = useResource<PlanTargets>(planId === null ? null : targetsPath(planId)).latest?.targets
   const proposal = data?.proposal ?? null
   const gym = proposal?.gym ? gyms.latest?.find((item) => item.id === proposal.gym?.id) : undefined
   const busy = action.pending || resource.pending
@@ -585,7 +591,9 @@ export function NextWorkoutPage({ notify }: { notify: (text: string) => void }) 
             </div>
             <ol className="target-list">
               {proposal.items.map((item, index) => (
-                <ItemRow key={item.place + index} item={item} position={index + 1} disabled={busy} onSwap={(exerciseId, name, scope = 'once') => {
+                <ItemRow key={item.place + index} item={item} position={index + 1} disabled={busy}
+                  target={targets?.find((found) => found.module === module?.module && found.exercise_id === item.group.exercise_id)}
+                  onSwap={(exerciseId, name, scope = 'once') => {
                   void action.run(() => decide(() => swap(proposal, index, exerciseId, scope)), () => {
                     notify(swapText(item, name, exerciseId, scope))
                     focusNext.current = `.plan-item:nth-child(${index + 1}) h3 a`

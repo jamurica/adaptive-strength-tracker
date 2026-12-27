@@ -278,7 +278,7 @@ def attainment_sets(history: GroupHistory | None, as_of: date) -> list[CountedSe
     ]
 
 
-def _measured(item: CountedSet) -> MeasuredSet:
+def measured(item: CountedSet) -> MeasuredSet:
     observation = item.observation
     return MeasuredSet(
         performed_on=observation.performed_on,
@@ -310,7 +310,7 @@ def attainment(
     """The first set that reached the goal on or before as_of."""
     for item in attainment_sets(history, as_of):
         if meets(goal, item):
-            return item.performed_on, _measured(item)
+            return item.performed_on, measured(item)
     return None, None
 
 
@@ -340,8 +340,8 @@ def best_measured(goal: GoalSpec, history: GroupHistory | None, as_of: date) -> 
         target = max(chosen, key=more_reps, default=None)
     heaviest = max(sets, key=heavier, default=None)
     return BestMeasured(
-        for_target=_measured(target) if target else None,
-        heaviest=_measured(heaviest) if heaviest else None,
+        for_target=measured(target) if target else None,
+        heaviest=measured(heaviest) if heaviest else None,
     )
 
 

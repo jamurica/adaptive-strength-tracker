@@ -1499,6 +1499,35 @@ export interface OwnPlan {
   modules: OwnPlanModuleOf<OwnPlanItem>[]
 }
 
+export type PlanTargetState = 'no_history' | 'underway' | 'reached' | 'done_before' | 'not_comparable'
+
+/** The way to one target load of a plan. It never changes what the next workout has. */
+export interface PlanTarget {
+  module: string
+  line: number
+  exercise_id: string
+  exercise_name: string
+  target_load_kg: number
+  loading_convention: LoadingConvention
+  /** The target counts from this many repetitions in one set. */
+  repetitions: number
+  state: PlanTargetState
+  group: NamedComparisonGroup | null
+  start: MeasuredSet | null
+  reached: MeasuredSet | null
+  steps: { load_kg: number; done: MeasuredSet | null }[]
+  next_load_kg: number | null
+  /** The loads of the device end before the target. */
+  ends_early: boolean
+  proposed_load_kg: number | null
+}
+
+export interface PlanTargets {
+  as_of: string
+  revision: number
+  targets: PlanTarget[]
+}
+
 export interface PlanTextIssue {
   code: string
   severity: 'error' | 'note'

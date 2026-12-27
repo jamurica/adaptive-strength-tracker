@@ -769,7 +769,7 @@ Open **Next workout** and select the tab **My plan**.
 1. Type the **Name of the plan**, and a name for the module if you like. Enter goes on to the next field.
 2. In **Exercise or muscle**, type a part of the name and press Enter for the first suggestion. A muscle, such as `shoulders` or `barki`, leaves the exercise to AST.
 3. Fill in **Sets** and **Reps**, or leave them empty for AST. Progression needs a range, so `10` becomes `8-10`; the field shows what was read. Enter opens the next line, and Enter on an empty line ends the module.
-4. **Start kg** is your own load for the first session with an exercise you have not logged yet. **Target kg** is the load you want to reach; it is only kept for now and changes nothing.
+4. **Start kg** is your own load for the first session with an exercise you have not logged yet. **Target kg** is the load you want to reach; [the steps to it](#steps-to-a-target-load) are shown below the form.
 5. **Module** adds the next module. The **Order** follows by itself. Take a letter out or add one with a click: A, B, C becomes A, B, A, B with four clicks, the last one on **Save changes**.
 6. **Next workout** says where to begin. Select **Save and switch on**.
 
@@ -798,6 +798,17 @@ Seated Dumbbell Shoulder Press 3x8-12 start 14
 ```
 
 **What AST read** shows every line with its range, asks which exercise you mean when a name fits several, and names a line that it cannot read. The first number is always sets, so `80x8` is refused. **Fill in the form** puts the result into the form, where you save it. **Copy as text** gives a saved plan back as text. The whole notation is in [Own plan as text](PLAN_TEXT.md).
+
+### Steps to a target load
+
+Below the form, **Steps to your targets** lists the available loads from where you started to each target. A target of 100 kg on a line with 5–8 repetitions is reached with 100 kg or more for at least 5 repetitions in one set.
+
+- A step with a check mark is done, with the date. **next** marks the first one that is not.
+- **AST proposes 92.5 kg for now** is the load of the next workout. Your usual progression alone decides when it rises. A target never makes it faster, and a break never takes a done step away.
+- If you had done the target before you wrote it, the page names that set. If no available load is exactly your target, it names the first one that reaches it.
+- Without a completed set of the exercise there are no steps yet.
+
+**Next workout** shows the target and the next step in one line below the load.
 
 ### The next workout with a plan
 

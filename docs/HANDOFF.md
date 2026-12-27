@@ -33,8 +33,8 @@ User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5
 | Point | Content | State |
 | --- | --- | --- |
 | A | Two workouts on one day: the rule in METHODOLOGY, tests, proof that nothing else changes | VERIFIED |
-| B1 | Target load as steps: the available loads up to the target, done ones and the next one marked. Only the progression raises a load; a target never makes anything faster | next |
-| B2 | Pace: the needed one beside the recent one, with the rules of V0.4, no chances. With too little data say so, and how many sessions are missing. Without a target date only the steps. "Save as goal" makes an ordinary goal after a click | – |
+| B1 | Target load as steps: the available loads up to the target, done ones and the next one marked. Only the progression raises a load; a target never makes anything faster | VERIFIED |
+| B2 | Pace: the needed one beside the recent one, with the rules of V0.4, no chances. With too little data say so, and how many sessions are missing. Without a target date only the steps. "Save as goal" makes an ordinary goal after a click | next |
 | B3 | Hints for the plan: at most three, each can be hidden. Too few sets for a muscle, a muscle left out completely, an exercise replaced three times in a row by the same other one. A plan changes only after a click, with a preview. The text says that the share is a heuristic and no recommended volume | – |
 | B4 | The hints already while a plan is put together, before it is saved. They never keep it from being saved | – |
 | C | USER_GUIDE, METHODOLOGY, the local Polish guides, screenshots of the demo, full verification with the whole Playwright, checklist for the review | – |
@@ -42,6 +42,8 @@ User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5
 **Conditions:** without a target and hints a plan works exactly as on `main`, and without a plan every result is the same except for A. Tests for a target below the present result, a reached one, a change of the range or the exercise, a break, no history, body weight, a load per hand and assistance. A hidden hint does not come back until the plan changes. Export, import, copies and a migration, if there is one, in both directions. The iPhone suite only in CI.
 
 **A, VERIFIED on 2026-12-27.** DECISIONS 096. The answers of `main` and of the branch to every GET endpoint, with 35 and 32 saved proposals that were followed by workouts of the history: 339 answers on the demo and 321 on a temporary copy of the working database, not one value differs. With 18 second workouts added to the demo, 5 of 35 proposals changed, all on such a day: the better one is compared now in 9 of 9 cases (8 before) and the worse one in 0 of 9 (4 before). The 44 folders are deleted; no process had a file of them open.
+
+**B1, VERIFIED on 2026-12-27.** DECISIONS 097, no migration. `GET /plans/{id}/targets`, the panel **Steps to your targets** on My plan and one line in Next workout. `tests/test_own_plan_targets.py` has the listed cases: a target below the present result, a reached one, another range, another exercise, a break, no history, body weight, per hand, assistance, added weight, a device whose loads end, two modules, another owner. One test compares the workouts of four plans that differ only in their targets.
 
 ## Open issues
 
@@ -60,5 +62,4 @@ User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5
 ## Next executable step
 
 1. The first point of the active stage that is not VERIFIED.
-2. `target` is stored already and changes nothing yet; the page and the guide say so. Both sentences change with B1.
-3. The study of the careful start is repeated when 10 new exercises with free weights have a history.
+2. The study of the careful start is repeated when 10 new exercises with free weights have a history.

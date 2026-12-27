@@ -188,6 +188,27 @@ def propose_module(
     return maker.workout(instead or {}, current or {})
 
 
+def line_targets(
+    inputs: PlanInputs,
+    sources: TargetSources,
+    progress: Progress,
+    label: str,
+    *,
+    config: PlanConfig,
+) -> dict[int, Candidate]:
+    """Each exercise that a module names, with its load as in ``propose_module``."""
+    maker = _Maker(
+        inputs=inputs, sources=sources, progress=progress, label=label, kept={}, config=config
+    )
+    module = progress.revision.module(label)
+    assert module is not None
+    return {
+        index: maker.fitted(maker.by_id[line.exercise_id], line)
+        for index, line in enumerate(module.lines)
+        if line.exercise_id is not None
+    }
+
+
 @dataclass(frozen=True)
 class _Maker:
     inputs: PlanInputs

@@ -10,6 +10,8 @@ import { carriedPlace, draftOf, draftOfText, draftProblem, newPlan, planInput, s
 import type { DraftProblem, PlanDraft } from './plan-draft'
 import { PlanForm } from './plan-form'
 import { PlanPaste } from './plan-paste'
+import { PlanTargetsPanel } from './plan-targets'
+import { hasTargets } from './plan-targets-format'
 import { PlanningTabs } from './planning-nav'
 import type { Exercise, OwnPlan, PlanProgress } from './types'
 import { Dialog, Feedback, PageHeader, ResourceFeedback } from './ui'
@@ -259,6 +261,7 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
             if (switchedOn) navigate(links.nextWorkout)
           }} />
       )}
+      {shown && hasTargets(shown) && <PlanTargetsPanel key={`${shown.id}-${shown.revision}-targets`} plan={shown} />}
       {shownText && (
         <Dialog title={copy.list.text(shownText.name)} onClose={() => setShownText(null)}>
           <p>{copy.list.notCopied}</p>

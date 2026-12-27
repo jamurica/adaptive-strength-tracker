@@ -76,7 +76,7 @@ Numbers and dashes at the beginning of a line are left out. `Kolejność:` means
 | `3x` | 3 sets, with your usual range |
 | `5-8` | 5 to 8 repetitions, with your usual number of sets |
 | nothing | Both are left to AST |
-| `target 100` | The load you want to reach. It does not change what is proposed |
+| `target 100` | The load you want to reach, for the lower end of the range. AST shows the steps to it; it does not change what is proposed |
 | `start 14` | The load for your first session with this exercise. It is used only until there is a result |
 
 Loads are kilograms and mean what you usually log for the exercise, so the load per hand for most dumbbell exercises.

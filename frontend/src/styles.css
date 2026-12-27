@@ -773,6 +773,17 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
 .own-options li:hover { background: var(--subtle); }
 .own-options li[aria-selected="true"] { background: #293920; color: var(--accent-strong); }
 .own-save { display: grid; gap: .625rem; padding-top: .875rem; border-top: 1px solid var(--line); }
+.own-targets { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+.own-targets .target-heading { justify-content: flex-start; gap: .125rem .75rem; }
+/* A step says in words what it is; the color only repeats it. */
+.plan-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .375rem; font-variant-numeric: tabular-nums; }
+.plan-steps li { display: flex; align-items: center; gap: .375rem; padding: .25rem .625rem; border: 1px solid var(--line); border-radius: .5rem; font-size: .9375rem; }
+.plan-steps li > span:not(.sr-only) { color: var(--muted); font-size: .8125rem; }
+.plan-steps li[data-state="done"] { background: #304626; border-color: #5b7548; color: #d3f5b5; }
+.plan-steps li[data-state="done"] > span { color: #d3f5b5; }
+.plan-steps li[data-state="next"] { background: #22304a; border-color: #7d96c4; color: #cddcff; }
+.plan-steps li[data-state="next"] > span { color: #cddcff; }
+.plan-steps .plan-steps-more { border-style: dashed; color: var(--muted); font-size: .8125rem; }
 .own-save > label { max-width: 20rem; }
 @container (min-width: 44rem) {
   .own-line { grid-template-columns: 1.5rem minmax(0, 1fr) 4rem 5rem 5.5rem 5.5rem 8.25rem; align-items: start; padding-bottom: 0; border-bottom: 0; }

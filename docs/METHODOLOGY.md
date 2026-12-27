@@ -571,6 +571,16 @@ The owner's plan decides the exercises, the sets, the ranges and the order. AST 
 
 **Loads.** The V0.3 target with the range of the line. When this range differs from the one used so far, V0.3 works the load out again (DECISIONS 048). After a single session it is worked out from that result: e1RM and two repetitions above the lower end of the range. Without a session there is the owner's `start` load or none, and the last recorded results in at most two similar exercises stand beside it: same movement pattern and mechanics, a cosine of the muscle weights of at least 0.8, trained in the last 365 days. No load is estimated from them. [The study](../research/careful-start-replay.md) found no kind of pair that is reliable enough.
 
+**A target load as steps** (DECISIONS 097). `target 100` means what a goal means: 100 kg or more for at least the lower end of the range in one completed set that is no warm-up. The steps are the loads that V0.3 could give one after the other: the same device list, grid or ladder, the same minimum step.
+
+- *Start.* The hardest set with enough repetitions from before the target was written. If there is none, the best one of the first day that has such a set. If no set ever had enough repetitions, the way begins with the load of the next workout. A new range or another module does not make a target new; another load or another exercise does.
+- *Done and next.* A step is done from the first set with enough repetitions at its load or a harder one, and stays done after a break. The next step is the first one that is not done. The load of the next workout stands beside it and can be lower.
+- *End.* The first available load that reaches the target. If the target is not one of the available loads, or the list of the device ends before it, the page says so.
+- *No steps.* A target that was done before it was written names that set, however long ago it was. Without a completed set there is nothing to start from. When the exercise is now logged in another way than the target is written, for example without added weight, the two are not compared.
+- *Assistance* is mirrored as everywhere: less is harder, down to none.
+
+**A target decides nothing.** No rule for the next workout reads it. A test compares the workouts of a plan without targets with those of the same plan with low, near and far targets on every line.
+
 **Exercises for a muscle.** Chosen once by the values of the V0.5 selection and then kept, so that the results can be compared. A swap for one workout does not change that.
 
 **Sets.** Those of the plan, also when V0.3 suggests fewer; then a note says so. Discomfort never removes an exercise that the plan names: it stays with a warning.

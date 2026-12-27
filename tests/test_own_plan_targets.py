@@ -1,0 +1,475 @@
+"""The steps to the target loads of an own plan (DECISIONS 097).
+
+Synthetic data only. A target shows the way and decides nothing: the last tests compare the
+workouts of a plan with targets and of the same plan without them.
+"""
+
+from collections.abc import Callable
+from datetime import date, timedelta
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from ast_app import goals, next_workout, progression
+from ast_app.analytics import ComparisonKey
+from ast_app.analytics.loads import load_scale
+from ast_app.analytics.model import DEFAULT_PROGRESSION_CONFIG
+from ast_app.domain import EquipmentType, Execution, LoadingConvention
+from ast_app.forecasting import GoalSpec, GoalType
+from ast_app.forecasting.target_path import target_path
+from fastapi.testclient import TestClient
+from test_own_plan_proposals import DAY, THREE_DAYS, demo, demo_settings, from_text, get, train
+from test_own_plans_api import API, BENCH, CURL, PULL_UP, ROW, SQUAT, line, send
+
+__all__ = ["demo", "demo_settings"]
+
+ASSISTED, WEIGHTED = "Assisted Pull-Up", "Weighted Pull-Up"
+START = date(2026, 6, 1)
+
+
+@pytest.fixture
+def exercises(
+    client: TestClient, run_seed: Callable[[], int], set_today: Callable[..., None]
+) -> dict[str, str]:
+    assert run_seed() > 0
+    set_today(START + timedelta(days=60), goals, next_workout, progression)
+    found = client.get(f"{API}/exercises", params={"limit": 200}).json()
+    return {item["canonical_name"]: item["id"] for item in found}
+
+
+def log(
+    client: TestClient,
+    day: int,
+    exercise_id: str,
+    *sets: tuple[float | None, int],
+    convention: str | None = None,
+    equipment_id: str | None = None,
+) -> dict:
+    """A workout ``day`` days after the start with these loads and repetitions."""
+    library = client.get(f"{API}/exercises", params={"limit": 200}).json()
+    [entry] = [item for item in library if item["id"] == exercise_id]
+    done = [
+        {
+            "set_type": "working",
+            "status": "completed",
+            "weight_kg": load,
+            "repetitions": reps,
+            "rir": 2,
+        }
+        for load, reps in sets
+    ]
+    return send(
+        client,
+        "POST",
+        "/workouts",
+        {
+            "title": "Synthetic workout",
+            "performed_on": (START + timedelta(days=day)).isoformat(),
+            "status": "completed",
+            "exercises": [
+                {
+                    "exercise_id": exercise_id,
+                    "equipment_id": equipment_id,
+                    "loading_convention": convention or entry["loading_convention"],
+                    "execution": entry["execution"],
+                    "sets": done,
+                }
+            ],
+        },
+    )
+
+
+def one_module(client: TestClient, *items: dict, **changes: object) -> dict:
+    payload = {
+        "name": "Synthetic plan",
+        "order": ["A"],
+        "activate": True,
+        "modules": [{"label": "A", "items": list(items)}],
+    }
+    return send(client, "POST", "/plans", payload | changes)
+
+
+def saved_with(client: TestClient, plan: dict, *items: dict) -> dict:
+    current = send(client, "GET", f"/plans/{plan['id']}")
+    payload = {
+        "name": plan["name"],
+        "order": ["A"],
+        "revision": current["revision"],
+        "modules": [{"label": "A", "items": list(items)}],
+    }
+    return send(client, "PUT", f"/plans/{plan['id']}", payload)
+
+
+def targets(client: TestClient, plan: dict, day: int = 60) -> list[dict]:
+    as_of = (START + timedelta(days=day)).isoformat()
+    return get(client, f"/plans/{plan['id']}/targets", as_of=as_of)["targets"]
+
+
+def steps(target: dict) -> list[tuple[float, str | None]]:
+    return [
+        (item["load_kg"], item["done"]["performed_on"] if item["done"] else None)
+        for item in target["steps"]
+    ]
+
+
+def on(day: int) -> str:
+    return (START + timedelta(days=day)).isoformat()
+
+
+def test_the_way_goes_through_the_available_loads(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    bench = exercises[BENCH]
+    log(client, 0, bench, (90, 6), (90, 6), (90, 5))
+    # A heavier set with too few repetitions does not count.
+    log(client, 3, bench, (92.5, 5), (100, 2))
+    plan = one_module(client, line(bench, 3, "5-8", target_load_kg=100), line(exercises[ROW]))
+    [found] = targets(client, plan)
+    assert (found["module"], found["line"], found["exercise_name"]) == ("A", 0, BENCH)
+    assert (found["state"], found["repetitions"]) == ("underway", 5)
+    assert (found["start"]["weight_kg"], found["start"]["performed_on"]) == (92.5, on(3))
+    assert steps(found) == [(95, None), (97.5, None), (100, None)]
+    assert found["next_load_kg"] == 95
+
+    log(client, 7, bench, (95, 5), (95, 5), (95, 4))
+    log(client, 10, bench, (97.5, 4), (97.5, 3))
+    [found] = targets(client, plan)
+    # The way still begins where the target was written.
+    assert found["start"]["weight_kg"] == 92.5
+    assert steps(found) == [(95, on(7)), (97.5, None), (100, None)]
+    assert (found["next_load_kg"], found["reached"]) == (97.5, None)
+    # On an earlier day the later workouts are not known.
+    [found] = targets(client, plan, 5)
+    assert found["next_load_kg"] == 95
+
+
+def test_a_reached_target_keeps_its_steps(client: TestClient, exercises: dict[str, str]) -> None:
+    bench = exercises[BENCH]
+    log(client, 0, bench, (95, 5))
+    plan = one_module(client, line(bench, 3, "5-8", target_load_kg=100))
+    # A harder load does the steps below it too.
+    log(client, 7, bench, (102.5, 5))
+    log(client, 9, bench, (105, 6))
+    [found] = targets(client, plan)
+    assert (found["state"], found["next_load_kg"]) == ("reached", None)
+    assert (found["reached"]["weight_kg"], found["reached"]["performed_on"]) == (102.5, on(7))
+    assert steps(found) == [(97.5, on(7)), (100, on(7))]
+
+
+def test_a_target_below_the_present_result_has_no_steps(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    bench = exercises[BENCH]
+    log(client, 0, bench, (100, 6))
+    log(client, 3, bench, (110, 5))
+    log(client, 7, bench, (105, 5))
+    plan = one_module(client, line(bench, 3, "5-8", target_load_kg=100))
+    [found] = targets(client, plan)
+    assert (found["state"], found["steps"], found["next_load_kg"]) == ("done_before", [], None)
+    # The best set from before the target says it, not the first that was enough.
+    assert (found["reached"]["weight_kg"], found["reached"]["performed_on"]) == (110, on(3))
+    log(client, 10, bench, (112.5, 5))
+    [later] = targets(client, plan)
+    assert {**later, "proposed_load_kg": found["proposed_load_kg"]} == found
+
+
+def test_another_range_asks_for_other_sets(client: TestClient, exercises: dict[str, str]) -> None:
+    bench = exercises[BENCH]
+    log(client, 0, bench, (80, 9), (80, 8))
+    log(client, 4, bench, (95, 5), (95, 5))
+    plan = one_module(client, line(bench, 3, "5-8", target_load_kg=100))
+    log(client, 8, bench, (97.5, 5))
+    [found] = targets(client, plan)
+    assert steps(found) == [(97.5, on(8)), (100, None)]
+
+    changed = saved_with(client, plan, line(bench, 3, "8-12", target_load_kg=100))
+    [found] = targets(client, plan)
+    assert changed["revision"] == 2 and found["repetitions"] == 8
+    # Eight repetitions were last done with 80 kg, so the way is longer.
+    assert found["start"]["weight_kg"] == 80
+    assert found["next_load_kg"] == 82.5
+    assert steps(found)[-1] == (100, None)
+    # Back at the old range the target is still the one from before the workout with 97.5 kg.
+    saved_with(client, plan, line(bench, 4, "5-8", target_load_kg=100))
+    [found] = targets(client, plan)
+    assert steps(found) == [(97.5, on(8)), (100, None)]
+
+
+def test_repetitions_that_were_never_done_begin_at_the_load_of_the_next_workout(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    bench = exercises[BENCH]
+    log(client, 0, bench, (95, 5), (95, 5))
+    plan = one_module(client, line(bench, 3, "10-12", target_load_kg=90))
+    [found] = targets(client, plan)
+    assert found["start"] is None and found["state"] == "underway"
+    # A lighter load for more repetitions, by the rule for a changed range alone.
+    assert found["proposed_load_kg"] < 90
+    assert steps(found)[0] == (found["proposed_load_kg"], None)
+    assert found["next_load_kg"] == found["proposed_load_kg"]
+    assert steps(found)[-1] == (90, None)
+    # The target is lighter than the load of the next workout: it is the only step.
+    saved_with(client, plan, line(bench, 3, "10-12", target_load_kg=60))
+    [found] = targets(client, plan)
+    assert steps(found) == [(60, None)]
+
+
+def test_a_new_target_begins_a_new_way(client: TestClient, exercises: dict[str, str]) -> None:
+    bench = exercises[BENCH]
+    log(client, 0, bench, (90, 5))
+    plan = one_module(client, line(bench, 3, "5-8", target_load_kg=95))
+    log(client, 7, bench, (95, 5))
+    assert targets(client, plan)[0]["state"] == "reached"
+    saved_with(client, plan, line(bench, 3, "5-8", target_load_kg=100))
+    [found] = targets(client, plan)
+    assert found["start"]["weight_kg"] == 95
+    assert steps(found) == [(97.5, None), (100, None)]
+    # Written again after it was reached, the old target was done before.
+    saved_with(client, plan, line(bench, 3, "5-8", target_load_kg=95))
+    assert targets(client, plan)[0]["state"] == "done_before"
+
+
+def test_another_exercise_has_its_own_way(client: TestClient, exercises: dict[str, str]) -> None:
+    bench, squat = exercises[BENCH], exercises[SQUAT]
+    log(client, 0, bench, (90, 5))
+    plan = one_module(client, line(bench, 3, "5-8", target_load_kg=100))
+    saved_with(client, plan, line(squat, 3, "5-8", target_load_kg=100))
+    [found] = targets(client, plan)
+    assert (found["exercise_name"], found["state"]) == (SQUAT, "no_history")
+    assert (found["group"], found["steps"], found["next_load_kg"]) == (None, [], None)
+    log(client, 7, squat, (95, 6))
+    # The first day with the exercise is where its way begins.
+    [found] = targets(client, plan)
+    assert (found["start"]["weight_kg"], found["next_load_kg"]) == (95, 97.5)
+    # A muscle and a line without a target have none.
+    saved_with(client, plan, line(squat, 3, "5-8"), line(muscle="chest"))
+    assert targets(client, plan) == []
+
+
+def test_done_steps_stay_after_a_break(client: TestClient, exercises: dict[str, str]) -> None:
+    bench = exercises[BENCH]
+    log(client, 0, bench, (90, 6), (90, 6), (90, 6))
+    plan = one_module(client, line(bench, 3, "5-8", target_load_kg=100))
+    for day in (3, 7, 10):
+        log(client, day, bench, (95, 6), (95, 6), (95, 6))
+    [fresh] = targets(client, plan, 13)
+    [rested] = targets(client, plan, 60)
+    # Only the load of the next workout is lower. It comes from the rule for a break.
+    assert fresh["proposed_load_kg"] == 95
+    assert rested["proposed_load_kg"] < 95
+    assert {**rested, "proposed_load_kg": 95} == fresh
+    assert steps(rested) == [(92.5, on(3)), (95, on(3)), (97.5, None), (100, None)]
+
+
+def test_a_target_per_hand_follows_the_dumbbells(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    curl = exercises[CURL]
+    log(client, 0, curl, (9, 10), convention="per_hand")
+    plan = one_module(client, line(curl, 3, "8-12", target_load_kg=15))
+    [found] = targets(client, plan)
+    assert (found["loading_convention"], found["group"]["loading_convention"]) == (
+        "per_hand",
+        "per_hand",
+    )
+    # One kilogram up to 10 kg, then two. No pair weighs 15 kg, so the first heavier one counts.
+    assert steps(found) == [(10, None), (12, None), (14, None), (16, None)]
+
+
+def test_less_assistance_is_a_step_up(client: TestClient, exercises: dict[str, str]) -> None:
+    pull_up = exercises[ASSISTED]
+    log(client, 0, pull_up, (20, 8), convention="assistance")
+    plan = one_module(client, line(pull_up, 3, "6-10", target_load_kg=10))
+    log(client, 7, pull_up, (17.5, 6), convention="assistance")
+    [found] = targets(client, plan)
+    assert steps(found) == [(17.5, on(7)), (15, None), (12.5, None), (10, None)]
+    assert found["next_load_kg"] == 15
+    # More help than before is a target that was done long ago.
+    saved_with(client, plan, line(pull_up, 3, "6-10", target_load_kg=25))
+    assert targets(client, plan)[0]["state"] == "done_before"
+    # Down to no assistance at all.
+    saved_with(client, plan, line(pull_up, 3, "6-10", target_load_kg=0))
+    assert steps(targets(client, plan)[0])[-1] == (0, None)
+
+
+def test_body_weight_has_no_target_and_added_weight_has(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    log(client, 0, exercises[PULL_UP], (None, 8), convention="bodyweight")
+    refused = line(exercises[PULL_UP], 3, "6-10", target_load_kg=10)
+    payload = {"name": "P", "order": ["A"], "modules": [{"label": "A", "items": [refused]}]}
+    answer = send(client, "POST", "/plans", payload, 422)
+    assert "logged without a load" in answer["detail"]
+
+    weighted = exercises[WEIGHTED]
+    log(client, 0, weighted, (2.5, 6), convention="added")
+    plan = one_module(client, line(weighted, 3, "6-10", target_load_kg=10))
+    [found] = targets(client, plan)
+    assert found["loading_convention"] == "added"
+    assert steps(found) == [(5, None), (7.5, None), (10, None)]
+    # Logged without added weight since then: nothing to compare the target with.
+    log(client, 5, weighted, (None, 9), convention="bodyweight")
+    [found] = targets(client, plan)
+    assert (found["state"], found["group"]["loading_convention"]) == (
+        "not_comparable",
+        "bodyweight",
+    )
+    assert (found["steps"], found["next_load_kg"]) == ([], None)
+
+
+def test_the_loads_of_a_device_can_end_before_the_target(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    row = exercises[ROW]
+    device = {
+        "name": "Synthetic row",
+        "equipment_type": "machine",
+        "available_loads_kg": [40, 47, 54, 61],
+    }
+    stack = send(client, "POST", "/equipment", device)["id"]
+    log(client, 0, row, (47, 10), equipment_id=stack, convention="total")
+    plan = one_module(client, line(row, 3, "8-12", target_load_kg=60))
+    [found] = targets(client, plan)
+    assert found["group"]["equipment_name"] == "Synthetic row"
+    # 61 kg is the first load of the device that reaches 60 kg.
+    assert (steps(found), found["ends_early"]) == ([(54, None), (61, None)], False)
+    saved_with(client, plan, line(row, 3, "8-12", target_load_kg=70))
+    [found] = targets(client, plan)
+    assert (steps(found), found["ends_early"]) == ([(54, None), (61, None)], True)
+    log(client, 5, row, (61, 8), equipment_id=stack, convention="total")
+    [found] = targets(client, plan)
+    assert (found["state"], found["next_load_kg"]) == ("underway", None)
+
+
+def test_two_modules_have_a_target_each(client: TestClient, exercises: dict[str, str]) -> None:
+    bench = exercises[BENCH]
+    log(client, 0, bench, (90, 5), (75, 10))
+    plan = one_module(
+        client,
+        order=["A", "B"],
+        modules=[
+            {"label": "A", "items": [line(bench, 3, "5-8", target_load_kg=95)]},
+            {"label": "B", "items": [line(bench, 3, "8-12", target_load_kg=80)]},
+        ],
+    )
+    heavy, light = targets(client, plan)
+    assert (heavy["module"], heavy["repetitions"], steps(heavy)) == (
+        "A",
+        5,
+        [(92.5, None), (95, None)],
+    )
+    assert (light["module"], light["repetitions"], steps(light)) == (
+        "B",
+        8,
+        [(77.5, None), (80, None)],
+    )
+
+
+def test_a_plan_of_nobody_has_no_targets(client: TestClient, other_client: TestClient) -> None:
+    send(client, "GET", f"/plans/{uuid4()}/targets", None, 404)
+
+
+def test_another_owner_does_not_see_the_targets(
+    client: TestClient, other_client: TestClient, exercises: dict[str, str]
+) -> None:
+    plan = one_module(client, line(exercises[BENCH], 3, "5-8", target_load_kg=100))
+    log(client, 0, exercises[BENCH], (95, 5))
+    log(other_client, 0, exercises[BENCH], (120, 5))
+    assert targets(client, plan)[0]["start"]["weight_kg"] == 95
+    send(other_client, "GET", f"/plans/{plan['id']}/targets", None, 404)
+
+
+# A target decides nothing.
+
+
+def without_plan_data(answer: dict) -> dict:
+    """A proposal without what names the plan itself."""
+    kept = {key: value for key, value in answer["proposal"].items() if key != "plan"}
+    return kept | {"module": answer["proposal"]["plan"]["module"]}
+
+
+def test_a_target_changes_nothing_in_the_workouts(demo: TestClient) -> None:
+    """Low, near and far targets on every line, over the first four workouts of the plan."""
+    plain = THREE_DAYS.replace(" target 100", "")
+    read = send(demo, "POST", "/plans/parse", {"text": plain})
+    without = from_text(demo, plain)
+    names = [item["exercise_name"] for module in read["modules"] for item in module["items"]]
+    assert BENCH in names
+
+    def modules(load: float | None) -> list[dict]:
+        found = []
+        for module in without["modules"]:
+            items = []
+            for item in module["items"]:
+                entry = {k: v for k, v in item.items() if k != "exercise_name"}
+                if entry["exercise_id"] and item["exercise_name"] != PULL_UP:
+                    entry["target_load_kg"] = load
+                items.append(entry)
+            found.append({"label": module["label"], "name": module["name"], "items": items})
+        return found
+
+    plans = [
+        send(
+            demo,
+            "POST",
+            "/plans",
+            {"name": f"Target {load}", "order": without["order"], "modules": modules(load)},
+        )
+        for load in (20, 100, 400)
+    ]
+    day = DAY
+    seen = set()
+    for _workout in range(4):
+        answers = []
+        for plan in (without, *plans):
+            send(demo, "POST", f"/plans/{plan['id']}/activate")
+            for label in ("A", "B", "C"):
+                answer = get(demo, "/planning/next-workout", as_of=day.isoformat(), module=label)
+                answers.append((label, without_plan_data(answer), answer["plan"]["next"]))
+        for label in ("A", "B", "C"):
+            group = [item for item in answers if item[0] == label]
+            assert len(group) == 4
+            assert all(item == group[0] for item in group[1:])
+        seen |= {
+            item["state"]
+            for plan in plans
+            for item in get(demo, f"/plans/{plan['id']}/targets", as_of=day.isoformat())["targets"]
+        }
+        send(demo, "POST", f"/plans/{without['id']}/activate")
+        train(demo, get(demo, "/planning/next-workout", as_of=day.isoformat())["proposal"], day)
+        day += timedelta(days=2)
+    assert seen >= {"underway", "done_before"}
+
+
+# The rule itself.
+
+
+def test_only_a_target_load_has_steps() -> None:
+    key = ComparisonKey(
+        exercise_id="1",
+        equipment_id=None,
+        loading_convention=LoadingConvention.TOTAL,
+        execution=Execution.BILATERAL,
+    )
+    repetitions = GoalSpec(
+        key=key,
+        goal_type=GoalType.REPS_AT_LOAD,
+        target_load_kg=Decimal(50),
+        target_repetitions=8,
+    )
+    scale = load_scale(
+        convention=key.loading_convention,
+        exercise_type=EquipmentType.BARBELL,
+        device=None,
+        history_kg=(),
+        config=DEFAULT_PROGRESSION_CONFIG,
+    )
+    with pytest.raises(ValueError, match="target load"):
+        target_path(
+            repetitions,
+            None,
+            as_of=START,
+            scale=scale,
+            is_before=lambda _day, _workout: False,
+            working_load_kg=None,
+        )
