@@ -3400,3 +3400,20 @@ Stage A of the request "Review and merge of the larger catalog, the working data
 **A is VERIFIED locally on 2026-12-27.** 1729 pytest in eight parts, 282 Vitest, Playwright on desktop and mobile in six parts: 165 passed, 5 skipped. In the first run two browser tests failed under load: one showed A6, the other clicked before the page had read its list again (the test waits now). Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to 0010 and to the base, and up; the update of an empty catalog twice. 584 and 280 past proposals have the same exercises, loads, sets and substitutes with `ast-plan-v3` and `v4`; in 105 simulated workouts on a copy of the working database an exercise that was never done came 6 times before and never after. No match of 4261 and 4502 written names was lost.
 
 Without a finding, by own probes: 80 proposals each on the demo and on a copy of the working database with the same exercises, sets and loads as on `main`; 4502 written names without a lost match or a changed order; the notes with the same preview; a merged own exercise, a second update, an error in the middle, a data file between the catalogs. Of the targets: 14 random plans with targets, dates and hidden hints added in the middle of the history or at its end give the same loads, order, progress, goals, stagnation, hints and CSV as without them.
+
+**CI of A:** run 47 for `3e9bdb4` and run 48 for the release `6907511`: both jobs of both runs succeeded, with the iPhone suite.
+
+## The working database with the larger catalog · 2026-12-27
+
+Stage B of the request "Review and merge of the larger catalog, the working database, a lighter week".
+
+**B · The working database, only after a successful A and a green CI.** Make sure that AST is stopped; if it runs, do not close it by force and skip B. Make a copy, check it, and add the exercises on another copy first. If records, goals, the map, history and remembered names did not change, add them to the working database. Workouts or a plan that the user added meanwhile are no difference. Make a second copy on `C:` and check its restore; start AST with the shortcut, check it and close it. At any difference leave the database as it is or restore the copy, and describe it in the report.
+
+**Done and VERIFIED on 2026-12-27**, with the code of the release 0.6.0a5:
+
+- **Before:** nothing listened on the ports of AST, no process of it ran, and the file was unchanged since the last stage.
+- **Copy** with `scripts/backup_db.py` into the folder of the weekly task, without deleting an older one: integrity ok, 30 tables with the same rows as the original.
+- **Trial on another copy:** `python -m ast_app.seed` added 61 exercises and 60 names of exercises that were there, a second run nothing. 505 answers of the API before and after, among them every record, workout, goal, the map, the exports, the remembered names and the preview of the notes: 434 are identical. The other 71 are the catalog itself, the ranges by exercise in the settings, the data file and the substitutes of a proposal. 80 of 80 proposals have the same exercises, loads and sets, and 28 lost the note that there is no substitute.
+- **The working database:** the same numbers. 27 tables have the same rows; new are 61 exercises, 267 names and 145 muscles, and of the old exercises only the version of the catalog changed. Its answers are those of the trial.
+- **Second copy** on `C:` with `scripts/offsite_backup.py copy`, read back; `restore` into a temporary file: integrity ok, all 30 tables the same as the working database.
+- **AST started with the shortcut** in 7 s: dashboard, Next workout, My plan, Goals, Muscle map, Exercise library with 121 exercises and Settings open without an error and without a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
