@@ -68,3 +68,20 @@ An odd result is counted per person and per 100 workouts, so that a single case 
 - Whether the loads, the volume or the choice of exercises help anybody.
 - How often a real person meets a case. The situations are more frequent here than in life.
 - Anything about pain, illness or recovery. The words stand for "trains less" and "is weaker for a while".
+
+## Later changes
+
+All after the first eight people (seed 20261227). No limit was raised and no finding of the kind "error" was turned into another kind.
+
+- **The clock moves by a second with every request.** Before, three goals had the same time of creation, and the export and the copy listed them in another order. Nobody saves two things in one second.
+- **D3 leaves out weeks in which the profile or the plan changed,** because the ranges are other ones after them.
+- **L6 and L7 compare within one module of a plan.** Two modules can have the same exercise with 5–8 and with 10–12 repetitions, and the way between them is no jump. A step is the next load that exists, so 5 kg on a machine with steps of 5 kg.
+- **L5 after discomfort is counted apart.** The described rule repeats the last session, whatever its repetitions were.
+- **C3 is counted by its text.** "Stalled" beside a higher load is no contradiction: there was no new best, and now a heavier load is tried. "Declining" beside a higher load is odd.
+- **L10 and L11 leave out exercises with body weight alone,** which have no load that could rise.
+- **L9 apart for sessions with an own load,** where the person did not follow AST.
+- **New: L12.** More repetitions in the last session must not give a lower target than fewer of them. The first run showed loads that stayed for months after sessions far above the range.
+- **New: L13.** The same load is proposed again after a session far below the range.
+- **New: C4.** "Declining" is shown although the hidden strength grew in these four weeks. Only the simulation can know this.
+- **New: C5.** With an own plan, **All targets** gives another load than the proposed workout for the same exercise.
+- **New: a proposal for the rule behind L12** can be tried with `--proposal`. It changes the rule in the simulation only.
