@@ -1313,6 +1313,8 @@ class Year:
             plain = [item for item in sessions if not item.lighter]
             if not plain or (last := referee.working_load(plain[0])) is None:
                 continue
+            if saved["plan"] is not None and self.described_rules:
+                self.check_plan_load(saved["plan"]["module"], item, ordinary, sessions, day)
             if saved["plan"] is not None:
                 # Another module can have another range, so its load is no jump.
                 own = self.module_name(saved["plan"]["module"])
@@ -1341,6 +1343,62 @@ class Year:
                         "C1", referee.same(target["load_kg"], ordinary["load_kg"]), exercise=name,
                         all_targets=target["load_kg"], workout=ordinary["load_kg"],
                     )  # fmt: skip
+
+    def check_plan_load(
+        self, label: str, item: Json, ordinary: Json, sessions: Sequence, day: date
+    ) -> None:
+        """The load of a plan line, from the sessions of its own module (docs/plans/own-plan.md).
+
+        Only where it is certain which sessions these are and that their range was today's.
+        """
+        key, own = key_of(item["group"]), self.module_name(label)
+        codes = {entry["code"] for entry in item["reasons"]}
+        lines = {
+            self.module_name(module["label"]): {
+                line["exercise_id"]: (line["rep_min"], line["rep_max"]) for line in module["items"]
+            }
+            for module in self.plan["modules"]
+        }
+        named = key[0] in lines[own]
+        if "plan_instead" in codes or not (named or codes & {"plan_muscle_kept"}):
+            return
+        low, high = item["rep_low"], item["rep_high"]
+        read: list[referee.Session] = []
+        for session in sessions:
+            module = self.module_of.get(session.identity)
+            if module == own:
+                read.append(session)
+            elif named and lines.get(module, {}).get(key[0]) not in (None, (None, None)):
+                if lines[module][key[0]] == (low, high):
+                    read.append(session)
+            else:
+                break  # Before the plan, outside it, or in place of something else.
+        ordinary_ones = [session for session in read if not session.lighter]
+        # Three sessions decide the sets and four days the rhythm.
+        if len({session.day for session in ordinary_ones}) < 5:
+            return
+        if self.rules_changed >= ordinary_ones[0].day:
+            return
+        wanted = referee.decide(
+            read, day, low, high, loads=self.loads(key[0], key[1]).with_history(read),
+            convention=key[2],
+            max_rise=0.05 if self.profile in ("strength", "hypertrophy") else None,
+        )  # fmt: skip
+        if wanted is None:
+            return
+        got = action_of(item), ordinary["load_kg"], ordinary["target_reps"]
+        self.report.check(
+            "L2 in a plan",
+            all(
+                referee.same(a, b)
+                for a, b in zip(wanted[:3], got, strict=True)
+                if a is not referee.UNKNOWN
+            ),
+            exercise=item["group"]["exercise_name"], module=own, expected=wanted[:3], got=got,
+            range=(low, high), codes=sorted(codes),
+            last=[(str(s.day), s.lighter, [(r["weight_kg"], r["repetitions"], r.get("rir"))
+                  for r in s.rows]) for s in read[:3]],
+        )  # fmt: skip
 
     def check_jump(self, name, key, item, ordinary, last, plain, day, loads) -> None:
         """Sudden jumps and drops from the last ordinary load (L6, L7)."""
@@ -1933,6 +1991,7 @@ ERROR_CHECKS = {
     "S1": "Server error, or a refusal of a request that a page sends",
     "L1": "Proposed load that does not exist on the equipment",
     "L2": "Target other than the described rules give (with L3 and L4)",
+    "L2 in a plan": "The same for the lines of an own plan",
     "L5": "Repetitions outside the range",
     "L8": "Three sessions in a row below the range at one load",
     "M1": "Another module than the next one of the plan",

@@ -11,10 +11,11 @@ What counts as an error was written down before the first run ([year-simulation-
 | program | AST 0.6.0a6, without a change of its code |
 | rules | `ast-progression-v3`, `ast-plan-v4`, `ast-own-plan-v2`, `ast-forecast-v1` |
 | dates | 2026-06-01 to 2027-05-30 |
+| runs | 48 people for 52 weeks; the 24 with a plan for 26 weeks more; the first 16 for 52 weeks with a changed rule |
 
 ## Result in short
 
-- **No error of the program was found.** 48 people did 7,398 workouts. 103,181 targets were worked out a second time by code that shares nothing with AST, and all are the same.
+- **No error of the program was found.** 48 people did 7,398 workouts. 103,181 targets of **All targets** and, in a further run, 2,683 loads of an own plan were worked out a second time by code that shares nothing with AST, and all are the same.
 - **Nine odd results and some small things agree with the described rules.** No rule was changed. Each has an example, how often it happened and a proposal below. The first four matter most:
   1. **Whoever does many more repetitions than asked stays at the same load,** for ten months in the worst case.
   2. **One light session of an exercise brings its heavy target down,** and the way back can take months.
@@ -66,8 +67,10 @@ What counts as an error was written down before the first run ([year-simulation-
 The one result of L5 is explained: a plan repeats the first session after discomfort, as described, and names another reason for it than the check knew. The check is corrected and was repeated for this person: nothing left.
 
 - **L2** is the strongest check. The referee reads only the entered sets and the description of the rules, and gives the action, the load, the repetitions and the sets. It covers why a load falls (L3) and the limits after a gap, a break and discomfort (L4). It does not judge a target whose range has just changed, which needs the history of the saved targets.
+- **L2 in a plan** was added after this run, because L2 reads only All targets, and a line of an own plan can have a range of its own. The 24 people with a plan trained another half-year for it: 2,683 loads of lines worked out a second time, all the same, and nothing in any other check for errors (1,635 workouts). The other lines are not compared, because the exercise had fewer than five days in its module or stood in for something else.
 - **D2** enters the whole year again, without the mistyped loads and in another order, into an empty database. It covers the correction of a mistake (D1).
 - **D4** exports the data of the year, imports them into an empty database, imports them again and exports the copy.
+- **Repeatable:** two long runs gave the same workouts, loads and findings of L12 for 45 of the 48 people. The other three are those whose behaviour was corrected between the runs (S1).
 - That the checks can find something is a test: a wrong rule is put into the program, and L2 must report it.
 
 **The first run of 48 people showed 21 results in checks for errors.** All are explained, and none is an error of the program: the person pressed a button that the page switches off (3), repetitions outside the range after discomfort (2), a load that stayed because the last workouts were not entered yet, after discomfort, or because no lighter one exists (11), a trend that goes too far (1, finding 9), and saved targets (4). The changes of the checks are in the plan. **One of them is a matter of opinion:** in 4 of 987 cases the target after a lighter week was not the one from before it. The cause is **Save targets** during the week, finding 3 below, and not the week.
@@ -111,7 +114,7 @@ After a session at least two repetitions above the range, the load is worked out
 - **Standstill (L10):** 74 times a load stayed for 8 weeks or more while the strength grew by 5%. 22 of them, with 10 people, have this cause, also the longest ones. 8 are at the heaviest dumbbell that AST knows without a device, 50 kg. In the other 44 the repetitions rose slowly inside the range, because every set has to reach its top.
 - **Rule:** row 4 of V0.3, "S1 far above", `recalibrate`. The estimate takes every set as done to failure, which errs low.
 - **Proposal:** after a session far above the range, at least the next available load. The limits after a gap and a break stay. After more than 15 repetitions, when no estimate is possible, the next load too, instead of no target.
-- **Tried in the simulation only** (`--proposal`), with the first 16 people: @@PROPOSAL@@
+- **Tried in the simulation only** (`--proposal`), with the first 16 people: no such target is left (1,780 before), the standstills fall from 22 to 13, and those of the people who go on from 15 to 6. The price is 18% more single sessions below the range (1,535 to 1,808 targets that hold a load for this reason), and one more series of four sessions that were too heavy (3 to 4).
 - **Related (L11):** repetitions in reserve do not make a load rise. 400 series of six or more sessions had six repetitions in reserve, and in 137 of them, with 26 people, RIR 5 or more was recorded for every set. That is as decided (every rule works on repetitions).
 
 ### 2. One light session restarts the heavy one (L7)
@@ -127,7 +130,7 @@ A clean case: a plan with Barbell Back Squat 4 × 5–8 in module B and Leg Pres
 | 3 × 10 at 70 kg | 75 kg × 5 |
 | 3 × 8 at 70 kg | 72.5 kg × 5 |
 
-- **How often:** @@LIGHT@@
+- **How often:** 3 of the 9 drops of more than 15% (L7), persons 13, 19 and 31, all with a plan and workouts from paper. The largest one: 135 kg × 6 on 15 May, light squats at 87.5 kg × 8 in the other module, 90 kg on 27 May. Smaller drops are not counted, so it is more frequent than that.
 - **The longest effect:** person 13 did 4 × 5 at 90 kg on 11 October. After two light days in the other module the target was 65 kg on 18 November, and in April it was 72.5 kg. The strength had not fallen: 24 repetitions were possible with 70 kg.
 - **With AST told** (**Busy**, **Use instead**, or a gym without the leg press) the sets count for module C and the heavy line goes on from its own. Workouts from paper lose this when a newer proposal has replaced the one they were done by.
 - **Rule:** "An exercise that the plan names in one module belongs there" (DECISIONS 094), and then rule 4 or 5 of V0.3. **All targets** and a workout without a plan do the same after any light day.
@@ -198,7 +201,7 @@ Once in 105 forecasts with a trend: person 13, Barbell Back Squat, level 79 kg, 
 - A mistyped load, for example 800 instead of 80 kg, gives a target from it until it is corrected. The correction takes everything back.
 - **History** shows all workouts on one page: after 5 years 1040 of them, 106,000 pixels long. It opens fast.
 - **Overview** shows "—" for Assisted Pull-Up when the body weight is older than 30 days, as described.
-- Sudden jumps and drops (L6, L7) come from a load that is worked out again. The other @@OTHER@@ drops, of 15 to 18%, follow one or two weak sessions; the person could then do 15 or more repetitions with the new load, so they were larger than needed.
+- Sudden jumps and drops (L6, L7) come from a load that is worked out again. The other 6 drops, of 15 to 18%, follow one or two weak sessions; the person could then do 15 or more repetitions with the new load, so they were larger than needed.
 
 ## Speed and size
 
@@ -224,7 +227,8 @@ The database has 6.1 MB after a year with a plan and 5.3 MB without one, 9.8 and
 Chrome, on databases at the end of such a year.
 
 - **20 pages,** on a wide screen and in the width of a phone, after one and after 5 years: no error in the console, no failed request, no sideways scrolling.
-- **Three weeks without a plan,** 12 workouts with a lighter week, and **three weeks with a plan,** @@BROWSER@@ Entered set by set and as a notebook: every set stored, the order of the modules kept, the outcome of every proposal right.
+- **Three weeks without a plan,** 12 workouts with a lighter week, and **three weeks with a plan,** 12 workouts, 8 of them in two lighter weeks. Entered set by set and as a notebook: every set stored, the order of the modules kept, the outcome of every proposal right.
+- **Once the tab of Chrome crashed,** in an earlier run with a plan after 8 workouts, while eight simulations used the whole processor. It did not happen again in five weeks with a plan, so the cause is not known.
 
 ## Limits
 
