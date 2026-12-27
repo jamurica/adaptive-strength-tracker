@@ -517,6 +517,41 @@ def test_a_workout_entered_late_counts_by_its_date_not_by_its_entry(
     assert outcome_day(client, saved) == DAY.isoformat()
 
 
+@pytest.mark.parametrize("better_first", [True, False])
+def test_of_two_workouts_of_one_day_the_better_fit_is_the_outcome(
+    client: TestClient,
+    settings: Settings,
+    catalog: dict[str, dict],
+    history: list[dict],
+    better_first: bool,
+) -> None:
+    saved = save(client, exercises=5, accept=True)
+    set_saved(settings, saved, DAY)
+    as_proposed = {
+        item["group"]["exercise_name"]: (
+            None if item["group"]["loading_convention"] == "bodyweight" else 20,
+            10,
+        )
+        for item in saved["items"][:3]
+    }
+    small = {"Dumbbell Shrug": (20, 10)}
+
+    def outcome() -> dict:
+        return get(client, f"{SAVED}/{saved['id']}")["outcome"]
+
+    entries = (as_proposed, small) if better_first else (small, as_proposed)
+    done = [log(client, catalog, DAY, item) for item in entries]
+    better = done[0 if better_first else 1]
+    assert (outcome()["workout_id"], outcome()["trained"]) == (better["id"], 3)
+    # Another one that fits as well is no reason to change: the first one entered stays.
+    log(client, catalog, DAY, as_proposed)
+    assert outcome()["workout_id"] == better["id"]
+    # The day goes before the fit.
+    log(client, catalog, DAY + timedelta(days=1), as_proposed)
+    assert client.delete(f"{API}/workouts/{better['id']}").status_code == 204
+    assert outcome()["performed_on"] == DAY.isoformat()
+
+
 def test_a_workout_of_the_day_of_saving_counts_in_local_time(
     client: TestClient, settings: Settings, catalog: dict[str, dict], history: list[dict]
 ) -> None:

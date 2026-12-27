@@ -24,9 +24,24 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
-## Active stage
+## Active stage · Own training plan, stage 2 (from 2026-12-27)
 
-None. The review, the merge, the migration of the working database and release 0.6.0a4 are finished ([archive](handoff-archive.md), "Review, merge and release of the own plan").
+User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5c9`. English only in the repository, nothing private in it. The working database is not changed or migrated: demo data or a temporary copy, deleted at the end. A commit and this file after every point. No merge and no push. End on `main`.
+
+**Decided by the user:** a line with a muscle keeps its rule (DECISIONS 094); two workouts on one day are fixed for proposals without a plan; the 44 old folders `.vite-e2e-*` in `frontend/node_modules` are deleted, only they, after a check that no process uses them.
+
+| Point | Content | State |
+| --- | --- | --- |
+| A | Two workouts on one day: the rule in METHODOLOGY, tests, proof that nothing else changes | VERIFIED |
+| B1 | Target load as steps: the available loads up to the target, done ones and the next one marked. Only the progression raises a load; a target never makes anything faster | next |
+| B2 | Pace: the needed one beside the recent one, with the rules of V0.4, no chances. With too little data say so, and how many sessions are missing. Without a target date only the steps. "Save as goal" makes an ordinary goal after a click | – |
+| B3 | Hints for the plan: at most three, each can be hidden. Too few sets for a muscle, a muscle left out completely, an exercise replaced three times in a row by the same other one. A plan changes only after a click, with a preview. The text says that the share is a heuristic and no recommended volume | – |
+| B4 | The hints already while a plan is put together, before it is saved. They never keep it from being saved | – |
+| C | USER_GUIDE, METHODOLOGY, the local Polish guides, screenshots of the demo, full verification with the whole Playwright, checklist for the review | – |
+
+**Conditions:** without a target and hints a plan works exactly as on `main`, and without a plan every result is the same except for A. Tests for a target below the present result, a reached one, a change of the range or the exercise, a break, no history, body weight, a load per hand and assistance. A hidden hint does not come back until the plan changes. Export, import, copies and a migration, if there is one, in both directions. The iPhone suite only in CI.
+
+**A, VERIFIED on 2026-12-27.** DECISIONS 096. The answers of `main` and of the branch to every GET endpoint, with 35 and 32 saved proposals that were followed by workouts of the history: 339 answers on the demo and 321 on a temporary copy of the working database, not one value differs. With 18 second workouts added to the demo, 5 of 35 proposals changed, all on such a day: the better one is compared now in 9 of 9 cases (8 before) and the worse one in 0 of 9 (4 before). The 44 folders are deleted; no process had a file of them open.
 
 ## Open issues
 
@@ -34,19 +49,16 @@ None. The review, the merge, the migration of the working database and release 0
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a4 (2026-12-27). They are not tested by CI and can become stale with the next change of a page.
-- **Two workouts on one day after a proposal that AST chose** (not from a plan): which of them is compared with the proposal is decided by chance, as before the plans. Found in the review of 2026-12-27; the fix for modules was not extended, so that results without a plan stay the same.
+
 
 ## Open decisions
 
-- **From the review of the own plan, for the user:**
-  - A line with a muscle counts an exercise that another module names only beside something else of its own module (DECISIONS 094). This limit was worked out in the review.
-  - Two workouts on one day after a proposal that AST chose itself: give them the same order by time of entry as modules have? It would change results without a plan (see "Open issues").
 - **From the V0.4 final control, for the user:** the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording. The path of the backup folder is replaced by `<backup folder>` since 2026-12-25; it stays in the older public commits.
 - **V0.6, from the multi-user audit**, with accepted proposals in section 5 of the plan, postponed with V0.6c–d (archive, "Multi-user readiness audit"): same-owner references in the database (gap 3), the 409 for imported foreign identities (gap 6), a shared or private catalog and roles (gap 7), requesters and creators (gap 8), the body-mass window in a profile (gap 9).
 - **V1.0:** compare a change of the Epley convention at one repetition on the user's data (DECISIONS 029).
 
 ## Next executable step
 
-1. Stage 2 of the [own training plan](plans/own-plan.md), section 9, at the user's request: steps to a target load, whether the pace is enough, hints for the plan. First the count of the data that is there and the checks, then the code, on a branch of its own.
-2. `target` is stored already and changes nothing yet; the page and the guide say so. Both sentences change with stage 2.
+1. The first point of the active stage that is not VERIFIED.
+2. `target` is stored already and changes nothing yet; the page and the guide say so. Both sentences change with B1.
 3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

@@ -1340,6 +1340,7 @@ def outcome_of(
     last: date | None = DAY,
     saved: date = DAY,
     entered: dict[str, str] | None = None,
+    first_entered: bool = False,
 ) -> WorkoutOutcome | None:
     known = workout(DAY, UPPER)
     return workout_outcome(
@@ -1354,7 +1355,8 @@ def outcome_of(
             starter_id("lat-pulldown"): "upper-back",
             starter_id("seated-cable-row"): "upper-back",
         },
-        entered=entered,
+        entered=entered or {},
+        first_entered=first_entered,
     )
 
 
@@ -1364,8 +1366,53 @@ def test_two_workouts_of_one_day_are_told_apart_by_when_they_were_entered() -> N
     back = workout(day, {"lat-pulldown": ("60", [10])}, label="-b")
     one, two = legs[0].workout_id, back[0].workout_id
     for entered, expected in (({one: "1", two: "2"}, one), ({one: "2", two: "1"}, two)):
-        found = outcome_of([*back, *legs], entered=entered)
-        assert found is not None and found.workout_id == expected
+        for observations in ([*back, *legs], [*legs, *back]):
+            found = outcome_of(observations, entered=entered)
+            assert found is not None and found.workout_id == expected
+
+
+# What two workouts of one day have of the bench press (substitute: the Smith machine), the pulldown
+# and the leg press, and which of them is compared. The first one of each pair fits better.
+BETTER_FIT = (
+    ("more exercises", ("lat-pulldown", "leg-press"), ("barbell-bench-press",)),
+    ("a stand-in counts", ("smith-machine-bench-press", "leg-press"), ("lat-pulldown",)),
+    ("as many, more of them as proposed", ("lat-pulldown",), ("seated-cable-row",)),
+    ("something instead of nothing", ("incline-dumbbell-press",), ("dumbbell-shrug",)),
+    (
+        "covered before exact",
+        ("smith-machine-bench-press", "seated-cable-row"),
+        ("barbell-bench-press",),
+    ),
+)
+
+
+@pytest.mark.parametrize("better, other", [item[1:] for item in BETTER_FIT], ids=lambda _: "")
+def test_of_two_workouts_of_one_day_the_better_fit_counts(
+    better: tuple[str, ...], other: tuple[str, ...]
+) -> None:
+    day = DAY + timedelta(days=2)
+    fits, does_not = (
+        workout(day, {slug: ("20", [10]) for slug in slugs}, label=label)
+        for slugs, label in ((better, "-a"), (other, "-b"))
+    )
+    first, second = fits[0].workout_id, does_not[0].workout_id
+    # Neither the order of the sets nor the order of entry changes it.
+    for entered in ({first: "1", second: "2"}, {first: "2", second: "1"}, {}):
+        for observations in ([*fits, *does_not], [*does_not, *fits]):
+            found = outcome_of(observations, entered=entered)
+            assert found is not None and found.workout_id == first
+    # In a module of an own plan the order of entry alone decides, as before.
+    found = outcome_of([*fits, *does_not], entered={first: "2", second: "1"}, first_entered=True)
+    assert found is not None and found.workout_id == second
+
+
+def test_a_better_workout_of_a_later_day_is_not_compared() -> None:
+    first = workout(DAY + timedelta(days=2), {"dumbbell-shrug": ("20", [10])}, label="-a")
+    better = workout(
+        DAY + timedelta(days=3), {"lat-pulldown": ("60", [10]), "leg-press": ("100", [10])}
+    )
+    found = outcome_of([*better, *first])
+    assert found is not None and found.workout_id == first[0].workout_id
 
 
 def test_the_outcome_compares_the_first_new_workout() -> None:

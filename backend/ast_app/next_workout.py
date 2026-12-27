@@ -566,9 +566,9 @@ class Planner:
             known_workouts=frozenset(basis.workout_ids),
             last_known=basis.last_workout_on,
             main_regions=self.main_regions,
-            # The order of a plan needs the right one of two workouts on a day. The outcome of a
-            # workout that AST chose stays as it was before the plans.
-            entered=self.entered if row.plan_module is not None else None,
+            entered=self.entered,
+            # The order of a plan follows its workouts as they were entered.
+            first_entered=row.plan_module is not None,
         )
 
 

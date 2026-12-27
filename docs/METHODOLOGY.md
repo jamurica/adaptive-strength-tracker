@@ -520,6 +520,7 @@ A workout of n exercises uses the first n places, so one of 4 exercises has no f
 - *Late entry:* the date of the workout decides, not the time of entry. A workout done after the saving counts, however late it is entered. One done on an earlier day never does; it only changes the history, so the waiting proposal is made again.
 - *Older proposal:* the outcome is computed on each request. A forgotten workout between the saving of an older proposal and its outcome becomes the outcome, because it came first. One from before the saving changes nothing.
 - *Same day:* a workout has a date and no time, so one done in the morning also counts for a proposal saved in the evening, when it is entered after it.
+- *Two workouts on that day* (user decision, 2026-12-27, DECISIONS 096): the one that fits the proposal best is compared with it. That is the one that covers the most of its exercises, as proposed or with another exercise in their place. If two cover as many, it is the one with more of them as proposed. If they still fit equally, it is the one that was entered first. The day goes before the fit: a workout of a later day is never compared instead, however well it fits. For a module of an own plan the workout entered first counts, because the order of the plan follows the workouts as they were entered.
 
 The outcome compares that workout with the proposal: an exercise is trained, substituted (by a listed substitute, else by another exercise with the same main region) or not trained. It describes what happened and changes no rule.
 
