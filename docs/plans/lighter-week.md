@@ -28,7 +28,7 @@ The rules first make the ordinary workout, with the ordinary exercises, sets and
 
 | | Default | Can be |
 | --- | --- | --- |
-| Sets | about 60% of the ordinary ones, at least one less and at least 1: 3 → 2, 4 → 2, 5 → 3, 2 → 1 | 30–80% |
+| Sets | about 60% of the ordinary ones, at least one less and at least 1: 3 → 2, 4 → 2, 5 → 3, 2 → 1. Fewer than usual when even the lighter load is above the last one | 30–80% |
 | Load | 90% of the ordinary one, rounded down to an available load, at least one step lighter | 50–95% |
 | Repetitions | unchanged; with body weight alone the lower end of the range | – |
 | Reserve | at least RIR 4 | – |

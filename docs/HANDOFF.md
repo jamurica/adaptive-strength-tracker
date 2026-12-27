@@ -55,13 +55,18 @@ Fix errors that disagree with the described rules, with tests. When an odd resul
 
 **Report at the end:** each stage apart, hashes, tests, CI, the state of the working database and its copies, the errors found by weight, proposals for changed rules with examples, decisions for the user.
 
-**State:** stage A is in progress.
+**State of A, VERIFIED on 2026-12-27:**
+
+- **The fixes of the review** (`4e90c2b`): read again, no finding.
+- **Without a lighter week as on `main`:** one demo database with a plan, goals, saved targets and proposals, made by the code of `main` and read by both: 327 answers. The only differences are the new empty fields, the two shares, the count for the next stages and the empty table of the data file. After four weeks that were switched on and undone the answers are the same again.
+- **The more careful load after the week: found and fixed.** After sets far above the range the ordinary load is worked out again and rises, for example from 100 to 125 kg. Its 90% (112.5 kg) is still above the last load, and with the usual number of sets the workout was read as a heavier one in spite of the week. It happens with one module as well: in 34 of 300 random plans, and in 79 of 300 with the exercise in two modules. A lighter target above the last load now has fewer sets than usual, or with one usual set the last load, so its other results stay as they were. 0 of 1167 and 0 of 720 after it; three more tests. The only targets that still differ are those where the days without the exercise make a gap, as described.
+- **Dialogs:** the keyboard starts in the first field, without a field at the button that changes nothing, and in the page to photograph at Close. Checked in nine dialogs by the browser tests.
+- 1839 pytest, 291 Vitest, Playwright on desktop and mobile in six parts: 169 passed, 5 skipped. Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to 0011 and to the base, and up; the seed twice.
 
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
-- **The first field of a dialog has no focus** (`main`, P3, found in the review of C): `autoFocus` has no effect in `Dialog` of `frontend/src/ui.tsx`, because React asks for the focus before `showModal()`. The keyboard starts at **Close**, one Tab before the field.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a5 (2026-12-27). They are not tested by CI and can become stale with the next change of a page.
 

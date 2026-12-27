@@ -580,6 +580,43 @@ def test_the_load_is_ninety_percent_of_what_is_lifted(
     assert same == ordinary
 
 
+@pytest.mark.parametrize(
+    ("last", "planned", "load", "sets"),
+    [
+        # Three sets as usual and five in the plan. The load is worked out again and rises to
+        # 117.5, so 90% of it is above the last 100: with three sets it would be an ordinary workout.
+        ([15, 15, 15], 5, "105", 2),
+        ([15, 15, 15], 8, "105", 2),
+        # Fewer sets than usual anyway.
+        ([15, 15, 15], 3, "105", 2),
+        # With one usual set there is none to take away.
+        ([15], 2, "100", 1),
+        ([15], 1, "100", 1),
+        # Below the last load the number of sets says nothing.
+        ([9, 9, 9], 5, "90", 3),
+    ],
+)
+def test_a_lighter_workout_is_never_an_ordinary_one_when_it_is_done_as_it_says(
+    last: list[int], planned: int, load: str, sets: int
+) -> None:
+    history = weekly(("100", last), ("100", last))
+    before = recommend(history, days=7)
+    ordinary = replace(
+        candidate("100", sets=planned),
+        recommendation=before,
+        load_kg=before.target.load_kg,
+        target_reps=before.target.target_reps,
+        sets=planned,
+    )
+    found = lighter_target(ordinary, SHARES).candidate
+    assert (found.load_kg, found.sets) == (D(load), sets)
+    assert found.load_kg < ordinary.load_kg
+    done = light(session(week(2), load, [found.target_reps] * found.sets))
+    after = recommend(history + done, days=7)
+    assert len(after.aside) == 1
+    assert after.target == before.target
+
+
 def test_without_a_lighter_load_the_repetitions_go_down() -> None:
     bodyweight = candidate(None, convention=LoadingConvention.BODYWEIGHT)
     assert bodyweight.target_reps == 9

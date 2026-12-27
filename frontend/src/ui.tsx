@@ -57,6 +57,12 @@ export function ResourceFeedback({
   )
 }
 
+/** Where the keyboard starts in a dialog: the first field, or without one the button that changes nothing. */
+function firstPlace(dialog: HTMLDialogElement): HTMLElement | null {
+  return dialog.querySelector<HTMLElement>('input:enabled, select:enabled, textarea:enabled')
+    ?? dialog.querySelector<HTMLElement>('.actions button.secondary:enabled')
+}
+
 export function Dialog({
   title, onClose, children, busy = false, wide = false,
 }: {
@@ -71,7 +77,11 @@ export function Dialog({
   useEffect(() => {
     const element = dialog.current
     const before = document.activeElement
-    element?.showModal()
+    if (element) {
+      element.showModal()
+      // The browser takes the first button, which is Close. React asks for autoFocus before the dialog is open.
+      firstPlace(element)?.focus()
+    }
     return () => {
       element?.close()
       // The keyboard goes on where the dialog was opened, unless closing it has put the focus somewhere.

@@ -326,6 +326,7 @@ test('a gym limits the exercises and a rejection is kept with its reason', async
     const refused = (await back.getByRole('heading', { level: 3 }).getByRole('link').textContent())!
     await page.getByRole('button', { name: 'Reject…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Reject this workout' })
+    await expect(dialog.getByRole('checkbox').first()).toBeFocused()
     await expect(dialog).toContainText('basic exercises join the choice, then the rest of the library')
     await expect(dialog).toContainText('Without a tick, the next proposal can be the same.')
     await dialog.getByRole('checkbox', { name: refused, exact: true }).check()
@@ -476,6 +477,7 @@ test('a lighter week lowers the same exercises, and its workouts leave the targe
     await expect(row).toContainText('1 workout')
     await row.getByRole('button', { name: /^Change the days of / }).click()
     const dialog = page.getByRole('dialog', { name: 'Change the days' })
+    await expect(dialog.getByLabel('First lighter day')).toBeFocused()
     await dialog.getByLabel('First lighter day').fill(day(15))
     await expect(dialog.getByLabel('Last lighter day')).toHaveValue(day(21))
     await dialog.getByLabel('Last lighter day').fill(day(16))

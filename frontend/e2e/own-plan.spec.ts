@@ -288,6 +288,7 @@ test('a hint is previewed, put into the form and hidden', async ({ page }, testI
     await hints.getByRole('button', { name: 'See the change for calves' }).click()
     const preview = page.getByRole('dialog', { name: 'Preview of the change' })
     await expect(preview.getByRole('listitem')).toHaveCount(4)
+    await expect(preview.getByRole('combobox', { name: 'Change' })).toBeFocused()
     await expect(preview.locator('[data-changed]')).toHaveText(/Any exercise for calves.*3 sets.*new/)
     await expect(preview).toContainText('Calves: now 0 of 3 weighted sets, with the change 3 of 3.5.')
     await preview.getByRole('combobox', { name: 'Change' }).selectOption({ label: 'B: add “Any exercise for calves”, 3 sets' })

@@ -30,7 +30,7 @@ function DaysDialog({ week, onClose, onSaved }: { week: LighterWeek; onClose: ()
       <form className="dialog-form" onSubmit={submit}>
         <fieldset className="field-grid" disabled={action.pending}>
           <label>{copy.firstDay}
-            <input type="date" required autoFocus value={first} onChange={(event) => {
+            <input type="date" required value={first} onChange={(event) => {
               const day = event.currentTarget.value
               // The week moves with its first day and keeps its length.
               if (day && first && last >= first) setLast(addDays(day, (Date.parse(last) - Date.parse(first)) / 86_400_000))

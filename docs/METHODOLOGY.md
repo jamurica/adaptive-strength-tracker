@@ -632,6 +632,7 @@ The owner switches it on, for up to 7 days (DECISIONS 105, [design](plans/lighte
 
 - Example: 4 × 6 at 100 kg, RIR 2 becomes 2 × 6 at 90 kg, RIR 4.
 - Added weight and assistance: the share counts for what is lifted together with the body mass, as in every reduction of V0.3. Without a body mass the load falls by one step.
+- **A load above the last one.** Where the rules work the load out again, for example after sets of 14 for a range of 4–6, even 90% of it can be above the last ordinary load. The lighter workout then has at least one set less than the usual number, so that it is not read as a heavier workout in spite of the week. With one usual set the last ordinary load stays. Example: 3 × 14 at 80 kg so far and 5 × 4 at 102.5 kg in the plan become 2 × 4 at 90 kg, and after the week the target is again 5 × 4 at 102.5 kg.
 - **The shares are a heuristic.** Coaches describe fewer sets, fewer repetitions or both, and no study gives the best amount ([SOURCES](SOURCES.md#a-lighter-week)).
 
 **What is set aside.** A session dated in a lighter week is not read by the progression (V0.3), by the level, trend and pace of a goal, by stagnation (V0.4) and as the outcome of a saved target, which waits for the next ordinary session. So the target after the week is the one from before it. The explanation names how many sessions were left out (`lighter_sessions`).

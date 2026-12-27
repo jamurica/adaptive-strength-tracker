@@ -13,6 +13,7 @@ from ast_app.analytics import SetObservation
 from ast_app.analytics.progression import Action, RangeSource, RepRange, recommend_next
 from ast_app.domain import EquipmentType, LoadingConvention, PlanMuscle
 from ast_app.planning import CatalogExercise, Gym, RegionMap, WorkoutSize, prepare
+from ast_app.planning.lighter import LighterShares, lighter_target
 from ast_app.planning.own_plan import (
     DoneWorkout,
     Likeness,
@@ -472,6 +473,33 @@ def test_a_first_light_session_in_a_module_is_no_result_beside_an_ordinary_one()
     # When nothing else was ever logged, the light session is the beginning.
     alone = propose(modules, done, "B", known_on=known, as_of=after).items[0].item.candidate
     assert alone.recommendation is not None and len(alone.recommendation.sessions) == 1
+
+
+def test_more_sets_and_a_heavier_range_in_the_plan_make_no_ordinary_workout_of_a_lighter_one() -> (
+    None
+):
+    # Three sets of 14 at 80 kg so far. The plan asks for five sets of 4 to 6, so the load rises.
+    history = [
+        item
+        for number in range(3)
+        for item in workout(DAY - timedelta(days=4 + 7 * number), {BENCH: ("80", [14, 14, 14])})
+    ]
+    modules, after = {"A": [line(BENCH, 5, "4-6")]}, DAY + timedelta(days=7)
+    before = only(propose(modules, history, as_of=after)).item.candidate
+    now = only(propose(modules, history, as_of=DAY + timedelta(days=1))).item.candidate
+    target = lighter_target(now, LighterShares(load_percent=90, sets_percent=60)).candidate
+    # Above the last load, so with fewer sets than usual.
+    assert target.load_kg is not None and target.load_kg > 80
+    assert (now.sets, target.sets) == (5, 2)
+    done = light(
+        DAY + timedelta(days=1), {BENCH: (str(target.load_kg), [target.target_reps] * target.sets)}
+    )
+    found = only(propose(modules, history + done, as_of=after)).item.candidate
+    assert (found.load_kg, found.target_reps) == (before.load_kg, before.target_reps)
+    # Done with the usual number of sets it is a heavier workout, and the load goes on from it.
+    more = light(DAY + timedelta(days=1), {BENCH: (str(target.load_kg), [5, 5, 5])})
+    found = only(propose(modules, history + more, as_of=after)).item.candidate
+    assert (found.load_kg, found.target_reps) == (target.load_kg, 6)
 
 
 # A line with only a muscle.

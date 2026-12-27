@@ -147,6 +147,8 @@ test('a goal is created with a live check, forecast, saved and removed', async (
   await expect(page.getByRole('status').filter({ hasText: 'Goal abandoned.' })).toBeVisible()
   await expect(summary).toContainText('Abandoned')
   await page.getByRole('button', { name: 'Delete' }).click()
+  // Here the dangerous button comes first, and the keyboard starts at the other one.
+  await expect(page.getByRole('dialog', { name: 'Delete' }).getByRole('button', { name: 'Cancel' })).toBeFocused()
   await page.getByRole('dialog', { name: 'Delete' }).getByRole('button', { name: 'Delete' }).click()
   await expect(page.getByRole('heading', { name: 'Goals', level: 1 })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Goal deleted.' })).toBeVisible()

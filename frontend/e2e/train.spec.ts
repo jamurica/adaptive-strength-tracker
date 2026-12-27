@@ -672,6 +672,7 @@ test('wrong values are explained, and a started workout can be discarded', async
 
   await page.getByText('Workout', { exact: true }).click()
   await page.getByRole('button', { name: 'Discard workout', exact: true }).click()
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
   await page.getByRole('dialog').getByRole('button', { name: 'Discard workout', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Log set by set', level: 1 })).toBeVisible()
   await expect(page.getByRole('region', { name: 'On this device' })).toHaveCount(0)

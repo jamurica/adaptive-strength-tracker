@@ -24,6 +24,7 @@ test('reviews a logged provisional exercise and resolves its new alias', async (
   const pending = page.getByRole('listitem').filter({ has: page.getByText(original, { exact: true }) })
   await pending.getByRole('button', { name: 'Review', exact: true }).click()
   const approval = page.getByRole('dialog', { name: 'Approve exercise', exact: true })
+  await expect(approval.getByRole('textbox', { name: 'Canonical name', exact: true })).toBeFocused()
   await approval.getByRole('textbox', { name: 'Canonical name', exact: true }).fill(canonical)
   const muscle = approval.getByRole('combobox', { name: 'Muscle', exact: true })
   const role = approval.getByRole('combobox', { name: 'Role', exact: true })

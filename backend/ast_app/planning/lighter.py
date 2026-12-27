@@ -8,7 +8,14 @@ heuristic. No study gives the best ones, and AST never says when such a week wou
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from ast_app.analytics.loads import LoadChoice, LoadScale, easier, load_scale, min_step
+from ast_app.analytics.loads import (
+    LoadChoice,
+    LoadScale,
+    easier,
+    is_harder,
+    load_scale,
+    min_step,
+)
 from ast_app.analytics.model import DEFAULT_PROGRESSION_CONFIG, ProgressionConfig
 from ast_app.analytics.observations import (
     BODY_MASS_CONVENTIONS,
@@ -17,7 +24,7 @@ from ast_app.analytics.observations import (
     lifted_load,
     recorded_load,
 )
-from ast_app.analytics.progression import WarmUp, warm_ups_for
+from ast_app.analytics.progression import Recommendation, WarmUp, typical_sets, warm_ups_for
 from ast_app.planning.candidates import Candidate
 from ast_app.planning.regions import half_up
 
@@ -77,6 +84,30 @@ def lighter_load(
     return easier(scale, load, wanted, step)
 
 
+def read_as_lighter(
+    load: Decimal | None,
+    sets: int,
+    found: Recommendation | None,
+    progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
+) -> tuple[Decimal | None, int]:
+    """The load and sets, so that a workout done as they say is read as a lighter one.
+
+    With the usual number of sets, a load above the last ordinary one makes an ordinary workout
+    (``set_lighter_aside``). Where the rules work the load out again, for example after sets of 15
+    for a range of 6 to 8, 90% of it can still be above the last one. The sets then stay below the
+    usual number. With a single usual set there is none to take away, so the last load stays.
+    """
+    last = found.last_session if found is not None else None
+    if load is None or found is None or found.scale is None or last is None:
+        return load, sets
+    if last.working_load is None or not is_harder(found.scale, load, last.working_load):
+        return load, sets
+    usual = typical_sets(found.sessions, progression)
+    if usual == 1:
+        return last.working_load, sets
+    return load, min(sets, usual - 1)
+
+
 def _first_scale(candidate: Candidate, progression: ProgressionConfig) -> LoadScale:
     return load_scale(
         convention=candidate.key.loading_convention,
@@ -97,15 +128,20 @@ def lighter_target(
     choice = lighter_load(ordinary, shares, body_mass=body_mass, progression=progression)
     # Where no lighter load exists, fewer sets and repetitions are all that is left.
     lowered = choice.load_kg is not None
-    load = choice.load_kg if lowered else ordinary.load_kg
     reps = ordinary.target_reps
     found = ordinary.recommendation
+    load, sets = read_as_lighter(
+        choice.load_kg if lowered else ordinary.load_kg,
+        lighter_sets(ordinary.sets, shares),
+        found,
+        progression,
+    )
     target = found.target if found is not None else None
     return LighterTarget(
         ordinary=ordinary,
         candidate=replace(
             ordinary,
-            sets=lighter_sets(ordinary.sets, shares),
+            sets=sets,
             load_kg=load,
             target_reps=reps if lowered or reps is None else ordinary.rep_low,
             target_rir=max(ordinary.target_rir, LIGHTER_RIR),

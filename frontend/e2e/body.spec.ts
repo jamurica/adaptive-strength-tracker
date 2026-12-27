@@ -17,6 +17,8 @@ test('records, edits and deletes a synthetic body measurement', async ({ page },
   await expect(page.getByText(/at most 30 days earlier/)).toBeVisible()
   await page.getByRole('button', { name: 'Add measurement', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Add measurement', exact: true })
+  // The keyboard starts in the first field, not at Close.
+  await expect(dialog.getByLabel('Measurement date', { exact: true })).toBeFocused()
   await dialog.getByLabel('Measurement date', { exact: true }).fill(measuredOn)
   await dialog.getByRole('button', { name: 'Save measurement', exact: true }).click()
   await expect(dialog.getByText('Record body mass or at least one circumference.', { exact: true })).toBeVisible()
@@ -37,8 +39,10 @@ test('records, edits and deletes a synthetic body measurement', async ({ page },
 
   const deleteEntry = async () => {
     await entry.getByRole('button', { name: `Delete measurement from ${shownDate}`, exact: true }).click()
-    await page.getByRole('dialog', { name: 'Delete measurement', exact: true })
-      .getByRole('button', { name: 'Delete measurement', exact: true }).click()
+    const warning = page.getByRole('dialog', { name: 'Delete measurement', exact: true })
+    // Without a field it starts at the button that changes nothing.
+    await expect(warning.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused()
+    await warning.getByRole('button', { name: 'Delete measurement', exact: true }).click()
     await expect(entry).toHaveCount(0)
   }
 
@@ -53,6 +57,7 @@ test('records, edits and deletes a synthetic body measurement', async ({ page },
 
   await page.getByRole('button', { name: 'Import CSV', exact: true }).click()
   const transfer = page.getByRole('dialog', { name: 'Import CSV', exact: true })
+  await expect(transfer.getByLabel('Body measurement CSV file', { exact: true })).toBeFocused()
   await transfer.getByLabel('Body measurement CSV file', { exact: true }).setInputFiles(archive)
   await transfer.getByRole('button', { name: 'Import CSV', exact: true }).click()
   await expect(transfer).toBeHidden()
