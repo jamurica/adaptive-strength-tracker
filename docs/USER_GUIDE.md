@@ -770,7 +770,7 @@ Open **Next workout** and select the tab **My plan**.
 1. Type the **Name of the plan**, and a name for the module if you like. Enter goes on to the next field.
 2. In **Exercise or muscle**, type a part of the name and press Enter for the first suggestion. A muscle, such as `shoulders` or `barki`, leaves the exercise to AST.
 3. Fill in **Sets** and **Reps**, or leave them empty for AST. Progression needs a range, so `10` becomes `8-10`; the field shows what was read. Enter opens the next line, and Enter on an empty line ends the module.
-4. **Start kg** is your own load for the first session with an exercise you have not logged yet. **Target kg** is the load you want to reach; [the steps to it](#steps-to-a-target-load) are shown below the form.
+4. **Start kg** is your own load for the first session with an exercise you have not logged yet. **Target kg** is the load you want to reach, more than 0 except for added weight and assistance; [the steps to it](#steps-to-a-target-load) are shown below the form.
 5. **Module** adds the next module. The **Order** follows by itself. Take a letter out or add one with a click: A, B, C becomes A, B, A, B with four clicks, the last one on **Save changes**.
 6. **Next workout** says where to begin. Select **Save and switch on**.
 
@@ -808,7 +808,8 @@ Below the form, **Steps to your targets** lists the available loads from where y
 
 - A step with a check mark is done, with the date. **next** marks the first one that is not.
 - **AST proposes 92.5 kg for now** is the load of the next workout. Your usual progression alone decides when it rises. A target never makes it faster, and a break never takes a done step away.
-- If you had done the target before you wrote it, the page names that set. If no available load is exactly your target, it names the first one that reaches it.
+- If you had done the target before you wrote it, the page names that set with its date. A result counts for good, but it may not be your level today: when the next workout is clearly lighter, for example after a break, the page says so.
+- If no available load is exactly your target, it names the first one that reaches it.
 - Without a completed set of the exercise there are no steps yet.
 
 **Is the pace enough?** Enter a **Target date** below the line, or write `target 100 by 2027-03-31`. The page then says whether your recent pace is faster than needed, about as needed or slower, with both numbers. It compares your last 12 weeks with the date. It is no forecast and changes no load. Until there is enough data, it says how many sessions are missing at least. Without a date you see only the steps.
@@ -821,16 +822,16 @@ Below the form, **Steps to your targets** lists the available loads from where y
 
 Below the modules, and below a plan that you paste, **Hints for this plan** shows at most three things that you may want to change:
 
-- a muscle with clearly fewer sets than its share, or without any set, in one round of the order;
+- a muscle with less than 60% of its share of the sets, or without any set, in one round of the order;
 - an exercise that you replaced by the same other one in the last three workouts of its module.
 
-The share comes from the weights of your training profile and spreads the sets of your own plan over the body. **It is a heuristic, not a recommended volume.** A plan that leaves something out on purpose is fine.
+The share comes from the weights of your training profile and spreads the sets of your own plan over the body. **The share and the 60% are heuristics, not a recommended volume.** A plan that leaves something out on purpose is fine. Forearms, traps, lower back and adductors get no hints, because most plans train them along the way.
 
-**See the change** shows the module with the change, and you can choose between several, for example more sets on one line or a new line in another module. **Put it into the form** fills in the form. The plan changes only when you save it. **Hide** removes a hint until you change the plan, and **Show again** brings it back.
+**See the change** shows the module with the change, and you can choose between several, for example more sets on one line or a new line in another module. **Put it into the form** fills in the form. The plan changes only when you save it. **Hide** removes a hint. It comes back only when you change what it is about, for example the number of sets for its muscle, and not with a new target or other sets for another muscle. **Show again** brings all hidden ones back.
 
 [![Preview of a change that a hint offers, synthetic demo data](images/plan-hint-desktop.png)](images/plan-hint-desktop.png)
 
-The hints are there while you still fill in the form, as soon as every module of the order has an exercise or a muscle, and they follow every change. **You can always save the plan with hints open.** What you hide before saving stays hidden in the saved plan.
+The hints are there while you still fill in the form, as soon as every module of the order has an exercise or a muscle, and they follow every change. **You can always save the plan with hints open.** What you hide or show again before saving is saved with the plan.
 
 ### The next workout with a plan
 

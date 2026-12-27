@@ -1,6 +1,6 @@
 # Own training plan
 
-**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is released in 0.6.0a4 after an independent review (2026-12-27). Stage 2 is implemented on `feat/own-plan-targets` (2026-12-27, DECISIONS 096 to 099) and awaits its independent review: the user decided not to wait for a month of use (DECISIONS 095).** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
+**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is released in 0.6.0a4 after an independent review (2026-12-27). Stage 2 is on `main` after an independent review (2026-12-27, DECISIONS 096 to 100) and not released yet: the user decided not to wait for a month of use (DECISIONS 095).** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
 
 ## 1. The idea and the user's rules
 
@@ -345,13 +345,13 @@ The speed is that of the model, not of a person. A third way, a plan made from r
 
 **Hints for the plan.** They compare the weighted sets of one round of the order with the V0.5 share of each muscle. A hint appears below 60% of the share, at most three at a time, and each can be hidden. In the first example, at the demo's four workouts a week, these are hamstrings, abdominals and calves, each at 47%: "Hamstrings: about 3 more sets in a round would reach your share." Two more hints: a muscle that is missing completely, and an exercise that was replaced by the same other one three times in a row. Nothing changes without a click.
 
-**As built (2026-12-27).** The rules are in [METHODOLOGY](../METHODOLOGY.md), the reasons in DECISIONS 097 to 099.
+**As built (2026-12-27).** The rules are in [METHODOLOGY](../METHODOLOGY.md), the reasons in DECISIONS 097 to 100.
 
-- A step is done when one set of the target's comparison group reached it, also before the plan was made. If the loads of the gym do not contain the target, the first heavier one reaches it.
+- A step is done when one set of the target's comparison group reached it, also before the plan was made, and its date is in sight. When the next workout is clearly lighter than the best result, the page says that this is not the level of today (user decision). If the loads of the gym do not contain the target, the first heavier one reaches it.
 - The table above is a test: both targets give these paces and answers. Without a date there is neither a pace nor **Save as goal**. With too little data the page says how many sessions are missing at least.
-- The hints use the sets of the plan itself, so they never say that somebody trains too little. Regions with less than half the weight give none, also when a plan leaves them out.
-- The hints are there while a plan is written or pasted, as soon as every module of the order has a line. They never keep it from being saved. A hidden one comes back when the plan changes.
-- Only use can show whether 60% is a good limit, whether three hints are too many, and whether the comparison of the paces helps.
+- The hints use the sets of the plan itself, so they never say that somebody trains too little. Forearms, traps, lower back and adductors give none, also when a plan leaves them out (user decision).
+- The hints are there while a plan is written or pasted, as soon as every module of the order has a line. They never keep it from being saved. A hidden one comes back only after a change of the plan that is about it, for example the sets for its muscle (user decision).
+- The limit of 60% stays, named as a heuristic (user decision). Only use can show whether it is a good one, whether three hints are too many, and whether the comparison of the paces helps.
 
 ## 10. Decisions of the user
 

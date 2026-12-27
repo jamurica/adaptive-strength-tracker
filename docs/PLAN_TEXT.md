@@ -76,7 +76,7 @@ Numbers and dashes at the beginning of a line are left out. `Kolejność:` means
 | `3x` | 3 sets, with your usual range |
 | `5-8` | 5 to 8 repetitions, with your usual number of sets |
 | nothing | Both are left to AST |
-| `target 100` | The load you want to reach, for the lower end of the range. AST shows the steps to it; it does not change what is proposed |
+| `target 100` | The load you want to reach, for the lower end of the range. More than 0, except for added weight and assistance. AST shows the steps to it; it does not change what is proposed |
 | `target 100 by 2027-03-31` | The same with the day by which you want it. AST then compares your recent pace with the one you need. `by 31.03.2027` works too, with the day first |
 | `start 14` | The load for your first session with this exercise. It is used only until there is a result |
 
