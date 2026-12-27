@@ -52,7 +52,7 @@ For each exercise, a session in a lighter week is **set aside**: the progression
 | --- | --- |
 | Records, charts, volume, muscle map, goals reached, steps to a target load | They say what was done |
 | Balance, variety and the days between two workouts of a proposal | The muscles were trained |
-| Rhythm, gaps and breaks of the progression | The user did train. A long break is a break: the longest time without the exercise since the last ordinary session counts |
+| Rhythm, gaps and breaks of the progression | The user did train. A long break is a break: the longest time without the exercise since the last ordinary session counts, judged by the rhythm from before the week |
 | Recorded discomfort | It is a warning. A load is not raised after it |
 | The order of a plan | A lighter workout of module B is module B |
 

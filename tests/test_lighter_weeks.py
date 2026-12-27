@@ -22,7 +22,12 @@ from ast_app.analytics import (
 )
 from ast_app.analytics.loads import load_scale
 from ast_app.analytics.observations import NO_BODY_MASS
-from ast_app.analytics.progression import build_sessions, set_lighter_aside, workouts_set_aside
+from ast_app.analytics.progression import (
+    build_sessions,
+    group_rhythm,
+    set_lighter_aside,
+    workouts_set_aside,
+)
 from ast_app.data_progress import lighter_weeks_and_breaks
 from ast_app.domain import EquipmentType, Execution, LoadingConvention, Mechanics
 from ast_app.forecasting import GoalSpec, GoalType, build_histories, forecast_goal
@@ -204,6 +209,29 @@ def test_a_lighter_session_makes_no_break_and_hides_none() -> None:
     found = recommend(longer + late, days=3)
     assert found.days_since_last == 3
     assert found.action == Action.RECALIBRATE_BREAK
+
+
+def test_a_lighter_session_after_a_break_does_not_stretch_the_rhythm() -> None:
+    # Gaps of 10, 14 and 30 days: the rhythm is 14 days and a break is more than 28.
+    history = [
+        item
+        for day in (0, 10, 24, 54)
+        for item in session(START + timedelta(days=day), "100", [9, 9, 9])
+    ]
+    before = recommend(history, days=36)
+    assert before.action == Action.RECALIBRATE_BREAK
+    assert before.rhythm.break_after == 28
+    done = light(session(START + timedelta(days=95), "80", [8, 8]))
+    after = recommend(history + done, days=7)
+    # Counted as a gap of its own rhythm, 41 days without the exercise would be no break any more.
+    every = build_sessions(history + done, week(99))
+    assert group_rhythm(every, week(99), CONFIG).break_after == 60
+    assert after.rhythm == before.rhythm
+    assert after.action == before.action
+    assert after.target == before.target
+    # The next ordinary session counts again, and so do the days before it.
+    back = session(START + timedelta(days=102), "90", [9, 9, 9])
+    assert recommend(history + done + back, days=7).rhythm.gaps == (30, 41, 7)
 
 
 # Discomfort.

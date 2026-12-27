@@ -667,7 +667,10 @@ def recommend_next(
         raise ValueError("Each set observation must appear once.")
     every = build_sessions(own, as_of)
     sessions, aside = set_lighter_aside(every, config)
-    rhythm = group_rhythm(every, as_of, config)
+    since = tuple(item for item in aside if item.order > sessions[0].order)
+    # The rhythm from before the week judges the time around it. With the lighter sessions, a long
+    # time without the exercise would count as a gap of its own rhythm and hide the break.
+    rhythm = group_rhythm((item for item in every if item not in since), as_of, config)
     days = (as_of - every[0].performed_on).days if every else None
     ignored = tuple(
         item.set_id for session in sessions for item in session.working if rir_ignored(item)
@@ -685,7 +688,6 @@ def recommend_next(
         "ignored_rir_sets": ignored,
         "aside": aside,
     }
-    since = tuple(item for item in aside if item.order > sessions[0].order)
     left_out = (reason("lighter_sessions", sessions=len(since)),) if since else ()
     if key.loading_convention == LoadingConvention.UNKNOWN:
         return Recommendation(
