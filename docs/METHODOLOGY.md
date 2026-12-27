@@ -588,6 +588,17 @@ The owner's plan decides the exercises, the sets, the ranges and the order. AST 
 
 **A target decides nothing.** No rule for the next workout reads it. A test compares the workouts of a plan without targets with those of the same plan with low, near and far targets on every line; another one adds dates.
 
+**Hints for the plan** (DECISIONS 099). They only offer changes. At most three are shown: first a lasting swap, then muscles that the round leaves out, then those with the smallest part of their share.
+
+- *The sets of a round.* Every module as often as it comes in the order. A set counts for a region with the largest weight among its muscles there, 1 for a primary and usually 0.5 for a secondary muscle, as in the V0.5 proposals. A line with a muscle counts with the exercise that it has in the next workout, and a line without sets with the usual number.
+- *The share.* Sets of the round × 2 weighted sets × the weight of the region / the sum of the weights. The weights are those of the training profile. So the plan is only compared with itself: a plan with twice the sets has twice the share.
+- *Few sets.* Below 60% of the share, for regions with at least half of the full weight, and only when at least 2 sets are missing. The forearms, the traps, the lower back and the adductors have a quarter in most profiles and are trained along the way. A plan that has only begun therefore has no hint.
+- *Left out.* The same with no weighted set at all.
+- *A lasting swap.* In the last three workouts that trained the line of a named exercise, it was the same other one each time. Workouts that left the line out do not count.
+- *What is offered.* More sets on a line that trains the region directly, up to 5, or a new line for the muscle with 2 to 5 sets in a module that does not, first where its neighbours are trained. Each offer shows the share with the change, which also counts the longer round.
+
+**The share is a heuristic and no recommended volume.** It spreads the sets that the owner has chosen evenly over the body, by weights that somebody chose. It does not know how much training is enough, and nothing in the literature supports 60% as a limit. No hint is shown as a warning, and none keeps a plan from being saved.
+
 **Exercises for a muscle.** Chosen once by the values of the V0.5 selection and then kept, so that the results can be compared. A swap for one workout does not change that.
 
 **Sets.** Those of the plan, also when V0.3 suggests fewer; then a note says so. Discomfort never removes an exercise that the plan names: it stays with a warning.

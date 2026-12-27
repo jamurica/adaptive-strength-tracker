@@ -789,6 +789,16 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
 .plan-steps .plan-steps-more { border-style: dashed; color: var(--muted); font-size: .8125rem; }
 .own-targets .target-row > .button { justify-self: start; }
 .target-pace { display: grid; gap: .25rem; }
+.own-hints { display: grid; gap: .625rem; padding: .875rem 1rem; border: 1px solid var(--line); border-radius: .625rem; }
+.own-hints h3 { font-size: 1rem; }
+.own-hints ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .625rem; }
+.own-hints li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .375rem 1rem; padding-top: .625rem; border-top: 1px solid var(--line); }
+.own-hints li > p { flex: 1 1 18rem; }
+.own-hints .own-hints-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
+.hint-preview { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }
+.hint-preview li { display: flex; flex-wrap: wrap; gap: .125rem .75rem; padding: .375rem .625rem; border: 1px solid transparent; border-radius: .5rem; }
+.hint-preview li[data-changed] { background: #304626; border-color: #5b7548; color: #d3f5b5; }
+.hint-preview li[data-changed] .muted { color: #d3f5b5; }
 .own-save > label { max-width: 20rem; }
 @container (min-width: 44rem) {
   .own-line { grid-template-columns: 1.5rem minmax(0, 1fr) 4rem 5rem 5.5rem 5.5rem 8.25rem; align-items: start; padding-bottom: 0; border-bottom: 0; }

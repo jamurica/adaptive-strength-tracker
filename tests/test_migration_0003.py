@@ -63,7 +63,7 @@ OWN_PLAN_COLUMNS = (
     "fk_plan_proposals_plan_revision",
 )
 # What 0011 adds to the tables of 0010.
-TARGET_COLUMNS = ("training_plan_items.target_by",)
+TARGET_COLUMNS = ("training_plan_items.target_by", "training_plan_revisions.hidden_hints")
 SETTINGS_TABLES = ("user_settings",)
 V05A_TABLES = (
     "gym_equipment_types",

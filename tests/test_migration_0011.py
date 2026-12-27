@@ -1,8 +1,9 @@
-"""Migration 0011: the date of a target load.
+"""Migration 0011: the date of a target load and the hidden hints of a plan.
 
 No existing row may change, and the downgrade must restore the schema and every row.
 """
 
+import json
 import logging
 
 import pytest
@@ -18,7 +19,7 @@ from test_migration_0010 import add_line, fill
 
 __all__ = ["v04_database", "v05a_database"]
 
-ITEMS = "training_plan_items"
+ITEMS, REVISIONS = "training_plan_items", "training_plan_revisions"
 
 
 @pytest.fixture
@@ -31,18 +32,21 @@ def plan_database(v05a_database: tuple[Config, Engine]) -> tuple[Config, Engine]
     return config, engine
 
 
-def test_upgrade_adds_an_empty_column_and_downgrade_restores_every_row(
+def test_upgrade_adds_two_empty_columns_and_downgrade_restores_every_row(
     plan_database: tuple[Config, Engine], caplog: pytest.LogCaptureFixture
 ) -> None:
     config, engine = plan_database
     original, before = full_snapshot(engine), structure(engine)
     command.upgrade(config, "0011_plan_targets_and_hints")
     upgraded = full_snapshot(engine)
-    lines, earlier = upgraded.pop(ITEMS), dict(original)[ITEMS]
-    assert len(lines) == len(earlier) == 3
-    for now, then in zip(lines, earlier, strict=True):
-        assert len(now) == len(then) + 2 and set(now) - set(then) <= {None, "null"}
-    assert upgraded == {name: rows for name, rows in original.items() if name != ITEMS}
+    for table, count in ((ITEMS, 3), (REVISIONS, 1)):
+        rows, earlier = upgraded.pop(table), original[table]
+        assert len(rows) == len(earlier) == count
+        for now, then in zip(rows, earlier, strict=True):
+            assert len(now) == len(then) + 2 and set(now) - set(then) <= {None, "null"}
+    assert upgraded == {
+        name: rows for name, rows in original.items() if name not in (ITEMS, REVISIONS)
+    }
     # The models match the newest migration.
     assert later_names(engine) == set()
     with engine.connect() as connection:
@@ -55,8 +59,11 @@ def test_upgrade_adds_an_empty_column_and_downgrade_restores_every_row(
 
     command.upgrade(config, "0011_plan_targets_and_hints")
     run(engine, f"UPDATE {ITEMS} SET target_by = '2027-03-31' WHERE target_load_kg IS NOT NULL")
+    hidden = json.dumps([{"muscle": "calves"}])
+    run(engine, f"UPDATE {REVISIONS} SET hidden_hints = :hidden", hidden=hidden)
     command.downgrade(config, "0010_own_plans")
     assert "drops the dates of 1 target loads" in caplog.text
+    assert "shows the hidden hints of 1 plan revisions again" in caplog.text
     # The target itself stays, and coming back finds no date.
     assert (full_snapshot(engine), structure(engine)) == (original, before)
     command.upgrade(config, "head")

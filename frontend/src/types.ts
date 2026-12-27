@@ -1549,6 +1549,54 @@ export interface PlanTargets {
   targets: PlanTarget[]
 }
 
+/** What a hint is about: a muscle, or an exercise that a module names. */
+export type PlanHintKey =
+  | { muscle: PlanMuscle; module: null; exercise_id: null }
+  | { muscle: null; module: string; exercise_id: string }
+
+/** Weighted sets in one round of the order. The share is a heuristic and no recommended volume. */
+export interface PlanHintShare {
+  sets: number
+  share: number
+}
+
+export interface PlanHintOption {
+  kind: 'more_sets' | 'new_line' | 'replace'
+  module: string
+  /** The line that changes, from 0. Null for a new one. */
+  line: number | null
+  exercise_name: string | null
+  /** The sets that the line has then. Null keeps them. */
+  sets: number | null
+  new_exercise_id: string | null
+  new_exercise_name: string | null
+  after: PlanHintShare | null
+}
+
+export interface PlanHint {
+  key: PlanHintKey
+  kind: 'swapped' | 'left_out' | 'few_sets'
+  muscle: PlanMuscle | null
+  now: PlanHintShare | null
+  sets_missing: number | null
+  module: string | null
+  exercise_name: string | null
+  instead_name: string | null
+  workouts: string[]
+  options: PlanHintOption[]
+}
+
+export interface PlanHints {
+  revision: number
+  /** At most three. */
+  hints: PlanHint[]
+  hidden: PlanHintKey[]
+  /** How many of the hidden ones there would be now. */
+  hidden_now: number
+  /** Exercises without muscles in the library, which no hint can count. */
+  without_muscles: string[]
+}
+
 export interface PlanTextIssue {
   code: string
   severity: 'error' | 'note'

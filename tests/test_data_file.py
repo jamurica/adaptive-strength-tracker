@@ -241,7 +241,11 @@ def fill(client: TestClient) -> None:
         "modules": [{"label": "A", "items": lines}, {"label": "B", "items": lines[1:]}],
     }
     saved = send(client, "POST", "/plans", plan)
+    # A hint of each kind is hidden in its last revision.
     send(client, "PUT", f"/plans/{saved['id']}", plan | {"order": ["B", "A"], "revision": 1})
+    hidden = [{"muscle": "calves"}, {"module": "A", "exercise_id": bench}]
+    hints = {"revision": 2, "hidden": hidden}
+    send(client, "PUT", f"/plans/{saved['id']}/hidden-hints", hints)
 
 
 def add_mark(settings: Settings) -> None:
@@ -429,13 +433,30 @@ def test_a_merged_exercise_in_a_stored_document_becomes_what_it_is_now(
     assert other.get(f"{API}/planning/proposals").status_code == 200
 
 
-def test_a_file_from_before_the_dates_of_targets_is_read(
+def test_the_hidden_hints_stay_hidden_in_the_other_database(
     full: TestClient, target: tuple[Settings, TestClient]
 ) -> None:
-    """A file of 0.6.0a4 has plans without dates."""
+    upload(target[1], exported(full))
+    for client in (full, target[1]):
+        [plan] = client.get(f"{API}/plans").json()
+        found = client.get(f"{API}/plans/{plan['id']}/hints").json()
+        # An own exercise can have another identity here. The bench is of the library.
+        assert [(key["muscle"], key["module"]) for key in found["hidden"]] == [
+            ("calves", None),
+            (None, "A"),
+        ]
+        assert found["hidden"][1]["exercise_id"] == library(client)[BENCH]["id"]
+
+
+def test_a_file_from_before_the_second_stage_of_the_plans_is_read(
+    full: TestClient, target: tuple[Settings, TestClient]
+) -> None:
+    """A file of 0.6.0a4 has plans without dates and without hidden hints."""
     data = exported(full)
     for row in data["tables"]["training_plan_items"]:
         del row["target_by"]
+    for row in data["tables"]["training_plan_revisions"]:
+        del row["hidden_hints"]
     other = target[1]
     upload(other, data)
     [plan] = other.get(f"{API}/plans").json()
@@ -721,6 +742,8 @@ def in_a_circle(data: dict) -> None:
         (damage("progression_rep_ranges", rep_min=9), "lower bound must be below"),
         (damage("user_settings", default_sets=9), "user_settings, row 1: default_sets is invalid"),
         (damage("user_settings", training_profile="bulk"), "training_profile is invalid"),
+        (damage("training_plan_revisions", hidden_hints=[{"muscle": "wings"}]), "hidden_hints is"),
+        (damage("training_plan_revisions", hidden_hints={"muscle": "calves"}), "hidden_hints is"),
         (damage("user_exercise_aliases", name="..."), "must contain a letter or number"),
         (damage("recommendations", sets=0), "recommendations, row 1: the database refuses it"),
         (damage("model_versions", config={}), "do not match their checksum"),

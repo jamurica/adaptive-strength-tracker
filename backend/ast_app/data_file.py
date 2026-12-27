@@ -23,7 +23,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import ValidationError
+from pydantic import Field, TypeAdapter, ValidationError
 from sqlalchemy import (
     JSON,
     Boolean,
@@ -73,7 +73,7 @@ from ast_app.models import (
     Recommendation,
     UTCDateTime,
 )
-from ast_app.own_plans import PlanContent, PlanItemInput, PlanModuleInput
+from ast_app.own_plans import MAX_HIDDEN, HintKey, PlanContent, PlanItemInput, PlanModuleInput
 from ast_app.planning.own_workout import own_plan_rules
 from ast_app.planning.profiles import plan_rules, progression_rules
 from ast_app.progression import RepRangeInput
@@ -186,6 +186,7 @@ ADDED_LATER: frozenset[str | tuple[str, str]] = frozenset(
         "training_plan_modules",
         "training_plan_items",
         ("training_plan_items", "target_by"),
+        ("training_plan_revisions", "hidden_hints"),
         "plan_workout_marks",
         ("plan_proposals", "plan_revision_id"),
         ("plan_proposals", "plan_module"),
@@ -606,6 +607,9 @@ def check_contents(rows: Rows) -> None:
             raise refused("goal_forecast_snapshots", number, "the forecast cannot be read.")
 
 
+HIDDEN_HINTS = TypeAdapter(Annotated[list[HintKey], Field(max_length=MAX_HIDDEN)] | None)
+
+
 def check_plans(rows: Rows) -> None:
     """The modules and the order of every revision, as the form of a plan checks them."""
     modules = by_parent(rows["training_plan_modules"], "revision_id")
@@ -642,6 +646,11 @@ def check_plans(rows: Rows) -> None:
         known = row["known_workouts"]
         if not isinstance(known, list) or not all(isinstance(item, str) for item in known):
             raise refused("training_plan_revisions", number, "known_workouts must be a list.")
+        hidden = row["hidden_hints"]
+        try:
+            HIDDEN_HINTS.validate_python(hidden)
+        except ValidationError as error:
+            raise refused("training_plan_revisions", number, "hidden_hints is invalid.") from error
         first = row["first_place"]
         if first is not None and not 0 <= first < len(row["places"]):
             raise refused("training_plan_revisions", number, "first_place is not in the order.")

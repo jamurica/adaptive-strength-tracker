@@ -209,6 +209,25 @@ def line_targets(
     }
 
 
+def planned_exercises(
+    inputs: PlanInputs,
+    sources: TargetSources,
+    progress: Progress,
+    *,
+    kept: Mapping[str, Mapping[int, str]],
+    config: PlanConfig,
+) -> dict[str, dict[int, str]]:
+    """The exercise of every line of the plan, by module, as ``propose_module`` has them."""
+    first = progress.revision.modules[0].label
+    maker = _Maker(
+        inputs=inputs, sources=sources, progress=progress, label=first, kept=kept, config=config
+    )
+    return {
+        label: {index: name for index, (name, _kept) in found.items()}
+        for label, found in maker.filled().items()
+    }
+
+
 @dataclass(frozen=True)
 class _Maker:
     inputs: PlanInputs
@@ -274,7 +293,11 @@ class _Maker:
         return ranked[0].exercise_id if ranked else None
 
     def assigned(self) -> dict[int, tuple[str, bool]]:
-        """The exercise of each line of the module, and whether a muscle line kept it.
+        """The exercise of each line of the module, and whether a muscle line kept it."""
+        return dict(sorted(self.filled()[self.label].items()))
+
+    def filled(self) -> dict[str, dict[int, tuple[str, bool]]]:
+        """The same for every module.
 
         The muscle lines of every module are filled in the order of the plan, so that two modules
         with the same muscle get different exercises.
@@ -303,7 +326,7 @@ class _Maker:
                 name = self.for_muscle(line.muscle, here, everywhere - here)
                 if name is not None:
                     found[index] = (name, False)
-        return dict(sorted(filled[self.label].items()))
+        return filled
 
     # Targets.
 

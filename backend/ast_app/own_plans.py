@@ -12,7 +12,7 @@ from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import Field, StringConstraints, field_validator, model_validator
+from pydantic import ConfigDict, Field, StringConstraints, field_validator, model_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 
@@ -126,6 +126,33 @@ class PlanInput(NameInput, PlanContent):
         if self.next_place is not None and self.next_place >= len(self.order):
             raise ValueError("The next workout is not in the order.")
         return self
+
+
+class HintKey(APIModel):
+    """What a hint is about: a muscle, or an exercise that a module names (``own_plan_hints``)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    muscle: PlanMuscle | None = None
+    module: Label | None = None
+    exercise_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def one_subject(self) -> Self:
+        swap = self.module is not None and self.exercise_id is not None
+        muscle_alone = self.module is None and self.exercise_id is None
+        if not (swap if self.muscle is None else muscle_alone):
+            raise ValueError("A hint is about a muscle, or about an exercise of a module.")
+        return self
+
+
+# Every muscle, and every line of a plan.
+MAX_HIDDEN = 200
+
+
+def stored_hints(hidden: Iterable[HintKey]) -> list[dict[str, str]] | None:
+    found = [key.model_dump(mode="json", exclude_none=True) for key in dict.fromkeys(hidden)]
+    return found or None
 
 
 class PlanCreate(PlanInput):
@@ -505,8 +532,11 @@ def change_plan(
             raise HTTPException(409, CHANGED)
         content = stored_content(session, payload, user_id=user_id)
         plan.name = payload.name
-        if content != content_of(plan.current) or payload.next_place is not None:
-            add_revision(session, plan, content, payload.next_place)
+        same, hidden = content == content_of(plan.current), plan.current.hidden_hints
+        if not same or payload.next_place is not None:
+            revision = add_revision(session, plan, content, payload.next_place)
+            # Only another place in the order: the plan is the same, and so are its hints.
+            revision.hidden_hints = hidden if same else None
         session.flush()
         return one_read(session, plan)
 

@@ -22,6 +22,7 @@ from ast_app import (
     next_workout,
     notation_api,
     notebook,
+    own_plan_hints,
     own_plan_targets,
     own_plan_text,
     own_plan_workouts,
@@ -139,6 +140,7 @@ def create_app(settings: Settings | None = None, *, identify: Identify | None = 
         # Before the plans, whose addresses would take "progress" for a plan.
         own_plan_workouts.router,
         own_plan_targets.router,
+        own_plan_hints.router,
         own_plan_text.router,
         own_plans.router,
         goals.router,

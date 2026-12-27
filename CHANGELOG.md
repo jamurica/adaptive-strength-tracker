@@ -7,9 +7,11 @@
 - **Steps to a target load:** the available loads on the way to it, the done ones with their date, and the next one. A target never raises a load sooner. `GET /plans/{id}/targets`.
 - **Is the pace enough?** A target can have a date, in the form or as `target 100 by 2027-03-31` (`cel 100 do 31.03.2027`). AST compares your recent pace with the needed one by the rules of the goals, without a chance or a forecast, or says how many sessions are missing. **Save as goal** makes an ordinary goal after a click.
 
+- **Hints for the plan:** at most three, about a muscle with few sets or none and about an exercise that you always replace by the same other one. A change is previewed, goes into the form and is saved only by you. Each hint can be hidden until the plan changes. The share behind them is a heuristic, not a recommended volume. `GET /plans/{id}/hints`, `PUT /plans/{id}/hidden-hints`.
+
 **Fixed:** of two workouts on one day, a proposal that AST chose is compared with the one that fits it better, and of equal ones with the one entered first (DECISIONS 096).
 
-**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0011_plan_targets_and_hints`: one empty column; no existing row changes).
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0011_plan_targets_and_hints`: two empty columns; no existing row changes).
 
 ## 0.6.0a4 · Your own training plan, and how you felt in the notes · 2026-12-27
 

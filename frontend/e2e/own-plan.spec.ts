@@ -261,6 +261,62 @@ test('a target load is shown as steps', async ({ page }, testInfo) => {
   }
 })
 
+test('a hint is previewed, put into the form and hidden', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const library = await (await page.request.get(`${API}/exercises`, { params: { limit: 200 } })).json() as { id: string; canonical_name: string }[]
+  const item = (name: string, sets = 3) => ({ exercise_id: library.find((exercise) => exercise.canonical_name === name)!.id, sets, rep_min: 5, rep_max: 8 })
+  try {
+    // Two days without the calves and the abdominals.
+    const response = await page.request.post(`${API}/plans`, { data: {
+      name: `Hints ${mine}`, activate: true, order: ['A', 'B'],
+      modules: [
+        { label: 'A', name: null, items: [item('Barbell Back Squat'), item('Barbell Bench Press'), item('Seated Cable Row')] },
+        { label: 'B', name: null, items: [item('Barbell Romanian Deadlift'), item('Seated Dumbbell Shoulder Press'), item('Pull-Up')] },
+      ],
+    } })
+    expect(response.status()).toBe(201)
+    await page.goto('/#/progression/plan')
+    const hints = page.getByRole('region', { name: 'Hints for this plan' })
+    await expect(hints.getByRole('listitem')).toHaveCount(2)
+    await expect(hints).toContainText('Calves: no set in a round, also not along the way. About 3 sets would reach the share.')
+    await expect(hints).toContainText('It is no recommended volume.')
+    await expectNoHorizontalOverflow(page)
+
+    // The preview changes nothing, and closing it neither.
+    await hints.getByRole('button', { name: 'See the change for calves' }).click()
+    const preview = page.getByRole('dialog', { name: 'Preview of the change' })
+    await expect(preview.getByRole('listitem')).toHaveCount(4)
+    await expect(preview.locator('[data-changed]')).toHaveText(/Any exercise for calves.*3 sets.*new/)
+    await expect(preview).toContainText('Calves: now 0 of 3 weighted sets, with the change 3 of 3.5.')
+    await preview.getByRole('combobox', { name: 'Change' }).selectOption({ label: 'B: add “Any exercise for calves”, 3 sets' })
+    await expect(preview.getByRole('heading', { name: 'Module B with the change' })).toBeVisible()
+    await preview.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByLabel(/^Exercise or muscle, B line/)).toHaveCount(3)
+
+    // Put into the form, it is still not saved. Saving is the same as for any other change.
+    await hints.getByRole('button', { name: 'See the change for calves' }).click()
+    await preview.getByRole('combobox', { name: 'Change' }).selectOption({ label: 'B: add “Any exercise for calves”, 3 sets' })
+    await preview.getByRole('button', { name: 'Put it into the form' }).click()
+    await expect(page.getByLabel('Exercise or muscle, B line 4')).toHaveValue('Any exercise for calves')
+    await expect(page.getByLabel('Sets, B line 4')).toBeFocused()
+    expect((await savedPlan(page.request, `Hints ${mine}`)).revision).toBe(1)
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(hints.getByRole('listitem')).toHaveCount(1)
+    expect((await savedPlan(page.request, `Hints ${mine}`)).modules[1].items[3]).toMatchObject({ muscle: 'calves', sets: 3 })
+
+    // A hidden hint stays away, also on a page that is opened again.
+    await hints.getByRole('button', { name: 'Hide the hint about abdominals' }).click()
+    await expect(hints).toContainText('1 hint hidden until the plan changes.')
+    await page.reload()
+    await expect(hints).toContainText('1 hint hidden until the plan changes.')
+    await expect(hints.getByRole('listitem')).toHaveCount(0)
+    await hints.getByRole('button', { name: 'Show again' }).click()
+    await expect(hints.getByRole('listitem')).toHaveCount(1)
+  } finally {
+    await removePlans(page.request, mine)
+  }
+})
+
 /**
  * A module reads the whole log, and saving one needs a date after every workout. Each execution
  * trains in its own year from 2900, later than every other test, and deletes what it logged.

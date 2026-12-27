@@ -767,7 +767,9 @@ class TrainingPlan(CreatedAt, Base):
 
 
 class TrainingPlanRevision(CreatedAt, Base):
-    """The modules and their order from one change of a plan to the next. Never changed.
+    """The modules and their order from one change of a plan to the next.
+
+    Only the hidden hints change. The rest never does.
 
     What comes next is always worked out from the workouts (``planning/own_plan.py``). A revision
     therefore keeps only where it begins: the last day with a completed workout and the workouts of
@@ -790,6 +792,8 @@ class TrainingPlanRevision(CreatedAt, Base):
     first_place: Mapped[int | None]
     known_on: Mapped[date | None]
     known_workouts: Mapped[list[str]] = mapped_column(JSON)
+    # The hints that the owner does not want to see until the plan changes (``own_plan_hints.py``).
+    hidden_hints: Mapped[list[dict[str, str]] | None] = mapped_column(JSON(none_as_null=True))
 
     plan: Mapped[TrainingPlan] = relationship(back_populates="revisions")
     modules: Mapped[list[TrainingPlanModule]] = relationship(

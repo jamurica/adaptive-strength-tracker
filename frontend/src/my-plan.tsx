@@ -9,11 +9,12 @@ import { links, navigate } from './navigation'
 import { carriedPlace, draftOf, draftOfText, draftProblem, newPlan, planInput, sameDraft } from './plan-draft'
 import type { DraftProblem, PlanDraft } from './plan-draft'
 import { PlanForm } from './plan-form'
+import { PlanHintsPanel } from './plan-hints'
 import { PlanPaste } from './plan-paste'
 import { PlanTargetsPanel } from './plan-targets'
 import { hasTargets } from './plan-targets-format'
 import { PlanningTabs } from './planning-nav'
-import type { Exercise, OwnPlan, PlanProgress } from './types'
+import type { Exercise, OwnPlan, PlanHintKey, PlanHints, PlanProgress } from './types'
 import { Dialog, Feedback, PageHeader, ResourceFeedback } from './ui'
 
 const copy = messages.myPlan
@@ -93,6 +94,9 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
   const action = useAction()
   const progress = useResource<PlanProgress>(plan ? planPath(plan.id, '/progress') : null)
   const changed = !sameDraft(draft, saved)
+  // The hints are about the plan that is saved.
+  const hints = useResource<PlanHints>(plan && !changed ? planPath(plan.id, '/hints') : null)
+  const hiding = useAction()
   const dirty = changed || chosen !== null
   useUnsavedEntries(dirty)
   useEffect(() => {
@@ -106,6 +110,17 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
   function change(next: PlanDraft) {
     setProblem(null)
     setDraft(next)
+  }
+
+  function hide(keys: PlanHintKey[]) {
+    if (!plan) return
+    void hiding.run(() => write(planPath(plan.id, '/hidden-hints'), 'PUT', { revision: plan.revision, hidden: keys }), hints.refresh)
+  }
+
+  /** The form with the change of a hint. The changed line gets the focus, so that it is in sight. */
+  function applyHint(next: PlanDraft, line: string) {
+    change(next)
+    window.setTimeout(() => section.current?.querySelector<HTMLElement>(`[data-line="${line}"] [data-field="sets"]`)?.focus())
   }
 
   function save(switchOn: boolean) {
@@ -150,6 +165,11 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
           </button>
         </header>
         <PlanForm draft={draft} library={library} onAdded={onAdded} onChange={change} onOrder={(next) => { setChosen(null); change(next) }} />
+        {hints.latest && (
+          <PlanHintsPanel found={hints.latest} draft={draft} busy={hiding.pending || hints.pending}
+            onHide={(key) => hide([...hints.latest!.hidden, key])} onShowHidden={() => hide([])} onUse={applyHint} />
+        )}
+        <Feedback text={hiding.error} error />
         <div className="own-save">
           <label>{copy.next.label}
             <select value={chosen ?? automatic} onChange={(event) => {
