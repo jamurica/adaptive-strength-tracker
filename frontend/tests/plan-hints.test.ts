@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hintsInput, newLine, planInput } from '../src/plan-draft'
 import type { LineDraft, PlanDraft } from '../src/plan-draft'
 import { afterText, hintText, optionText, previewLines, sameKey, withHint } from '../src/plan-hints-format'
-import type { PlanHint, PlanHintOption } from '../src/types'
+import type { HiddenHint, PlanHint, PlanHintOption } from '../src/types'
 
 const line = (values: Partial<LineDraft>): LineDraft => ({ ...newLine(), ...values })
 const draft: PlanDraft = {
@@ -23,12 +23,12 @@ const option = (values: Partial<PlanHintOption>): PlanHintOption => ({
 const more = option({})
 const added = option({ kind: 'new_line', module: 'A', line: null, sets: 3, after: { sets: 6, share: 6.83 } })
 const hamstrings: PlanHint = {
-  key: { muscle: 'hamstrings', module: null, exercise_id: null }, kind: 'few_sets', muscle: 'hamstrings', now: { sets: 3, share: 6.33 },
+  key: { muscle: 'hamstrings', module: null, exercise_id: null }, subject: '3+0', kind: 'few_sets', muscle: 'hamstrings', now: { sets: 3, share: 6.33 },
   sets_missing: 3, module: null, exercise_name: null, instead_name: null, workouts: [], options: [more, added],
 }
 const replace = option({ kind: 'replace', module: 'A', line: 1, sets: null, new_exercise_id: 'dumbbell', new_exercise_name: 'Flat Dumbbell Bench Press', after: null })
 const swapped: PlanHint = {
-  key: { muscle: null, module: 'A', exercise_id: 'bench' }, kind: 'swapped', muscle: null, now: null, sets_missing: null, module: 'A',
+  key: { muscle: null, module: 'A', exercise_id: 'bench' }, subject: 'named', kind: 'swapped', muscle: null, now: null, sets_missing: null, module: 'A',
   exercise_name: 'Barbell Bench Press', instead_name: 'Flat Dumbbell Bench Press', workouts: ['2026-12-20', '2026-12-16', '2026-12-13'], options: [replace],
 }
 
@@ -85,14 +85,16 @@ describe('hints for a plan', () => {
 })
 
 describe('the hints for a form', () => {
+  const hidden: HiddenHint[] = [{ key: hamstrings.key, subject: hamstrings.subject }]
+
   it('are asked with the lines that say something, in the numbers that the options use', () => {
     const open: PlanDraft = { ...draft, modules: [
       { ...draft.modules[0], lines: [line({ text: 'bnch', sets: '3' }), draft.modules[0].lines[0], line({ text: 'Seated Cable Row', exercise_id: 'row' }), draft.modules[0].lines[2]] },
       { ...draft.modules[1], lines: [line({ text: 'x', exercise_id: 'rdl', sets: '40' })] },
       { key: 'c', label: 'C', name: '', lines: [line({})] },
     ] }
-    expect(hintsInput(open, 'plan', [hamstrings.key])).toEqual({
-      plan_id: 'plan', order: ['A', 'B'], hidden: [hamstrings.key], modules: [
+    expect(hintsInput(open, 'plan', hidden, false)).toEqual({
+      plan_id: 'plan', order: ['A', 'B'], hidden, keep_hidden: false, modules: [
         // Without the name that is still open and the exercise that is there twice.
         { label: 'A', items: [{ exercise_id: 'row', muscle: null, sets: 3 }, { exercise_id: 'bench', muscle: null, sets: 4 }] },
         // A number of sets that the form will refuse is left to AST for now.
@@ -101,12 +103,14 @@ describe('the hints for a form', () => {
     })
     expect(withHint(open, swapped, replace)!.line).toMatchObject({ exercise_id: 'dumbbell', sets: '4' })
     // While a module of the order is empty, nobody knows what the plan leaves out.
-    expect(hintsInput({ ...open, order: ['A', 'B', 'C'] }, null, [])).toBeNull()
-    expect(hintsInput({ ...draft, order: [] }, null, [])).toBeNull()
+    expect(hintsInput({ ...open, order: ['A', 'B', 'C'] }, null)).toBeNull()
+    expect(hintsInput({ ...draft, order: [] }, null)).toBeNull()
+    // What is hidden for the saved plan stays so, unless the form asks for all of them.
+    expect(hintsInput(draft, null)).toMatchObject({ hidden: [], keep_hidden: true })
   })
 
-  it('that were hidden there are saved with the plan', () => {
-    expect(planInput(draft, null, [hamstrings.key]).hidden_hints).toEqual([hamstrings.key])
+  it('that were hidden there are saved with the plan and with what they were about', () => {
+    expect(planInput(draft, null, hidden).hidden_hints).toEqual(hidden)
     expect(planInput(draft, null).hidden_hints).toEqual([])
   })
 })

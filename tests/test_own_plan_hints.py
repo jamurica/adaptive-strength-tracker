@@ -9,10 +9,19 @@ from uuid import uuid4
 
 import pytest
 from ast_app.domain import PlanMuscle
-from ast_app.planning.plan_hints import ENOUGH, MAX_HINTS, MIN_WEIGHT, REGION_MUSCLE
+from ast_app.planning.plan_hints import ENOUGH, MAX_HINTS, REGION_MUSCLE, WITHOUT_HINTS
 from ast_app.planning.profiles import PROFILES
 from fastapi.testclient import TestClient
-from test_own_plan_proposals import DAY, THREE_DAYS, demo, demo_settings, from_text, get
+from test_own_plan_proposals import (
+    DAY,
+    THREE_DAYS,
+    demo,
+    demo_settings,
+    from_text,
+    get,
+    save,
+    swap,
+)
 from test_own_plan_targets import exercises, log, one_module, saved_with
 from test_own_plans_api import BENCH, CURL, ROW, SQUAT, line, send
 
@@ -128,20 +137,25 @@ def test_a_plan_that_has_only_begun_gets_no_hint(demo: TestClient) -> None:
     assert found["hints"] == []
 
 
-def test_regions_that_are_trained_along_the_way_get_no_hint(demo: TestClient) -> None:
-    """Forearms, traps, lower back and adductors have a quarter of the weight of the others."""
-    plan = from_text(demo, FULL)
+@pytest.mark.parametrize("profile", ["hybrid", "strength", "hypertrophy", "maintenance"])
+def test_four_regions_never_get_a_hint(demo: TestClient, profile: str) -> None:
+    """User decision (DECISIONS 100), also where a profile gives them half of the weight."""
+    assert WITHOUT_HINTS == {"forearms", "traps_neck", "lower_back", "adductors"}
+    send(demo, "PUT", "/settings/profile", {"profile": profile})
+    # Many sets of presses only, so that every other region is far below its share.
+    text = "Plan: Presses\nA:\nBarbell Bench Press 10x\nFlat Dumbbell Bench Press 10x\nchest 10x\n"
+    plan = from_text(demo, text)
     shown = set()
     hidden: list[dict] = []
     while found := hints(demo, plan)["hints"]:
         shown |= {hint["muscle"] for hint in found}
         hidden += [hint["key"] for hint in found]
         hide(demo, plan, hidden)
-    assert shown.isdisjoint({"forearms", "traps_neck", "lower_back", "adductors", "obliques"})
-    # Every region that can get a hint has a word of its own, in every profile.
-    for profile in PROFILES.values():
-        for region, weight in profile.region_weights or ():
-            assert weight < MIN_WEIGHT or REGION_MUSCLE[region] in PlanMuscle
+    assert {"calves", "hamstrings", "biceps", "abdominals", "upper_back"} <= shown
+    assert shown.isdisjoint(WITHOUT_HINTS | {"obliques"})
+    # Every region that can get a hint has a word of its own.
+    for region, _weight in PROFILES[profile].region_weights or ():
+        assert region in WITHOUT_HINTS or REGION_MUSCLE[region] in PlanMuscle
 
 
 @pytest.mark.parametrize(
@@ -270,7 +284,7 @@ def test_a_swap_hint_goes_with_the_change_and_not_with_another_one(
 # Hiding.
 
 
-def test_a_hidden_hint_stays_away_until_the_plan_changes(demo: TestClient) -> None:
+def test_a_hidden_hint_stays_away_while_the_plan_is_the_same(demo: TestClient) -> None:
     plan = from_text(demo, THREE_DAYS)
     first, *others = about(hints(demo, plan))
     answer = hide(demo, plan, [key(first)])
@@ -289,12 +303,139 @@ def test_a_hidden_hint_stays_away_until_the_plan_changes(demo: TestClient) -> No
     assert moved["revision"] == 2 and first not in about(hints(demo, plan))
     hide(demo, plan, [], revision=1, code=409)
 
-    # Another number of sets is another plan.
-    body = content(moved)
-    body["modules"][0]["items"][0]["sets"] = 5
-    assert send(demo, "PUT", f"/plans/{plan['id']}", body)["revision"] == 3
-    again = hints(demo, plan)
-    assert first in about(again) and again["hidden"] == []
+
+def of_line(plan: dict, name: str) -> tuple[str, int]:
+    """The module and the number of the line with this exercise or muscle."""
+    return next(
+        (module["label"], index)
+        for module in plan["modules"]
+        for index, item in enumerate(module["items"])
+        if name in (item["muscle"], item["exercise_name"])
+    )
+
+
+def with_line(plan: dict, name: str, **values: object) -> dict:
+    """The body that saves the plan with other values on one line."""
+    label, index = of_line(plan, name)
+    body = content(plan)
+    [module] = [item for item in body["modules"] if item["label"] == label]
+    module["items"][index] |= values
+    return body
+
+
+@pytest.mark.parametrize(
+    ("name", "values", "stays"),
+    [
+        # What says nothing about the calves.
+        (BENCH, {"target_load_kg": 110, "target_by": "2027-05-01"}, True),
+        (BENCH, {"sets": 5}, True),
+        ("calves", {"rep_min": 8, "rep_max": 12}, True),
+        ("Seated Cable Row", {"exercise_id": None, "muscle": "back"}, True),
+        # Their sets.
+        ("calves", {"sets": 2}, False),
+        ("calves", {"sets": None}, False),
+        ("calves", {"muscle": "abdominals"}, False),
+    ],
+)
+def test_only_a_change_about_the_hint_brings_it_back(
+    demo: TestClient, name: str, values: dict, stays: bool
+) -> None:
+    """User decision (DECISIONS 100): other changes of the plan leave it hidden."""
+    text = THREE_DAYS.replace("abs 3x12-20\n", "")
+    plan = from_text(demo, text)
+    assert "calves" in about(hints(demo, plan))
+    hide(demo, plan, [key("calves")])
+    body = with_line(plan, name, **values)
+    # The form says before saving what the saved plan then has.
+    before = preview(demo, draft_of(body, plan_id=plan["id"]))
+    assert ("calves" not in about(before)) == stays
+    changed = send(demo, "PUT", f"/plans/{plan['id']}", body)
+    assert changed["revision"] == 2
+    assert hints(demo, plan) == before
+    assert before["hidden"] == ([key("calves")] if stays else [])
+    if not stays:
+        # Going back is one more change of the same sets, and the owner has seen the hint again.
+        undone = content(plan) | {"revision": 2}
+        send(demo, "PUT", f"/plans/{plan['id']}", undone)
+        assert "calves" in about(hints(demo, plan))
+
+
+def test_a_hint_that_is_settled_is_forgotten(demo: TestClient) -> None:
+    """Enough sets end the hint. When they go again, it is a new one."""
+    plan = from_text(demo, THREE_DAYS)
+    hide(demo, plan, [key("calves")])
+    changed = send(demo, "PUT", f"/plans/{plan['id']}", with_line(plan, "biceps", muscle="calves"))
+    found = hints(demo, plan)
+    assert "calves" not in about(found) and found["hidden"] == []
+    send(demo, "PUT", f"/plans/{plan['id']}", content(plan) | {"revision": changed["revision"]})
+    assert "calves" in about(hints(demo, plan))
+
+
+def test_other_modules_and_a_round_change_only_what_they_are_about(demo: TestClient) -> None:
+    plan = from_text(demo, THREE_DAYS)
+    muscles = ["hamstrings", "abdominals", "calves"]
+    assert set(about(hints(demo, plan))) == set(muscles)
+    hide(demo, plan, [key(muscle) for muscle in muscles])
+    # One more exercise for the hamstrings, which does nothing for the other two.
+    body = content(plan)
+    library = {item["canonical_name"]: item["id"] for item in get(demo, "/exercises", limit=200)}
+    body["modules"][2]["items"].append(line(library["Barbell Romanian Deadlift"], 1))
+    plan = send(demo, "PUT", f"/plans/{plan['id']}", body)
+    assert hints(demo, plan)["hidden"] == [key("abdominals"), key("calves")]
+    # The line moves to another module. A round has as many sets as before.
+    body = content(plan)
+    body["modules"][0]["items"].append(body["modules"][1]["items"].pop(2))
+    plan = send(demo, "PUT", f"/plans/{plan['id']}", body)
+    assert hints(demo, plan)["hidden"] == [key("abdominals"), key("calves")]
+    # The legs come twice in a round, and with them the abdominals. The calves are with the bench.
+    body = content(plan) | {"order": ["A", "B", "C", "B"]}
+    plan = send(demo, "PUT", f"/plans/{plan['id']}", body)
+    assert hints(demo, plan)["hidden"] == [key("calves")]
+
+
+def test_a_swap_in_the_plan_leaves_the_other_hints_hidden(demo: TestClient) -> None:
+    """ "Change in the plan" makes a version of the plan as the form does."""
+    plan = from_text(demo, THREE_DAYS)
+    hide(demo, plan, [key("calves")])
+    proposal = save(demo, "A")
+    other = proposal["items"][0]["substitutes"][0]["group"]["exercise_id"]
+    swap(demo, proposal, 0, other, scope="plan")
+    found = hints(demo, plan)
+    assert found["revision"] == 2 and found["hidden"] == [key("calves")]
+
+
+def test_neither_training_nor_the_library_brings_a_hint_back(demo: TestClient) -> None:
+    """Which exercise a muscle gets, and what muscles an exercise has, is no change of the plan."""
+    plan = from_text(demo, THREE_DAYS)
+    hide(demo, plan, [key("hamstrings"), key("calves")])
+    found = get(demo, "/exercises", q="Barbell Romanian Deadlift")[0]
+    muscles = [
+        {"muscle": slug, "role": "primary", "weight": 0.5} for slug in ("hamstrings", "calves")
+    ]
+    send(demo, "PUT", f"/exercises/{found['id']}/muscles", {"muscles": muscles})
+    assert hints(demo, plan)["hidden"] == [key("hamstrings"), key("calves")]
+    body = with_line(plan, BENCH, sets=5)
+    send(demo, "PUT", f"/plans/{plan['id']}", body)
+    assert hints(demo, plan)["hidden"] == [key("hamstrings"), key("calves")]
+
+
+def test_a_hidden_swap_comes_back_only_with_its_exercise(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    bench, dumbbell = exercises[BENCH], exercises[DUMBBELL]
+    log(client, 0, bench, (80, 6))
+    plan = one_module(client, line(bench, 3, "5-8"))
+    for day in (3, 6, 9):
+        log(client, day, dumbbell, (30, 8))
+    mine = {"muscle": None, "module": "A", "exercise_id": bench}
+    hide(client, plan, [mine])
+    saved_with(client, plan, line(bench, 4, "6-10"), line(exercises[ROW], 3))
+    assert hints(client, plan)["hidden"] == [mine]
+    # Out of the plan and in again is a change about it.
+    saved_with(client, plan, line(exercises[ROW], 3))
+    assert hints(client, plan)["hidden"] == []
+    saved_with(client, plan, line(bench, 3, "5-8"))
+    assert about(hints(client, plan)) == [BENCH]
 
 
 def test_a_hidden_hint_makes_room_and_all_can_come_back(demo: TestClient) -> None:
@@ -430,24 +571,61 @@ def test_a_change_of_a_saved_plan_is_judged_with_its_workouts(
 def test_what_is_hidden_in_the_form_stays_hidden_in_the_saved_plan(demo: TestClient) -> None:
     read = send(demo, "POST", "/plans/parse", {"text": PUSH})
     before = preview(demo, draft_of(read))
-    first = before["hints"][0]["key"]
+    first, second = ({k: hint[k] for k in ("key", "subject")} for hint in before["hints"][:2])
     found = preview(demo, draft_of(read, hidden=[first]))
-    assert first not in [hint["key"] for hint in found["hints"]] and found["hidden_now"] == 1
+    assert first["key"] not in [hint["key"] for hint in found["hints"]] and found["hidden_now"] == 1
 
     body = {k: v for k, v in content(from_text(demo, PUSH)).items() if k != "revision"}
     plan = send(demo, "POST", "/plans", body | {"hidden_hints": [first]})
     assert hints(demo, plan) == found
 
-    # A changed plan keeps only what was hidden in the form for this change.
-    second = before["hints"][1]["key"]
+    # A changed plan keeps what was hidden before and in the form.
     body = content(plan)
     body["modules"][0]["items"][0]["sets"] = 5
+    draft = draft_of(plan, plan_id=plan["id"], hidden=[second], modules=body["modules"])
+    seen = preview(demo, draft)
     changed = send(demo, "PUT", f"/plans/{plan['id']}", body | {"hidden_hints": [second]})
-    assert changed["revision"] == 2 and hints(demo, plan)["hidden"] == [second]
-    # The same plan under another name keeps what was hidden before.
-    body = content(changed) | {"name": "Other", "hidden_hints": [first]}
+    assert changed["revision"] == 2 and hints(demo, plan) == seen
+    assert seen["hidden"] == [first["key"], second["key"]]
+    # The same plan under another name keeps them too.
+    body = content(changed) | {"name": "Other", "hidden_hints": []}
     assert send(demo, "PUT", f"/plans/{plan['id']}", body)["revision"] == 2
-    assert hints(demo, plan)["hidden"] == [second, first]
+    assert hints(demo, plan)["hidden"] == seen["hidden"]
+
+
+def test_a_hint_hidden_in_the_form_comes_back_with_a_change_about_it(demo: TestClient) -> None:
+    read = send(demo, "POST", "/plans/parse", {"text": THREE_DAYS})
+    found = preview(demo, draft_of(read))
+    hidden = [
+        {"key": hint["key"], "subject": hint["subject"]}
+        for hint in found["hints"]
+        if hint["muscle"] in ("calves", "abdominals")
+    ]
+    label, index = "B", 2
+    changed = draft_of(read, hidden=hidden)
+    [module] = [item for item in changed["modules"] if item["label"] == label]
+    assert module["items"][index]["muscle"] == "calves"
+    module["items"][index] = module["items"][index] | {"sets": 2}
+    seen = preview(demo, changed)
+    assert seen["hidden"] == [key("abdominals")] and "calves" in about(seen)
+    # It is saved as it was seen, without the entry that no longer holds.
+    body = {"name": "Changed", "order": changed["order"], "modules": changed["modules"]}
+    plan = send(demo, "POST", "/plans", body | {"hidden_hints": hidden})
+    assert hints(demo, plan) == seen
+
+
+def test_shown_again_in_the_form_is_saved_only_with_the_plan(demo: TestClient) -> None:
+    plan = from_text(demo, THREE_DAYS)
+    hide(demo, plan, [key("calves")])
+    body = with_line(plan, BENCH, sets=5)
+    draft = draft_of(body, plan_id=plan["id"])
+    assert "calves" not in about(preview(demo, draft))
+    seen = preview(demo, draft | {"keep_hidden": False})
+    assert "calves" in about(seen) and seen["hidden"] == []
+    # The saved plan is as it was until the form is saved.
+    assert hints(demo, plan)["hidden"] == [key("calves")]
+    send(demo, "PUT", f"/plans/{plan['id']}", body | {"keep_hidden": False})
+    assert hints(demo, plan) == seen
 
 
 def test_a_draft_names_only_what_the_owner_has(

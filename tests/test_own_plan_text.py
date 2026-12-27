@@ -143,7 +143,11 @@ def test_every_problem_names_its_line() -> None:
     for text, expected in cases.items():
         assert codes(text) == expected, text
     seen = {code for expected in cases.values() for _line, code, _token in expected}
-    library = {PlanIssueCode.REPEATED_EXERCISE, PlanIssueCode.LOAD_FOR_BODYWEIGHT}
+    library = {
+        PlanIssueCode.REPEATED_EXERCISE,
+        PlanIssueCode.LOAD_FOR_BODYWEIGHT,
+        PlanIssueCode.LOAD_ZERO,
+    }
     assert seen == {code.value for code in PlanIssueCode if code not in library}
     assert set(MESSAGES) == set(PlanIssueCode) and set(NOTES) <= set(PlanIssueCode)
 
@@ -428,6 +432,15 @@ def test_a_remembered_name_and_a_body_weight_exercise(
     assert [(item["code"], item["line"], item["severity"]) for item in found["issues"]] == [
         ("load_for_bodyweight", 3, "error")
     ]
+
+
+def test_no_load_at_all_is_no_target(client: TestClient, exercises: dict[str, str]) -> None:
+    text = "A:\nBarbell Bench Press 3x5-8 target 0\nWeighted Pull-Up 3x5-8 target 0\nchest"
+    found = parse(client, text)
+    assert [(item["code"], item["line"], item["severity"]) for item in found["issues"]] == [
+        ("load_zero", 2, "error")
+    ]
+    assert found["ready"] is False
 
 
 def test_the_text_of_a_saved_plan_makes_the_same_plan(

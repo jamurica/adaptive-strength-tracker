@@ -222,8 +222,10 @@ test('a target load is shown as steps', async ({ page }, testInfo) => {
     await page.getByRole('button', { name: 'Save only' }).click()
     await expect(panel).toContainText('Module A · 66 kg for 6 reps or more in one set')
     const steps = panel.getByRole('list', { name: `Steps for ${exercise.name}` }).getByRole('listitem')
-    await expect(steps).toHaveText(['60 kgstart', '62.5 kgnext', '65 kgnot done yet', '67.5 kgnot done yet'])
+    await expect(steps).toHaveText(['60 kgstart Feb 2, 2026', '62.5 kgnext', '65 kgnot done yet', '67.5 kgnot done yet'])
     await expect(panel).toContainText('Next step: 62.5 kg.')
+    // Months without the exercise: the result keeps its date, and the page says that it is not today's level.
+    await expect(panel).toContainText('Your next workout is clearly below your best result here: 60 kg × 8 on Feb 2, 2026.')
     await expect(panel).toContainText('66 kg is not one of the available loads. 67.5 kg is the first one that reaches it.')
     await expectNoHorizontalOverflow(page)
     // Without a date there are only the steps.
@@ -279,7 +281,7 @@ test('a hint is previewed, put into the form and hidden', async ({ page }, testI
     const hints = page.getByRole('region', { name: 'Hints for this plan' })
     await expect(hints.getByRole('listitem')).toHaveCount(2)
     await expect(hints).toContainText('Calves: no set in a round, also not along the way. About 3 sets would reach the share.')
-    await expect(hints).toContainText('It is no recommended volume.')
+    await expect(hints).toContainText('They are no recommended volume.')
     await expectNoHorizontalOverflow(page)
 
     // The preview changes nothing, and closing it neither.
@@ -292,6 +294,8 @@ test('a hint is previewed, put into the form and hidden', async ({ page }, testI
     await expect(preview.getByRole('heading', { name: 'Module B with the change' })).toBeVisible()
     await preview.getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByLabel(/^Exercise or muscle, B line/)).toHaveCount(3)
+    // The keyboard goes on at the button that opened it.
+    await expect(hints.getByRole('button', { name: 'See the change for calves' })).toBeFocused()
 
     // Put into the form, it is still not saved. Saving is the same as for any other change.
     await hints.getByRole('button', { name: 'See the change for calves' }).click()
@@ -305,10 +309,11 @@ test('a hint is previewed, put into the form and hidden', async ({ page }, testI
     expect((await savedPlan(page.request, `Hints ${mine}`)).modules[1].items[3]).toMatchObject({ muscle: 'calves', sets: 3 })
 
     // A hidden hint stays away, also on a page that is opened again.
-    await hints.getByRole('button', { name: 'Hide the hint about abdominals' }).click()
-    await expect(hints).toContainText('1 hint hidden until the plan changes.')
+    await hints.getByRole('button', { name: 'Hide the hint about abdominals' }).press('Enter')
+    await expect(hints).toContainText('1 hint hidden. A hidden hint comes back only when you change what it is about')
+    await expect(hints.getByRole('heading', { name: 'Hints for this plan' })).toBeFocused()
     await page.reload()
-    await expect(hints).toContainText('1 hint hidden until the plan changes.')
+    await expect(hints).toContainText('1 hint hidden. A hidden hint comes back only when you change what it is about')
     await expect(hints.getByRole('listitem')).toHaveCount(0)
     await hints.getByRole('button', { name: 'Show again' }).click()
     await expect(hints.getByRole('listitem')).toHaveCount(1)
@@ -356,14 +361,34 @@ test('the hints are there before a plan is saved, and never stop it', async ({ p
     await page.getByRole('button', { name: 'Save only' }).click()
     await expect.poll(async () => (await savedPlan(page.request, `Early ${mine}`))?.modules.map((module) => module.items.length)).toEqual([3, 3])
     await page.reload()
-    await expect(hints).toContainText('1 hint hidden until the plan changes.')
+    await expect(hints).toContainText('1 hint hidden. A hidden hint comes back only when you change what it is about')
     await expect(hints.getByRole('listitem')).toHaveCount(1)
     await expect(hints).toContainText('Calves: no set in a round')
 
-    // A change of the plan brings it back, already in the form.
-    await page.getByLabel('Sets, A line 1').fill('4')
-    await expect(hints.getByRole('listitem')).toHaveCount(1)
+    // More sets for the chest are nothing about it, in the form and in the saved plan.
+    await page.getByLabel('Sets, A line 2').fill('4')
+    await expect(hints).toContainText('1 hint hidden.')
     await page.getByRole('button', { name: 'Save only' }).click()
+    await expect.poll(async () => (await savedPlan(page.request, `Early ${mine}`)).revision).toBe(2)
+    await expect(hints).toContainText('1 hint hidden.')
+    await expect(hints.getByRole('listitem')).toHaveCount(1)
+    // A set for the abdominals is, and it brings the hint back already in the form.
+    await page.getByRole('button', { name: 'Add an exercise or a muscle to A' }).click()
+    await page.getByLabel('Exercise or muscle, A line 4').fill('abs')
+    await page.getByRole('option', { name: 'Any exercise for abdominals' }).click()
+    await page.getByLabel('Sets, A line 4').fill('1')
+    await expect(hints).toContainText(/Abdominals: 1 weighted set/)
+    await expect(hints.getByRole('listitem')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Remove line 4 of A' }).click()
+    await expect(hints).toContainText('1 hint hidden.')
+    // Shown again in a changed form, it is shown again in the plan once that is saved.
+    await page.getByLabel('Sets, A line 2').fill('5')
+    await expect(hints).toContainText('1 hint hidden.')
+    await hints.getByRole('button', { name: 'Show again' }).click()
+    await expect(hints.getByRole('listitem')).toHaveCount(2)
+    await page.getByRole('button', { name: 'Save only' }).click()
+    await expect.poll(async () => (await savedPlan(page.request, `Early ${mine}`)).revision).toBe(3)
+    await expect(hints).not.toContainText('hidden')
     await expect(hints.getByRole('listitem')).toHaveCount(2)
   } finally {
     await removePlans(page.request, mine)

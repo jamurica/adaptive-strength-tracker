@@ -792,7 +792,8 @@ class TrainingPlanRevision(CreatedAt, Base):
     first_place: Mapped[int | None]
     known_on: Mapped[date | None]
     known_workouts: Mapped[list[str]] = mapped_column(JSON)
-    # The hints that the owner does not want to see until the plan changes (``own_plan_hints.py``).
+    # The hints that the owner does not want to see. A new revision takes over those whose muscle or
+    # exercise it leaves as it was (``own_plans.hidden_in``).
     hidden_hints: Mapped[list[dict[str, str]] | None] = mapped_column(JSON(none_as_null=True))
 
     plan: Mapped[TrainingPlan] = relationship(back_populates="revisions")

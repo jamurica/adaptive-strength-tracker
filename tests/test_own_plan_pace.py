@@ -176,13 +176,10 @@ def test_a_date_that_came_only_says_so(client: TestClient, exercises: dict[str, 
     rising(client, bench, days=list(range(0, 57, 7)))
     plan = one_module(client, line(bench, 3, "5-8", target_load_kg=100, target_by=on(60)))
     assert targets(client, plan, 59)[0]["pace"]["state"] != "date_passed"
-    for day in (60, 90):
+    # On the day itself the date is not over, but no time is left for a pace.
+    for day, state in ((60, "date_today"), (61, "date_passed"), (90, "date_passed")):
         pace = targets(client, plan, day)[0]["pace"]
-        assert (pace["state"], pace["needed"], pace["sessions_missing"]) == (
-            "date_passed",
-            None,
-            None,
-        )
+        assert (pace["state"], pace["needed"], pace["sessions_missing"]) == (state, None, None)
 
 
 def test_a_done_target_needs_no_pace(client: TestClient, exercises: dict[str, str]) -> None:

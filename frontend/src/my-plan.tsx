@@ -10,11 +10,12 @@ import { carriedPlace, draftOf, draftOfText, draftProblem, hintsInput, newPlan, 
 import type { DraftProblem, PlanDraft } from './plan-draft'
 import { PlanForm } from './plan-form'
 import { PlanHintsPanel } from './plan-hints'
+import { sameKey } from './plan-hints-format'
 import { PlanPaste } from './plan-paste'
 import { PlanTargetsPanel } from './plan-targets'
 import { hasTargets } from './plan-targets-format'
 import { PlanningTabs } from './planning-nav'
-import type { Exercise, OwnPlan, PlanHintKey, PlanHints, PlanProgress } from './types'
+import type { Exercise, HiddenHint, OwnPlan, PlanHint, PlanHintKey, PlanHints, PlanProgress } from './types'
 import { Dialog, Feedback, PageHeader, ResourceFeedback } from './ui'
 
 const copy = messages.myPlan
@@ -97,11 +98,10 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
   // The hints of the saved plan, and those of the form as soon as it says something else.
   const savedHints = useResource<PlanHints>(plan ? planPath(plan.id, '/hints') : null)
   const inForm = plan === null || changed
-  // Hidden in the form. They are saved with the plan, and those of the saved plan are not: it changes.
-  const [hiddenHere, setHiddenHere] = useState<PlanHintKey[]>([])
-  const ready = plan === null || savedHints.latest !== null
-  const formHints = usePreview<PlanHints>('/plans/hints',
-    inForm && ready ? hintsInput(draft, plan?.id ?? null, [...savedHints.latest?.hidden ?? [], ...hiddenHere]) : null, 400)
+  // What was hidden in the form, or shown again there, is saved with the plan and not before.
+  const [hiddenHere, setHiddenHere] = useState<HiddenHint[]>([])
+  const [keepHidden, setKeepHidden] = useState(true)
+  const formHints = usePreview<PlanHints>('/plans/hints', inForm ? hintsInput(draft, plan?.id ?? null, hiddenHere, keepHidden) : null, 400)
   const hints = inForm ? formHints : savedHints
   const hiding = useAction()
   const dirty = changed || chosen !== null
@@ -123,14 +123,20 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
     () => write(planPath(plan.id, '/hidden-hints'), 'PUT', { revision: plan.revision, hidden }), savedHints.refresh,
   )
 
-  function hide(key: PlanHintKey) {
-    if (inForm) setHiddenHere([...hiddenHere, key])
+  function hide({ key, subject }: PlanHint) {
+    if (inForm) setHiddenHere([...hiddenHere.filter((item) => !sameKey(item.key, key)), { key, subject }])
     else hideSaved([...savedHints.latest?.hidden ?? [], key])
   }
 
   function showHidden() {
+    if (!inForm) return hideSaved([])
     setHiddenHere([])
-    if (savedHints.latest?.hidden.length) hideSaved([])
+    setKeepHidden(false)
+  }
+
+  function forgetHiding() {
+    setHiddenHere([])
+    setKeepHidden(true)
   }
 
   /** The form with the change of a hint. The changed line gets the focus, so that it is in sight. */
@@ -155,14 +161,14 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
       return
     }
     setProblem(null)
-    const body = planInput(draft, chosen, hiddenHere)
+    const body = planInput(draft, chosen, inForm ? hiddenHere : [])
     void action.run(async () => {
       if (!plan) return write<OwnPlan>('/plans', 'POST', { ...body, activate: switchOn })
-      const result = await write<OwnPlan>(planPath(plan.id), 'PUT', { ...body, revision: plan.revision })
+      const result = await write<OwnPlan>(planPath(plan.id), 'PUT', { ...body, revision: plan.revision, keep_hidden: keepHidden || !changed })
       return switchOn ? write<OwnPlan>(planPath(plan.id, '/activate'), 'POST') : result
     }, (result) => {
       // The form stays open when the plan kept its revision, as with a new name.
-      setHiddenHere([])
+      forgetHiding()
       savedHints.refresh()
       onSaved(result, switchOn)
     })
@@ -220,7 +226,7 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
               </>
             )}
             {plan && dirty && (
-              <button type="button" className="button subtle" disabled={action.pending} onClick={() => { setChosen(null); setHiddenHere([]); change(saved) }}>{copy.form.discard}</button>
+              <button type="button" className="button subtle" disabled={action.pending} onClick={() => { setChosen(null); forgetHiding(); change(saved) }}>{copy.form.discard}</button>
             )}
           </div>
           <p className="hint">

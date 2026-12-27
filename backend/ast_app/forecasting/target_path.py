@@ -3,6 +3,10 @@
 A target means what a goal means: the load, or a harder one, for at least the lower end of the range
 in one set. The steps are the loads that the V0.3 rules could give one after the other. They only
 show the way. No rule for the next workout reads a target, so it never makes a load rise sooner.
+
+A result does its steps once and for all, also one from before the target was written. That is not
+the same as being there today: ``now_lower`` says when the load of the next workout is clearly below
+the result (user decision, DECISIONS 100).
 """
 
 from collections.abc import Callable, Sequence
@@ -20,6 +24,11 @@ from ast_app.forecasting.goals import (
     measured,
 )
 from ast_app.forecasting.series import CountedSet, GroupHistory
+
+# A progression is clearly lower than a result from this share on, and only by more than one step of
+# the loads. A single set at the lower end of the range is about 5% heavier than the whole workouts
+# with two repetitions in reserve that belong to it, and a break takes 10% off. A heuristic.
+CLEARLY_LOWER = Decimal("0.10")
 
 
 class PathState(StrEnum):
@@ -47,6 +56,10 @@ class TargetPath:
     steps: tuple[Step, ...] = ()
     # The loads of the device end before the target.
     ends_early: bool = False
+    # The hardest set that did a step or the target.
+    best: MeasuredSet | None = None
+    # The load of the next workout is clearly easier than what ``best`` did.
+    now_lower: bool = False
 
     @property
     def next_step(self) -> Step | None:
@@ -61,13 +74,15 @@ def target_path(
     scale: LoadScale,
     is_before: Callable[[date, str], bool],
     working_load_kg: Decimal | None,
+    comparable: Callable[[Decimal], Decimal | None] = lambda load: load,
     config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
 ) -> TargetPath:
     """The available loads from the start to the target, with the sets that did them.
 
     ``is_before`` says whether a workout is from before the target was written, by its day and ID.
     ``working_load_kg`` is the load of the next workout. The way begins there when no set had enough
-    repetitions yet, for example after a change of the range.
+    repetitions yet, for example after a change of the range. ``comparable`` turns a recorded load
+    into the one that is lifted, with the body mass, or into None without one.
     """
     target = goal.target_load_kg
     if not goal.is_load_goal or target is None:
@@ -89,13 +104,34 @@ def target_path(
                 found = item
         return found
 
+    def next_after(load: Decimal) -> Decimal | None:
+        return harder(scale, load, min_step(scale.equipment_type, load, config)).load_kg
+
+    def is_lower(done: Decimal) -> bool:
+        """Whether the next workout is clearly easier than this load, which was done."""
+        # Above the target the difference to a still harder result says nothing.
+        done = target if is_harder(scale, done, target) else done
+        if working_load_kg is None or not is_harder(scale, done, working_load_kg):
+            return False
+        step = next_after(working_load_kg)
+        if step is None or reaches(step, done):
+            return False
+        now, then = comparable(working_load_kg), comparable(done)
+        # Without a body mass there is no share, and more than one step decides alone.
+        return now is None or then is None or now <= then * (1 - CLEARLY_LOWER)
+
     enough = [item for item in sets if item.observation.repetitions >= goal.target_repetitions]
     before = [item for item in enough if is_before(item.performed_on, item.observation.workout_id)]
     start = None
     if before:
         start = best(before)
         if reaches(recorded(start), target):
-            return TargetPath(state=PathState.DONE_BEFORE, reached=measured(start))
+            return TargetPath(
+                state=PathState.DONE_BEFORE,
+                reached=measured(start),
+                best=measured(start),
+                now_lower=is_lower(recorded(start)),
+            )
     elif enough:
         start = best([item for item in enough if item.performed_on == enough[0].performed_on])
 
@@ -112,7 +148,7 @@ def target_path(
         loads.append(load)
     ends_early = False
     while not reaches(load, target):
-        found = harder(scale, load, min_step(scale.equipment_type, load, config)).load_kg
+        found = next_after(load)
         if found is None:
             ends_early = True
             break
@@ -124,10 +160,14 @@ def target_path(
         return measured(found) if found is not None else None
 
     reached = first_with(target)
+    # Without a start nothing was done with enough repetitions.
+    hardest = best(enough) if enough else None
     return TargetPath(
         state=PathState.REACHED if reached is not None else PathState.UNDERWAY,
         start=measured(start) if start is not None else None,
         reached=reached,
         steps=tuple(Step(load_kg=item, done=first_with(item)) for item in loads),
         ends_early=ends_early,
+        best=measured(hardest) if hardest is not None else None,
+        now_lower=hardest is not None and is_lower(recorded(hardest)),
     )

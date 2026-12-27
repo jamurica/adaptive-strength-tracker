@@ -106,6 +106,7 @@ class PlanIssueCode(StrEnum):
     # Found with the library (``ast_app.own_plan_text``).
     REPEATED_EXERCISE = "repeated_exercise"
     LOAD_FOR_BODYWEIGHT = "load_for_bodyweight"
+    LOAD_ZERO = "load_zero"
 
 
 # A module that waits outside the order is allowed: the user may want to keep it for later.
@@ -155,6 +156,7 @@ MESSAGES = {
     PlanIssueCode.LOAD_FOR_BODYWEIGHT: (
         "You log this exercise without a load, so it takes none here."
     ),
+    PlanIssueCode.LOAD_ZERO: ("Write more than 0 kg. Only added weight and assistance can be 0."),
 }
 
 

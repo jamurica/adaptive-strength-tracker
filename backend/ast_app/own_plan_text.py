@@ -159,6 +159,10 @@ def library_issues(modules: list[PlanTextModuleRead]) -> list[PlanIssue]:
                 seen.add(item.exercise_id)
             if item.loading_convention == LoadingConvention.BODYWEIGHT:
                 issues.append(PlanIssue(PlanIssueCode.LOAD_FOR_BODYWEIGHT, item.line, item.name))
+            elif own_plans.zero_without_meaning(
+                item.loading_convention, item.target_load_kg, item.start_load_kg
+            ):
+                issues.append(PlanIssue(PlanIssueCode.LOAD_ZERO, item.line, item.name))
     return issues
 
 

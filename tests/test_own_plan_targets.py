@@ -14,10 +14,15 @@ from ast_app import goals, next_workout, progression
 from ast_app.analytics import ComparisonKey
 from ast_app.analytics.loads import load_scale
 from ast_app.analytics.model import DEFAULT_PROGRESSION_CONFIG
+from ast_app.config import Settings
+from ast_app.database import make_engine
 from ast_app.domain import EquipmentType, Execution, LoadingConvention
 from ast_app.forecasting import GoalSpec, GoalType
 from ast_app.forecasting.target_path import target_path
+from ast_app.models import TrainingPlanItem
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from test_own_plan_proposals import DAY, THREE_DAYS, demo, demo_settings, from_text, get, train
 from test_own_plans_api import API, BENCH, CURL, PULL_UP, ROW, SQUAT, line, send
 
@@ -176,6 +181,7 @@ def test_a_target_below_the_present_result_has_no_steps(
     assert (found["reached"]["weight_kg"], found["reached"]["performed_on"]) == (110, on(3))
     log(client, 10, bench, (112.5, 5))
     [later] = targets(client, plan)
+    assert (later["reached"], later["best"]) == (found["reached"], found["best"])
     assert {**later, "proposed_load_kg": found["proposed_load_kg"]} == found
 
 
@@ -261,10 +267,142 @@ def test_done_steps_stay_after_a_break(client: TestClient, exercises: dict[str, 
     [fresh] = targets(client, plan, 13)
     [rested] = targets(client, plan, 60)
     # Only the load of the next workout is lower. It comes from the rule for a break.
-    assert fresh["proposed_load_kg"] == 95
-    assert rested["proposed_load_kg"] < 95
-    assert {**rested, "proposed_load_kg": 95} == fresh
+    assert (fresh["proposed_load_kg"], fresh["now_lower"]) == (95, False)
+    assert (rested["proposed_load_kg"], rested["now_lower"]) == (85, True)
+    assert {**rested, "proposed_load_kg": 95, "now_lower": False} == fresh
     assert steps(rested) == [(92.5, on(3)), (95, on(3)), (97.5, None), (100, None)]
+
+
+def now(client: TestClient, plan: dict, day: int) -> tuple[str, float, float, bool]:
+    [found] = targets(client, plan, day)
+    assert found["best"] is not None
+    return (
+        found["state"],
+        found["best"]["weight_kg"],
+        found["proposed_load_kg"],
+        found["now_lower"],
+    )
+
+
+def test_a_result_that_is_no_longer_the_level_says_so(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    """User decision (DECISIONS 100): the result counts, and it is not the level of today."""
+    bench = exercises[BENCH]
+    log(client, 0, bench, (100, 5))
+    done = one_module(client, line(bench, 3, "5-8", target_load_kg=100))
+    # Two repetitions in reserve make the next workout lighter than a set to the end. No decline.
+    assert now(client, done, 3) == ("done_before", 100, 92.5, False)
+    # A month without the exercise.
+    assert now(client, done, 30) == ("done_before", 100, 90, True)
+    # The way to a harder target says the same about its last step.
+    harder = one_module(client, line(bench, 3, "5-8", target_load_kg=110))
+    assert now(client, harder, 30) == ("underway", 100, 90, True)
+    # A target that the next workout is above is there today, however hard the best result was.
+    easy = one_module(client, line(bench, 3, "5-8", target_load_kg=80))
+    assert now(client, easy, 30) == ("done_before", 100, 90, False)
+    # Training with less counts as a break does, and the result with its date stays.
+    for day in (5, 8, 11):
+        log(client, day, bench, (80, 8), (80, 8), (80, 8))
+    assert now(client, done, 12) == ("done_before", 100, 82.5, True)
+    [found] = targets(client, done, 12)
+    assert found["reached"]["performed_on"] == found["best"]["performed_on"] == on(0)
+
+
+def test_one_step_of_small_dumbbells_is_no_decline(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    curl = exercises[CURL]
+    log(client, 0, curl, (10, 12), convention="per_hand")
+    plan = one_module(client, line(curl, 3, "8-12", target_load_kg=10))
+    # One pair down is 10% here, but it is the smallest step there is.
+    assert now(client, plan, 30) == ("done_before", 10, 9, False)
+    log(client, 2, curl, (8, 8), (8, 8), convention="per_hand")
+    assert now(client, plan, 4) == ("done_before", 10, 8, True)
+
+
+@pytest.mark.parametrize(
+    ("name", "convention", "best", "less"),
+    [(WEIGHTED, "added", 30, 20), (ASSISTED, "assistance", 10, 20)],
+)
+def test_with_the_body_mass_the_whole_load_decides(
+    client: TestClient,
+    exercises: dict[str, str],
+    name: str,
+    convention: str,
+    best: float,
+    less: float,
+) -> None:
+    log(client, 0, exercises[name], (best, 6), convention=convention)
+    plan = one_module(client, line(exercises[name], 3, "6-10", target_load_kg=best))
+    assert now(client, plan, 1) == ("done_before", best, best, False)
+    for day in (3, 6):
+        log(client, day, exercises[name], (less, 6), (less, 6), convention=convention)
+    # Without a body mass more than one step says it alone.
+    assert now(client, plan, 8) == ("done_before", best, less, True)
+    # 10 kg of 110 kg are less than a tenth, 10 kg of 70 kg are more.
+    send(client, "POST", "/body-measurements", {"measured_on": on(1), "body_mass_kg": 80})
+    assert now(client, plan, 8) == ("done_before", best, less, convention == "assistance")
+
+
+def test_a_way_without_a_result_has_nothing_to_compare(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    bench = exercises[BENCH]
+    plan = one_module(client, line(bench, 3, "8-10", target_load_kg=100))
+    [found] = targets(client, plan)
+    assert (found["state"], found["best"], found["now_lower"]) == ("no_history", None, False)
+    log(client, 0, bench, (100, 3))
+    [found] = targets(client, plan)
+    assert (found["state"], found["best"], found["now_lower"]) == ("underway", None, False)
+
+
+@pytest.mark.parametrize("field", ["target_load_kg", "start_load_kg"])
+def test_zero_is_a_load_only_beside_the_body_mass(
+    client: TestClient, exercises: dict[str, str], field: str
+) -> None:
+    for name in (BENCH, CURL):
+        payload = {
+            "name": "P",
+            "order": ["A"],
+            "modules": [{"label": "A", "items": [line(exercises[name], 3, "5-8", **{field: 0})]}],
+        }
+        answer = send(client, "POST", "/plans", payload, 422)
+        assert "more than 0 kg" in answer["detail"]
+    for name, convention in ((WEIGHTED, "added"), (ASSISTED, "assistance")):
+        item = line(exercises[name], 3, "5-8", loading_convention=convention, **{field: 0})
+        assert len(targets(client, one_module(client, item))) == (field == "target_load_kg")
+
+
+def test_a_stored_target_of_zero_kilograms_is_left_out(
+    client: TestClient, exercises: dict[str, str], settings: Settings
+) -> None:
+    plan = one_module(
+        client,
+        line(exercises[BENCH], 3, "5-8", target_load_kg=100, target_by=on(90)),
+        line(exercises[ROW], 3, "8-12", target_load_kg=60),
+    )
+    engine = make_engine(settings)
+    with Session(engine) as session, session.begin():
+        [row] = session.scalars(select(TrainingPlanItem).where(TrainingPlanItem.position == 0))
+        row.target_load_kg = Decimal(0)
+    engine.dispose()
+    assert [item["exercise_name"] for item in targets(client, plan)] == [ROW]
+
+
+@pytest.mark.parametrize(
+    "convention", ["total", "per_hand", "per_side", "added", "assistance", "unknown"]
+)
+def test_an_exercise_that_was_never_logged_takes_every_way_of_logging(
+    client: TestClient, exercises: dict[str, str], convention: str
+) -> None:
+    """The library may say another one, or that the exercise has no load at all."""
+    given = {"target_load_kg": 10, "target_by": on(200), "loading_convention": convention}
+    for name in (PULL_UP, WEIGHTED, ASSISTED, BENCH, CURL):
+        plan = one_module(client, line(exercises[name], 3, "5-8", **given))
+        [found] = targets(client, plan)
+        assert (found["state"], found["loading_convention"]) == ("no_history", convention)
+        assert found["pace"]["state"] in {"too_little_data", "not_measurable"}
 
 
 def test_a_target_per_hand_follows_the_dumbbells(

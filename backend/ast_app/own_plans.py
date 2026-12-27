@@ -4,7 +4,7 @@ The rules live in the pure ``ast_app.planning.own_plan``. Every change of a plan
 and a saved one is never changed (DECISIONS 093).
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -30,6 +30,7 @@ from ast_app.models import (
     WorkoutExercise,
     utc_now,
 )
+from ast_app.observation_store import load_muscle_assignments
 from ast_app.planning.own_plan import (
     MAX_ITEMS,
     MAX_LOAD_KG,
@@ -41,6 +42,9 @@ from ast_app.planning.own_plan import (
     PlanModule,
     one_round,
 )
+from ast_app.planning.own_workout import own_plan_rules
+from ast_app.planning.plan_hints import muscle_subject, swap_subject
+from ast_app.planning.regions import RegionMap
 from ast_app.schemas import APIModel, CalendarDate, NameInput
 
 router = APIRouter(prefix="/plans", tags=["Own training plans"])
@@ -139,16 +143,18 @@ class HintKey(APIModel):
 MAX_HIDDEN = 200
 
 
-def stored_hints(hidden: Iterable[HintKey]) -> list[dict[str, str]] | None:
-    found = [key.model_dump(mode="json", exclude_none=True) for key in dict.fromkeys(hidden)]
-    return found or None
+class HiddenHint(APIModel):
+    """A hint that was hidden in the form, before the plan is saved."""
+
+    key: HintKey
+    # The ``subject`` of the hint at that moment. With another one the hint is there again.
+    subject: Annotated[str, StringConstraints(max_length=40)]
 
 
 class PlanInput(NameInput, PlanContent):
     # Where the next workout is in ``order``. Null goes on where the plan is.
     next_place: int | None = Field(default=None, ge=0, lt=MAX_PLACES)
-    # The hints that were hidden in the form for the plan as it is now saved.
-    hidden_hints: list[HintKey] = Field(default_factory=list, max_length=MAX_HIDDEN)
+    hidden_hints: list[HiddenHint] = Field(default_factory=list, max_length=MAX_HIDDEN)
 
     @model_validator(mode="after")
     def place_in_the_order(self) -> Self:
@@ -162,6 +168,8 @@ class PlanCreate(PlanInput):
 
 
 class PlanUpdate(PlanInput):
+    # False: the hints that were hidden for the saved plan are shown again.
+    keep_hidden: bool = True
     # The revision that the change was made from.
     revision: int = Field(ge=1)
 
@@ -354,6 +362,16 @@ class Line:
 
 LINE_FIELDS = tuple(Line.__dataclass_fields__)
 
+# Where 0 kg is a load: nothing added, or no assistance left.
+ZERO_LOADS = frozenset({LoadingConvention.ADDED, LoadingConvention.ASSISTANCE})
+
+
+def zero_without_meaning(
+    convention: LoadingConvention | None, *loads: float | Decimal | None
+) -> bool:
+    """0 kg as a target or as the first load, where it says nothing."""
+    return convention is not None and convention not in ZERO_LOADS and 0 in loads
+
 
 def usual_convention(session: Session, exercise: Exercise, *, user_id: str) -> LoadingConvention:
     """How the owner logged the exercise last, or what the library says."""
@@ -379,6 +397,12 @@ def stored_line(session: Session, item: PlanItemInput, *, user_id: str) -> Line:
         if convention == LoadingConvention.BODYWEIGHT:
             raise HTTPException(
                 422, f"{exercise.canonical_name} is logged without a load, so it takes none here."
+            )
+        if zero_without_meaning(convention, item.target_load_kg, item.start_load_kg):
+            raise HTTPException(
+                422,
+                f"{exercise.canonical_name} needs more than 0 kg. Only added weight and assistance "
+                "can be 0.",
             )
     return Line(
         exercise_id=exercise.id if exercise else None,
@@ -488,12 +512,86 @@ def new_revision(
 def add_revision(
     session: Session, plan: TrainingPlan, content: Content, first_place: int | None
 ) -> TrainingPlanRevision:
-    number = plan.current.number + 1 if plan.revisions else 1
+    before = plan.current if plan.revisions else None
+    number = before.number + 1 if before is not None else 1
     revision = new_revision(
         session, content, number=number, first_place=first_place, user_id=plan.user_id
     )
+    revision.hidden_hints = stored_hints(hidden_in(session, revision, before=before))
     plan.revisions.append(revision)
     return revision
+
+
+# Hidden hints.
+
+
+def stored_hints(hidden: Iterable[HintKey]) -> list[dict[str, str]] | None:
+    found = [key.model_dump(mode="json", exclude_none=True) for key in dict.fromkeys(hidden)]
+    return found or None
+
+
+def current_keys(session: Session, revision: TrainingPlanRevision) -> list[HintKey]:
+    """The hidden hints. An exercise that was merged since then is now another one."""
+    found = []
+    for item in revision.hidden_hints or ():
+        key = HintKey.model_validate(item)
+        if key.exercise_id is not None:
+            exercise = catalog.resolve_exercise(session, key.exercise_id)
+            if exercise is None:
+                continue
+            key = key.model_copy(update={"exercise_id": UUID(exercise.id)})
+        found.append(key)
+    return found
+
+
+type Subjects = Callable[[TrainingPlanRevision, HintKey], str | None]
+
+
+def hint_subjects(session: Session) -> Subjects:
+    """What of a plan each hint is about, by the muscles that the library has now.
+
+    Two revisions are always compared by the same muscles, so an edit of an exercise is no change of
+    the plan.
+    """
+    muscles = load_muscle_assignments(session)
+    regions = RegionMap(own_plan_rules())
+
+    def credits(exercise_id: str) -> dict[str, float]:
+        return dict(regions.credits(muscles.get(exercise_id, ())))
+
+    def subject(revision: TrainingPlanRevision, key: HintKey) -> str | None:
+        modules = plan_modules(revision)
+        if key.muscle is not None:
+            return muscle_subject(revision.places, modules, key.muscle, credits)
+        assert key.module is not None and key.exercise_id is not None
+        return swap_subject(modules, key.module, str(key.exercise_id))
+
+    return subject
+
+
+def hidden_in(
+    session: Session,
+    revision: TrainingPlanRevision,
+    *,
+    before: TrainingPlanRevision | None = None,
+    here: Iterable[HiddenHint] = (),
+) -> list[HintKey]:
+    """The hints that stay hidden in a plan: those of the plan ``before`` it and those of the form.
+
+    Each only while the plan has the same for what the hint is about. Other changes do not bring it
+    back (user decision, DECISIONS 100).
+    """
+    earlier = current_keys(session, before) if before is not None else []
+    if not earlier and not (here := list(here)):
+        return []
+    subject = hint_subjects(session)
+    found = [
+        key
+        for key in earlier
+        if before is not None and subject(revision, key) == subject(before, key) is not None
+    ]
+    found += [item.key for item in here if item.subject == subject(revision, item.key)]
+    return list(dict.fromkeys(found))
 
 
 def switch_off(session: Session, *, user_id: str) -> None:
@@ -524,7 +622,8 @@ def create_plan(payload: PlanCreate, session: DatabaseSession, user_id: CurrentU
         )
         session.add(plan)
         revision = add_revision(session, plan, content, payload.next_place)
-        revision.hidden_hints = stored_hints(payload.hidden_hints)
+        hidden = hidden_in(session, revision, here=payload.hidden_hints)
+        revision.hidden_hints = stored_hints(hidden)
         session.flush()
         return one_read(session, plan)
 
@@ -545,13 +644,15 @@ def change_plan(
             raise HTTPException(409, CHANGED)
         content = stored_content(session, payload, user_id=user_id)
         plan.name = payload.name
-        same, hidden = content == content_of(plan.current), payload.hidden_hints
-        if same:
-            # Another name or place in the order leaves the plan as it is, and so its hints.
-            earlier = plan.current.hidden_hints or []
-            hidden = [*(HintKey.model_validate(item) for item in earlier), *hidden]
-        if not same or payload.next_place is not None:
+        before = plan.current
+        if content != content_of(before) or payload.next_place is not None:
             add_revision(session, plan, content, payload.next_place)
+        hidden = hidden_in(
+            session,
+            plan.current,
+            before=before if payload.keep_hidden else None,
+            here=payload.hidden_hints,
+        )
         plan.current.hidden_hints = stored_hints(hidden)
         session.flush()
         return one_read(session, plan)

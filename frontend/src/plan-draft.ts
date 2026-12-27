@@ -1,6 +1,6 @@
 import { messages, planLabels, planMuscleWords } from './messages'
 import type {
-  LoadingConvention, OwnPlan, OwnPlanInput, OwnPlanItemInput, PlanHintKey, PlanHintsInput, PlanMuscle, PlanTextRead,
+  HiddenHint, LoadingConvention, OwnPlan, OwnPlanInput, OwnPlanItemInput, PlanHintsInput, PlanMuscle, PlanTextRead,
 } from './types'
 
 /** What the form of a plan holds while it is being filled in. Every number is as typed. */
@@ -140,7 +140,7 @@ function itemInput(line: LineDraft): OwnPlanItemInput {
 }
 
 /** The body that saves the plan. Empty lines at the end of a module are left out. */
-export function planInput(draft: PlanDraft, nextPlace: number | null, hiddenHints: PlanHintKey[] = []): OwnPlanInput {
+export function planInput(draft: PlanDraft, nextPlace: number | null, hiddenHints: HiddenHint[] = []): OwnPlanInput {
   return {
     name: draft.name.trim() || messages.myPlan.title,
     order: draft.order,
@@ -171,13 +171,13 @@ export function countedLines(module: ModuleDraft): LineDraft[] {
  * What the hints for a form are asked with. Null while a module of the order is still empty: they would
  * name what that module is going to train.
  */
-export function hintsInput(draft: PlanDraft, planId: string | null, hidden: PlanHintKey[]): PlanHintsInput | null {
+export function hintsInput(draft: PlanDraft, planId: string | null, hidden: HiddenHint[] = [], keepHidden = true): PlanHintsInput | null {
   const modules = draft.modules.map((module) => ({ label: module.label, items: countedLines(module).map((line) => {
     const sets = Number(line.sets)
     return { exercise_id: line.exercise_id, muscle: line.muscle, sets: Number.isInteger(sets) && sets >= 1 && sets <= MAX_SETS ? sets : null }
   }) })).filter((module) => module.items.length > 0)
   const complete = draft.order.length > 0 && draft.order.every((label) => modules.some((module) => module.label === label))
-  return complete ? { plan_id: planId, order: draft.order, modules, hidden } : null
+  return complete ? { plan_id: planId, order: draft.order, modules, hidden, keep_hidden: keepHidden } : null
 }
 
 export type DraftProblem =

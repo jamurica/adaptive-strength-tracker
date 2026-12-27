@@ -1726,7 +1726,7 @@ export const messages = {
       paceIntro: 'For a target with a date, your recent pace stands beside the one you need, both in estimated 1RM. This compares your past with the date. It is no forecast.',
       aim: (module: string, load: string, reps: number) => `Module ${module} · ${load} for ${count(reps, 'rep')} or more in one set`,
       steps: (name: string) => `Steps for ${name}`,
-      start: 'start',
+      start: (date: string) => `start ${date}`,
       next: 'next',
       done: (date: string) => `done ${date}`,
       open: 'not done yet',
@@ -1736,6 +1736,8 @@ export const messages = {
       proposedNext: 'AST proposes it already.',
       reached: (set: string) => `Reached: ${set}.`,
       doneBefore: (set: string) => `You had done this before you set the target: ${set}.`,
+      lowerThanDone: (load: string) => `The result counts, but it is not your level today: your next workout has ${load}, clearly below it.`,
+      lowerThanSteps: (set: string) => `Your next workout is clearly below your best result here: ${set}. The done steps stay, but they are not your level today.`,
       noHistory: 'No completed set yet. The steps appear after your first workout with it.',
       otherWay: (target: string, logged: string) => `The target is written as “${target}”, but you log the exercise as “${logged}” now. Write the target again to see the steps.`,
       unknownWay: 'It is not known how the load of this exercise is counted, so there are no steps.',
@@ -1744,6 +1746,7 @@ export const messages = {
       brief: (target: string, reps: number) => `Plan target: ${target} × ${reps}`,
       briefNext: (load: string) => `next step ${load}`,
       briefDone: (date: string) => `done ${date}`,
+      briefLower: 'clearly lower now',
       pace: {
         faster: 'Your recent pace is faster than needed.',
         about: 'Your recent pace is about as needed.',
@@ -1751,6 +1754,7 @@ export const messages = {
         values: (date: string, needed: string, recent: string) =>
           `Needed by ${date}: ${needed}. Recently: ${recent}.`,
         levelThere: (date: string) => `Target date ${date}: your estimated 1RM is already high enough. Only the set itself is still to be done.`,
+        dateToday: (date: string) => `The target date ${date} is today, so no time is left to compare your pace.`,
         datePassed: (date: string) => `The target date ${date} has passed. The steps stay.`,
         tooLittle: (date: string, sessions: number) =>
           `Target date ${date}: too little data to compare your pace. At least ${count(sessions, 'more session')} with this exercise needed.`,
@@ -1766,7 +1770,7 @@ export const messages = {
     },
     hints: {
       title: 'Hints for this plan',
-      intro: 'They compare the sets of one round of the order with the share of each muscle in your training profile. A set counts partly for a muscle that it trains along the way. The share is a heuristic for spreading your sets over the body. It is no recommended volume.',
+      intro: 'They compare the sets of one round of the order with the share of each muscle in your training profile. A set counts partly for a muscle that it trains along the way. A hint appears below 60% of the share. The share and the 60% are heuristics for spreading your sets over the body. They are no recommended volume.',
       inForm: 'In the form you can preview and use a change. The hints never keep you from saving.',
       few: (muscle: string, now: string, share: string, more: number) =>
         `${muscle}: ${now} weighted sets in a round, and the share is ${share}. About ${count(more, 'more set')} would reach it.`,
@@ -1777,7 +1781,7 @@ export const messages = {
       seeFor: (subject: string) => `See the change for ${subject}`,
       hide: 'Hide',
       hideFor: (subject: string) => `Hide the hint about ${subject}`,
-      hidden: (value: number) => `${count(value, 'hint')} hidden until the plan changes.`,
+      hidden: (value: number) => `${count(value, 'hint')} hidden. A hidden hint comes back only when you change what it is about, for example the sets for its muscle.`,
       showHidden: 'Show again',
       withoutMuscles: (names: string) => `Not counted, because they have no muscles in the library: ${names}.`,
       full: 'Every module of the order is full, so there is nothing to offer.',

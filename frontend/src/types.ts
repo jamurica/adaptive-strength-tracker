@@ -1488,7 +1488,8 @@ export interface OwnPlanInput {
   /** Where the next workout is in the order. Null goes on where the plan is. */
   next_place: number | null
   /** The hints that were hidden in the form for the plan as it is now saved. */
-  hidden_hints: PlanHintKey[]
+  /** Hidden in the form. Those of the saved plan are known to the server. */
+  hidden_hints: HiddenHint[]
 }
 
 export interface OwnPlan {
@@ -1505,7 +1506,7 @@ export interface OwnPlan {
 
 export type PlanTargetState = 'no_history' | 'underway' | 'reached' | 'done_before' | 'not_comparable'
 
-export type PlanPaceState = 'faster' | 'about' | 'slower' | 'level_there' | 'date_passed' | 'too_little_data' | 'not_measurable'
+export type PlanPaceState = 'faster' | 'about' | 'slower' | 'level_there' | 'date_passed' | 'date_today' | 'too_little_data' | 'not_measurable'
 
 /** The recent pace beside the one that the date of a target asks for. It is no forecast. */
 export interface PlanTargetPace {
@@ -1538,6 +1539,10 @@ export interface PlanTarget {
   /** The loads of the device end before the target. */
   ends_early: boolean
   proposed_load_kg: number | null
+  /** The hardest set that did a step. */
+  best: MeasuredSet | null
+  /** The next workout is clearly easier than the best result: what is done is not the level of today. */
+  now_lower: boolean
   target_by: string | null
   /** Null without a date, and when the target is done. */
   pace: PlanTargetPace | null
@@ -1555,6 +1560,12 @@ export interface PlanTargets {
 export type PlanHintKey =
   | { muscle: PlanMuscle; module: null; exercise_id: null }
   | { muscle: null; module: string; exercise_id: string }
+
+/** A hint that was hidden in the form, with what of the plan it was about then. */
+export interface HiddenHint {
+  key: PlanHintKey
+  subject: string
+}
 
 /** Weighted sets in one round of the order. The share is a heuristic and no recommended volume. */
 export interface PlanHintShare {
@@ -1577,6 +1588,8 @@ export interface PlanHintOption {
 
 export interface PlanHint {
   key: PlanHintKey
+  /** Once hidden, it stays away while this is the same. */
+  subject: string
   kind: 'swapped' | 'left_out' | 'few_sets'
   muscle: PlanMuscle | null
   now: PlanHintShare | null
@@ -1604,7 +1617,9 @@ export interface PlanHintsInput {
   plan_id: string | null
   order: string[]
   modules: { label: string; items: Pick<OwnPlanItemInput, 'exercise_id' | 'muscle' | 'sets'>[] }[]
-  hidden: PlanHintKey[]
+  hidden: HiddenHint[]
+  /** False: also the hints that were hidden for the saved plan are shown again. */
+  keep_hidden: boolean
 }
 
 export interface PlanTextIssue {

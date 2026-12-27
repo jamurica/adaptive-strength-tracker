@@ -28,6 +28,8 @@ class PaceState(StrEnum):
     # The estimated level is at the target already. Only the set itself is missing.
     LEVEL_THERE = "level_there"
     DATE_PASSED = "date_passed"
+    # The day itself: no time is left that a pace could be compared with.
+    DATE_TODAY = "date_today"
     # Too few sessions for a recent pace, or none since a break.
     TOO_LITTLE_DATA = "too_little_data"
     # V0.4 cannot estimate this target at all, whatever is logged.
@@ -62,7 +64,8 @@ def target_pace(
     if goal.deadline is None:
         raise ValueError("Only a target with a date needs a pace.")
     if goal.deadline <= as_of:
-        return TargetPace(state=PaceState.DATE_PASSED)
+        today = goal.deadline == as_of
+        return TargetPace(state=PaceState.DATE_TODAY if today else PaceState.DATE_PASSED)
     found = forecast_goal(
         goal,
         history,

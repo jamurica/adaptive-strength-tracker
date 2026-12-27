@@ -5,7 +5,7 @@ other change (DECISIONS 099). Stored is only which hints the owner has hidden, f
 the plan. A plan that is not saved yet has the same hints, and they never keep it from being saved.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -17,15 +17,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import Field
 from sqlalchemy.orm import Session
 
-from ast_app import catalog, own_plans
+from ast_app import own_plans
 from ast_app.database import get_session
 from ast_app.domain import PlanMuscle
 from ast_app.goals import reference_date
 from ast_app.identity import CurrentUserId
+from ast_app.models import TrainingPlanRevision
 from ast_app.next_workout import Planner, Request
 from ast_app.observation_store import exercise_names
 from ast_app.own_plan_progress import follow_plan, new_progress, pure_revision
-from ast_app.own_plans import HintKey
+from ast_app.own_plans import HiddenHint, HintKey
 from ast_app.planning.own_plan import MUSCLE_REGIONS, PlanLine, Progress
 from ast_app.planning.own_workout import (
     kept_in_every_module,
@@ -85,6 +86,8 @@ class HintOptionRead(APIModel):
 
 class PlanHintRead(APIModel):
     key: HintKey
+    # What of the plan the hint is about. Once hidden, it stays away while this stays the same.
+    subject: str
     kind: HintKind
     # For the sets of a muscle.
     muscle: PlanMuscle | None = None
@@ -113,7 +116,9 @@ class PlanDraftInput(own_plans.PlanContent):
     """A plan as it stands in the form. ``plan_id`` is the saved one that it would change."""
 
     plan_id: UUID | None = None
-    hidden: list[HintKey] = Field(default_factory=list, max_length=own_plans.MAX_HIDDEN)
+    # What was hidden in the form. The hints hidden for the saved plan are known here.
+    hidden: list[HiddenHint] = Field(default_factory=list, max_length=own_plans.MAX_HIDDEN)
+    keep_hidden: bool = True
 
 
 class HiddenHintsInput(APIModel):
@@ -188,28 +193,16 @@ class PlanHints:
         ]
 
 
-def current_keys(session: Session, stored: Iterable[dict[str, str]] | None) -> list[HintKey]:
-    """The hidden hints. An exercise that was merged since then is now another one."""
-    found = []
-    for item in stored or ():
-        key = HintKey.model_validate(item)
-        if key.exercise_id is not None:
-            exercise = catalog.resolve_exercise(session, key.exercise_id)
-            if exercise is None:
-                continue
-            key = key.model_copy(update={"exercise_id": UUID(exercise.id)})
-        found.append(key)
-    return found
-
-
 def share_read(share: Share | None) -> HintShareRead | None:
     if share is None:
         return None
     return HintShareRead(sets=round(share.done, 2), share=round(share.share, 2))
 
 
-def hints_read(session: Session, found: PlanHints, hidden: list[HintKey]) -> PlanHintsRead:
-    every = found.all()
+def hints_read(
+    session: Session, found: PlanHints, revision: TrainingPlanRevision, hidden: list[HintKey]
+) -> PlanHintsRead:
+    every, subject = found.all(), own_plans.hint_subjects(session)
     shown = [item for item in every if item[0] not in hidden][:MAX_HINTS]
     planned = {(sets.module, sets.index): name for sets, _line, name in found.lines}
     names = exercise_names(
@@ -236,6 +229,7 @@ def hints_read(session: Session, found: PlanHints, hidden: list[HintKey]) -> Pla
         if isinstance(hint, SwapHint):
             return PlanHintRead(
                 key=key,
+                subject=subject(revision, key) or "",
                 kind=HintKind.SWAPPED,
                 module=hint.module,
                 exercise_name=names.get(hint.planned),
@@ -245,6 +239,7 @@ def hints_read(session: Session, found: PlanHints, hidden: list[HintKey]) -> Pla
             )
         return PlanHintRead(
             key=key,
+            subject=subject(revision, key) or "",
             kind=HintKind.FEW_SETS if hint.now.done > 0 else HintKind.LEFT_OUT,
             muscle=hint.muscle,
             now=share_read(hint.now),
@@ -268,7 +263,8 @@ def plan_hints_read(
     planner = Planner(session, choices, user_id)
     followed = follow_plan(planner, plan, planner.rows())
     found = PlanHints(planner, followed.progress, followed.kept, reference_date(day))
-    return hints_read(session, found, current_keys(session, plan.current.hidden_hints))
+    hidden = own_plans.current_keys(session, plan.current)
+    return hints_read(session, found, plan.current, hidden)
 
 
 @router.post("/hints")
@@ -283,15 +279,16 @@ def draft_hints(
     plan = None
     if payload.plan_id is not None:
         plan = own_plans.get_plan(session, payload.plan_id, user_id=user_id)
-    draft = pure_revision(
-        own_plans.new_revision(
-            session,
-            own_plans.stored_content(session, payload, user_id=user_id),
-            number=plan.current.number + 1 if plan is not None else 1,
-            first_place=None,
-            user_id=user_id,
-        )
+    revision = own_plans.new_revision(
+        session,
+        own_plans.stored_content(session, payload, user_id=user_id),
+        number=plan.current.number + 1 if plan is not None else 1,
+        first_place=None,
+        user_id=user_id,
     )
+    before = plan.current if plan is not None and payload.keep_hidden else None
+    hidden = own_plans.hidden_in(session, revision, before=before, here=payload.hidden)
+    draft = pure_revision(revision)
     planner = Planner(session, choices, user_id)
     if plan is None:
         progress = new_progress(planner, draft)
@@ -300,7 +297,7 @@ def draft_hints(
         followed = follow_plan(planner, plan, planner.rows(), draft=draft)
         progress, kept = followed.progress, followed.kept
     found = PlanHints(planner, progress, kept, reference_date(as_of))
-    return hints_read(session, found, payload.hidden)
+    return hints_read(session, found, revision, hidden)
 
 
 @router.get("/{plan_id}/hints")
@@ -324,7 +321,7 @@ def hide_hints(
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
 ) -> PlanHintsRead:
-    """Which hints stay hidden until the plan changes. An empty list shows them all again."""
+    """Which hints of the saved plan stay hidden. An empty list shows them all again."""
     plan = own_plans.get_plan(session, plan_id, user_id=user_id)
     if payload.revision != plan.current.number:
         raise HTTPException(409, own_plans.CHANGED)

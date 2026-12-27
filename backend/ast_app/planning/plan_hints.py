@@ -5,7 +5,7 @@ It is a heuristic for spreading training over the body. It says nothing about ho
 is no recommended volume. A hint only offers a change. Nothing here changes a plan.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -14,11 +14,13 @@ from ast_app.domain import PlanMuscle
 from ast_app.planning.own_plan import MAX_ITEMS, MUSCLE_REGIONS, PlanModule, Progress
 from ast_app.planning.regions import RegionMap, half_up
 
-# A region with less than this part of its share gets a hint (plan, section 9).
+# A region with less than this part of its share gets a hint. A heuristic like the share itself: no
+# source supports a limit, and the user keeps this one (DECISIONS 100).
 ENOUGH = 0.6
 MAX_HINTS = 3
-# Regions with a lower weight, such as the forearms, are mostly trained along the way.
-MIN_WEIGHT = 0.5
+# Mostly trained along the way, so they never get a hint, whatever their weight in a profile
+# (user decision, DECISIONS 100).
+WITHOUT_HINTS = frozenset({"forearms", "traps_neck", "lower_back", "adductors"})
 # With fewer missing sets there is no hint, so a plan that has only begun is not full of them.
 MIN_MISSING = 2
 # This many workouts in a row with the same other exercise make a hint.
@@ -112,6 +114,43 @@ class SwapHint:
         )
 
 
+def muscle_subject(
+    places: Sequence[str],
+    modules: Sequence[PlanModule],
+    muscle: PlanMuscle,
+    credits: Callable[[str], Mapping[str, float]],
+) -> str:
+    """What a plan itself has for a muscle: its weighted sets in one round.
+
+    A hidden hint stays away while this stays the same (DECISIONS 100). It is no sum of ``Round``:
+    which exercise AST takes for a line with a muscle, and how many sets for a line without a number,
+    can change without a change of the plan. Such a line counts for its own muscles, and the lines
+    without a number are counted apart.
+    """
+    regions = MUSCLE_REGIONS[muscle]
+    written = left_open = 0.0
+    for module in modules:
+        times = list(places).count(module.label)
+        for line in module.lines:
+            if line.exercise_id is not None:
+                found = credits(line.exercise_id)
+                credit = max(found.get(region, 0.0) for region in regions)
+            else:
+                assert line.muscle is not None
+                credit = float(not set(regions).isdisjoint(MUSCLE_REGIONS[line.muscle]))
+            if line.sets is None:
+                left_open += times * credit
+            else:
+                written += times * credit * line.sets
+    return f"{round(written, 2):g}+{round(left_open, 2):g}"
+
+
+def swap_subject(modules: Sequence[PlanModule], label: str, exercise_id: str) -> str | None:
+    """A swap is about an exercise that its module names. None: it does not name it."""
+    named = any(module.label == label and exercise_id in module.named for module in modules)
+    return "named" if named else None
+
+
 def swap_hints(progress: Progress) -> list[SwapHint]:
     """The named exercises that the last workouts of their module replaced by the same other one."""
     found = []
@@ -184,10 +223,11 @@ class Round:
         """Every region with too few sets, the ones that the plan leaves out first."""
         found = []
         for region in self.regions.slugs:
+            if region in WITHOUT_HINTS:
+                continue
             now = self.share(region)
             missing = half_up(now.share - now.done)
-            low = self.regions.weights[region] >= MIN_WEIGHT and now.part < ENOUGH
-            if low and missing >= MIN_MISSING:
+            if now.part < ENOUGH and missing >= MIN_MISSING:
                 options = tuple(self.options(region, missing))
                 found.append(RegionHint(region=region, now=now, missing=missing, options=options))
         return sorted(found, key=lambda item: (item.now.part, -self.regions.weights[item.region]))

@@ -7,6 +7,7 @@ same loads as one without. Everything is worked out on the request and nothing i
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
+from decimal import Decimal
 from enum import StrEnum
 from functools import cached_property
 from typing import Annotated
@@ -18,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from ast_app import own_plans
 from ast_app.analytics import ComparisonKey
+from ast_app.analytics.observations import BODY_MASS_CONVENTIONS
 from ast_app.database import get_session
 from ast_app.domain import GoalRecordStatus, LoadingConvention
 from ast_app.forecasting import GoalSpec, GoalType, GroupHistory, build_histories
@@ -102,6 +104,11 @@ class PlanTargetRead(APIModel):
     ends_early: bool
     # The load of the next workout, which does not depend on the target.
     proposed_load_kg: float | None
+    # The hardest set that did a step, at any date.
+    best: MeasuredSetRead | None
+    # The load of the next workout is clearly easier than what ``best`` did. What is done stays done,
+    # but it is not the level of today.
+    now_lower: bool
     target_by: date | None
     # Null without a date, and when the target is done.
     pace: TargetPaceRead | None
@@ -131,7 +138,8 @@ class PlanTarget:
     @property
     def goal(self) -> GoalSpec:
         return GoalSpec(
-            key=self.key,
+            # An exercise that was never logged has the way of logging from the library.
+            key=replace(self.key, loading_convention=self.line.loading_convention),
             goal_type=GoalType.LOAD_FOR_REPS,
             target_load_kg=self.line.target_load_kg,
             target_repetitions=self.candidate.rep_low,
@@ -224,8 +232,24 @@ class PlanTargets:
             scale=found.scale,
             is_before=self.is_before(target.line),
             working_load_kg=target.candidate.load_kg,
+            comparable=self.lifted(target),
             config=self.planner.sources.progression,
         )
+
+    def lifted(self, target: PlanTarget) -> Callable[[Decimal], Decimal | None]:
+        """The load that is lifted, for added weight and assistance with the body mass of today."""
+        convention = target.key.loading_convention
+        mass = self.planner.sources.body_mass.on(self.as_of)
+
+        def load(recorded: Decimal) -> Decimal | None:
+            if convention not in BODY_MASS_CONVENTIONS:
+                return recorded
+            if mass is None:
+                return None
+            added = convention == LoadingConvention.ADDED
+            return mass.body_mass_kg + (recorded if added else -recorded)
+
+        return load
 
     def pace(self, target: PlanTarget, path: TargetPath | None) -> TargetPace | None:
         open_yet = path is not None and path.state in (PathState.UNDERWAY, PathState.NO_HISTORY)
@@ -234,7 +258,7 @@ class PlanTargets:
         sources = self.planner.sources
         return target_pace(
             target.goal,
-            self.histories.get(target.key),
+            self.histories.get(target.goal.key),
             as_of=self.as_of,
             body_mass=sources.body_mass,
             strength=sources.strength,
@@ -265,7 +289,10 @@ def asked(goal: GoalSpec) -> GoalSpec:
 
 
 def has_target(line: PlanLine) -> bool:
-    return line.exercise_id is not None and line.target_load_kg is not None
+    if line.exercise_id is None or line.target_load_kg is None:
+        return False
+    # A plan from before the check of 0 kg may still have one, and it asks for nothing.
+    return line.target_load_kg > 0 or line.loading_convention in own_plans.ZERO_LOADS
 
 
 def written_in(revisions: tuple[PlanRevision, ...], line: PlanLine) -> PlanRevision:
@@ -326,6 +353,8 @@ def target_read(found: PlanTargets, target: PlanTarget, names: Names) -> PlanTar
         next_load_kg=optional_kg(step.load_kg) if step is not None else None,
         ends_early=path is not None and path.ends_early,
         proposed_load_kg=optional_kg(candidate.load_kg),
+        best=measured_read(path.best) if path is not None else None,
+        now_lower=path is not None and path.now_lower,
         target_by=line.target_by,
         pace=pace_of(found.pace(target, path)),
         goal_id=found.goal_id(target),
