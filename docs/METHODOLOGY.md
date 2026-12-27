@@ -480,9 +480,9 @@ The output is facts, never advice: "no new best in 7 sessions since 3 Nov; estim
 
 These are simple descriptive forecasts on one person's sparse and noisy log. The demo history that fixed the parameters is synthetic, periodized and built with Epley, so it favours AST's own estimates. Its figures illustrate the procedure; they show neither that a model suits real training nor how likely a goal is. The gate exists so that a trend appears only where it beat "no change" in the same history. State-space, Monte Carlo, Bayesian and hierarchical models stay deferred (V1.0).
 
-## V0.5a next workout (rules `ast-plan-v3`)
+## V0.5a next workout (rules `ast-plan-v4`)
 
-`ast-plan-v3` (DECISIONS 102) changes only which of equally similar substitutes come first. No weight, limit or load is different from `ast-plan-v2`.
+`ast-plan-v4` (DECISIONS 103) differs from v3 only in the variety rule: an own exercise rests for another own or a basic one, never for one that the owner never did. `ast-plan-v3` (DECISIONS 102) changed only which of equally similar substitutes come first. No weight, limit or load is different from `ast-plan-v2`.
 
 AST proposes which exercises to train in the next workout, in which order and with how many sets. The load and repetitions of each exercise come from the V0.3 target. The rules spread the owner's own amount of training over the body. They are heuristics: no recovery time, medical statement or probability is involved. They live in the pure package `ast_app.planning`, their values in `PlanConfig`.
 
@@ -505,9 +505,9 @@ A workout of n exercises uses the first n places, so one of 4 exercises has no f
 
 **Limits.** At most 2 exercises for legs and glutes together and 1 in each other area, no movement pattern or main region twice, at most 8 weighted sets per region.
 
-**Variety** (user decision). The same exercise is in at most 2 of 3 consecutive workouts. An exercise of both last workouts rests when another one of the same area has its main region as a primary muscle. The owner's own exercises come first; without one, basic exercises may be proposed, and without those the rest of the catalog. An exercise without any alternative does not rest. The limit counts logged workouts, not proposals that were never trained.
+**Variety** (user decision). The same exercise is in at most 2 of 3 consecutive workouts. An exercise of both last workouts rests when another one of the same area has its main region as a primary muscle. Only an own exercise (logged in the last 365 days) or a basic one makes it rest; the own ones come first. The rest of the catalog never does (user decision, DECISIONS 103): it stays a substitute, and an exercise without an own or a basic alternative does not rest. The one way for the rest of the catalog into the choice is a main region for which the gym has nothing own or basic, as above. The limit counts logged workouts, not proposals that were never trained.
 
-**Rejections** (user decision, DECISIONS 072). A rejected exercise loses value for 28 days, most on the first. When nothing else in the choice trains its main region directly, alternatives join in the same order as for variety: basic exercises, then the rest of the catalog, only with equipment that the gym has. Other rejected exercises are no alternative. The rejected one stays in the choice, so it can return at once when it is worth clearly more or nothing else is there: in 60 random synthetic histories 2% of the rejected exercises did (15% before the rule), and 5% at a gym with only barbells, dumbbells and body weight (22% before).
+**Rejections** (user decision, DECISIONS 072). A rejected exercise loses value for 28 days, most on the first. When nothing else in the choice trains its main region directly, alternatives join: basic exercises, and without those the rest of the catalog, because here the owner asked for something else; only with equipment that the gym has. Other rejected exercises are no alternative. The rejected one stays in the choice, so it can return at once when it is worth clearly more or nothing else is there: in 60 random synthetic histories 2% of the rejected exercises did (15% before the rule), and 5% at a gym with only barbells, dumbbells and body weight (22% before).
 
 **Selection.** Greedy, then swaps of single exercises, always with every place filled that can be filled. The value of a workout is the value of its sets plus small bonuses for the owner's regular exercises and the previous proposal, a penalty for starting an untrained region with an isolation exercise, and a rejection penalty that fades over 28 days. All values are in [the plan](plans/V0.5.md), section 3.
 
@@ -562,9 +562,9 @@ Three compound lifts with free weights keep the range of "All others" in Strengt
 
 **Checks.** On the demo, 59 proposals of each profile: no broken limit and no gap to the optimum ([report](../research/profile-replay.md)). The demo followed no profile, so this says nothing about an effect of training.
 
-## Own training plan (rules `ast-own-plan-v1`)
+## Own training plan (rules `ast-own-plan-v2`)
 
-The owner's plan decides the exercises, the sets, the ranges and the order. AST adds loads, exercises for a muscle, substitutes and notes, with the rules above. The design with its reasons is [own-plan.md](plans/own-plan.md) (DECISIONS 093).
+The owner's plan decides the exercises, the sets, the ranges and the order. AST adds loads, exercises for a muscle, substitutes and notes, with the rules above. For a muscle it takes an own exercise, then a basic one, each first when no other module has it. One from the rest of the catalog comes only when neither is left (`ast-own-plan-v2`, DECISIONS 103; in v1 it came before an own exercise of another module). The design with its reasons is [own-plan.md](plans/own-plan.md) (DECISIONS 093).
 
 **Which module a workout was.** A line counts as trained when the workout has its exercise, a similar one (the similarity of the V0.5 substitutes) or, for a muscle, an exercise with that main region. For the forearms and the lower back any primary muscle counts, because a hammer curl or a deadlift trains them together with something larger. One exercise counts for one line. The exact exercise goes before a similar one, as described below. The module with the largest share of its lines wins, from one half on. With equal shares the one that explains more of the workout wins, then the one with more lines trained as written. If two are still equal, AST asks; only an accepted proposal for one of them answers without asking. A correction by the owner goes before everything.
 
@@ -594,7 +594,7 @@ The owner's plan decides the exercises, the sets, the ranges and the order. AST 
 - *No comparison.* The e1RM level is at the target already, and only the set itself is missing; the date is today or has passed; or V0.4 cannot estimate the target, for example with more than 10 repetitions or without a body mass for added weight.
 - *Notes* of V0.4 stay beside the answer, for example that the target is outside the repetitions trained so far.
 
-**A target decides nothing.** No rule for the next workout reads it. A test compares the workouts of a plan without targets with those of the same plan with low, near and far targets on every line; another one adds dates.
+**A target decides nothing.** No rule for the next workout reads it, and a new target or date leaves an accepted workout as it is. A test compares the workouts of a plan without targets with those of the same plan with low, near and far targets on every line; another one adds dates.
 
 **Hints for the plan** (DECISIONS 099, 100). They only offer changes. At most three are shown: first a lasting swap, then muscles that the round leaves out, then those with the smallest part of their share.
 

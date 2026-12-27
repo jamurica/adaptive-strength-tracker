@@ -25,7 +25,7 @@ The notebook notation (V0.3.1, DECISIONS 054–058) has one parser for both of i
 - `scripts/backfill_personal_aliases.py` stores personal aliases from the owner's workout history once (DECISIONS 058): a dry run by default, one transaction with `--apply`, owner-scoped reads and writes.
   - Issue texts are rendered by code from `messages.ts`.
 
-The next workout proposal (V0.5a, rules `ast-plan-v3`, [plans/V0.5.md](plans/V0.5.md), DECISIONS 068–072 and 102):
+The next workout proposal (V0.5a, rules `ast-plan-v4`, [plans/V0.5.md](plans/V0.5.md), DECISIONS 068–072, 102 and 103):
 - `planning/` depends only on the standard library, `ast_app.domain` and `ast_app.analytics`, which a test enforces.
   - `config.py`: `PlanConfig` with the region weights, the limits per area, the basic exercises and the payload hash.
   - `regions.py`: the size of a workout, the credits of a set per region and the need of each region.
@@ -41,7 +41,7 @@ The next workout proposal (V0.5a, rules `ast-plan-v3`, [plans/V0.5.md](plans/V0.
 - `planning/profiles.py` is pure and holds the training profiles (V0.5b, DECISIONS 089): `plan_rules(name)` and `progression_rules(name)` give the rules of a profile, and the unchanged objects for Hybrid. `profile_preview.py` computes what another profile would change, with the same functions as the pages. In the browser `training-profile.tsx` is the section on **Settings**.
 - In the browser, Next workout is one navigation entry with three tabs (`planning-nav.tsx`): the proposed workout, the own plan (`my-plan.tsx`, `#/progression/plan`) and the targets of all exercises (`next-session.tsx`, still at `#/progression`). The lazy `next-workout.tsx` (`#/next-workout`) shows the live or saved proposal, its decisions, the balance, saved proposals and the print sheet. `planning-format.ts` holds its choices and texts. The page keeps `latest`, the last result, while a new one is read. A decision on an unsaved proposal first stores exactly what the page shows (`expected`).
 
-The own training plan (stage 1, rules `ast-own-plan-v1`, [plans/own-plan.md](plans/own-plan.md), DECISIONS 093) has no second engine. It puts the parts above together:
+The own training plan (stage 1, rules `ast-own-plan-v2`, [plans/own-plan.md](plans/own-plan.md), DECISIONS 093) has no second engine. It puts the parts above together:
 - `planning/own_plan.py` is pure: which module a workout was, and which one is next. `follow` goes through the workouts since the plan was saved, each with the revision of its time. Nothing about the place is stored, so deleting or moving a workout leaves nothing wrong behind.
 - `planning/own_workout.py` is pure: the workout of a module. Loads come from the V0.3 rules with the range of the line, the exercise for a muscle from the values of the V0.5 selection, substitutes from the same search. `own_plan_rules(base)` keeps the rules of the profile and leaves out the limits that choose a whole workout.
 - `planning/plan_text.py` reads and writes the text of a plan ([PLAN_TEXT.md](PLAN_TEXT.md)); `own_plan_text.py` has its endpoints and matches names with the function of the notebook import.

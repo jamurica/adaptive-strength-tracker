@@ -8,7 +8,8 @@
 - **Your database changes only when you run `python -m ast_app.seed`.** Your own exercises, edits and names stay; an exercise whose name you already use is left out and listed (DECISIONS 101).
 - **The notebook import gives the same exercises and the same first suggestions as before.** Up to two new ones can follow. A Polish name is recognized without its letters too.
 - **The library is easier to search:** any words in any order, Polish letters optional, words for muscles such as `calves` or `łydki`, filters by primary muscle, equipment and own workouts, and shorter cards. Exercises from your own workouts come first among equal results, also in the forms of goals and plans.
-- **Substitutes:** of equally similar ones, those on other equipment come first. Rules `ast-plan-v3`, `ast-progression-v3`, `strength-v2` and `hypertrophy-v2`; no load, limit or range of an earlier exercise changes (DECISIONS 102). A proposal saved before is marked as made by earlier rules.
+- **Your own exercises keep their place.** One rests after two workouts only when another own or a basic one trains the same region. An exercise that you never did stays a substitute, also for a line of your plan with only a muscle (`ast-own-plan-v2`, DECISIONS 103).
+- **Substitutes:** of equally similar ones, those on other equipment come first. Rules `ast-plan-v4`, `ast-progression-v3`, `strength-v2` and `hypertrophy-v2`; no load, limit or range of an earlier exercise changes (DECISIONS 102). A proposal saved before is marked as made by earlier rules.
 
 **Own training plan, stage 2** ([plan](docs/plans/own-plan.md), [guide](docs/USER_GUIDE.md#steps-to-a-target-load)):
 
@@ -16,9 +17,12 @@
 - **Is the pace enough?** A target can have a date, in the form or as `target 100 by 2027-03-31` (`cel 100 do 31.03.2027`). AST compares your recent pace with the needed one by the rules of the goals, without a chance or a forecast, or says how many sessions are missing. **Save as goal** makes an ordinary goal after a click.
 - **Hints for the plan:** at most three, about a muscle with few sets or none and about an exercise that you always replace by the same other one. A change is previewed, goes into the form and is saved only by you. Each hint can be hidden and comes back only after a change that is about it, for example the sets for its muscle. Forearms, traps, lower back and adductors get none. They are there already while a plan is written or pasted, and never keep it from being saved. The share behind them and the limit of 60% are heuristics, not a recommended volume. `GET /plans/{id}/hints`, `PUT /plans/{id}/hidden-hints`, `POST /plans/hints`.
 
-**Fixed:** of two workouts on one day, a proposal that AST chose is compared with the one that fits it better, and of equal ones with the one entered first (DECISIONS 096).
+**Fixed:**
 
-**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0011_plan_targets_and_hints`: two empty columns; no existing row changes).
+- Of two workouts on one day, a proposal that AST chose is compared with the one that fits it better, and of equal ones with the one entered first (DECISIONS 096).
+- A new target or date in a plan leaves an accepted workout as it is. Only a change of what the workouts contain asks for a new one (DECISIONS 103).
+
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0011_plan_targets_and_hints`: two empty columns; no existing row changes). For the new exercises, run `python -m ast_app.seed` afterwards.
 
 ## 0.6.0a4 · Your own training plan, and how you felt in the notes · 2026-12-27
 

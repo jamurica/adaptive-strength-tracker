@@ -35,6 +35,16 @@ User request, without supervision. English only in the repository, no private da
 
 **A · Independent review of `feat/larger-catalog`** by the checklist of 15 points below, first without a change of the code: muscles, way of counting the load, equipment, Polish names, no duplicates, the same import of the user's notes and remembered names, a safe addition to an existing database, also twice in a row and with an own exercise of the same name. **Also with fresh eyes the code of stage 2 of the own plan on `main`** (targets and hints, `fc3cde3`), because its reviewer was its author: does a target influence loads, the pace, hints, hiding or the export? Then the variety decision: a new version of the rules, METHODOLOGY, tests, and a comparison of the proposals before and after on the demo and on a copy of the working database. Fix P1, P2 and clear P3 with tests. Full verification, merge to `main`, push, delete the merged branch, CI with the iPhone. Then a new version number and CHANGELOG since 0.6.0a4.
 
+| Finding of the review of A | State |
+| --- | --- |
+| A1 · P2: an own exercise written without the letter `ł` was not recognized by the update. The catalog got a second one, and the import then gave the new one | FIXED |
+| A2 · P2: in an own plan, a line with only a muscle took a catalog exercise that was never done, when the own one stood in another module. Against the variety decision | FIXED |
+| A3 · P2 (`main`): a target or a date added to a plan withdrew an accepted workout, although nothing in it changes | FIXED |
+| A4 · P3: a Polish name that was not added, because the user has it for another exercise, was not listed | FIXED |
+| A5 · P3: "Bodyweight Calf Raise" was a name of the raise on one leg; mostly it means both legs | FIXED |
+
+Without a finding, by own probes: 80 proposals each on the demo and on a copy of the working database with the same exercises, sets and loads as on `main`; 4502 written names without a lost match or a changed order; the notes with the same preview; a merged own exercise, a second update, an error in the middle, a data file between the catalogs. Of the targets: 14 random plans with targets, dates and hidden hints added in the middle of the history or at its end give the same loads, order, progress, goals, stagnation, hints and CSV as without them.
+
 **B · The working database, only after a successful A and a green CI.** Make sure that AST is stopped; if it runs, do not close it by force and skip B. Make a copy, check it, and add the exercises on another copy first. If records, goals, the map, history and remembered names did not change, add them to the working database. Workouts or a plan that the user added meanwhile are no difference. Make a second copy on `C:` and check its restore; start AST with the shortcut, check it and close it. At any difference leave the database as it is or restore the copy, and describe it in the report.
 
 **C · A lighter week by hand,** branch `feat/lighter-week` from the new `main`. A short plan in `docs/plans/`, then implement without waiting:

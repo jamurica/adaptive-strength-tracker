@@ -1,6 +1,6 @@
 # A larger exercise catalog
 
-**Status: implemented on `feat/larger-catalog` on 2026-12-27 at the user's request, not reviewed and not merged (DECISIONS 101, 102).** The working database of the user is not updated.
+**Status: implemented on 2026-12-27 at the user's request (DECISIONS 101, 102), reviewed independently on the same day, with the user's decision about variety (DECISIONS 103).**
 
 The aim is not a number. A good choice of common exercises should give a substitute whenever a rack or a machine is taken. The catalog grows from 60 to 121 exercises.
 
@@ -157,11 +157,25 @@ The three replays on the demo ([proposals](../../research/planning-replay.md), [
 
 A database that is not updated works with the new code as before: on the demo 262 of 267 answers are the same, and the other five differ in version names, in the two new fields of the library and in the time of the export.
 
-A new exercise is proposed by itself only by the rules of before: where nothing of the user's own and no basic exercise is there, or when the only own exercise of a region rests after two workouts (DECISIONS 069).
+A new exercise is proposed by itself only for a main region for which the gym has nothing own or basic, or after the only own one was rejected. Until the review it also came when the only own exercise of a region rested after two workouts; the user decided that it stays a substitute then (DECISIONS 103).
 
-## 7. Open for the user
+### After the variety decision
 
-1. Whether and when to run the update on the working database (after a review and a merge).
-2. The assignments above.
-3. The default ranges of the new exercises, above all 12–20 for the exercises with body weight and 8–15 for the hanging leg raise and the ab wheel.
-4. Whether an own exercise without an own alternative, such as a shrug, may rest every third workout for one of the catalog. This is the variety rule of before; with more exercises it finds an alternative more often.
+The same histories with the rules of before the review (`ast-plan-v3`) and after it (`ast-plan-v4`), both with 121 exercises:
+
+| | Demo | Copy of the user's database |
+| --- | --- | --- |
+| Proposals for the days after every past workout, in each gym and two sizes | 584 | 280 |
+| of them with another exercise, load, number of sets or substitute | 0 | 0 |
+| Workouts in 7 simulated series of 15, each done as proposed | 105 | 105 |
+| Exercises that were never done and not basic, before → after | 0 → 0 | 6 → 0 |
+| An exercise in three workouts in a row, before → after | 0 → 0 | 0 → 4 |
+
+In the past histories the rule never came up. In the simulation it did as decided: the Romanian deadlift stays a third time, because no other own or basic exercise trains the hamstrings directly. Somebody who wants a change there can take a substitute, reject the exercise, or do a leg curl once; from then on it is an own exercise and takes turns.
+
+## 7. Decided by the user (2026-12-27)
+
+1. The update runs on the working database after the review and a merge, first on a copy.
+2. The assignments above are accepted.
+3. The default ranges of the new exercises are accepted too, above all 12–20 for the exercises with body weight and 8–15 for the hanging leg raise and the ab wheel.
+4. An own exercise without an own or basic alternative, such as a shrug, does not rest for one of the catalog that was never done.

@@ -306,9 +306,9 @@ An update of AST can bring more exercises. They come into a database you already
 What it does to your own things:
 
 - Your exercises, edits, aliases, workouts, goals and plans stay as they are, and an alias you deleted does not come back.
-- An exercise is **not added when you already use one of its names** for another exercise. The command lists it with yours. Usually both are the same, and you can go on with yours. If they are not, remove that name from yours with **Remove alias** in **Administration** and run the command again.
-- Exercises that were there get their Polish names once, except those you renamed. A name you use elsewhere is left out.
-- New exercises have no history, so they come mostly as **substitutes**. AST proposes one by itself only where you have no exercise of your own, for example because your gym lacks its equipment or because the one you do rests after two workouts.
+- An exercise is **not added when you already use one of its names** for another exercise, also without the Polish letters. The command lists it with yours. Usually both are the same, and you can go on with yours. If they are not, remove that name from yours with **Remove alias** in **Administration** and run the command again.
+- Exercises that were there get their Polish names once, except those you renamed. A name you use elsewhere is left out and listed.
+- New exercises have no history, so they come as **substitutes**. They never take the place of an exercise that you train. AST proposes one by itself only for a muscle for which your gym has neither an exercise of yours nor a basic one, or after you rejected the only one you have.
 
 ### Administration
 
@@ -426,7 +426,7 @@ Each exercise shows:
 - **Why** it is there, for example "Turn of the triceps: last direct work 9 days ago" or "Chest: 4.5 sets a week, below its share of 6.8";
 - up to two **substitutes** with their own targets, where possible on other equipment, for a machine that is taken. No load is carried over from one exercise to another.
 
-The same exercise comes at most twice in three workouts when you have an alternative. **Notes on this workout** says what was left out, for example after recorded discomfort, and why a place could not be filled. **Balance of the last 28 days** compares your sets per region with an even share of your own training. The share is not a recommended volume. The obliques have no share, so no exercise is proposed only for them.
+The same exercise comes at most twice in three workouts when another one that you train, or a basic one, works the same muscle. **Notes on this workout** says what was left out, for example after recorded discomfort, and why a place could not be filled. **Balance of the last 28 days** compares your sets per region with an even share of your own training. The share is not a recommended volume. The obliques have no share, so no exercise is proposed only for them.
 
 ### Choose the date, gym and size
 
