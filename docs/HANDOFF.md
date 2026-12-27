@@ -24,6 +24,31 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
+## Active request · Review and merge of the larger catalog, the working database, a lighter week (from 2026-12-27)
+
+User request, without supervision. English only in the repository, no private data or paths in it. The working database changes only in stage B; everything else uses the demo or a temporary copy, deleted at the end. A commit and this file after every stage. The iPhone suite runs only in CI. End on `main`. When a limit comes near, write the whole content of the remaining stages here and stop.
+
+**Decided by the user:**
+
+- The muscles and default ranges of the new exercises are accepted, unless the review finds an error.
+- **Variety:** an own exercise rests only when there is another own or basic one for the same region. An exercise from the rest of the catalog that the user never did does not replace an own one; it stays a substitute. The exception is a region for which nothing (own or basic) is available in the chosen gym.
+
+**A · Independent review of `feat/larger-catalog`** by the checklist of 15 points below, first without a change of the code: muscles, way of counting the load, equipment, Polish names, no duplicates, the same import of the user's notes and remembered names, a safe addition to an existing database, also twice in a row and with an own exercise of the same name. **Also with fresh eyes the code of stage 2 of the own plan on `main`** (targets and hints, `fc3cde3`), because its reviewer was its author: does a target influence loads, the pace, hints, hiding or the export? Then the variety decision: a new version of the rules, METHODOLOGY, tests, and a comparison of the proposals before and after on the demo and on a copy of the working database. Fix P1, P2 and clear P3 with tests. Full verification, merge to `main`, push, delete the merged branch, CI with the iPhone. Then a new version number and CHANGELOG since 0.6.0a4.
+
+**B · The working database, only after a successful A and a green CI.** Make sure that AST is stopped; if it runs, do not close it by force and skip B. Make a copy, check it, and add the exercises on another copy first. If records, goals, the map, history and remembered names did not change, add them to the working database. Workouts or a plan that the user added meanwhile are no difference. Make a second copy on `C:` and check its restore; start AST with the shortcut, check it and close it. At any difference leave the database as it is or restore the copy, and describe it in the report.
+
+**C · A lighter week by hand,** branch `feat/lighter-week` from the new `main`. A short plan in `docs/plans/`, then implement without waiting:
+
+- The user switches it on, from a chosen day for 7 days, and can end it early or undo it. AST never suggests when to do it and does not judge fatigue.
+- During it Next workout, with and without a plan, gives fewer sets and lighter loads for the same exercises. Propose default values, describe them as a heuristic, and let them be changed in Settings.
+- These workouts are no decline: they do not lower later loads, do not count as stagnation or a missed target, and do not spoil the pace. After the week the progression returns to the state before it. Records, map and volume show the truth.
+- The modules of the plan go on in their order; the print and the dashboard say that it is a lighter week.
+- Count such weeks in "Data for the next stages"; export, import, copies, migration in both directions.
+- Cases for tests: a workout entered later, changed dates, a heavier workout in spite of the lighter week, two such weeks in a row, a long break right after it. Without a lighter week the results are identical to `main`.
+- Tests, USER_GUIDE, METHODOLOGY, the local Polish guides, screenshots of the demo, full verification. No merge and no push, no migration of the working database; a checklist for the review in this file.
+
+**Report at the end:** each stage apart, findings, hashes, tests, CI, the state of the working database and its copies, decisions for the user.
+
 ## Active stage · A larger catalog, on `feat/larger-catalog` (2026-12-27)
 
 A (review and merge of stage 2 of the own plan) and B (the working database at 0011) are done and in the [archive](handoff-archive.md), "Active stage · Review and merge of stage 2". This is C. English only in the repository, no private data or paths in it; the demo or a temporary copy only.
