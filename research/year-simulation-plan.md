@@ -1,0 +1,70 @@
+# A simulated year: what counts as an error
+
+**Written on 2026-12-27, before the first run.** Later changes are listed at the end, with their reason.
+
+The aim is to find errors and odd behaviour of the program after a long time of use. It is **not** to show that the rules are good for a person. The people are artificial: their strength follows a simple formula with invented numbers, so nothing here says how a body reacts to training. A result such as "the loads rose by 12%" describes the formula, not a benefit of AST.
+
+## The artificial people
+
+Each person has a hidden strength for every exercise, which AST never sees. AST gets only what a user would enter.
+
+- **Strength:** a level that grows at first quickly and then slowly, a factor for each exercise, and a random form of the day (standard deviation 3%). It falls in a pause after 10 days, in an illness and in a weaker month.
+- **Repetitions:** how many are possible follows from the load and the strength by a curve that is neither Epley nor Brzycki and differs between people. Every set makes the next one harder.
+- **Behaviour:** the person takes the load, sets and repetitions that AST proposes. Some stop at the target, some go on while they have two repetitions left. If the target is not possible, they do what they can. Some choose another load, leave an exercise out, swap one or train something else, with a small probability.
+- **Records:** RIR with an error, for every set, for some or never. Discomfort is rare.
+- A first load, when AST has none, is the person's own careful guess.
+
+The seed is fixed. The same seed gives the same people, workouts and answers.
+
+## Situations
+
+Pauses of 1, 3 and 8 weeks · an illness · a weaker month · a change of the training profile · a plan switched on, changed and switched off · lighter weeks · swaps, with and without telling AST · no RIR · a load with a slipped decimal point, corrected some workouts later · workouts entered days later and in another order · two gyms with different equipment · the turn of the year · both changes of the clock, with workouts entered shortly before and after midnight.
+
+## Three kinds of findings
+
+| Kind | Meaning | What happens |
+| --- | --- | --- |
+| **Error** | Disagrees with a described rule, or the program fails | Fixed, with a test |
+| **Odd** | Agrees with the rules, but a user would find it strange | The rule stays. An example, how often, and a proposal |
+| **Of the model** | Only the artificial people make it happen | Said so |
+
+## Checks
+
+"Last load" is the working load of the last ordinary session in the same group: the same exercise, device, way of counting the load and execution.
+
+| # | Check | Limit | Kind when it is broken |
+| --- | --- | --- | --- |
+| S1 | Server errors, and refusals of a request that a page would send | None | Error |
+| S2 | Time of one answer, on this computer | 1 s after a year, 2 s after five | Odd |
+| L1 | The proposed load exists on the equipment | Always | Error |
+| L2 | Why a load rises: every judged set at the top of the range, or a load that is worked out again (a changed range, far above the range, a second session in a plan) | Always one of them, and in the first case the next available load | Error |
+| L3 | Why a load falls: two weaker sessions at one load, a break, a load that is worked out again, a careful start, a lighter week | Always one of them | Error |
+| L4 | After a gap no rise; after a break less than the last load; after discomfort of 2 or more the same load | Always | Error |
+| L5 | Repetitions inside the range, at least one set | Always | Error |
+| L6 | A sudden jump: a target more than 10% and more than two steps above the last load | Counted | Odd; an error without a reason from L2 |
+| L7 | A sudden drop: a target more than 15% below the last load without a break or a lighter week | Counted | Odd; an error without a reason from L3 |
+| L8 | Not doable: below the range in most sets in three sessions in a row at the same load | None | Error, because the rule lowers the load after two |
+| L9 | Too heavy for long: in at least 4 sessions in a row, at whatever load, most sets stay below the range | Counted | Odd |
+| L10 | Standstill: the same load for at least 8 sessions and 8 weeks, while the hidden strength grew by 5% or more | Counted | Odd |
+| L11 | Too light for long: 6 or more repetitions in reserve at the target in at least 6 sessions in a row | Counted | Odd |
+| M1 | The module that is offered is the one after the last trained one in the order of the plan, by an own count | Always | Error |
+| M2 | Without a plan: a region of full weight without a weighted set for 28 days, at two or more workouts a week that are done as proposed | Counted | Odd; an error when the described rules would have chosen it |
+| C1 | All targets and Next workout give the same load for the same group, without a plan, a careful start and a lighter week | Always | Error |
+| C2 | The numbers in a reason are those of the target and of the history | Always | Error |
+| C3 | Messages that exclude each other: "stalled" or "declining" while the load has just risen, a goal that is reached and not reached, "lighter week" outside one | None | Error or odd, by the text |
+| D1 | After a mistyped load is corrected, every target is the one of a history without the mistake | Always | Error |
+| D2 | The same workouts entered in another order give the same targets, except on days with two workouts | Always | Error |
+| D3 | The target after a lighter week is the one from before it, except after a gap or a heavier workout | Always | Error |
+| D4 | The data file of a year, imported into an empty database: everything is added, a second time nothing, the export of the copy is the same and so are the next workout and the targets | Always | Error |
+| D5 | Records, sets and workouts of every week, counted again from the entered sets, also in the week of the turn of the year | Equal | Error |
+| D6 | `integrity_check` and `foreign_key_check` of the database | Clean | Error |
+| T1 | Workouts entered around midnight and around the change of the clock belong to their day, and a proposal finds its workout | Always | Error |
+| G1 | A proposal for a gym has only equipment of that gym | Always | Error |
+
+An odd result is counted per person and per 100 workouts, so that a single case is not taken for a rule.
+
+## What it cannot say
+
+- Whether the loads, the volume or the choice of exercises help anybody.
+- How often a real person meets a case. The situations are more frequent here than in life.
+- Anything about pain, illness or recovery. The words stand for "trains less" and "is weaker for a while".
