@@ -8,8 +8,8 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Next:** the active stage below. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 43 for `8ab2307` (0.6.0a4) on `main`: **both jobs succeeded**, `verify` in 13 min 21 s (155 browser tests passed, 5 skipped) and `iphone` in 4 min 34 s (76 passed, 4 skipped). Run 42 for `400e9ad` needed 15 min 39 s, so the limit of `verify` is 25 minutes now. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). Only documents changed after `8ab2307`.
-- **Working database** `.ast-local/ast.sqlite3`: at `0010_own_plans` since 2026-12-27, with 60 catalog exercises, profile Hybrid (the default, no choice stored), no goals, no saved proposal and no plan. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
+- **CI:** "Verify" run 45 for `76ca8b6` on `main`: **both jobs succeeded**, `verify` in 18 min 5 s (161 browser tests passed, 5 skipped) and `iphone` in 5 min 10 s (79 passed, 4 skipped). The limit of `verify` is 25 minutes. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). Only documents changed after `76ca8b6`.
+- **Working database** `.ast-local/ast.sqlite3`: at `0011_plan_targets_and_hints` since 2026-12-27, with 60 catalog exercises, profile Hybrid (the default, no choice stored), no goals, no saved proposal and no plan. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
 ## Environment
@@ -50,6 +50,17 @@ Without a finding, by own probes: 96 random plans in all four profiles have the 
 
 **B · The working database, only after a successful A and a green CI.** Make sure that AST is stopped; if it runs, do not close it by force and skip B. Make a copy, check it and try the migration on another copy. If everything agrees, migrate the working database and compare the results before and after; workouts or a plan that the user added meanwhile are no difference. Make a second copy on `C:` and check its restore; start AST with the shortcut, check it and close it. At any difference leave the database as it is or restore the copy, and say so in the report.
 
+**A is done:** `feat/own-plan-targets` is merged into `main` (`fc3cde3`, `76ca8b6`), pushed and deleted. Run 45 of "Verify" passed in both jobs.
+
+**B is done, VERIFIED on 2026-12-27:**
+
+- AST was stopped: no listener on its ports and no process of it. No workout and no plan was added since the last migration.
+- **Backup** in the folder of the weekly task: integrity ok, 0 foreign key violations, all 30 tables the same as in the database.
+- **Trial** on another copy: all 1204 rows the same; new are only the empty columns `target_by` and `hidden_hints`. 237 answers of the code of `76ed5c9` on the old copy and of `76ca8b6` on the migrated one are identical.
+- **Migration** to `0011_plan_targets_and_hints`: integrity ok, 0 foreign key violations, `alembic check` clean, every row as in the backup, all 237 answers as before except the time of the export.
+- **Second copy** on `C:`, stored and read back; restored into a temporary file it has the same 30 tables and rows.
+- **AST started with the shortcut** in 3.7 s: dashboard, My plan (an empty form), Next workout and Settings open without an error message and without a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
+
 **C · A larger catalog,** branch `feat/larger-catalog` from the new `main`, from 60 to about 120 exercises. The number is not the aim: a good choice is, and substitutes when equipment is taken.
 
 - Begin with a table of gaps: muscles and kinds of equipment without two sensible substitutes.
@@ -79,5 +90,5 @@ Without a finding, by own probes: 96 random plans in all four profiles have the 
 
 ## Next executable step
 
-1. Read both CI jobs of the merge, then B, then C of the active stage. A release only at the user's request.
+1. C of the active stage, on `feat/larger-catalog`. A release only at the user's request.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.
