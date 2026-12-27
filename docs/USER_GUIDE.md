@@ -97,7 +97,7 @@ The [README](../README.md#run-on-windows) also shows how to run the two servers 
 
 The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **Log set by set**, **History**, **Next workout**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements**, **Administration** and **Settings**.
 
-The catalog already holds 60 exercises with their muscles, equipment type and loading convention. Running `python -m ast_app.seed` again after an update adds new catalog exercises and leaves the existing ones, including your edits, as they are.
+The catalog already holds 121 exercises with their muscles, equipment type, loading convention and names in English and Polish. After an update, [add the new exercises](#add-the-exercises-of-a-new-version) to a database you already have.
 
 A good order for a first session:
 
@@ -244,7 +244,7 @@ The preview below the text shows what will be imported. A line at the bottom of 
 
 [![Notebook import preview, synthetic text](images/notebook-import-desktop.png)](images/notebook-import-desktop.png)
 
-5. **Exercise names**: each name in the text is matched to the catalog and marked **Remembered**, **Recognized**, **Uncertain** or **Unrecognized**. For each name that is not recognized, select one of the likely exercises, choose it in the list, search the catalog below it, or choose **New provisional exercise**. Tick **Remember** to have the name recognized in your next import. Recognized names are folded into one line; open it to check or change them.
+5. **Exercise names**: each name in the text is matched to the catalog and marked **Remembered**, **Recognized**, **Uncertain** or **Unrecognized**. For each name that is not recognized, select one of the likely exercises (up to five), choose it in the list, search the catalog below it, or choose **New provisional exercise**. Tick **Remember** to have the name recognized in your next import. Recognized names are folded into one line; open it to check or change them.
 6. **Equipment and loading**: check the equipment, loading convention and execution of each exercise. With a gym, AST suggests or asks [as in the form](#the-gym-of-a-workout) and says when a choice starts a separate group. One answer counts for every workout at that gym in the text. The import waits for the answers. Without a gym nothing is suggested. Loads are kept as written.
 7. **Workouts**: check each workout's date, title, gym, sleep, energy and soreness (**Readiness**) and sets. A value that cannot be read is named with its line, and the import waits until you correct the text. A workout's title is what its date line says, else the gym, else "Notebook workout" with the date. If the words on the date line are none of your gyms, for example "Push day", AST says so and you can choose the gym there. Untick **Import this workout** to leave one out.
    - A workout already in your history with the same date and sets is left out unless you include it, so pasting the same page twice adds nothing unnoticed.
@@ -287,9 +287,28 @@ A workout with an earlier date shows only records that still stand today. After 
 
 ### Find an exercise
 
-**Exercise library** lists the catalog. Search by name or alias, for example `row`. Each card shows the exercise's primary and secondary muscles with their weights, equipment type, loading convention, execution, mechanics, aliases and source, and links to its **Records** and **Strength chart**.
+**Exercise library** lists the catalog. Each card shows the exercise's primary and secondary muscles with their weights and its equipment type, and links to its **Records** and **Strength chart**. **Other names and details** opens the loading convention, the other names and the source.
+
+- **Search** by any words of a name, in any order, in English or Polish, with or without Polish letters: `press incline`, `wyciskanie skos`, `lydki`. A word for a muscle, such as `calves` or `łydki`, also finds the exercises that train it. Of equally good results, the exercises from your own workouts come first. The search for an exercise in a workout works the same way.
+- **Primary muscle** and **Equipment type** narrow the list, for example to everything for the triceps that needs a cable station.
+- **Only exercises from my workouts** hides what you have never logged.
 
 [![Exercise library, synthetic demo data](images/exercise-library-desktop.png)](images/exercise-library-desktop.png)
+
+### Add the exercises of a new version
+
+An update of AST can bring more exercises. They come into a database you already have only when you ask for them:
+
+1. Stop AST and [back up the database](#17-back-up-and-restore-the-database).
+2. Run `.\.venv\Scripts\python.exe -m ast_app.seed`. It says how many exercises and names it added.
+3. Start AST again.
+
+What it does to your own things:
+
+- Your exercises, edits, aliases, workouts, goals and plans stay as they are, and an alias you deleted does not come back.
+- An exercise is **not added when you already use one of its names** for another exercise. The command lists it with yours. Usually both are the same, and you can go on with yours. If they are not, remove that name from yours with **Remove alias** in **Administration** and run the command again.
+- Exercises that were there get their Polish names once, except those you renamed. A name you use elsewhere is left out.
+- New exercises have no history, so they come mostly as **substitutes**. AST proposes one by itself only where you have no exercise of your own, for example because your gym lacks its equipment or because the one you do rests after two workouts.
 
 ### Administration
 
@@ -405,7 +424,7 @@ Each exercise shows:
 
 - its **target**: load and repetitions from All targets, sets from the size of the workout. When you have not logged the exercise often enough, there is no load, and you choose one that leaves the given RIR;
 - **Why** it is there, for example "Turn of the triceps: last direct work 9 days ago" or "Chest: 4.5 sets a week, below its share of 6.8";
-- up to two **substitutes** with their own targets. No load is carried over from one exercise to another.
+- up to two **substitutes** with their own targets, where possible on other equipment, for a machine that is taken. No load is carried over from one exercise to another.
 
 The same exercise comes at most twice in three workouts when you have an alternative. **Notes on this workout** says what was left out, for example after recorded discomfort, and why a place could not be filled. **Balance of the last 28 days** compares your sets per region with an even share of your own training. The share is not a recommended volume. The obliques have no share, so no exercise is proposed only for them.
 
@@ -469,7 +488,7 @@ When an exercise has stalled or is declining, its target also shows one line suc
 
 ### Repetition ranges
 
-With the profile Hybrid the default range is 8–10 repetitions, 5–8 for the barbell bench press, back squat and deadlift, and 12–20 for Captain's Chair Leg Raise and Hanging Knee Raise, which use body weight only. Another [training profile](#training-profile) has other ranges; the page then names it, for example "3–6 reps (Profile Strength)". To change the range for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the range of the profile or the default. A range applies to the exercise with every piece of equipment. **Settings** lists all your ranges in one place ([section 19](#19-settings)).
+With the profile Hybrid the default range is 8–10 repetitions, 5–8 for the barbell bench press, back squat, deadlift and sumo deadlift, 8–15 for Hanging Leg Raise and Ab Wheel Rollout, and 12–20 for what is usually done with many repetitions: lighter exercises with body weight, such as the crunch, the knee raises, the bench dip or the back extension, and the kettlebell swing. Another [training profile](#training-profile) has other ranges; the page then names it, for example "3–6 reps (Profile Strength)". To change the range for one exercise, open **Why this target**, enter the **Lowest** and **Highest** repetitions under **Repetition range** and select **Save range**. The range then reads, for example, "6–12 reps (Your range)". **Use default** returns to the range of the profile or the default. A range applies to the exercise with every piece of equipment. **Settings** lists all your ranges in one place ([section 19](#19-settings)).
 
 ### Print
 
@@ -715,7 +734,7 @@ A profile is a set of starting values: how much each part of the body counts in 
 | Profile | For | What is different |
 | --- | --- | --- |
 | **Hybrid** (the default) | Strength and muscle size together | Nothing: AST works as before the profiles |
-| **Strength** | A stronger squat, bench press, deadlift and the like | 3–6 repetitions in these three and 5–8 in other compound lifts with free weights; 4 sets; more weight on the muscles that do them, less on arms, abdominals and calves; map limits 5 and 10 |
+| **Strength** | A stronger squat, bench press, deadlift and the like | 3–6 repetitions in these (also in the sumo deadlift) and 5–8 in other compound lifts with free weights; 4 sets; more weight on the muscles that do them, less on arms, abdominals and calves; map limits 5 and 10 |
 | **Hypertrophy** | Muscle size | 8–12 repetitions, 6–10 in the three big lifts and 10–15 in isolation exercises; 4 sets; the small muscles count more; map limits 12 and 20 |
 | **Maintenance** | A time when training is not the priority | The same repetitions and loads with 2 sets; map limits 3 and 9 |
 

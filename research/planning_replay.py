@@ -1,4 +1,4 @@
-"""Replay and simulation of the next workout proposals (``ast-plan-v2``, plan V0.5).
+"""Replay and simulation of the next workout proposals (``ast-plan-v3``, plan V0.5).
 
 By default the script builds the synthetic demo database in a temporary folder and writes
 ``research/planning-replay.md``. For every training date of the demo, the rules see only the sets

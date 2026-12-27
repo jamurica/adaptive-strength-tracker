@@ -233,9 +233,11 @@ The level is decided on the value as it is shown: weighted sets per week rounded
 
 Next to the value, the map splits a region's counted sets by recorded RIR: 4 or less, over 4 and not recorded. The three parts are whole sets and add up to the region's counted sets. A missing RIR is its own part and never counts as 0, also for a failed set. The split does not change the value or the color: a set far from failure counts as much as a hard one. A mode that counts only hard sets is planned (ROADMAP).
 
-## V0.3 adaptive progression (rules `ast-progression-v2`)
+## V0.3 adaptive progression (rules `ast-progression-v3`)
 
 `ast-progression-v2` (V0.5a, DECISIONS 069) differs from `ast-progression-v1` only in two default ranges: 12–20 repetitions for Captain's Chair Leg Raise and Hanging Knee Raise, which were 8–10. Targets saved under v1 keep their version, range and inputs and are still evaluated.
+
+`ast-progression-v3` (DECISIONS 102) differs from v2 only in the default ranges of exercises that version 2 of the starter catalog added. No exercise of the first catalog changes.
 
 For every comparison group trained recently, AST proposes the next session's target: load, sets, repetition range and aim, target RIR and, for heavy barbell lifts, warm-ups. Each target comes with reason codes, so the rule that produced it can always be read back. No language model is involved. This is Mode A: there is no training plan, and AST never chooses or swaps exercises. The rules are in the pure package (`loads.py`, `progression.py`, `outcomes.py`), and their parameters in `ProgressionConfig` (`model.py`). Strength estimates follow `ast-strength-v1` unchanged.
 
@@ -244,7 +246,7 @@ For every comparison group trained recently, AST proposes the next session's tar
 - **Group and session:** the comparison key of V0.2a (exercise, equipment or none, loading convention, execution). A session is one completed workout of the group with at least one working set.
 - **Working sets:** type `working` or `amrap`, status `completed` or `failed`. A failed set counts with its completed repetitions, also 0. Warm-ups, back-off, drop and planned sets and `failed_attempt` sets are not judged. A failed maximum attempt therefore never sets the working load and never counts as a decline.
 - **Working load W:** the recorded weight that most working sets share, the larger one on a tie. Only the working sets at W are judged. The `bodyweight` convention has no W.
-- **Repetition range [L, U]:** the user's range for the exercise, else a default per exercise (5–8 for Barbell Bench Press, Barbell Back Squat and Barbell Deadlift, 12–20 for Captain's Chair Leg Raise and Hanging Knee Raise, user decisions), else 8–10. Ranges satisfy 1 ≤ L < U ≤ 20.
+- **Repetition range [L, U]:** the user's range for the exercise, else a default per exercise (5–8 for Barbell Bench Press, Barbell Back Squat and Barbell Deadlift, 12–20 for Captain's Chair Leg Raise and Hanging Knee Raise, user decisions; since v3 also 5–8 for Barbell Sumo Deadlift, 12–20 for Crunch, Decline Sit-Up, Back Extension, Bench Dip, Glute Bridge, Single-Leg Calf Raise and Kettlebell Swing, and 8–15 for Hanging Leg Raise and Ab Wheel Rollout), else 8–10. Ranges satisfy 1 ≤ L < U ≤ 20.
 - **States of the last session S1** (S2 is the one before):
   - *top:* every judged set has at least U repetitions;
   - *below:* at least half have fewer than L;
@@ -478,7 +480,9 @@ The output is facts, never advice: "no new best in 7 sessions since 3 Nov; estim
 
 These are simple descriptive forecasts on one person's sparse and noisy log. The demo history that fixed the parameters is synthetic, periodized and built with Epley, so it favours AST's own estimates. Its figures illustrate the procedure; they show neither that a model suits real training nor how likely a goal is. The gate exists so that a trend appears only where it beat "no change" in the same history. State-space, Monte Carlo, Bayesian and hierarchical models stay deferred (V1.0).
 
-## V0.5a next workout (rules `ast-plan-v2`)
+## V0.5a next workout (rules `ast-plan-v3`)
+
+`ast-plan-v3` (DECISIONS 102) changes only which of equally similar substitutes come first. No weight, limit or load is different from `ast-plan-v2`.
 
 AST proposes which exercises to train in the next workout, in which order and with how many sets. The load and repetitions of each exercise come from the V0.3 target. The rules spread the owner's own amount of training over the body. They are heuristics: no recovery time, medical statement or probability is involved. They live in the pure package `ast_app.planning`, their values in `PlanConfig`.
 
@@ -509,7 +513,7 @@ A workout of n exercises uses the first n places, so one of 4 exercises has no f
 
 **Untrained regions.** A region without a set for more than 28 days starts with 2 sets at RIR 3 and never more load than last time.
 
-**Substitutes.** Up to 2 per exercise, by similar muscles. A substitute keeps the place filled and the limits and has its own V0.3 target or no load.
+**Substitutes.** Up to 2 per exercise, by similar muscles, with a small disadvantage for an exercise that is neither the owner's nor a basic one. A substitute keeps the place filled and the limits and has its own V0.3 target or no load. Of equally good ones, those on equipment that neither the exercise nor a better substitute uses come first (since `ast-plan-v3`): a taken machine is the usual reason to swap.
 
 **Stability.** A saved proposal is shown again until the logged sets, the gym or its equipment, the size, the rules or a chosen date change, or more than 28 days (or twice the usual gap, when longer) have passed since the last workout. A new one gives the reasons and the exercises that changed.
 
@@ -535,13 +539,16 @@ A profile is a named, versioned set of starting values for the proposals, the ta
 | Region weight 1.0 | 11 regions | chest, shoulders, lats, upper back, glutes, quadriceps, hamstrings | the 11 regions of Hybrid | as Hybrid |
 | Region weight 0.5 | – | biceps, triceps, abdominals, lower back, calves | forearms, traps and neck, lower back, adductors | – |
 | Region weight 0.25 | forearms, traps and neck, lower back, adductors | forearms, traps and neck, adductors | – | as Hybrid |
-| Bench press, back squat, deadlift | 5–8 | 3–6 | 6–10 | as Hybrid |
+| Bench press, back squat, deadlift, sumo deadlift | 5–8 | 3–6 | 6–10 | as Hybrid |
 | Other compound lifts with free or added weight | 8–10 | 5–8 | 8–12 | as Hybrid |
 | Isolation with a load, Cable Face Pull | 8–10 | 8–10 | 10–15 | as Hybrid |
-| Hanging knee raise, captain's chair | 12–20 | 12–20 | 12–20 | as Hybrid |
+| Hanging knee raise, captain's chair, crunch, decline sit-up, back extension, bench dip, glute bridge, single-leg calf raise, kettlebell swing | 12–20 | 12–20 | 12–20 | as Hybrid |
+| Hanging leg raise, ab wheel | 8–15 | 8–15 | 8–15 | as Hybrid |
 | All others | 8–10 | 8–10 | 8–12 | as Hybrid |
 | Sets per exercise | last workouts | 4 | 4 | 2 |
 | Map: moderate from / high above | 10 / 20 | 5 / 10 | 12 / 20 | 3 / 9 |
+
+Three compound lifts with free weights keep the range of "All others" in Strength on purpose: the press behind the neck and the upright row, where a heavy load bothers many shoulders, and the goblet squat, which the arms limit before the legs. The versions are `strength-v2` and `hypertrophy-v2` since version 2 of the starter catalog; the ranges of the first catalog did not change.
 
 **Order.** A choice for one workout goes first, then the owner's value or range, then the profile, then the environment, then the default or the medians of the last workouts.
 
@@ -549,7 +556,7 @@ A profile is a named, versioned set of starting values for the proposals, the ta
 
 **Change of a profile.** Saved targets, proposals and goals keep the rules they were made by, which are named with each of them. A changed range follows rule 4 of V0.3. The load is worked out again from the estimated 1RM when the last session lies far outside the new range, or when it lies outside it and the last saved target had another range. Otherwise it goes on from the last load.
 
-**No sudden jump.** In Strength and Hypertrophy a load that is worked out again (`recalibrate`) is at most 5% above the last working load, or one step above it when 5% is less than a step (`rise_limited`, DECISIONS 090). With body mass the 5% count on the effective load. Example: after 100 kg × 8, Strength (3–6) gives 105 kg and not 107.5 kg; if that is too light, the next sessions raise it further. A lower load is not limited. Hybrid and Maintenance use `ast-progression-v2`, which has no such limit, so a return from Hypertrophy can raise a load by more, as after a change of an own range.
+**No sudden jump.** In Strength and Hypertrophy a load that is worked out again (`recalibrate`) is at most 5% above the last working load, or one step above it when 5% is less than a step (`rise_limited`, DECISIONS 090). With body mass the 5% count on the effective load. Example: after 100 kg × 8, Strength (3–6) gives 105 kg and not 107.5 kg; if that is too light, the next sessions raise it further. A lower load is not limited. Hybrid and Maintenance use `ast-progression-v3`, which has no such limit, so a return from Hypertrophy can raise a load by more, as after a change of an own range.
 
 **Not in a profile:** the skeleton, the limits of a workout, rest between workouts, the target RIR, the number of exercises, and everything about goals and records.
 
@@ -559,7 +566,7 @@ A profile is a named, versioned set of starting values for the proposals, the ta
 
 The owner's plan decides the exercises, the sets, the ranges and the order. AST adds loads, exercises for a muscle, substitutes and notes, with the rules above. The design with its reasons is [own-plan.md](plans/own-plan.md) (DECISIONS 093).
 
-**Which module a workout was.** A line counts as trained when the workout has its exercise, a similar one (the similarity of the V0.5 substitutes) or, for a muscle, an exercise with that main region. One exercise counts for one line. The exact exercise goes before a similar one, as described below. The module with the largest share of its lines wins, from one half on. With equal shares the one that explains more of the workout wins, then the one with more lines trained as written. If two are still equal, AST asks; only an accepted proposal for one of them answers without asking. A correction by the owner goes before everything.
+**Which module a workout was.** A line counts as trained when the workout has its exercise, a similar one (the similarity of the V0.5 substitutes) or, for a muscle, an exercise with that main region. For the forearms and the lower back any primary muscle counts, because a hammer curl or a deadlift trains them together with something larger. One exercise counts for one line. The exact exercise goes before a similar one, as described below. The module with the largest share of its lines wins, from one half on. With equal shares the one that explains more of the workout wins, then the one with more lines trained as written. If two are still equal, AST asks; only an accepted proposal for one of them answers without asking. A correction by the owner goes before everything.
 
 **The exact exercise goes before a similar one** (DECISIONS 094). An exercise that the plan names in one module belongs there. It never counts as a similar one in another module, also when its own module stays below one half. Example: module A is a bench press and a row, module C a pull-up, a curl and a leg curl. Pull-ups are similar to a row, but C names them. A workout with nothing but pull-ups is therefore nothing of A and one of three lines of C, so it changes nothing. Three things stay as they were:
 

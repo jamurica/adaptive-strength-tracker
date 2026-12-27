@@ -2,7 +2,9 @@
 
 ``data/hybrid_results.json`` was written by this file with the code of ``main`` before the training
 profiles existed (V0.5a, ``ast-plan-v2``, ``ast-progression-v2``, ``ast-muscle-map-v2``). Hybrid must
-give the same. Write it again only when the rules get a new version, never to make a test pass:
+give the same. Written again with ``ast-plan-v3`` and ``ast-progression-v3`` for version 2 of the
+starter catalog: of its 27 proposals only substitutes, one note about them and the names of the
+rules changed. Write it again only when the rules get a new version, never to make a test pass:
 
     .\\.venv\\Scripts\\python.exe tests\\hybrid_results.py
 """

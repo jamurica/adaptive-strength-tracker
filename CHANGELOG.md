@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**A larger exercise catalog** ([why these](docs/plans/larger-catalog.md), [guide](docs/USER_GUIDE.md#7-the-exercise-library-aliases-and-administration)):
+
+- **121 exercises instead of 60,** chosen so that a taken rack or machine has a substitute: more for the chest, hips, calves, forearms, traps, lower back, abdominals and shoulders on other equipment. Each has its muscles, equipment, way of counting the load, a default range, a short description and names in English and Polish. The first 60 got Polish names too.
+- **Your database changes only when you run `python -m ast_app.seed`.** Your own exercises, edits and names stay; an exercise whose name you already use is left out and listed (DECISIONS 101).
+- **The notebook import gives the same exercises and the same first suggestions as before.** Up to two new ones can follow. A Polish name is recognized without its letters too.
+- **The library is easier to search:** any words in any order, Polish letters optional, words for muscles such as `calves` or `łydki`, filters by primary muscle, equipment and own workouts, and shorter cards. Exercises from your own workouts come first among equal results, also in the forms of goals and plans.
+- **Substitutes:** of equally similar ones, those on other equipment come first. Rules `ast-plan-v3`, `ast-progression-v3`, `strength-v2` and `hypertrophy-v2`; no load, limit or range of an earlier exercise changes (DECISIONS 102). A proposal saved before is marked as made by earlier rules.
+
 **Own training plan, stage 2** ([plan](docs/plans/own-plan.md), [guide](docs/USER_GUIDE.md#steps-to-a-target-load)):
 
 - **Steps to a target load:** the available loads on the way to it, the done ones with their date, and the next one. A target never raises a load sooner. A result from before the plan counts, and when your next workout is clearly lighter than it, the page says that this is not your level today. `GET /plans/{id}/targets`.

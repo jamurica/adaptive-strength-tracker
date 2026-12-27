@@ -88,7 +88,7 @@ npm.cmd --prefix frontend run dev
 
 Open [the tracker](http://127.0.0.1:5173). The API publishes [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) and [Swagger UI](http://127.0.0.1:8000/docs). The tracker uses loopback services and local data. Swagger UI's interactive assets use FastAPI's default CDN.
 
-The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env` when you need overrides. Restart both servers after changing the proxy or origin configuration. The starter catalog contains 60 exercise definitions. Your history starts empty. Run `python -m ast_app.seed` again after an update of the catalog: it adds the new exercises and leaves existing ones, including your edits, as they are.
+The database defaults to `.ast-local/ast.sqlite3`. Copy `.env.example` to `.env` when you need overrides. Restart both servers after changing the proxy or origin configuration. The starter catalog contains 121 exercises with English and Polish names. Your history starts empty. Run `python -m ast_app.seed` again after an update of the catalog: it adds the new exercises and names and leaves your own exercises and edits as they are ([guide](docs/USER_GUIDE.md#add-the-exercises-of-a-new-version)).
 
 ### Start with one command
 
@@ -125,7 +125,7 @@ Start the frontend in a second terminal as above. Close the first terminal, or r
 
 ### Upgrade a V0.5 or V0.6 database
 
-The version after 0.6.0a4 adds one migration: `0011_plan_targets_and_hints` adds two empty columns to the own plans, for the date of a target and for hidden hints; no existing row changes. Stop the API, back up the database, run `.\.venv\Scripts\python.exe -m alembic upgrade head` and restart both servers. `alembic downgrade 0010_own_plans` removes the dates and the hidden hints and logs how many; the targets stay.
+The version after 0.6.0a4 adds one migration: `0011_plan_targets_and_hints` adds two empty columns to the own plans, for the date of a target and for hidden hints; no existing row changes. Stop the API, back up the database, run `.\.venv\Scripts\python.exe -m alembic upgrade head` and restart both servers. `alembic downgrade 0010_own_plans` removes the dates and the hidden hints and logs how many; the targets stay. It also has 61 more exercises, without a migration: `.\.venv\Scripts\python.exe -m ast_app.seed` adds them, when you want them.
 
 Version 0.6.0a4 adds one migration: `0010_own_plans` creates the tables of your own training plans and adds two empty columns to the saved proposals; no existing row changes. Stop the API, back up the database, run `.\.venv\Scripts\python.exe -m alembic upgrade head` and restart both servers. `alembic downgrade 0009_profiles` removes the plans and logs how many; proposals made from a plan stay.
 

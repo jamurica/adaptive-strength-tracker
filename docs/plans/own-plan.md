@@ -241,7 +241,7 @@ Migration `0010_own_plans` adds tables and nullable columns. No existing row cha
 
 - Only `training_plans` needs a `user_id`; the others are reached through it (DECISIONS 039). A mark checks that plan and workout have the same owner.
 - A revision is never changed after saving. Every change of a plan adds one, also a change of the order.
-- The rules of recognition and of a workout from a module get the version `ast-own-plan-v1`. `ast-plan-v2` and `ast-progression-v2` do not change.
+- The rules of recognition and of a workout from a module get the version `ast-own-plan-v1`. `ast-plan-v2` and `ast-progression-v2` do not change. (Version 2 of the starter catalog brought `ast-plan-v3` and `ast-progression-v3` later, for all proposals: DECISIONS 102.)
 - The data file lists the new tables, and a catalog merge moves the exercises of plan lines. An imported plan comes in switched off when another one is on here.
 
 | Request | Purpose |
