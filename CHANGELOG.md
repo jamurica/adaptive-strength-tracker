@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.6.0a5 · Targets and hints for your plan, and twice as many exercises · 2026-12-27
+
+Everything since 0.6.0a4. The main points:
+
+- **Your plan says where you are:** the steps to a target load, whether the pace is enough for its date, and at most three hints, which never change the plan.
+- **121 exercises instead of 60,** so that a taken rack or machine has a substitute, with Polish names and an easier search.
+- **AST keeps to your exercises.** One that you never did stays a substitute, unless the gym has nothing else for that muscle or you reject your only one.
+- **Loads, sets and ranges of your exercises are worked out as before.**
+
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0011_plan_targets_and_hints`: two empty columns, no existing row changes). For the new exercises, run `python -m ast_app.seed` afterwards; it only adds. The README has the [commands](README.md#upgrade-a-v05-or-v06-database). No new dependency. Decisions 095–104.
 
 **A larger exercise catalog** ([why these](docs/plans/larger-catalog.md), [guide](docs/USER_GUIDE.md#7-the-exercise-library-aliases-and-administration)):
 
@@ -23,7 +32,7 @@
 - A new target or date in a plan leaves an accepted workout as it is. Only a change of what the workouts contain asks for a new one (DECISIONS 103).
 - What you type into the form of a plan right after saving it is no longer lost.
 
-**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0011_plan_targets_and_hints`: two empty columns; no existing row changes). For the new exercises, run `python -m ast_app.seed` afterwards.
+**Reviewed** before the release: the catalog by a session that did not write it, and the targets and hints a second time with fresh eyes ([handoff-archive](docs/handoff-archive.md)).
 
 ## 0.6.0a4 · Your own training plan, and how you felt in the notes · 2026-12-27
 

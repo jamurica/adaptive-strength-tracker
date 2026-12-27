@@ -1,6 +1,6 @@
 # A larger exercise catalog
 
-**Status: implemented on 2026-12-27 at the user's request (DECISIONS 101, 102), reviewed independently on the same day, with the user's decision about variety (DECISIONS 103).**
+**Status: implemented on 2026-12-27 at the user's request (DECISIONS 101, 102), reviewed independently on the same day, with the user's decision about variety (DECISIONS 103), and released in 0.6.0a5.**
 
 The aim is not a number. A good choice of common exercises should give a substitute whenever a rack or a machine is taken. The catalog grows from 60 to 121 exercises.
 

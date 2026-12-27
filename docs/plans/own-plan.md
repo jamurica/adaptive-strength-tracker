@@ -1,6 +1,6 @@
 # Own training plan
 
-**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is released in 0.6.0a4 after an independent review (2026-12-27). Stage 2 is on `main` after an independent review (2026-12-27, DECISIONS 096 to 100) and not released yet: the user decided not to wait for a month of use (DECISIONS 095).** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
+**Status: decided on 2026-12-26 ([section 10](#10-decisions-of-the-user), DECISIONS 093). Stage 1 is released in 0.6.0a4 after an independent review (2026-12-27). Stage 2 is released in 0.6.0a5 after an independent review (2026-12-27, DECISIONS 096 to 100): the user decided not to wait for a month of use (DECISIONS 095).** The roadmap calls it "Mode B". Loads and dates come from the synthetic demo; from the user's own history only summary errors in percent are given.
 
 ## 1. The idea and the user's rules
 
