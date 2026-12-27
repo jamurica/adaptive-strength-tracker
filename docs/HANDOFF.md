@@ -40,6 +40,8 @@ User request, without supervision. English only in the repository, no private da
 
 Fix errors that disagree with the described rules, with tests. When an odd result agrees with a rule, do not change the rule: describe an example, how often it happens and a proposal. Results in `research/`, a fast version of the simulation among the tests. No merge and no push; a checklist for the review in this file.
 
+**State of C, in progress on 2026-12-27.** The criteria were committed before the first run ([year-simulation-plan.md](../research/year-simulation-plan.md)). The simulation, its independent referee and the measurement of the speed are in `research/`, four short tests in `tests/test_year_simulation.py`. No code of the program has changed. Left to do: the numbers of the last run of 48 people, the report `research/year-simulation.md`, the full checks and the checklist below.
+
 **Report at the end:** each stage apart, hashes, tests, CI, the state of the working database and its copies, the errors found by weight, proposals for changed rules with examples, decisions for the user.
 
 ## Open issues
