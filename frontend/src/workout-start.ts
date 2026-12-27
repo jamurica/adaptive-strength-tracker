@@ -1,5 +1,6 @@
 import { read } from './api'
 import { dateKey } from './dates'
+import { libraryPath } from './exercise-list'
 import { loadSteps } from './load-steps'
 import { messages } from './messages'
 import { moduleTitle } from './planning-format'
@@ -27,7 +28,7 @@ export async function loadContext(store: WorkoutStore, signal?: AbortSignal): Pr
   const [targets, equipment, catalog, log] = await Promise.all([
     read<NextSessionData>(`/progression/next-session?as_of=${dateKey(new Date())}`, signal),
     read<Equipment[]>('/equipment', signal),
-    read<Exercise[]>('/exercises?limit=200', signal),
+    read<Exercise[]>(libraryPath(), signal),
     read<{ id: string }>('/log', signal),
   ])
   store.keepCatalog(catalog)

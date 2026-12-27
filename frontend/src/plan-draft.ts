@@ -288,6 +288,7 @@ export interface LibraryEntry {
   canonical_name: string
   aliases: { name: string }[]
   status: 'active' | 'pending'
+  logged?: boolean
 }
 
 export type NameOption =
@@ -311,7 +312,8 @@ export function nameOptions(text: string, library: LibraryEntry[]): NameOption[]
     const rank = names.includes(typed) ? 0 : names.some((name) => name.startsWith(typed)) ? 1 : 2
     return [{ rank, entry }]
   })
-  ranked.sort((first, second) => first.rank - second.rank)
+  // Of equally good names, the exercises of the owner's workouts come first.
+  ranked.sort((first, second) => first.rank - second.rank || Number(second.entry.logged ?? false) - Number(first.entry.logged ?? false))
   const exercises = ranked.slice(0, SHOWN_EXERCISES).map(({ entry }): NameOption => ({
     kind: 'exercise', id: entry.id, name: entry.canonical_name, pending: entry.status === 'pending',
   }))

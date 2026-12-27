@@ -64,6 +64,8 @@ export interface Exercise extends ExerciseMetadata {
   source: string
   muscles: MuscleAssignment[]
   unmapped_muscle_labels: UnmappedMuscleLabel[]
+  /** In the list of the library: whether the owner has a workout with it. */
+  logged?: boolean
 }
 
 export interface ExerciseMusclesUpdate {

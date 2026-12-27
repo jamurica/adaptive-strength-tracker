@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
 import { dateKey, formatDate } from './dates'
+import { byUse, libraryPath } from './exercise-list'
 import {
   deadlineText, goalInput, goalTarget, groupChoiceKey, measuredSetText, noteText, reasonText, remainingText,
   stagnationLabel, valueText,
@@ -79,7 +80,8 @@ export function GoalForm({ goal, asOf, onSaved, onCancel }: {
   onCancel: () => void
 }) {
   const [state, setState] = useState(() => emptyForm(goal))
-  const exercises = useResource<Exercise[]>('/exercises?limit=200')
+  const exercises = useResource<Exercise[]>(libraryPath())
+  const choices = byUse(exercises.data ?? [])
   const exercise = state.exercise_id ? encodeURIComponent(state.exercise_id) : null
   const history = useResource<SessionBestsData>(
     exercise && asOf ? `/exercises/${exercise}/session-bests?as_of=${encodeURIComponent(asOf)}&window=all` : null,
@@ -115,7 +117,11 @@ export function GoalForm({ goal, asOf, onSaved, onCancel }: {
         <label>{copy.form.exercise}
           <select required value={state.exercise_id} onChange={(event) => set({ exercise_id: event.currentTarget.value, group: '' })}>
             <option value="">{copy.form.chooseExercise}</option>
-            {exercises.data?.map((item) => <option key={item.id} value={item.id}>{item.canonical_name}</option>)}
+            {([[copy.form.logged, choices.logged], [copy.form.others, choices.others]] as const).map(([label, items]) => items.length > 0 && (
+              <optgroup key={label} label={label}>
+                {items.map((item) => <option key={item.id} value={item.id}>{item.canonical_name}</option>)}
+              </optgroup>
+            ))}
           </select>
         </label>
         <label>{copy.form.group}

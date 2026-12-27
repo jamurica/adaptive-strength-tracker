@@ -206,4 +206,13 @@ describe('the catalog without a connection', () => {
     expect(found('bench', 1)).toEqual(['a'])
     expect(found('squat')).toEqual([])
   })
+
+  it('finds a Polish name with or without its letters', () => {
+    const entries = [
+      { id: 'a', canonical_name: 'Leg Press', aliases: [{ name: 'Wypychanie nóg na suwnicy' }] },
+      { id: 'b', canonical_name: 'Standing Calf Raise', aliases: [{ name: 'Wspięcia na łydki' }] },
+    ] as unknown as CatalogEntry[]
+    const found = (query: string) => matchingEntries(entries, query).map((item) => item.id)
+    expect([found('nog'), found('NÓG'), found('lydki'), found('Łydki wsp')]).toEqual([['a'], ['a'], ['b'], ['b']])
+  })
 })

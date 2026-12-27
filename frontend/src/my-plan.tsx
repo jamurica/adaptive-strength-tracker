@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { read, write } from './api'
 import { formatDate } from './dates'
+import { libraryPath } from './exercise-list'
 import { useAction, usePreview, useResource, useUnsavedEntries } from './hooks'
 import { messages } from './messages'
 import { links, navigate } from './navigation'
@@ -242,7 +243,7 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
 
 export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
   const plans = useResource<OwnPlan[]>('/plans')
-  const library = useResource<Exercise[]>('/exercises?limit=200')
+  const library = useResource<Exercise[]>(libraryPath())
   const [added, setAdded] = useState<Exercise[]>([])
   // Undefined until the owner chooses: the plan that is on, else the first one.
   const [selected, setSelected] = useState<string | null | undefined>(undefined)

@@ -65,3 +65,52 @@ test('reviews a logged provisional exercise and resolves its new alias', async (
   await expect(page.getByText(`Logged as ${original}`, { exact: true })).toBeVisible()
   await expect(page.getByRole('spinbutton', { name: 'Reps', exact: true })).toHaveValue('6')
 })
+
+test('narrows the library and finds an exercise by a Polish name', async ({ page }, testInfo) => {
+  const suffix = runLabel(testInfo)
+  await page.goto('/#/exercises')
+  const cards = page.locator('.collection-card')
+  const card = (name: string) => cards.filter({ has: page.getByRole('heading', { name, exact: true }) })
+  const search = page.getByRole('searchbox', { name: 'Search exercises', exact: true })
+  const muscle = page.getByRole('combobox', { name: 'Primary muscle', exact: true })
+  const equipment = page.getByRole('combobox', { name: 'Equipment type', exact: true })
+  const count = page.getByText(/^\d+ exercises?$/)
+
+  // The whole catalog, and not only its first hundred.
+  await expect(card('Weighted Pull-Up')).toBeVisible()
+  expect(Number((await count.innerText()).split(' ')[0])).toBeGreaterThan(120)
+  await expect(count).toHaveText(`${await cards.count()} exercises`)
+
+  await muscle.selectOption({ label: 'Adductors' })
+  await expect(card('Cable Hip Adduction')).toBeVisible()
+  await expect(card('Barbell Bench Press')).toHaveCount(0)
+  await equipment.selectOption('machine')
+  await expect(card('Machine Hip Adduction')).toBeVisible()
+  await expect(card('Cable Hip Adduction')).toHaveCount(0)
+
+  // The filters stay during a search.
+  await search.fill('lydki')
+  await expect(page.getByText('No exercises match your search.', { exact: true })).toBeVisible()
+  await muscle.selectOption('')
+  await expect(card('Machine Seated Calf Raise')).toBeVisible()
+  await card('Machine Seated Calf Raise').getByText('Other names and details', { exact: true }).click()
+  await expect(card('Machine Seated Calf Raise').getByText(/łydki|palce/i).first()).toBeVisible()
+  await equipment.selectOption('')
+  await search.fill('')
+
+  // An exercise of the own workouts.
+  const title = `Synthetic library session (${suffix})`
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Enter workout', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Workout name', exact: true }).fill(title)
+  await search.fill('unoszenie nog w zwisie')
+  await page.getByRole('button', { name: /Hanging Leg Raise/ }).click()
+  await page.getByRole('button', { name: 'Add set', exact: true }).click()
+  await page.getByRole('spinbutton', { name: 'Reps', exact: true }).fill('9')
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click()
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Exercise library', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Only exercises from my workouts', exact: true }).check()
+  await expect(card('Hanging Leg Raise')).toBeVisible()
+  await expect(card('Ab Wheel Rollout')).toHaveCount(0)
+})

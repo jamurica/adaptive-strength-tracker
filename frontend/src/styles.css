@@ -171,7 +171,9 @@ select {
 .search-field { display: flex; position: relative; align-items: center; }
 .search-field svg { position: absolute; left: .75rem; pointer-events: none; color: var(--muted); }
 .search-field input { padding-left: 2.25rem; }
-.catalog-search { max-width: 34rem; }
+.catalog-search { width: 100%; max-width: 34rem; }
+.library-filters { display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); align-items: end; gap: .875rem; }
+.library-filters .checkbox { min-height: 2.75rem; }
 
 .history-controls { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; padding: .875rem; }
 .history-controls label { flex: 1 1 8rem; max-width: 14rem; }

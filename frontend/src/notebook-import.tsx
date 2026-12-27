@@ -93,7 +93,7 @@ function NameRow({ name, choices, picked, onChange, onPick }: {
       </div>
       {!matched && name.candidates.length > 0 && (
         <div className="actions">
-          {name.candidates.slice(0, 3).map((candidate) => (
+          {name.candidates.map((candidate) => (
             <button key={candidate.id} type="button" className="button secondary small" aria-pressed={value === candidate.id}
               aria-label={copy.pick(candidate.name, name.name)}
               onClick={() => onChange(chooseName(choices, name, candidate.id))}>{candidate.name}</button>

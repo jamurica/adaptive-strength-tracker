@@ -7,8 +7,15 @@ from rapidfuzz import fuzz
 from sqlalchemy import String, cast, delete, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
+from ast_app.analytics.model import DEFAULT_MUSCLE_MAP_CONFIG
 from ast_app.database import get_session
-from ast_app.domain import ExerciseStatus, RequestStatus, normalize_name, personal_name_key
+from ast_app.domain import (
+    ExerciseStatus,
+    MuscleRole,
+    RequestStatus,
+    normalize_name,
+    personal_name_key,
+)
 from ast_app.identity import CurrentUserId
 from ast_app.models import (
     Exercise,
@@ -31,6 +38,8 @@ from ast_app.muscles import (
     keep_unmapped_labels,
     unmapped_reads,
 )
+from ast_app.planning.own_plan import MUSCLE_REGIONS
+from ast_app.planning.plan_text import MUSCLE_KEYS
 from ast_app.schemas import (
     AliasRead,
     ExerciseInput,
@@ -160,22 +169,44 @@ def name_rank(names: Collection[str], query: str, *, similar_from: int) -> tuple
     )
 
 
-def search_rank(exercise: Exercise, words: Sequence[str]) -> tuple[int, float]:
-    """The place in the search of the library: the same name, a name that starts so, one with
-    every word at the start of a word in any order, one with every word somewhere, else 0 and how
-    similar the letters are."""
+def muscles_of_word(query: str) -> frozenset[str]:
+    """The muscles of a word for one as in the text of a plan, so "łydki" finds calf raises."""
+    muscle = MUSCLE_KEYS.get(query)
+    wanted = MUSCLE_REGIONS[muscle] if muscle is not None else ()
+    return frozenset(
+        slug
+        for region in DEFAULT_MUSCLE_MAP_CONFIG.regions
+        if region.slug in wanted
+        for slug in region.muscles
+    )
+
+
+def search_rank(
+    exercise: Exercise, words: Sequence[str], muscles: Collection[str]
+) -> tuple[int, float]:
+    """The place in the search of the library.
+
+    The same name, a name that starts so, one with every word at the start of a word in any order,
+    one with every word somewhere, an exercise for the searched muscle, else 0 and how similar the
+    letters are.
+    """
     query = " ".join(words)
     best: tuple[int, float] = (0, 0)
+    if any(
+        item.role == MuscleRole.PRIMARY and item.muscle.slug in muscles
+        for item in exercise.muscle_assignments
+    ):
+        best = (1, 100)
     for alias in exercise.aliases:
         name = personal_name_key(alias.normalized_name)
         if name == query:
-            return (4, 100)
+            return (5, 100)
         if name.startswith(query):
-            rank = (3, 100.0)
+            rank = (4, 100.0)
         elif all(any(part.startswith(word) for part in name.split()) for word in words):
-            rank = (2, 100.0)
+            rank = (3, 100.0)
         elif all(word in name for word in words):
-            rank = (1, 100.0)
+            rank = (2, 100.0)
         else:
             rank = (0, fuzz.WRatio(query, name, score_cutoff=65))
         best = max(best, rank)
@@ -204,7 +235,7 @@ def list_exercises(
     """The library by name, or what a search finds, best first.
 
     Of equally good results the owner's logged exercises come first. Similar letters count only when
-    no name has the words, so a search for "dip" does not end in unrelated names.
+    nothing else fits, so a search for "dip" does not end in unrelated names.
     """
     query = personal_name_key(q)
     if q.strip() and not query:
@@ -218,7 +249,8 @@ def list_exercises(
     ordered = sorted(exercises, key=lambda exercise: exercise.canonical_name.casefold())
     if query:
         words = query.split()
-        ranked = [(search_rank(exercise, words), exercise) for exercise in ordered]
+        muscles = muscles_of_word(query)
+        ranked = [(search_rank(exercise, words, muscles), exercise) for exercise in ordered]
         named = any(rank[0] > 0 for rank, _ in ranked)
         ranked = [item for item in ranked if (item[0][0] > 0 if named else item[0][1] > 0)]
         ranked.sort(key=lambda item: (item[0], item[1].id in logged), reverse=True)

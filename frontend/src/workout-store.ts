@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { dateKey } from './dates'
+import { nameKey } from './plan-draft'
 import { contentKey, hasEntries } from './workout-log'
 import type { DeviceWorkout } from './workout-log'
 import type { Exercise } from './types'
@@ -18,11 +19,11 @@ export type CatalogEntry = Pick<
   Exercise, 'id' | 'canonical_name' | 'aliases' | 'status' | 'equipment_type' | 'loading_convention' | 'execution'
 >
 
-/** A plain search for the time without a connection: every typed word is part of one of the names. */
+/** A plain search for the time without a connection: every typed word is part of one of the names, with or without accents. */
 export function matchingEntries(entries: CatalogEntry[], query: string, limit = 12): CatalogEntry[] {
-  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
+  const words = nameKey(query).split(' ').filter(Boolean)
   return entries.filter((entry) => {
-    const names = [entry.canonical_name, ...entry.aliases.map((alias) => alias.name)].join(' ').toLocaleLowerCase()
+    const names = nameKey([entry.canonical_name, ...entry.aliases.map((alias) => alias.name)].join(' '))
     return words.every((word) => names.includes(word))
   }).slice(0, limit)
 }

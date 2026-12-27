@@ -2,13 +2,15 @@ import { ChartLine, GitMerge, Plus, Search, Trophy, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { write } from './api'
+import { filterExercises, libraryPath, noFilter, primaryMuscles } from './exercise-list'
+import type { LibraryFilter } from './exercise-list'
 import { useAction, useResource } from './hooks'
 import { labels, messages } from './messages'
 import { defaultMuscleWeights, muscleInputs, muscleRows } from './muscle-draft'
 import { links } from './navigation'
 import type { MuscleRow } from './muscle-draft'
 import type {
-  Exercise, ExerciseInput, ExerciseMusclesUpdate, ExerciseRequest, Muscle, MuscleAssignment, MuscleRole,
+  Exercise, ExerciseInput, ExerciseMusclesUpdate, ExerciseRequest, Muscle, MuscleAssignment, MuscleGroup, MuscleRole,
 } from './types'
 import { Dialog, Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 
@@ -16,10 +18,6 @@ const copy = messages.libraryPage
 const admin = messages.admin
 const workoutCopy = messages.workout
 const equipmentCopy = messages.equipmentPage
-
-function catalogPath(query: string) {
-  return `/exercises?q=${encodeURIComponent(query.trim())}&limit=100`
-}
 
 function muscleList(assignments: MuscleAssignment[], role: MuscleRole) {
   return assignments.filter((item) => item.role === role)
@@ -42,19 +40,68 @@ function SearchBox({ value, onChange, caption = workoutCopy.search }: {
   )
 }
 
+/** Narrows the list on the screen, by what an exercise is for and what it needs. */
+function LibraryFilters({ library, shown, filter, onChange }: {
+  /** The whole library, so the choices stay the same during a search. */
+  library: Exercise[]
+  shown: number
+  filter: LibraryFilter
+  onChange: (filter: LibraryFilter) => void
+}) {
+  const muscles = primaryMuscles(library)
+  return (
+    <>
+      <div className="library-filters">
+        <label>{copy.filterMuscle}
+          <select value={filter.muscle} onChange={(event) => onChange({ ...filter, muscle: event.currentTarget.value })}>
+            <option value="">{copy.anyMuscle}</option>
+            {Object.entries(labels.muscleGroup).map(([group, label]) => {
+              const options = muscles[group as MuscleGroup]
+              return options && (
+                <optgroup key={group} label={label}>
+                  {options.map((item) => <option key={item.muscle} value={item.muscle}>{item.name}</option>)}
+                </optgroup>
+              )
+            })}
+          </select>
+        </label>
+        <label>{equipmentCopy.type}
+          <select value={filter.equipment}
+            onChange={(event) => onChange({ ...filter, equipment: event.currentTarget.value as LibraryFilter['equipment'] })}>
+            <option value="">{copy.anyEquipment}</option>
+            <Options labels={labels.equipmentType} />
+          </select>
+        </label>
+        <label className="checkbox">
+          <input type="checkbox" checked={filter.logged} onChange={(event) => onChange({ ...filter, logged: event.currentTarget.checked })} />
+          {copy.onlyLogged}
+        </label>
+      </div>
+      <p className="hint" role="status">{copy.shown(shown)}</p>
+    </>
+  )
+}
+
 export function ExerciseLibrary() {
   const [query, setQuery] = useState('')
-  const resource = useResource<Exercise[]>(catalogPath(query), 150)
+  const [filter, setFilter] = useState(noFilter)
+  const library = useResource<Exercise[]>(libraryPath())
+  const search = useResource<Exercise[]>(query.trim() ? libraryPath(query) : null, 150)
+  const resource = query.trim() ? search : library
+  const shown = filterExercises(resource.data ?? [], filter)
   return (
     <>
       <PageHeader title={messages.library} />
-      <div className="panel editor-section"><SearchBox value={query} onChange={setQuery} /></div>
+      <div className="panel editor-section">
+        <SearchBox value={query} onChange={setQuery} />
+        {library.data && <LibraryFilters library={library.data} shown={shown.length} filter={filter} onChange={setFilter} />}
+      </div>
       <ResourceFeedback {...resource} />
-      {resource.data && (resource.data.length === 0 ? (
+      {resource.data && (shown.length === 0 ? (
         <div className="panel empty-state"><p>{copy.noExercises}</p></div>
       ) : (
         <ul className="collection-grid">
-          {resource.data.map((exercise) => (
+          {shown.map((exercise) => (
             <li className="panel collection-card" key={exercise.id}>
               <div className="panel-heading">
                 <h2>{exercise.canonical_name}</h2>
@@ -72,12 +119,17 @@ export function ExerciseLibrary() {
                     .map((item) => copy.unmappedLabel(item.label, labels.unmappedReason[item.reason])).join(', ')}</dd></div>
                 )}
                 <div><dt>{equipmentCopy.type}</dt><dd>{labels.equipmentType[exercise.equipment_type]}</dd></div>
-                <div><dt>{equipmentCopy.convention}</dt><dd>{labels.convention[exercise.loading_convention]}</dd></div>
-                <div><dt>{equipmentCopy.execution}</dt><dd>{labels.execution[exercise.execution]}</dd></div>
-                <div><dt>{copy.mechanics}</dt><dd>{labels.mechanics[exercise.mechanics]}</dd></div>
-                {exercise.aliases.length > 0 && <div><dt>{copy.aliases}</dt><dd>{exercise.aliases.map((alias) => alias.name).join(', ')}</dd></div>}
-                <div><dt>{copy.source}</dt><dd>{exercise.source}</dd></div>
               </dl>
+              <details className="editor-details">
+                <summary>{copy.details}</summary>
+                <dl className="description-list">
+                  <div><dt>{equipmentCopy.convention}</dt><dd>{labels.convention[exercise.loading_convention]}</dd></div>
+                  <div><dt>{equipmentCopy.execution}</dt><dd>{labels.execution[exercise.execution]}</dd></div>
+                  <div><dt>{copy.mechanics}</dt><dd>{labels.mechanics[exercise.mechanics]}</dd></div>
+                  {exercise.aliases.length > 0 && <div><dt>{copy.aliases}</dt><dd>{exercise.aliases.map((alias) => alias.name).join(', ')}</dd></div>}
+                  <div><dt>{copy.source}</dt><dd>{exercise.source}</dd></div>
+                </dl>
+              </details>
               <div className="actions">
                 <a className="button secondary" href={links.records(exercise.id)} aria-label={messages.records.viewRecords(exercise.canonical_name)}>
                   <Trophy size={17} aria-hidden="true" />{messages.records.open}
@@ -256,7 +308,7 @@ function MergeDialog({
 }) {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState('')
-  const resource = useResource<Exercise[]>(catalogPath(query), 150)
+  const resource = useResource<Exercise[]>(libraryPath(query), 150)
   const action = useAction()
   const choices = resource.data?.filter((item) => item.id !== source.id && item.status === 'active') ?? []
   const target = choices.find((item) => item.id === selectedId)
@@ -373,7 +425,7 @@ export function Administration({ notify }: { notify: (message: string) => void }
   const [selectedId, setSelectedId] = useState('')
   const [editing, setEditing] = useState<ExerciseRequest | 'new' | null>(null)
   const [merging, setMerging] = useState<Exercise | null>(null)
-  const catalog = useResource<Exercise[]>(catalogPath(query), 150)
+  const catalog = useResource<Exercise[]>(libraryPath(query), 150)
   const requests = useResource<ExerciseRequest[]>('/exercise-requests')
   const selected = catalog.data?.find((item) => item.id === selectedId)
 

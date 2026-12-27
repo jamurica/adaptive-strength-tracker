@@ -120,6 +120,13 @@ describe('the name field', () => {
     expect(names(' ')).toEqual([])
   })
 
+  it('puts the exercises of the own workouts first among equally good names', () => {
+    const presses = [entry('a', 'Bench Dip'), entry('b', 'Bench Pull'), { ...entry('c', 'Bench Row'), logged: true }, { ...entry('d', 'Wide Bench Press'), logged: true }]
+    const found = (text: string) => nameOptions(text, presses).map((option) => option.name)
+    expect(found('bench')).toEqual(['Bench Row', 'Bench Dip', 'Bench Pull', 'Wide Bench Press'])
+    expect(found('bench dip')).toEqual(['Bench Dip'])
+  })
+
   it('offers a muscle first only for its whole word, in English and Polish', () => {
     expect(names('back')[0]).toBe('Any exercise for back')
     expect(names('PLECY')).toEqual(['Any exercise for back'])

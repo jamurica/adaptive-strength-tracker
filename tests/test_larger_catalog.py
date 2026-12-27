@@ -323,6 +323,12 @@ def found(client: TestClient, query: str, limit: int = 12) -> list[str]:
     return [item["canonical_name"] for item in response.json()]
 
 
+def catalog_names(canonical_name: str) -> list[str]:
+    """All the normalized names of a starter exercise."""
+    record = next(item for item in RECORDS.values() if item.canonical_name == canonical_name)
+    return [normalize_name(name) for name in (record.canonical_name, *record.other_names)]
+
+
 def test_the_search_finds_words_in_any_order_and_without_accents(
     client: TestClient, run_seed: Callable[[], int]
 ) -> None:
@@ -340,9 +346,21 @@ def test_the_search_finds_words_in_any_order_and_without_accents(
     assert found(client, "benc pres", 1) == ["Barbell Bench Press"]
     # With real matches there are no unrelated ones behind them.
     for name in found(client, "dip"):
-        record = next(item for item in RECORDS.values() if item.canonical_name == name)
-        names = (record.canonical_name, *record.other_names)
-        assert any("dip" in normalize_name(item) for item in names), name
+        assert any("dip" in item for item in catalog_names(name)), name
+
+
+def test_the_search_knows_the_words_for_muscles(
+    client: TestClient, run_seed: Callable[[], int]
+) -> None:
+    run_seed()
+    calves = found(client, "łydki")
+    assert calves == found(client, "lydki") == found(client, "Calves")
+    assert "Machine Seated Calf Raise" in calves and "Leg Press" not in calves
+    # The names with the word go first, then the other exercises for the muscle.
+    biceps = found(client, "biceps")
+    named = [name for name in biceps if "biceps" in " ".join(catalog_names(name))]
+    assert biceps[: len(named)] == named and "Barbell Curl" in biceps
+    assert "Hanging Leg Raise" in found(client, "brzuch")
 
 
 def test_logged_exercises_come_first_among_equally_good_ones(
