@@ -37,7 +37,7 @@ User request, without supervision. English only in the repository, no private da
 
 **B is done** on 2026-12-27, after the green CI of the release: the working database has the new exercises, and nothing else in it changed. See the archive, "The working database with the larger catalog".
 
-**C is implemented and verified** on the local branch `feat/lighter-week`, not merged and not pushed. Its results and the checklist for the review are in this file **on that branch**. The task was: **a lighter week by hand,** branch `feat/lighter-week` from the new `main`. A short plan in `docs/plans/`, then implement without waiting:
+**C is implemented and verified** on the local branch `feat/lighter-week`, not merged and not pushed. Results and the checklist for the review are below, after the task. The task was: **a lighter week by hand,** branch `feat/lighter-week` from the new `main`. A short plan in `docs/plans/`, then implement without waiting:
 
 - The user switches it on, from a chosen day for 7 days, and can end it early or undo it. AST never suggests when to do it and does not judge fatigue.
 - During it Next workout, with and without a plan, gives fewer sets and lighter loads for the same exercises. Propose default values, describe them as a heuristic, and let them be changed in Settings.
@@ -46,6 +46,31 @@ User request, without supervision. English only in the repository, no private da
 - Count such weeks in "Data for the next stages"; export, import, copies, migration in both directions.
 - Cases for tests: a workout entered later, changed dates, a heavier workout in spite of the lighter week, two such weeks in a row, a long break right after it. Without a lighter week the results are identical to `main`.
 - Tests, USER_GUIDE, METHODOLOGY, the local Polish guides, screenshots of the demo, full verification. No merge and no push, no migration of the working database; a checklist for the review in this file.
+
+**Results of C, VERIFIED on 2026-12-27** (DECISIONS 105, [design](plans/lighter-week.md), migration `0012_lighter_weeks`):
+
+- **Commits** after `main` `bc107a7`: rules and API, screens, documents and screenshots, and a fix found by following a week on a copy of the working database: a lighter session after a long time without an exercise made this break look like an ordinary gap, and the full load came back.
+- **Tests:** 1830 pytest in six parts, 291 Vitest, Playwright on desktop and mobile in six parts: 169 passed, 5 skipped. Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to 0011 and to the base, and up; the seed twice. Screenshots of the demo. **CI and the iPhone suite have not seen the branch,** because it is not pushed.
+- **Without a lighter week** compared with `main`: the demo without and with a plan (443 answers each) and a copy of the working database with the 121 exercises (505 answers). 80 of 80 proposals are the same in each. The only differences are the new empty fields `lighter` and `ordinary`, the two shares in the settings, the count for the next stages, the empty table in the data file and the time of the export.
+- **A lighter week followed for three workouts and undone:** after it every exercise on the copy has the target from before it (9 of 9), and on the demo 15 of 16. The one that differs crossed the limit of a break in these days, 27 days before and 29 at its lighter session. The modules of the plan went A, B, C.
+- **Migration on the copy:** 28 tables with the same rows after 0012, and all 30 after the way back.
+
+**Checklist for the independent review of C.** The branch is `main..feat/lighter-week`. The reviewer should not be the author. Use the demo or a temporary copy, never the working database.
+
+1. **Without a week:** every answer, proposal and export as on `main`, also with a plan, with saved proposals and with past weeks that were undone.
+2. **After a week:** the next target is the one from before it for every action: more load, more repetitions, hold, less load, after a gap, after a break, a changed range, one session only. Also for added weight, assistance, body weight alone, and one or two sides.
+3. **`set_lighter_aside` in `analytics/progression.py`:** is a session read that should not be, or the reverse? The rule for a heavier workout: the usual sets, and a heavier load or more repetitions in the weakest set. Can a tired but heavier single workout do harm?
+4. **Gaps:** a break before the week, right after it, and one between two such weeks. The rhythm comes from before the week until the next ordinary session.
+5. **Entered later, moved, changed dates, ended today, undone, two in a row, a week in the past over many workouts:** the results follow at once and a waiting proposal is made again with the reason. An accepted proposal stays.
+6. **The lighter workout:** the same exercises, order and substitutes as on an ordinary day; the load is never above the ordinary one and one that the equipment allows; at least one set; swaps, both modules of a day and the start load of a plan.
+7. **Goals:** level, trend, pace, forecast, stagnation and the outcome of a saved target do not read the week; a goal that is reached in it counts as reached.
+8. **Truth:** records, charts, volume, map, history and CSV with every lighter workout.
+9. **Words:** nothing suggests such a week, judges fatigue or promises an effect. The values are called a heuristic in the guide, METHODOLOGY and Settings. SOURCES agrees with the papers; of two of them only the abstract could be read.
+10. **Pages:** switching on, ending, correcting and undoing with the keyboard only, 320–390 px without sideways scrolling, the print, the dashboard, the notes in All targets, My plan and Goals. The iPhone suite in CI after a push.
+11. **Data:** migration both ways on a copy, a data file of 0.6.0a5 and one with weeks, a week that overlaps one that is there, a file with a wrong week.
+12. **Owner scoping (DECISIONS 039):** the weeks of somebody else give 404 and change no target.
+13. **Data for the next stages:** which weeks count, and that a future or an empty one does not.
+14. **Privacy:** no load, date or name from private notes in documents, tests, screenshots or commits.
 
 **Report at the end:** each stage apart, findings, hashes, tests, CI, the state of the working database and its copies, decisions for the user.
 
