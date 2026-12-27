@@ -18,7 +18,7 @@ import year_simulation as simulation  # noqa: E402
 # The other checks count odd results, which agree with the rules (research/year-simulation-plan.md).
 ERRORS = {
     *("S1", "L1", "L2", "L5", "L8", "C1", "C2", "C3"),
-    *("D2", "D3", "D4", "D5", "D6", "G1", "M1", "T1"),
+    *("D2", "D3", "D4", "D5", "D6", "G1", "M1", "T1", "T2"),
 }
 
 
@@ -61,7 +61,7 @@ def test_some_weeks_of_a_simulated_year_show_no_error(
     assert errors == []
     # The checks were made, not skipped.
     needed = {"L1", "L2", "L5", "C1", "C2", "D2", "D4", "D5", "D6"}
-    needed |= {"D3", "G1", "T1"} if "two_gyms" in who.situations else {"M1"}
+    needed |= {"D3", "G1", "T1"} if "two_gyms" in who.situations else {"M1", "T2"}
     assert needed <= {name for name, count in found["checked"].items() if count}
     assert found["workouts"] >= 12
 

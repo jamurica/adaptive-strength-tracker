@@ -84,4 +84,5 @@ All after the first eight people (seed 20261227). No limit was raised and no fin
 - **New: L13.** The same load is proposed again after a session far below the range.
 - **New: C4.** "Declining" is shown although the hidden strength grew in these four weeks. Only the simulation can know this.
 - **New: C5.** With an own plan, **All targets** gives another load than the proposed workout for the same exercise.
+- **New: T2.** The next session, the decision and the result of every saved target, worked out again from the description. Kind: error.
 - **New: a proposal for the rule behind L12** can be tried with `--proposal`. It changes the rule in the simulation only.

@@ -1597,6 +1597,55 @@ def outcomes(year: Year) -> None:
         )  # fmt: skip
 
 
+def saved_targets(year: Year) -> None:
+    """The next session, the decision and the result of every saved target, worked out again (T2)."""
+    if not year.person.has("saved_targets"):
+        return
+    end = START + timedelta(days=7 * year.weeks)
+    rows = year.program.get("/progression/recommendations", limit=200)
+    for item in rows:
+        key, target, got = key_of(item["group"]), item["target"], item["outcome"] or {}
+        saved = date.fromisoformat(item["generated_on"])
+        sessions = year.sessions(key, end)
+        # Targets are saved in the evening, so a session of that day was known.
+        read = [s for s in referee.ordinary_sessions(sessions) if s.day > saved]
+        following = read[-1] if read else None
+        name = item["group"]["exercise_name"]
+        later = [
+            date.fromisoformat(other["generated_on"])
+            for other in rows
+            if key_of(other["group"]) == key and other["generated_on"] > item["generated_on"]
+        ]
+        if item["status"] == "superseded":
+            # New targets take the place of open ones (DECISIONS 047).
+            year.report.check(
+                "T2", bool(later) and (following is None or following.day > min(later)),
+                why="replaced too early", exercise=name, saved=saved, later=later[-1:],
+            )  # fmt: skip
+            continue
+        year.report.check(
+            "T2", got.get("workout_id") == (following and following.identity), why="next session",
+            exercise=name, saved=saved, got=(got.get("workout_id"), got.get("performed_on")),
+            wanted=following and (following.identity, following.day),
+        )  # fmt: skip
+        if following is None or got.get("workout_id") != following.identity:
+            continue
+        done, load = referee.reps(following), referee.working_load(following)
+        same_load = referee.same(load, target["load_kg"])
+        if not same_load and (key[2] in ("added", "assistance") or not target["load_kg"]):
+            continue
+        near = same_load or abs(load - target["load_kg"]) <= 0.1 * target["load_kg"] + 0.006
+        decision = "followed" if same_load and len(done) == target["sets"] else "modified"
+        met = sum(count >= target["target_reps"] for count in done)
+        result = "met" if met == len(done) else "partly_met" if met else "missed"
+        wanted = decision if near else "not_followed", result if same_load else "not_comparable"
+        year.report.check(
+            "T2", (got["computed_decision"], got["result"]) == wanted, why="decision and result",
+            exercise=name, got=(got["computed_decision"], got["result"]), wanted=wanted,
+            target=target, done=(load, done),
+        )  # fmt: skip
+
+
 def without_saved(targets: Mapping) -> dict:
     """Targets without what is only about saving them."""
     return {
@@ -1760,7 +1809,10 @@ def simulate(
         stopped = None
         try:
             year.run()
-            for look in (look_back, muscles_left_out, outcomes, records_again, enter_again):
+            for look in (
+                *(look_back, muscles_left_out, outcomes, saved_targets),
+                *(records_again, enter_again),
+            ):
                 look(year)
             data_file_round(year, base)
         except Refused as error:
