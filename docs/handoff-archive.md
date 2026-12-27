@@ -3479,3 +3479,27 @@ Stage C of the request "Review and merge of the larger catalog, the working data
 - **14:** no private path, address or note in the changes or commit messages.
 
 **After the fixes:** 1832 pytest (nine files at a time, 134 s), 291 Vitest, Ruff check and format, ESLint, `tsc`, build, `pip check`; Playwright on desktop and mobile in six parts (2.4 min): 169 passed, 5 skipped. The working database was not opened: the fixes concern only an own plan, and it has none.
+
+## Request, as it stood in the handoff · Review and merge of the larger catalog, the working database, a lighter week (from 2026-12-27)
+
+User request, without supervision. English only in the repository, no private data or paths in it. The working database changes only in stage B; everything else uses the demo or a temporary copy, deleted at the end. A commit and this file after every stage. The iPhone suite runs only in CI. End on `main`. When a limit comes near, write the whole content of the remaining stages here and stop.
+
+**Decided by the user:**
+
+- The muscles and default ranges of the new exercises are accepted, unless the review finds an error.
+- **Variety:** an own exercise rests only when there is another own or basic one for the same region. An exercise from the rest of the catalog that the user never did does not replace an own one; it stays a substitute. The exception is a region for which nothing (own or basic) is available in the chosen gym.
+
+**A is done** on 2026-12-27: `main` at `3e9bdb4` and release 0.6.0a5 (`6907511`) after it, both with a green CI. Findings and checks are in the [archive](handoff-archive.md), "Review and merge of the larger catalog".
+
+**B is done** on 2026-12-27, after the green CI of the release: the working database has the new exercises, and nothing else in it changed. See the archive, "The working database with the larger catalog".
+
+**C is implemented, reviewed and verified** on the local branch `feat/lighter-week` (design, results, checklist and findings in the [archive](handoff-archive.md), "A lighter week by hand"). It is **not merged and not pushed**, because the user asked for neither. CI and the iPhone suite have not seen the branch.
+
+**Review of C on 2026-12-27**, by a later session than the one that wrote it: one error and one wrong sentence, both fixed in `4e90c2b`. The rules without a plan, the answers without a lighter week, the migration, the data file and the pages had no finding.
+
+**Open points of C, none of them blocks the merge:**
+
+- **A plan with many more sets than usual.** With 5 sets in the plan and 3 so far, the lighter workout has 3 sets, which is the usual number. When the plan also asks for a heavier range, its load is above the last ordinary one, so it counts as a heavier workout. After the week the load goes on from it instead of being worked out again. In 25 of 400 random plans of this kind with the exercise in two modules, and in none of 400 with it in one; for example 102.5 kg instead of 115 kg: careful, and never below the last ordinary load. Not changed, because the rule would have to know the plan.
+- **A heavier but failed workout in the week** can hold its load for one session longer than on ordinary days, because a load falls only after two weaker ordinary sessions (as decided in 105).
+
+**Report at the end:** each stage apart, findings, hashes, tests, CI, the state of the working database and its copies, decisions for the user.

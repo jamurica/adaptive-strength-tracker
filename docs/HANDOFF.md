@@ -24,29 +24,38 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
-## Active request · Review and merge of the larger catalog, the working database, a lighter week (from 2026-12-27)
+## Active request · The lighter week on `main`, the working database, a simulated year (from 2026-12-27)
 
-User request, without supervision. English only in the repository, no private data or paths in it. The working database changes only in stage B; everything else uses the demo or a temporary copy, deleted at the end. A commit and this file after every stage. The iPhone suite runs only in CI. End on `main`. When a limit comes near, write the whole content of the remaining stages here and stop.
+User request, without supervision. English only in the repository, no private data or paths in it. The working database changes only in stage B; everything else uses the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every stage. When a limit comes near, write the whole content of the remaining stages here and stop. End on `main`.
 
-**Decided by the user:**
+**Stage A · Bring in the lighter week.** The review is done, so check only its fixes (`4e90c2b`) and that without a lighter week the results are identical to `main`. Also:
 
-- The muscles and default ranges of the new exercises are accepted, unless the review finds an error.
-- **Variety:** an own exercise rests only when there is another own or basic one for the same region. An exercise from the rest of the catalog that the user never did does not replace an own one; it stays a substitute. The exception is a region for which nothing (own or basic) is available in the chosen gym.
+- the case that was left open, a more careful load after the week (for example 102.5 kg instead of 115 kg): find the cause. If it can be removed simply and without an effect on other results, fix it with a test; otherwise leave it, describe it in METHODOLOGY and show the reason on the page;
+- dialogs: the keyboard starts in the first field and not at **Close**; in dialogs without fields, at the safe action.
 
-**A is done** on 2026-12-27: `main` at `3e9bdb4` and release 0.6.0a5 (`6907511`) after it, both with a green CI. Findings and checks are in the [archive](handoff-archive.md), "Review and merge of the larger catalog".
+Full verification, merge into `main`, push, delete the merged branch, CI with the iPhone suite. Confirm the CI result of the release 0.6.0a5 in this file as well. Then a new version number and the CHANGELOG.
 
-**B is done** on 2026-12-27, after the green CI of the release: the working database has the new exercises, and nothing else in it changed. See the archive, "The working database with the larger catalog".
+**Stage B · The working database, only after stage A is done and its CI is green.**
 
-**C is implemented, reviewed and verified** on the local branch `feat/lighter-week` (design, results, checklist and findings in the [archive](handoff-archive.md), "A lighter week by hand"). It is **not merged and not pushed**, because the user asked for neither. CI and the iPhone suite have not seen the branch.
+- Make sure that AST is stopped. If it runs, do not stop it by force; skip stage B.
+- Make a copy, check it, and try migration 0012 on a separate copy.
+- When everything agrees, migrate the working database and compare the results before and after. The user may have added workouts or a plan meanwhile; that is no disagreement. Do not switch a lighter week on.
+- Make the second copy on C: and check that it can be restored; start AST with its shortcut, check it and close it.
+- At any disagreement leave the database unchanged or restore the copy, and describe it in the report.
 
-**Review of C on 2026-12-27**, by a later session than the one that wrote it: one error and one wrong sentence, both fixed in `4e90c2b`. The rules without a plan, the answers without a lighter week, the migration, the data file and the pages had no finding.
+**Stage C · A simulated year of use,** branch `research/year-simulation` from the new `main`. The aim is to find errors and odd behaviour, not to prove that the rules are good for a person; the report says so. First write down what counts as an error, only then run:
 
-**Open points of C, none of them blocks the merge:**
+- many artificial people for 52 weeks, 2 to 4 workouts a week, with a hidden true strength, fatigue and a random error. The person does what AST proposes, sometimes something else. A fixed seed, a repeatable result;
+- situations: a pause of 1, 3 and 8 weeks, an illness, a weaker month, a change of plan and profile, lighter weeks, swaps, no RIR, a mistyped load and its correction, workouts entered later, two gyms, the turn of the year and the change of the clock;
+- check: sudden jumps and drops of loads, a standstill while strength grows, loads that cannot be done several times in a row, the order of the modules, muscles left out for weeks, contradictory messages, server errors, export and import after a year;
+- the speed of the pages and the size of the database at about 200 workouts and after 5 years;
+- walk through some weeks at the end of such a year in the browser and look at the pages that are full by then.
 
-- **A plan with many more sets than usual.** With 5 sets in the plan and 3 so far, the lighter workout has 3 sets, which is the usual number. When the plan also asks for a heavier range, its load is above the last ordinary one, so it counts as a heavier workout. After the week the load goes on from it instead of being worked out again. In 25 of 400 random plans of this kind with the exercise in two modules, and in none of 400 with it in one; for example 102.5 kg instead of 115 kg: careful, and never below the last ordinary load. Not changed, because the rule would have to know the plan.
-- **A heavier but failed workout in the week** can hold its load for one session longer than on ordinary days, because a load falls only after two weaker ordinary sessions (as decided in 105).
+Fix errors that disagree with the described rules, with tests. When an odd result agrees with a rule, do not change the rule: describe an example, how often it happens and a proposal. Results in `research/`, a fast version of the simulation among the tests. No merge and no push; a checklist for the review in this file.
 
-**Report at the end:** each stage apart, findings, hashes, tests, CI, the state of the working database and its copies, decisions for the user.
+**Report at the end:** each stage apart, hashes, tests, CI, the state of the working database and its copies, the errors found by weight, proposals for changed rules with examples, decisions for the user.
+
+**State:** stage A is in progress.
 
 ## Open issues
 
