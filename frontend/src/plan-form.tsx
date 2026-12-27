@@ -149,6 +149,14 @@ function Line({ line, module, index, library, onChange, onNext, onMove, onRemove
       </label>
       {load('target', copy.form.target)}
       {load('start', copy.form.start)}
+      {line.target !== '' && (
+        <div className="own-by">
+          <label><span>{copy.form.by}</span>
+            <input type="date" aria-label={field(copy.form.by)} data-field="by" value={line.by}
+              onChange={(event) => onChange({ ...line, by: event.currentTarget.value })} onKeyDown={onEnter(() => onNext('reps'))} />
+          </label>
+        </div>
+      )}
       <div className="own-line-actions">
         <button type="button" className="icon-button" aria-label={copy.form.up(index + 1, module.label)} disabled={index === 0} onClick={() => onMove(-1)}>
           <ArrowUp size={17} aria-hidden="true" />

@@ -15,7 +15,7 @@ from ast_app.models import LOCAL_USER_ID, Base
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, CREATED, structure
-from test_migration_0003 import OWN_PLAN_TABLES, full_snapshot, later_names
+from test_migration_0003 import OWN_PLAN_TABLES, TARGET_COLUMNS, full_snapshot, later_names
 from test_migration_0006 import PROPOSAL, run, v04_database
 from test_migration_0007 import add_settings, v05a_database
 
@@ -114,8 +114,8 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_every_row(
         "index:ix_plan_proposals_plan_revision_id",
     }
     assert before["plan_proposals"] <= tables["plan_proposals"]
-    # The models match the newest migration.
-    assert later_names(engine) == set()
+    # Only what 0011 adds is missing. test_migration_0011 compares the models with head.
+    assert later_names(engine) == set(TARGET_COLUMNS)
     with engine.connect() as connection:
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 

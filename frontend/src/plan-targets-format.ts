@@ -1,8 +1,8 @@
 import { formatDate } from './dates'
-import { measuredSetText } from './goals-format'
+import { measuredSetText, noteText, paceText, reasonText } from './goals-format'
 import { labels, messages } from './messages'
 import { loadText } from './progression-format'
-import type { OwnPlan, PlanTarget } from './types'
+import type { GoalInput, OwnPlan, PlanTarget, ProgressionReason } from './types'
 
 const text = messages.myPlan.targets
 
@@ -66,6 +66,52 @@ export function targetNotes(target: PlanTarget): string[] {
       else if (last !== null && last !== target.target_load_kg) notes.push(text.between(load(target.target_load_kg), load(last)))
       return notes
     }
+  }
+}
+
+function whyNoPace(reason: ProgressionReason): string {
+  const { repetitions, max } = reason.params
+  // The goals page would propose another type of goal here, and a plan has only this one.
+  return reason.code === 'reps_above_estimation_range' ? text.pace.tooManyReps(Number(repetitions), Number(max)) : reasonText(reason)
+}
+
+/** The recent pace beside the needed one, in one sentence with its facts after it. */
+export function targetPace(target: PlanTarget): { verdict: string; facts: string[] } | null {
+  if (!target.pace || !target.target_by) return null
+  const { state, needed, recent, reasons, notes } = target.pace
+  const date = formatDate(target.target_by)
+  const only = (verdict: string, facts: string[] = []) => ({ verdict, facts })
+  switch (state) {
+    case 'level_there': return only(text.pace.levelThere(date))
+    case 'date_passed': return only(text.pace.datePassed(date))
+    case 'not_measurable': return only(text.pace.notMeasurable(date), reasons.map(whyNoPace))
+    case 'too_little_data': {
+      const why = reasons.filter((reason) => reason.code === 'no_recent_session' || reason.code === 'rep_range_changed').map(whyNoPace)
+      const { sessions_missing: missing, too_rare_days: rare } = target.pace
+      return only(rare === null ? text.pace.tooLittle(date, missing ?? 1) : text.pace.tooRare(date, Math.round(rare)), why)
+    }
+    default: {
+      const facts = needed && recent ? [text.pace.values(date, paceText(needed, 'kg'), paceText(recent, 'kg'))] : []
+      return only(text.pace[state], [...facts, ...notes.map(noteText)])
+    }
+  }
+}
+
+/** The goal that "Save as goal" makes. Null: not offered, as without a date only the steps are shown. */
+export function goalOf(target: PlanTarget): GoalInput | null {
+  if (target.state !== 'underway' || !target.group || !target.target_by || target.goal_id !== null || target.pace?.state === 'date_passed') return null
+  return {
+    exercise_id: target.exercise_id,
+    equipment_id: target.group.equipment_id,
+    loading_convention: target.group.loading_convention,
+    execution: target.group.execution,
+    goal_type: 'load_for_reps',
+    target_load_kg: target.target_load_kg,
+    target_repetitions: target.repetitions,
+    deadline: target.target_by,
+    priority: 2,
+    planned_sessions_per_week: null,
+    notes: null,
   }
 }
 

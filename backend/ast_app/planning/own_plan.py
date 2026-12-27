@@ -70,6 +70,7 @@ class PlanLine:
     sets: int | None = None
     rep_range: tuple[int, int] | None = None
     target_load_kg: Decimal | None = None
+    target_by: date | None = None
     start_load_kg: Decimal | None = None
     # How the loads are logged. None without a load.
     loading_convention: LoadingConvention | None = None

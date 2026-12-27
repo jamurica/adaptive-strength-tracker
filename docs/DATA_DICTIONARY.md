@@ -1,6 +1,6 @@
 # Data dictionary
 
-## Schema at revision 0010_own_plans
+## Schema at revision 0011_plan_targets_and_hints
 
 Identifiers are UUIDs represented by strings in the API and relational store. Date values use ISO calendar dates. Instant values are UTC. Absent observations are null. Mass and loads use kg, circumferences use cm and sleep uses hours.
 
@@ -33,7 +33,7 @@ Identifiers are UUIDs represented by strings in the API and relational store. Da
 | training_plans | An own training plan (DECISIONS 093). Owner FK, `name` and `activated_at`, null when it is off; a partial unique index allows one plan that is on per owner. |
 | training_plan_revisions | One saved version of a plan, never changed (FK cascade). `number` (unique per plan), `places` (JSON, the order as module labels), `first_place` (where the owner chose to begin, else null), `known_on` and `known_workouts` (the last day with a completed workout when it was saved, and the workouts of that day: they and everything earlier are from before it). |
 | training_plan_modules | A module of a revision (FK cascade): `position`, `label` (A, B, …) and optional `name`. |
-| training_plan_items | A line of a module (FK cascade): `position`, exactly one of `exercise_id` and `muscle` (a word of the vocabulary `PlanMuscle`), and optional `sets` (1–10), `rep_min` and `rep_max` (1–20), `target_load_kg` and `start_load_kg` with their `loading_convention`. Loads only with an exercise. A catalog merge moves the exercise. |
+| training_plan_items | A line of a module (FK cascade): `position`, exactly one of `exercise_id` and `muscle` (a word of the vocabulary `PlanMuscle`), and optional `sets` (1–10), `rep_min` and `rep_max` (1–20), `target_load_kg` and `start_load_kg` with their `loading_convention`, and `target_by`, the day by which the target is wanted. Loads only with an exercise, a date only with a target. A catalog merge moves the exercise. |
 | plan_workout_marks | A correction by the owner (plan FK and workout FK, both cascade; unique together): `module`, or null for outside the plan. Everything else about the place in a plan is computed on request. |
 
 `mechanical_ratio` is the displayed load divided by the nominal handle load when known. AST stores it as equipment metadata and retains the original weight in each set. `loading_convention` describes what a recorded weight means. `execution` records bilateral, unilateral or unknown. History retains both fields when equipment metadata changes.

@@ -226,9 +226,33 @@ test('a target load is shown as steps', async ({ page }, testInfo) => {
     await expect(panel).toContainText('Next step: 62.5 kg.')
     await expect(panel).toContainText('66 kg is not one of the available loads. 67.5 kg is the first one that reaches it.')
     await expectNoHorizontalOverflow(page)
+    // Without a date there are only the steps.
+    await expect(panel).not.toContainText('pace')
+    await expect(panel.getByRole('button', { name: /as a goal/ })).toHaveCount(0)
 
-    // Without the target the panel goes.
+    const year = new Date().getFullYear() + 2
+    await page.getByLabel('Target date (optional), A line 1').fill(`${year}-03-31`)
+    await expectNoHorizontalOverflow(page)
+    await page.getByRole('button', { name: 'Save only' }).click()
+    // One session long ago: no comparison, and the page says what is missing.
+    await expect(panel).toContainText(`Target date Mar 31, ${year}: too little data to compare your pace.`)
+    await expect(panel).toContainText(/At least \d+ more sessions with this exercise needed\./)
+    await expect(steps).toHaveCount(4)
+    // A goal is made only after a click, and then the target leads to it.
+    const goals = async () => (await (await page.request.get(`${API}/goals`)).json() as { id: string; group: { exercise_id: string }; deadline: string }[])
+      .filter((goal) => goal.group.exercise_id === exercise.id)
+    expect(await goals()).toEqual([])
+    await panel.getByRole('button', { name: `Save the target for ${exercise.name} as a goal` }).click()
+    await expect(panel).toContainText(`The target for ${exercise.name} is now also one of your goals.`)
+    const [goal] = await goals()
+    expect(goal.deadline).toBe(`${year}-03-31`)
+    await expect(panel.getByRole('link', { name: 'This is also one of your goals' })).toHaveAttribute('href', `#/goals/${goal.id}`)
+    await expect(panel.getByRole('button', { name: /as a goal/ })).toHaveCount(0)
+    expect((await page.request.delete(`${API}/goals/${goal.id}`)).ok()).toBe(true)
+
+    // Without the target the panel goes, and the date with it.
     await page.getByLabel('Target kg, A line 1').fill('')
+    await expect(page.getByLabel('Target date (optional), A line 1')).toHaveCount(0)
     await page.getByRole('button', { name: 'Save only' }).click()
     await expect(panel).toHaveCount(0)
   } finally {

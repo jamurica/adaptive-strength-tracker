@@ -4,6 +4,7 @@ The preview stores nothing. It returns what was read, with the exercise of every
 puts that into the form of the plan, which is the only place that saves (DECISIONS 093).
 """
 
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -74,6 +75,7 @@ class PlanTextLineRead(APIModel):
     rep_min: int | None
     rep_max: int | None
     target_load_kg: float | None
+    target_by: date | None
     start_load_kg: float | None
     # How the owner logs the exercise, so what its loads mean. Null without a load.
     loading_convention: LoadingConvention | None
@@ -139,6 +141,7 @@ def line_read(
         rep_min=line.rep_range[0] if line.rep_range else None,
         rep_max=line.rep_range[1] if line.rep_range else None,
         target_load_kg=None if line.target_load_kg is None else float(line.target_load_kg),
+        target_by=line.target_by,
         start_load_kg=None if line.start_load_kg is None else float(line.start_load_kg),
         loading_convention=convention,
     )

@@ -1464,6 +1464,8 @@ export interface OwnPlanItemInput {
   rep_min: number | null
   rep_max: number | null
   target_load_kg: number | null
+  /** Only with a target: the day by which it is wanted. */
+  target_by: string | null
   start_load_kg: number | null
   /** How the loads are logged. Null: as the exercise is usually logged. */
   loading_convention: LoadingConvention | null
@@ -1501,6 +1503,20 @@ export interface OwnPlan {
 
 export type PlanTargetState = 'no_history' | 'underway' | 'reached' | 'done_before' | 'not_comparable'
 
+export type PlanPaceState = 'faster' | 'about' | 'slower' | 'level_there' | 'date_passed' | 'too_little_data' | 'not_measurable'
+
+/** The recent pace beside the one that the date of a target asks for. It is no forecast. */
+export interface PlanTargetPace {
+  state: PlanPaceState
+  needed: Pace | null
+  recent: Pace | null
+  reasons: ProgressionReason[]
+  notes: ProgressionReason[]
+  /** At least this many more sessions are needed for a comparison. */
+  sessions_missing: number | null
+  too_rare_days: number | null
+}
+
 /** The way to one target load of a plan. It never changes what the next workout has. */
 export interface PlanTarget {
   module: string
@@ -1520,6 +1536,11 @@ export interface PlanTarget {
   /** The loads of the device end before the target. */
   ends_early: boolean
   proposed_load_kg: number | null
+  target_by: string | null
+  /** Null without a date, and when the target is done. */
+  pace: PlanTargetPace | null
+  /** The active goal that asks for the same. */
+  goal_id: string | null
 }
 
 export interface PlanTargets {

@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { formatDate } from './dates'
 import { usePreview } from './hooks'
 import { messages, planLabels } from './messages'
 import { nameKey } from './plan-draft'
@@ -19,7 +20,7 @@ function readLine(item: PlanTextLine): string {
       : sets !== null ? copy.sets(sets) : range ? copy.reps(low, high) : copy.open_values,
   ]
   const convention = item.loading_convention ?? 'total'
-  if (target !== null) parts.push(copy.target(loadText(target, convention)))
+  if (target !== null) parts.push(copy.target(loadText(target, convention), item.target_by && formatDate(item.target_by)))
   if (start !== null) parts.push(copy.start(loadText(start, convention)))
   return parts.join(' · ')
 }

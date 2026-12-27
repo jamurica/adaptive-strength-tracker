@@ -185,6 +185,7 @@ ADDED_LATER: frozenset[str | tuple[str, str]] = frozenset(
         "training_plan_revisions",
         "training_plan_modules",
         "training_plan_items",
+        ("training_plan_items", "target_by"),
         "plan_workout_marks",
         ("plan_proposals", "plan_revision_id"),
         ("plan_proposals", "plan_module"),

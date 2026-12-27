@@ -7,6 +7,7 @@ import random
 import re
 import unicodedata
 from collections.abc import Callable
+from datetime import date
 from decimal import Decimal as D
 from pathlib import Path
 
@@ -41,7 +42,8 @@ def shown_line(line: ReadLine) -> str:
         parts.append(reps)
     for word, load in (("target", line.target_load_kg), ("start", line.start_load_kg)):
         if load is not None:
-            parts.append(f"{word} {written_number(load)}")
+            by = f" by {line.target_by}" if word == "target" and line.target_by else ""
+            parts.append(f"{word} {written_number(load)}{by}")
     return "  " + " | ".join(parts)
 
 
@@ -121,6 +123,13 @@ def test_every_problem_names_its_line() -> None:
         "A:\nBench 80 kg": [(2, "load_without_word", "80 kg")],
         "A:\nBench target": [(2, "load_missing", "target")],
         "A:\nBench target 1001": [(2, "load_limit", "target 1001")],
+        "A:\nBench target 90 by 2027-02-30": [(2, "date_unreadable", "by 2027-02-30")],
+        "A:\nBench target 90 do 31.13.2027": [(2, "date_unreadable", "do 31.13.2027")],
+        "A:\nBench target 90 by 0000-01-01": [(2, "date_unreadable", "by 0000-01-01")],
+        "A:\nBench 3x8 by 2027-03-31": [(2, "date_without_target", "by 2027-03-31")],
+        "A:\nBench by 2027-03-31 target 90": [(2, "date_without_target", "by 2027-03-31")],
+        "A:\nBench target 90 by 31.03": [(2, "not_understood", "by 31.03")],
+        "A:\nBench target 90 by 2027-03-31 by 2027-04-30": [(2, "repeated_value", "by 2027-04-30")],
         "A:\nbarki start 10": [(2, "load_for_muscle", "barki")],
         "A:\nBench 3x8 4x8": [(2, "repeated_value", "4x8")],
         "A:\nBench 3x8 5-8": [(2, "repeated_value", "5-8")],
@@ -164,6 +173,23 @@ def test_the_ways_of_writing_one_line(written, sets, reps, target, start) -> Non
     assert line.name == "Podciąganie 45° (wąsko)"
     assert (line.sets, line.rep_range) == (sets, reps)
     assert (line.target_load_kg, line.start_load_kg) == (target, start)
+
+
+def test_the_ways_of_writing_a_date() -> None:
+    for written in (
+        "target 100 by 2027-03-31 3x5-8",
+        "3x5-8, cel 100 kg do 31.03.2027.",
+        "3x5-8 target 100, BY 31.3.2027",
+    ):
+        found = read_plan(f"A:\nWznosy do boku {written}")
+        assert found.issues == [], written
+        [line] = found.modules[0].lines
+        assert (line.name, line.sets, line.target_load_kg, line.target_by) == (
+            "Wznosy do boku",
+            3,
+            D(100),
+            date(2027, 3, 31),
+        )
 
 
 def test_pasted_letters_and_invisible_signs_do_not_matter() -> None:
@@ -244,17 +270,16 @@ NAMES = [
     "Wyciskanie, skos (30°)",
     "Curl 20 kg",
     "3x",
+    "Wznosy do boku",
+    "Row by 2027-03-31",
 ]
 
 
 def same_line(read: ReadLine, line: PlanLine, name: str) -> bool:
-    return (read.muscle, read.sets, read.rep_range, read.target_load_kg, read.start_load_kg) == (
-        line.muscle,
-        line.sets,
-        line.rep_range,
-        line.target_load_kg,
-        line.start_load_kg,
-    ) and (line.muscle is not None or read.name == name)
+    fields = ("muscle", "sets", "rep_range", "target_load_kg", "target_by", "start_load_kg")
+    return all(getattr(read, field) == getattr(line, field) for field in fields) and (
+        line.muscle is not None or read.name == name
+    )
 
 
 def test_a_plan_written_out_reads_back_as_the_same_plan() -> None:
@@ -278,10 +303,12 @@ def test_a_plan_written_out_reads_back_as_the_same_plan() -> None:
                 if pick.random() < 0.3:
                     lines.append(PlanLine(muscle=pick.choice(list(PlanMuscle)), **common))
                     continue
+                target = value([D("100"), D("22.5"), D("1000")])
                 lines.append(
                     PlanLine(
                         exercise_id=pick.choice(list(exercise_names)),
-                        target_load_kg=value([D("100"), D("22.5"), D("1000")]),
+                        target_load_kg=target,
+                        target_by=value([date(2027, 3, 31)]) if target else None,
                         start_load_kg=value([D("0"), D("1.25")]),
                         **common,
                     )
@@ -306,7 +333,8 @@ def test_random_text_is_read_or_refused_and_never_breaks() -> None:
     pick = random.Random(7)
     pieces = [
         *"AB:x×-–,.;\"'()0123456789 \n\t",
-        *("Order:", "Plan:", "target", "start", "cel", "3x8", "80x8", "kg", "plecy", "Bench"),
+        *("Order:", "Plan:", "target", "start", "cel", "by", "do", "3x8", "80x8"),
+        *("2027-03-31", "31.03.2027", "kg", "plecy", "Bench"),
         *("łydki", "→", "\u00a0", "\x00", "½", "²", "٣x٨"),
     ]
     for _round in range(3000):
@@ -416,7 +444,7 @@ def test_the_text_of_a_saved_plan_makes_the_same_plan(
                 "name": "Bench day",
                 "items": [
                     {"exercise_id": bench, "sets": 4, "rep_min": 5, "rep_max": 8}
-                    | {"target_load_kg": 102.5},
+                    | {"target_load_kg": 102.5, "target_by": "2027-03-31"},
                     {"exercise_id": pending, "rep_min": 5, "rep_max": 8},
                 ],
             },
@@ -428,7 +456,7 @@ def test_the_text_of_a_saved_plan_makes_the_same_plan(
     text = client.get(f"{API}/plans/{saved['id']}/text").json()["text"]
     assert text == (
         "Plan: Synthetic plan\nOrder: A, B, A, C\n\nA: Bench day\n"
-        'Barbell Bench Press 4x5-8 target 102.5\n"Squat 5x5" 5-8\n\n'
+        'Barbell Bench Press 4x5-8 target 102.5 by 2027-03-31\n"Squat 5x5" 5-8\n\n'
         "B:\ntraps 3x\n\nC:\nback\nBarbell Bench Press\n"
     )
     found = parse(client, text)

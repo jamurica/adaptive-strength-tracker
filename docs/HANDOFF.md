@@ -34,8 +34,8 @@ User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5
 | --- | --- | --- |
 | A | Two workouts on one day: the rule in METHODOLOGY, tests, proof that nothing else changes | VERIFIED |
 | B1 | Target load as steps: the available loads up to the target, done ones and the next one marked. Only the progression raises a load; a target never makes anything faster | VERIFIED |
-| B2 | Pace: the needed one beside the recent one, with the rules of V0.4, no chances. With too little data say so, and how many sessions are missing. Without a target date only the steps. "Save as goal" makes an ordinary goal after a click | next |
-| B3 | Hints for the plan: at most three, each can be hidden. Too few sets for a muscle, a muscle left out completely, an exercise replaced three times in a row by the same other one. A plan changes only after a click, with a preview. The text says that the share is a heuristic and no recommended volume | – |
+| B2 | Pace: the needed one beside the recent one, with the rules of V0.4, no chances. With too little data say so, and how many sessions are missing. Without a target date only the steps. "Save as goal" makes an ordinary goal after a click | VERIFIED |
+| B3 | Hints for the plan: at most three, each can be hidden. Too few sets for a muscle, a muscle left out completely, an exercise replaced three times in a row by the same other one. A plan changes only after a click, with a preview. The text says that the share is a heuristic and no recommended volume | next |
 | B4 | The hints already while a plan is put together, before it is saved. They never keep it from being saved | – |
 | C | USER_GUIDE, METHODOLOGY, the local Polish guides, screenshots of the demo, full verification with the whole Playwright, checklist for the review | – |
 
@@ -44,6 +44,8 @@ User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5
 **A, VERIFIED on 2026-12-27.** DECISIONS 096. The answers of `main` and of the branch to every GET endpoint, with 35 and 32 saved proposals that were followed by workouts of the history: 339 answers on the demo and 321 on a temporary copy of the working database, not one value differs. With 18 second workouts added to the demo, 5 of 35 proposals changed, all on such a day: the better one is compared now in 9 of 9 cases (8 before) and the worse one in 0 of 9 (4 before). The 44 folders are deleted; no process had a file of them open.
 
 **B1, VERIFIED on 2026-12-27.** DECISIONS 097, no migration. `GET /plans/{id}/targets`, the panel **Steps to your targets** on My plan and one line in Next workout. `tests/test_own_plan_targets.py` has the listed cases: a target below the present result, a reached one, another range, another exercise, a break, no history, body weight, per hand, assistance, added weight, a device whose loads end, two modules, another owner. One test compares the workouts of four plans that differ only in their targets.
+
+**B2, VERIFIED on 2026-12-27.** DECISIONS 098, migration `0011_plan_targets_and_hints` with the empty column `training_plan_items.target_by` (not on the working database). A date in the form or in the text (`by 2027-03-31`, `do 31.03.2027`), `forecasting/target_pace.py`, `pace` and `goal_id` in `GET /plans/{id}/targets`, **Save as goal**. On the demo: 100 kg faster, 105 kg about, 85 kg row slower, face pull not measurable. `tests/test_own_plan_pace.py` compares both paces with those of an ordinary goal and proves the number of missing sessions at six rhythms; `test_migration_0011.py`, the data file with and without the column, the text examples. Checks: the changed backend tests in parallel parts, Vitest for both files, `tsc`, ESLint, Ruff, the plan specs of Playwright on desktop and mobile.
 
 ## Open issues
 

@@ -65,7 +65,7 @@ B
   any exercise for abdominals | 3 × 12–20
 ```
 
-Numbers and dashes at the beginning of a line are left out. `Kolejność:` means `Order:`, and `cel` means `target`.
+Numbers and dashes at the beginning of a line are left out. `Kolejność:` means `Order:`, `cel` means `target`, and `do` before a date means `by`.
 
 ## One line
 
@@ -77,6 +77,7 @@ Numbers and dashes at the beginning of a line are left out. `Kolejność:` means
 | `5-8` | 5 to 8 repetitions, with your usual number of sets |
 | nothing | Both are left to AST |
 | `target 100` | The load you want to reach, for the lower end of the range. AST shows the steps to it; it does not change what is proposed |
+| `target 100 by 2027-03-31` | The same with the day by which you want it. AST then compares your recent pace with the one you need. `by 31.03.2027` works too, with the day first |
 | `start 14` | The load for your first session with this exercise. It is used only until there is a result |
 
 Loads are kilograms and mean what you usually log for the exercise, so the load per hand for most dumbbell exercises.
@@ -86,7 +87,7 @@ A:
 Barbell Bench Press
 Seated Cable Row 3x
 Barbell Back Squat 5-8
-Barbell Romanian Deadlift 3 x 10, target 120 kg, start 72,5
+Barbell Romanian Deadlift 3 x 10, target 120 kg by 31.03.2027, start 72,5
 ```
 
 ```result
@@ -95,7 +96,7 @@ A
   Barbell Bench Press
   Seated Cable Row | 3 ×
   Barbell Back Squat | 5–8
-  Barbell Romanian Deadlift | 3 × 8–10 | target 120 | start 72.5
+  Barbell Romanian Deadlift | 3 × 8–10 | target 120 by 2027-03-31 | start 72.5
 ```
 
 **The first number is sets.** In the notes of your workouts it is the load. A plan therefore refuses `80x8`:
@@ -105,6 +106,7 @@ A:
 Barbell Bench Press 80x8
 Seated Cable Row 70 kg 3x8-12
 Barbell Back Squat 4x8-5
+Barbell Romanian Deadlift 3x8-10 by 2027-03-31
 shoulders 3x10 target 40
 ```
 
@@ -112,7 +114,8 @@ shoulders 3x10 target 40
 line 2: load_first (80x8)
 line 3: load_without_word (70 kg)
 line 4: range_order (4x8-5)
-line 5: load_for_muscle (shoulders)
+line 5: date_without_target (by 2027-03-31)
+line 6: load_for_muscle (shoulders)
 ```
 
 ## Names

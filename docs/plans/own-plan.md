@@ -341,7 +341,7 @@ The speed is that of the model, not of a person. A third way, a plan made from r
 | 100 kg | 0.58 kg | 0.95 kg | Recent pace is faster than needed |
 | 105 kg | 0.97 kg | 0.95 kg | Recent pace is about as needed |
 
-"About" means within 10%. The text describes the past and gives no chance of success. With too little history it says so, with the reasons of V0.4. Without a date only the steps and the recent pace are shown. **Save as goal** makes an ordinary goal; the line then points to it, so there are not two targets to maintain.
+"About" means within 10%. The text describes the past and gives no chance of success. With too little history it says so, with the reasons of V0.4. Without a date only the steps are shown (user decision, 2026-12-27). **Save as goal** makes an ordinary goal; the line then points to it, so there are not two targets to maintain.
 
 **Hints for the plan.** They compare the weighted sets of one round of the order with the V0.5 share of each muscle. A hint appears below 60% of the share, at most three at a time, and each can be hidden. In the first example, at the demo's four workouts a week, these are hamstrings, abdominals and calves, each at 47%: "Hamstrings: about 3 more sets in a round would reach your share." Two more hints: a muscle that is missing completely, and an exercise that was replaced by the same other one three times in a row. Nothing changes without a click.
 

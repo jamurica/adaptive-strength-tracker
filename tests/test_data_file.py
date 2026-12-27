@@ -233,7 +233,8 @@ def fill(client: TestClient) -> None:
     send(client, "POST", f"/planning/proposals/{second['id']}/swap", swap)
     send(client, "PUT", "/settings", {"body_mass_max_age_days": 40, "default_sets": 2})
     # An own plan with two revisions. It is switched off, so the pages above stay as they are.
-    lines = [{"exercise_id": bench, "sets": 4, "target_load_kg": 100}, {"muscle": "shoulders"}]
+    target = {"target_load_kg": 100, "target_by": "2027-03-31"}
+    lines = [{"exercise_id": bench, "sets": 4} | target, {"muscle": "shoulders"}]
     plan = {
         "name": "Synthetic plan",
         "order": ["A", "B"],
@@ -426,6 +427,21 @@ def test_a_merged_exercise_in_a_stored_document_becomes_what_it_is_now(
     # In the other library the exercise is one of its own, and stays one.
     assert source["exercise_name"] in library(other)
     assert other.get(f"{API}/planning/proposals").status_code == 200
+
+
+def test_a_file_from_before_the_dates_of_targets_is_read(
+    full: TestClient, target: tuple[Settings, TestClient]
+) -> None:
+    """A file of 0.6.0a4 has plans without dates."""
+    data = exported(full)
+    for row in data["tables"]["training_plan_items"]:
+        del row["target_by"]
+    other = target[1]
+    upload(other, data)
+    [plan] = other.get(f"{API}/plans").json()
+    lines = [item for module in plan["modules"] for item in module["items"]]
+    assert [item["target_load_kg"] for item in lines] == [100, None, None]
+    assert {item["target_by"] for item in lines} == {None}
 
 
 # What is here already stays.

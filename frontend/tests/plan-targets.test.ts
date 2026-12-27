@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { shownSteps, targetBrief, targetNotes } from '../src/plan-targets-format'
-import type { MeasuredSet, PlanTarget } from '../src/types'
+import { goalOf, shownSteps, targetBrief, targetNotes, targetPace } from '../src/plan-targets-format'
+import type { MeasuredSet, PlanTarget, PlanTargetPace } from '../src/types'
 
 const set = (weight: number, day: string, repetitions = 5): MeasuredSet => ({
   performed_on: day, workout_id: 'w', set_id: 's', weight_kg: weight, repetitions, load_kg: weight,
@@ -15,8 +15,14 @@ const bench: PlanTarget = {
   module: 'A', line: 0, exercise_id: 'bench', exercise_name: 'Barbell Bench Press', target_load_kg: 100, loading_convention: 'total',
   repetitions: 5, state: 'underway', group, start: set(92.5, '2026-12-07'), reached: null,
   steps: [{ load_kg: 95, done: set(95, '2026-12-14') }, { load_kg: 97.5, done: null }, { load_kg: 100, done: null }],
-  next_load_kg: 97.5, ends_early: false, proposed_load_kg: 95,
+  next_load_kg: 97.5, ends_early: false, proposed_load_kg: 95, target_by: null, pace: null, goal_id: null,
 }
+
+const weekly = (per_week: number, pct_per_week: number) => ({ per_week, pct_per_week, origin: null })
+const paced = (pace: Partial<PlanTargetPace>): PlanTarget => ({
+  ...bench, target_by: '2027-03-31',
+  pace: { state: 'too_little_data', needed: null, recent: null, reasons: [], notes: [], sessions_missing: null, too_rare_days: null, ...pace },
+})
 
 describe('steps to a target', () => {
   it('marks the done ones and the next one', () => {
@@ -67,5 +73,57 @@ describe('steps to a target', () => {
     }
     expect(shownSteps(assisted).map((step) => 'load' in step && step.load)).toEqual(['5 kg assistance', '2.5 kg assistance', 'no assistance'])
     expect(targetBrief({ ...bench, state: 'reached', reached: set(100, '2026-12-20') })).toBe('Plan target: 100 kg × 5 · done Dec 20, 2026')
+  })
+})
+
+describe('the pace to the date of a target', () => {
+  const both = { needed: weekly(0.584, 0.52), recent: weekly(0.954, 0.85) }
+
+  it('compares the past with the date in one sentence and its facts', () => {
+    expect(targetPace(bench)).toBeNull()
+    const faster = targetPace(paced({ state: 'faster', ...both }))!
+    expect(faster.verdict).toBe('Your recent pace is faster than needed.')
+    expect(faster.facts).toHaveLength(1)
+    expect(faster.facts[0]).toMatch(/^Needed by Mar 31, 2027: \+0\.58 kg.* Recently: \+0\.95 kg.*\(\+0\.85%\)\.$/)
+    expect(targetPace(paced({ state: 'about', ...both }))!.verdict).toBe('Your recent pace is about as needed.')
+    const slower = targetPace(paced({ state: 'slower', ...both, notes: [{ code: 'low_confidence_series', params: {} }] }))!
+    expect([slower.verdict, slower.facts.length]).toEqual(['Your recent pace is slower than needed.', 2])
+  })
+
+  it('says how many sessions are missing', () => {
+    const few = paced({ sessions_missing: 1, reasons: [{ code: 'few_sessions', params: { points: 5, required: 6, days: 84 } }] })
+    expect(targetPace(few)).toEqual({
+      verdict: 'Target date Mar 31, 2027: too little data to compare your pace. At least 1 more session with this exercise needed.', facts: [],
+    })
+    const stale = targetPace(paced({ sessions_missing: 4, reasons: [{ code: 'no_recent_session', params: { days: 40 } }] }))!
+    expect(stale.verdict).toContain('At least 4 more sessions')
+    expect(stale.facts).toEqual(['The last session in this range was 40 days ago.'])
+    expect(targetPace(paced({ sessions_missing: 2, too_rare_days: 21 }))!.verdict).toContain('about every 21 days. That is too rare')
+  })
+
+  it('has an answer when there is nothing to compare', () => {
+    expect(targetPace(paced({ state: 'level_there' }))!.verdict).toContain('already high enough')
+    expect(targetPace(paced({ state: 'date_passed' }))!.verdict).toBe('The target date Mar 31, 2027 has passed. The steps stay.')
+    const reps = targetPace(paced({ state: 'not_measurable', reasons: [{ code: 'reps_above_estimation_range', params: { repetitions: 12, max: 10 } }] }))!
+    expect(reps.facts).toEqual(['The target needs 12 reps, and the 1RM can be estimated from up to 10.'])
+  })
+
+  it('never speaks of a chance', () => {
+    const states = ['faster', 'about', 'slower', 'level_there', 'date_passed', 'too_little_data', 'not_measurable'] as const
+    const said = states.map((state) => JSON.stringify(targetPace(paced({ state, ...both, sessions_missing: 3 })))).join(' ')
+    expect(said).not.toMatch(/chance|likely|probab|will reach|expected|on track/i)
+  })
+
+  it('makes an ordinary goal only from a target with a date that is still ahead', () => {
+    const target = paced({ state: 'faster', ...both })
+    expect(goalOf(target)).toEqual({
+      exercise_id: 'bench', equipment_id: null, loading_convention: 'total', execution: 'bilateral', goal_type: 'load_for_reps',
+      target_load_kg: 100, target_repetitions: 5, deadline: '2027-03-31', priority: 2, planned_sessions_per_week: null, notes: null,
+    })
+    expect(goalOf(bench)).toBeNull()
+    expect(goalOf({ ...target, goal_id: 'goal' })).toBeNull()
+    expect(goalOf(paced({ state: 'date_passed' }))).toBeNull()
+    expect(goalOf({ ...target, state: 'reached', pace: null })).toBeNull()
+    expect(goalOf({ ...target, state: 'no_history', group: null })).toBeNull()
   })
 })

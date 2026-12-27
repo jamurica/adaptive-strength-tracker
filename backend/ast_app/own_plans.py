@@ -41,7 +41,7 @@ from ast_app.planning.own_plan import (
     PlanModule,
     one_round,
 )
-from ast_app.schemas import APIModel, NameInput
+from ast_app.schemas import APIModel, CalendarDate, NameInput
 
 router = APIRouter(prefix="/plans", tags=["Own training plans"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
@@ -63,6 +63,8 @@ class PlanItemInput(APIModel):
     rep_min: PlanRep | None = None
     rep_max: PlanRep | None = None
     target_load_kg: PlanLoad | None = None
+    # When the owner wants to have reached the target. Only for the comparison with the recent pace.
+    target_by: CalendarDate | None = None
     start_load_kg: PlanLoad | None = None
     # How the loads are logged. Without one, as the owner logs the exercise.
     loading_convention: LoadingConvention | None = None
@@ -81,6 +83,8 @@ class PlanItemInput(APIModel):
             raise ValueError("The first repetition number must be lower than the second.")
         if self.muscle is not None and self.has_load:
             raise ValueError("A load needs an exercise. A muscle alone has none.")
+        if self.target_by is not None and self.target_load_kg is None:
+            raise ValueError("A date needs a target load.")
         if not self.has_load:
             self.loading_convention = None
         return self
@@ -141,6 +145,7 @@ class PlanItemRead(APIModel):
     rep_min: int | None
     rep_max: int | None
     target_load_kg: float | None
+    target_by: date | None
     start_load_kg: float | None
     loading_convention: LoadingConvention | None
 
@@ -233,6 +238,7 @@ def plan_modules(revision: TrainingPlanRevision) -> tuple[PlanModule, ...]:
                     if item.rep_min is not None and item.rep_max is not None
                     else None,
                     target_load_kg=load(item.target_load_kg),
+                    target_by=item.target_by,
                     start_load_kg=load(item.start_load_kg),
                     loading_convention=LoadingConvention(item.loading_convention)
                     if item.loading_convention
@@ -283,6 +289,7 @@ def plan_read(plan: TrainingPlan, names: dict[str, str]) -> PlanRead:
                         rep_min=item.rep_min,
                         rep_max=item.rep_max,
                         target_load_kg=item.target_load_kg,
+                        target_by=item.target_by,
                         start_load_kg=item.start_load_kg,
                         loading_convention=item.loading_convention,
                     )
@@ -311,6 +318,7 @@ class Line:
     rep_min: int | None
     rep_max: int | None
     target_load_kg: float | None
+    target_by: date | None
     start_load_kg: float | None
     loading_convention: str | None
 
@@ -350,6 +358,7 @@ def stored_line(session: Session, item: PlanItemInput, *, user_id: str) -> Line:
         rep_min=item.rep_min,
         rep_max=item.rep_max,
         target_load_kg=item.target_load_kg,
+        target_by=item.target_by,
         start_load_kg=item.start_load_kg,
         loading_convention=convention,
     )
@@ -397,6 +406,7 @@ def content_with_exercise(
                 exercise_id=exercise_id,
                 muscle=None,
                 target_load_kg=None,
+                target_by=None,
                 start_load_kg=None,
                 loading_convention=None,
             )

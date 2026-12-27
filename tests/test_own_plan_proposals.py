@@ -92,7 +92,7 @@ def from_text(client: TestClient, text: str, *, activate: bool = True) -> dict:
         item["match"] in ("catalog", "muscle") for m in read["modules"] for item in m["items"]
     )
     fields = ("exercise_id", "muscle", "sets", "rep_min", "rep_max")
-    fields += ("target_load_kg", "start_load_kg")
+    fields += ("target_load_kg", "target_by", "start_load_kg")
     return send(
         client,
         "POST",

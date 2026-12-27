@@ -47,7 +47,7 @@ The own training plan (stage 1, rules `ast-own-plan-v1`, [plans/own-plan.md](pla
 - `planning/plan_text.py` reads and writes the text of a plan ([PLAN_TEXT.md](PLAN_TEXT.md)); `own_plan_text.py` has its endpoints and matches names with the function of the notebook import.
 - `own_plans.py` stores plans and their revisions. A revision is never changed; every change of the content adds one.
 - `own_plan_progress.py` joins the plan, the workouts, the corrections and the accepted proposals for the pure rules, on every request. `own_plan_workouts.py` has the endpoints of the place and of the corrections.
-- `forecasting/target_path.py` is pure: the steps to a target load, from the scale of the V0.3 target and the counted sets. `own_plan_targets.py` joins it with the plan, on every request. Next workout does not use either (DECISIONS 097).
+- `forecasting/target_path.py` is pure: the steps to a target load, from the scale of the V0.3 target and the counted sets. `forecasting/target_pace.py` compares the paces that `forecast_goal` gives for a target with a date. `own_plan_targets.py` joins both with the plan, on every request. Next workout does not use them (DECISIONS 097, 098).
 - `plan_proposals.py` holds what a proposal keeps about its module, and `next_workout.py` uses it in the same endpoints. Without a plan that is on, only the empty fields `plan` are new.
 - In the browser `plan-draft.ts` holds the form as data, `plan-form.tsx` and `plan-paste.tsx` its parts, `plan-next.tsx` what a plan adds to Next workout with the sheet, and `counted-as.tsx` what a workout counted as, on Next workout and after a save or an import (`use-counted.ts`).
 
@@ -158,7 +158,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | POST /plans/parse | `{text, names[]}` | The lines that were read, names to choose and issues with their line. Stores nothing |
 | GET /plans/{id}/text | | The plan as text, which reads back as the same plan |
 | GET /plans/progress, /plans/{id}/progress | | The next module, the last counted workout, what was skipped and what only the owner can answer. Null without a plan that is on |
-| GET /plans/{id}/targets | Optional `as_of` | The steps to every target load of the plan: `state`, `start`, `steps[]` with the set that did each, `next_load_kg`, and the load of the next workout |
+| GET /plans/{id}/targets | Optional `as_of` | The steps to every target load of the plan: `state`, `start`, `steps[]` with the set that did each, `next_load_kg`, and the load of the next workout. With a date also `pace`: the needed and the recent one, or how many sessions are missing. `goal_id` is the active goal that asks for the same |
 | GET /plans/{id}/workouts | Optional `workout` (repeated) and `limit` | What workouts since the plan was saved counted as, newest first |
 | PUT, DELETE /plans/{id}/workouts/{workout_id} | `{module}`, null for outside the plan | The corrected workout; `DELETE` leaves it to the rules again. 409 for a draft or a workout from before the plan |
 | GET /planning/gyms | | `Gym[]` with `equipment_types`, `assumed` and the number of registered `devices` |
@@ -343,6 +343,7 @@ Body measurements transfer in their own file (DECISIONS 031), not in AST CSV v2.
 | `0008_obliques` | The muscle `obliques`, after the abdominals in the order of the vocabulary, and its assignment to the catalog exercises that train it and whose muscles nobody edited; no other row and no schema changes |
 | `0009_profiles` | The column `user_settings.training_profile`, null for no choice; no existing row changes |
 | `0010_own_plans` | `training_plans`, `training_plan_revisions`, `training_plan_modules`, `training_plan_items` and `plan_workout_marks`; the empty columns `plan_revision_id` and `plan_module` of `plan_proposals`; no existing row changes |
+| `0011_plan_targets_and_hints` | The empty column `training_plan_items.target_by`; no existing row changes |
 
 Downgrading 0002 refuses to run while any set has a half-step RIR, because V0.1 cannot store it, and changes nothing in that case. Otherwise it logs how many exercise discomfort values, body measurements and non-default muscle weights it drops, then restores the V0.1 JSON muscle columns from `source_label` (or the vocabulary name for later assignments) and the V0.1 column order of `exercises`. Exercises whose muscles were not edited after the upgrade get their labels back in the original order. After an edit, assignments are renumbered, so restored labels can come back in a different order, and unmapped labels dismissed during review are not restored. `tests/test_migration_0002.py` checks upgrade, downgrade and upgrade again on a database with V0.1 data, including values, constraints and column order.
 
@@ -354,7 +355,9 @@ Migration 0005 creates `goals` (owner FK, choice and range checks, `revision`) a
 
 Migration 0006 creates the three planning tables and rebuilds the check on `model_versions.kind` to accept `planning`. Its downgrade logs how many proposals, equipment types and planning rules versions it drops and restores the 0005 schema. `tests/test_migration_0006.py` checks a database with V0.4 data the same way and compares the models with head.
 
-Migration 0010 creates the five tables of the own plans and adds two nullable columns to `plan_proposals`, which it makes again (batch mode). The downgrade drops them and logs how many plans, revisions and corrected workouts are lost; proposals made from a plan stay as ordinary ones. `tests/test_migration_0010.py` checks both directions on a database with data of every earlier table and compares the models with head.
+Migration 0010 creates the five tables of the own plans and adds two nullable columns to `plan_proposals`, which it makes again (batch mode). The downgrade drops them and logs how many plans, revisions and corrected workouts are lost; proposals made from a plan stay as ordinary ones. `tests/test_migration_0010.py` checks both directions on a database with data of every earlier table.
+
+Migration 0011 adds the nullable column `target_by` to `training_plan_items`, with a check that a date has a target. SQLite adds and drops it without making the table again. The downgrade logs how many dates are lost; the targets stay. `tests/test_migration_0011.py` checks both directions on a database with a plan and compares the models with head.
 
 Migration 0009 adds the nullable column `training_profile` to `user_settings` with a check of the four names; it makes that table again (batch mode) and changes no row. The downgrade drops the column and logs how many owners lose a choice; results saved under a profile keep their rules. `tests/test_migration_0009.py` checks both directions and compares the models with head.
 

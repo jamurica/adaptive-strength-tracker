@@ -1,11 +1,11 @@
-"""The way to the target loads of a plan (DECISIONS 097).
+"""The way to the target loads of a plan, and whether the pace is enough (DECISIONS 097, 098).
 
 A target is only shown here. The next workout does not read it, so a plan with a target gives the
 same loads as one without. Everything is worked out on the request and nothing is stored.
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from enum import StrEnum
 from functools import cached_property
@@ -13,21 +13,34 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ast_app import own_plans
 from ast_app.analytics import ComparisonKey
 from ast_app.database import get_session
-from ast_app.domain import LoadingConvention
+from ast_app.domain import GoalRecordStatus, LoadingConvention
 from ast_app.forecasting import GoalSpec, GoalType, GroupHistory, build_histories
+from ast_app.forecasting.target_pace import PaceState, TargetPace, target_pace
 from ast_app.forecasting.target_path import PathState, TargetPath, target_path
-from ast_app.goals import MeasuredSetRead, Names, measured_read, names_for, reference_date
+from ast_app.goals import (
+    MeasuredSetRead,
+    Names,
+    PaceRead,
+    goal_spec,
+    measured_read,
+    names_for,
+    pace_read,
+    reference_date,
+)
 from ast_app.identity import CurrentUserId
+from ast_app.models import Goal
 from ast_app.next_workout import Planner, Request
 from ast_app.own_plan_progress import FollowedPlan, follow_plan
 from ast_app.planning.candidates import Candidate
 from ast_app.planning.own_plan import DoneWorkout, PlanLine, PlanRevision
 from ast_app.planning.own_workout import line_targets, named_exercises, own_plan_rules
+from ast_app.progression import ReasonRead, reasons_read
 from ast_app.schemas import APIModel
 from ast_app.strength import optional_kg
 from ast_app.training import NamedGroupRead
@@ -50,6 +63,20 @@ class StepRead(APIModel):
     load_kg: float
     # The first set that did it. Null: not yet.
     done: MeasuredSetRead | None
+
+
+class TargetPaceRead(APIModel):
+    """The recent pace beside the one that the date asks for, in estimated 1RM. No forecast."""
+
+    state: PaceState
+    needed: PaceRead | None
+    recent: PaceRead | None
+    reasons: list[ReasonRead]
+    notes: list[ReasonRead]
+    # At least this many more sessions are needed for a comparison.
+    sessions_missing: int | None
+    # The days between two sessions, when they are too far apart for one.
+    too_rare_days: float | None
 
 
 class PlanTargetRead(APIModel):
@@ -75,6 +102,11 @@ class PlanTargetRead(APIModel):
     ends_early: bool
     # The load of the next workout, which does not depend on the target.
     proposed_load_kg: float | None
+    target_by: date | None
+    # Null without a date, and when the target is done.
+    pace: TargetPaceRead | None
+    # The owner's active goal that asks for the same.
+    goal_id: UUID | None
 
 
 class PlanTargetsRead(APIModel):
@@ -103,6 +135,7 @@ class PlanTarget:
             goal_type=GoalType.LOAD_FOR_REPS,
             target_load_kg=self.line.target_load_kg,
             target_repetitions=self.candidate.rep_low,
+            deadline=self.line.target_by,
         )
 
     @property
@@ -194,6 +227,42 @@ class PlanTargets:
             config=self.planner.sources.progression,
         )
 
+    def pace(self, target: PlanTarget, path: TargetPath | None) -> TargetPace | None:
+        open_yet = path is not None and path.state in (PathState.UNDERWAY, PathState.NO_HISTORY)
+        if target.line.target_by is None or not open_yet:
+            return None
+        sources = self.planner.sources
+        return target_pace(
+            target.goal,
+            self.histories.get(target.key),
+            as_of=self.as_of,
+            body_mass=sources.body_mass,
+            strength=sources.strength,
+        )
+
+    @cached_property
+    def goals(self) -> dict[GoalSpec, str]:
+        """The active goals by what they ask for, whatever their date and their schedule."""
+        rows = self.planner.session.scalars(
+            select(Goal)
+            .where(
+                Goal.user_id == self.planner.user_id,
+                Goal.status == GoalRecordStatus.ACTIVE,
+                Goal.exercise_id.in_({item.key.exercise_id for item in self.lines}),
+            )
+            .order_by(Goal.created_at.desc(), Goal.id)
+        )
+        return {asked(goal_spec(row)): row.id for row in rows}
+
+    def goal_id(self, target: PlanTarget) -> UUID | None:
+        # Without a comparable load there is no goal that could ask for the same.
+        found = self.goals.get(asked(target.goal)) if target.comparable else None
+        return UUID(found) if found is not None else None
+
+
+def asked(goal: GoalSpec) -> GoalSpec:
+    return replace(goal, deadline=None, planned_sessions_per_week=None)
+
 
 def has_target(line: PlanLine) -> bool:
     return line.exercise_id is not None and line.target_load_kg is not None
@@ -220,8 +289,22 @@ def written_in(revisions: tuple[PlanRevision, ...], line: PlanLine) -> PlanRevis
     return first
 
 
-def target_read(target: PlanTarget, path: TargetPath | None, names: Names) -> PlanTargetRead:
-    line, candidate = target.line, target.candidate
+def pace_of(found: TargetPace | None) -> TargetPaceRead | None:
+    if found is None:
+        return None
+    return TargetPaceRead(
+        state=found.state,
+        needed=pace_read(found.needed),
+        recent=pace_read(found.recent),
+        reasons=reasons_read(found.reasons),
+        notes=reasons_read(found.notes),
+        sessions_missing=found.sessions_missing,
+        too_rare_days=found.too_rare_days,
+    )
+
+
+def target_read(found: PlanTargets, target: PlanTarget, names: Names) -> PlanTargetRead:
+    line, candidate, path = target.line, target.candidate, found.path(target)
     assert line.target_load_kg is not None and line.loading_convention is not None
     step = path.next_step if path is not None else None
     return PlanTargetRead(
@@ -243,6 +326,9 @@ def target_read(target: PlanTarget, path: TargetPath | None, names: Names) -> Pl
         next_load_kg=optional_kg(step.load_kg) if step is not None else None,
         ends_early=path is not None and path.ends_early,
         proposed_load_kg=optional_kg(candidate.load_kg),
+        target_by=line.target_by,
+        pace=pace_of(found.pace(target, path)),
+        goal_id=found.goal_id(target),
     )
 
 
@@ -254,7 +340,7 @@ def plan_targets(
     user_id: CurrentUserId,
     as_of: Annotated[date | None, Query()] = None,
 ) -> PlanTargetsRead:
-    """The steps to every target load of a plan, also of one that is off."""
+    """The steps to every target load of a plan, also of one that is off, and the pace to its date."""
     plan = own_plans.get_plan(session, plan_id, user_id=user_id)
     planner = Planner(session, choices, user_id)
     found = PlanTargets(
@@ -266,5 +352,5 @@ def plan_targets(
     return PlanTargetsRead(
         as_of=found.as_of,
         revision=plan.current.number,
-        targets=[target_read(item, found.path(item), names) for item in found.lines],
+        targets=[target_read(found, item, names) for item in found.lines],
     )

@@ -13,6 +13,8 @@ export interface LineDraft {
   sets: string
   reps: string
   target: string
+  /** The day by which the target is wanted. Without a target it is left out. */
+  by: string
   start: string
   /** How the saved loads are logged. It goes with the exercise. */
   convention: LoadingConvention | null
@@ -39,7 +41,7 @@ export const MAX_REPS = 20
 const key = () => crypto.randomUUID()
 
 export const newLine = (): LineDraft => ({
-  key: key(), text: '', exercise_id: null, muscle: null, sets: '', reps: '', target: '', start: '', convention: null,
+  key: key(), text: '', exercise_id: null, muscle: null, sets: '', reps: '', target: '', by: '', start: '', convention: null,
 })
 
 export const newModule = (label: string): ModuleDraft => ({ key: key(), label, name: '', lines: [newLine()] })
@@ -68,6 +70,7 @@ export function draftOf(plan: OwnPlan): PlanDraft {
         sets: numberText(item.sets),
         reps: rangeText(item.rep_min, item.rep_max),
         target: numberText(item.target_load_kg),
+        by: item.target_by ?? '',
         start: numberText(item.start_load_kg),
         convention: item.loading_convention,
       })),
@@ -92,6 +95,7 @@ export function draftOfText(read: PlanTextRead, name: string): PlanDraft {
         sets: numberText(item.sets),
         reps: rangeText(item.rep_min, item.rep_max),
         target: numberText(item.target_load_kg),
+        by: item.target_by ?? '',
         start: numberText(item.start_load_kg),
         convention: item.loading_convention,
       })),
@@ -128,6 +132,7 @@ function itemInput(line: LineDraft): OwnPlanItemInput {
     rep_min: range?.[0] ?? null,
     rep_max: range?.[1] ?? null,
     target_load_kg: loads ? decimal(line.target) : null,
+    target_by: loads && line.target !== '' ? line.by || null : null,
     start_load_kg: loads ? decimal(line.start) : null,
     loading_convention: loads ? line.convention : null,
   }
@@ -178,7 +183,8 @@ export function sameDraft(first: PlanDraft, second: PlanDraft): boolean {
     draft.modules.map((module) => [
       module.label, module.name.trim(),
       module.lines.filter((line) => !isBlankLine(line)).map((line) => [
-        line.exercise_id, line.muscle, isPicked(line) ? '' : line.text.trim(), line.sets, shownReps(line.reps), line.target, line.start,
+        line.exercise_id, line.muscle, isPicked(line) ? '' : line.text.trim(), line.sets, shownReps(line.reps),
+        line.target, line.target && line.by, line.start,
       ]),
     ]),
   ])
@@ -298,7 +304,7 @@ export function withText(line: LineDraft, text: string): LineDraft {
 export function withOption(line: LineDraft, option: NameOption): LineDraft {
   if (option.kind === 'muscle') {
     // A muscle has no load of its own.
-    return { ...line, text: option.name, exercise_id: null, muscle: option.muscle, target: '', start: '', convention: null }
+    return { ...line, text: option.name, exercise_id: null, muscle: option.muscle, target: '', by: '', start: '', convention: null }
   }
   return {
     ...line, text: option.name, exercise_id: option.id, muscle: null,

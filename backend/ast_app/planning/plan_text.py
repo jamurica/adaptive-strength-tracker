@@ -7,16 +7,17 @@
     Barbell Bench Press 4x5-8 target 100
     shoulders 3x10-15
 
-A line is a name, then sets x repetitions, then loads after ``target`` or ``start``. The first
-number is sets, unlike in the notes, where it is the load. Nothing unclear is guessed: every problem
-names its line, and the rest of the text is read as usual. The names of exercises are only cut out
-here; ``ast_app.own_plan_text`` looks them up.
+A line is a name, then sets x repetitions, then loads after ``target`` or ``start``. A target can
+have a date after ``by``. The first number is sets, unlike in the notes, where it is the load.
+Nothing unclear is guessed: every problem names its line, and the rest of the text is read as usual.
+The names of exercises are only cut out here; ``ast_app.own_plan_text`` looks them up.
 """
 
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 from enum import StrEnum
 
@@ -98,6 +99,8 @@ class PlanIssueCode(StrEnum):
     LOAD_LIMIT = "load_limit"
     LOAD_MISSING = "load_missing"
     LOAD_FOR_MUSCLE = "load_for_muscle"
+    DATE_UNREADABLE = "date_unreadable"
+    DATE_WITHOUT_TARGET = "date_without_target"
     REPEATED_VALUE = "repeated_value"
     NOT_UNDERSTOOD = "not_understood"
     # Found with the library (``ast_app.own_plan_text``).
@@ -139,9 +142,14 @@ MESSAGES = {
     PlanIssueCode.LOAD_LIMIT: f"A load goes from 0 to {MAX_LOAD_KG} kg.",
     PlanIssueCode.LOAD_MISSING: "Write the kilograms after target or start.",
     PlanIssueCode.LOAD_FOR_MUSCLE: "A load needs an exercise. A muscle alone has none.",
+    PlanIssueCode.DATE_UNREADABLE: "There is no such day. Write for example by 2027-03-31.",
+    PlanIssueCode.DATE_WITHOUT_TARGET: (
+        "A date belongs to a target. Write for example target 100 by 2027-03-31."
+    ),
     PlanIssueCode.REPEATED_VALUE: "This line already has such a value.",
     PlanIssueCode.NOT_UNDERSTOOD: (
-        "This is not understood. After the name come sets x repetitions, target and start."
+        "This is not understood. After the name come sets x repetitions, target and start. A target "
+        "can have a date, for example target 100 by 2027-03-31."
     ),
     PlanIssueCode.REPEATED_EXERCISE: "This module already has the same exercise.",
     PlanIssueCode.LOAD_FOR_BODYWEIGHT: (
@@ -177,6 +185,7 @@ class ReadLine:
     sets: int | None = None
     rep_range: tuple[int, int] | None = None
     target_load_kg: Decimal | None = None
+    target_by: date | None = None
     start_load_kg: Decimal | None = None
 
     @property
@@ -228,6 +237,8 @@ TOKEN = re.compile(
     rf"|(?P<only_low>\d+)\s*{DASH}\s*(?P<only_high>\d+)"
     rf"|(?P<word>target|cel|start)(?!\w)(?:\s*:?\s*(?P<load>{NUMBER})(?:\s*kg)?)?"
     rf"|(?P<loose>{NUMBER}\s*kg)"
+    # Only a whole date, because names have the word too: "Wznosy do boku".
+    rf"|(?:by|do)\s+(?P<date>\d{{4}}-\d{{1,2}}-\d{{1,2}}|\d{{1,2}}\.\d{{1,2}}\.\d{{4}})"
     rf")(?=[,;.:]?(?:\s|$))",
     re.IGNORECASE,
 )
@@ -250,6 +261,16 @@ def clean(text: str) -> str:
 
 def number(text: str) -> Decimal:
     return Decimal(text.replace(",", "."))
+
+
+def read_date(text: str) -> date | None:
+    """``2027-03-31``, or ``31.03.2027`` with the day first. None when there is no such day."""
+    parts = [int(part) for part in re.split(r"[-.]", text)]
+    year, month, day = parts if "-" in text else reversed(parts)
+    try:
+        return date(year, month, day)
+    except ValueError:
+        return None
 
 
 def read_range(low: str, high: str | None) -> tuple[int, int] | PlanIssueCode:
@@ -398,6 +419,8 @@ class _Reader:
             report(PlanIssueCode.LOAD_WITHOUT_WORD)
         elif matched["word"]:
             self.load(line, matched)
+        elif matched["date"]:
+            self.day(line, matched)
         elif matched["only_low"]:
             self.repetitions(line, matched, matched["only_low"], matched["only_high"])
         else:
@@ -434,6 +457,17 @@ class _Reader:
             self.report(PlanIssueCode.REPEATED_VALUE, line.line, matched[0])
         else:
             setattr(line, where, load)
+
+    def day(self, line: ReadLine, matched: re.Match[str]) -> None:
+        found = read_date(matched["date"])
+        if line.target_load_kg is None:
+            self.report(PlanIssueCode.DATE_WITHOUT_TARGET, line.line, matched[0])
+        elif line.target_by is not None:
+            self.report(PlanIssueCode.REPEATED_VALUE, line.line, matched[0])
+        elif found is None:
+            self.report(PlanIssueCode.DATE_UNREADABLE, line.line, matched[0])
+        else:
+            line.target_by = found
 
     # The whole plan.
 
@@ -486,6 +520,8 @@ def written_line(line: PlanLine, name: str) -> str:
         parts.append(reps)
     if line.target_load_kg is not None:
         parts.append(f"target {written_number(line.target_load_kg)}")
+        if line.target_by is not None:
+            parts.append(f"by {line.target_by.isoformat()}")
     if line.start_load_kg is not None:
         parts.append(f"start {written_number(line.start_load_kg)}")
     return " ".join(parts)

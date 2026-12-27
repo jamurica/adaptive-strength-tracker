@@ -25,6 +25,12 @@ __all__ = ["demo", "demo_settings"]
 
 ASSISTED, WEIGHTED = "Assisted Pull-Up", "Weighted Pull-Up"
 START = date(2026, 6, 1)
+KEY = ComparisonKey(
+    exercise_id="1",
+    equipment_id=None,
+    loading_convention=LoadingConvention.TOTAL,
+    execution=Execution.BILATERAL,
+)
 
 
 @pytest.fixture
@@ -303,7 +309,8 @@ def test_body_weight_has_no_target_and_added_weight_has(
 
     weighted = exercises[WEIGHTED]
     log(client, 0, weighted, (2.5, 6), convention="added")
-    plan = one_module(client, line(weighted, 3, "6-10", target_load_kg=10))
+    dated = line(weighted, 3, "6-10", target_load_kg=10, target_by=on(200))
+    plan = one_module(client, dated)
     [found] = targets(client, plan)
     assert found["loading_convention"] == "added"
     assert steps(found) == [(5, None), (7.5, None), (10, None)]
@@ -315,6 +322,7 @@ def test_body_weight_has_no_target_and_added_weight_has(
         "bodyweight",
     )
     assert (found["steps"], found["next_load_kg"]) == ([], None)
+    assert (found["pace"], found["goal_id"]) == (None, None)
 
 
 def test_the_loads_of_a_device_can_end_before_the_target(
@@ -445,20 +453,14 @@ def test_a_target_changes_nothing_in_the_workouts(demo: TestClient) -> None:
 
 
 def test_only_a_target_load_has_steps() -> None:
-    key = ComparisonKey(
-        exercise_id="1",
-        equipment_id=None,
-        loading_convention=LoadingConvention.TOTAL,
-        execution=Execution.BILATERAL,
-    )
     repetitions = GoalSpec(
-        key=key,
+        key=KEY,
         goal_type=GoalType.REPS_AT_LOAD,
         target_load_kg=Decimal(50),
         target_repetitions=8,
     )
     scale = load_scale(
-        convention=key.loading_convention,
+        convention=KEY.loading_convention,
         exercise_type=EquipmentType.BARBELL,
         device=None,
         history_kg=(),

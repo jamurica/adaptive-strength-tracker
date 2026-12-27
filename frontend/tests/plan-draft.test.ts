@@ -17,7 +17,7 @@ const library = [
 const line = (values: Partial<LineDraft>): LineDraft => ({ ...newLine(), ...values })
 const bench = { text: 'Barbell Bench Press', exercise_id: 'bench' }
 
-const item = { exercise_id: null, exercise_name: null, muscle: null, sets: null, rep_min: null, rep_max: null, target_load_kg: null, start_load_kg: null, loading_convention: null }
+const item = { exercise_id: null, exercise_name: null, muscle: null, sets: null, rep_min: null, rep_max: null, target_load_kg: null, target_by: null, start_load_kg: null, loading_convention: null }
 const plan: OwnPlan = {
   id: 'plan', name: 'Synthetic', active: true, activated_at: null, created_at: '', revision: 2, revised_at: '', order: ['A', 'B'],
   modules: [
@@ -128,10 +128,22 @@ describe('the name field', () => {
     expect(names('leg p')).toEqual(['Leg Press'])
   })
 
+  it('keeps the date of a target, and drops it with the target', () => {
+    const dated: PlanDraft = { name: 'P', order: ['A'], modules: [{ key: 'a', label: 'A', name: '', lines: [line({ ...bench, target: '100', by: '2027-03-31' })] }] }
+    const input = (draft: PlanDraft) => planInput(draft, null).modules[0].items[0]
+    const changed = (values: Partial<LineDraft>): PlanDraft => ({ ...dated, modules: [{ ...dated.modules[0], lines: [{ ...dated.modules[0].lines[0], ...values }] }] })
+    expect(input(dated)).toMatchObject({ target_load_kg: 100, target_by: '2027-03-31' })
+    expect(input(changed({ target: '', start: '60' }))).toMatchObject({ target_load_kg: null, target_by: null, start_load_kg: 60 })
+    expect(input(changed({ by: '' }))).toMatchObject({ target_load_kg: 100, target_by: null })
+    expect([sameDraft(dated, changed({ by: '' })), sameDraft(changed({ target: '' }), changed({ target: '', by: '' }))]).toEqual([false, true])
+    const saved: OwnPlan = { ...plan, modules: [{ label: 'A', name: null, items: [{ ...plan.modules[0].items[0], target_by: '2027-03-31' }] }] }
+    expect(draftOf(saved).modules[0].lines[0]).toMatchObject({ target: '102.5', by: '2027-03-31' })
+  })
+
   it('drops what belonged to the former name', () => {
-    const loaded = line({ ...bench, target: '100', start: '60', convention: 'total' })
+    const loaded = line({ ...bench, target: '100', by: '2027-03-31', start: '60', convention: 'total' })
     expect(withText(loaded, 'Barbell')).toMatchObject({ exercise_id: null, convention: null, target: '100' })
-    expect(withOption(loaded, { kind: 'muscle', muscle: 'chest', name: 'x' })).toMatchObject({ exercise_id: null, muscle: 'chest', target: '', start: '' })
+    expect(withOption(loaded, { kind: 'muscle', muscle: 'chest', name: 'x' })).toMatchObject({ exercise_id: null, muscle: 'chest', target: '', by: '', start: '' })
     expect(withOption(loaded, { kind: 'exercise', id: 'fly', name: 'Machine Chest Fly', pending: false })).toMatchObject({ exercise_id: 'fly', target: '100', convention: null })
   })
 

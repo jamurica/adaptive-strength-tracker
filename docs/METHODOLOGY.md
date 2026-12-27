@@ -579,7 +579,14 @@ The owner's plan decides the exercises, the sets, the ranges and the order. AST 
 - *No steps.* A target that was done before it was written names that set, however long ago it was. Without a completed set there is nothing to start from. When the exercise is now logged in another way than the target is written, for example without added weight, the two are not compared.
 - *Assistance* is mirrored as everywhere: less is harder, down to none.
 
-**A target decides nothing.** No rule for the next workout reads it. A test compares the workouts of a plan without targets with those of the same plan with low, near and far targets on every line.
+**Is the pace enough?** (DECISIONS 098). Only for a target with a date, `target 100 by 2027-03-31`, that is not done yet. V0.4 works out both numbers exactly as for a goal with this date, in e1RM: the needed pace from the level of the last three sessions to the target, and the recent one from the last 12 weeks.
+
+- *Answer.* The recent pace divided by the needed one: above 1.1 it is faster than needed, from 0.9 to 1.1 about as needed, below 0.9 slower. This compares the past with the date. There is no chance of success, no expected value and no expected day.
+- *Too little data.* A recent pace needs 6 sessions over at least 6 weeks within the last 12. The page says how many are missing at least: the larger of the missing sessions and of the missing weeks at the rhythm of the last sessions, one a week before there is such a rhythm. After a break at least one is always missing. If the sessions are so far apart that 12 weeks never hold 6 of them, it says that instead.
+- *No comparison.* The e1RM level is at the target already, and only the set itself is missing; the date has passed; or V0.4 cannot estimate the target, for example with more than 10 repetitions or without a body mass for added weight.
+- *Notes* of V0.4 stay beside the answer, for example that the target is outside the repetitions trained so far.
+
+**A target decides nothing.** No rule for the next workout reads it. A test compares the workouts of a plan without targets with those of the same plan with low, near and far targets on every line; another one adds dates.
 
 **Exercises for a muscle.** Chosen once by the values of the V0.5 selection and then kept, so that the results can be compared. A swap for one workout does not change that.
 

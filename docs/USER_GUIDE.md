@@ -808,6 +808,10 @@ Below the form, **Steps to your targets** lists the available loads from where y
 - If you had done the target before you wrote it, the page names that set. If no available load is exactly your target, it names the first one that reaches it.
 - Without a completed set of the exercise there are no steps yet.
 
+**Is the pace enough?** Enter a **Target date** below the line, or write `target 100 by 2027-03-31`. The page then says whether your recent pace is faster than needed, about as needed or slower, with both numbers. It compares your last 12 weeks with the date. It is no forecast and changes no load. Until there is enough data, it says how many sessions are missing at least. Without a date you see only the steps.
+
+**Save as goal** makes an ordinary goal of a target with a date, with its own page and chart in **Goals**. It is made only when you select it. After that the target leads to the goal.
+
 **Next workout** shows the target and the next step in one line below the load.
 
 ### The next workout with a plan

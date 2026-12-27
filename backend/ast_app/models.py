@@ -856,6 +856,10 @@ class TrainingPlanItem(Base):
             "AND (muscle IS NULL OR loading_convention IS NULL)",
             name="ck_training_plan_items_load_convention",
         ),
+        CheckConstraint(
+            "target_by IS NULL OR target_load_kg IS NOT NULL",
+            name="ck_training_plan_items_target_by",
+        ),
     )
 
     id: Mapped[Identifier]
@@ -871,6 +875,8 @@ class TrainingPlanItem(Base):
     target_load_kg: Mapped[float | None]
     start_load_kg: Mapped[float | None]
     loading_convention: Mapped[str | None] = mapped_column(String(32))
+    # When the owner wants to have reached the target. It decides nothing.
+    target_by: Mapped[date | None]
 
 
 class PlanWorkoutMark(CreatedAt, Base):
