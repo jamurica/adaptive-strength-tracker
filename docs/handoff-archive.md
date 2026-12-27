@@ -3286,3 +3286,40 @@ The branch is `main..feat/own-plan-targets`, not pushed. The reviewer should not
 14. **Text format.** `target 100 by 2027-03-31`, `cel 100 do 31.03.2027`, a date without a target, an impossible day; a copied plan reads back the same.
 15. **Pages.** Keyboard only, a screen reader's names of the steps, 320–390 px without sideways scrolling, a long exercise name in the steps and the preview. The iPhone suite in CI after a push.
 16. **Privacy.** No load, date or description of a private workout in documents, tests, screenshots or commits.
+
+## Active stage · Review and merge of stage 2, the working database, a larger catalog (from 2026-12-27)
+
+User request, without supervision. English only in the repository, no private data or paths in it. The working database changes only in stage B; everything else uses the demo or a temporary copy, deleted at the end. A commit and this file after every stage. The iPhone suite runs only in CI. End on `main`.
+
+**Decided by the user (DECISIONS 100):** a result from before the plan does a step, with its date in sight; when the progression is clearly lower now, the page says so and never suggests that the target is reached today. The limit of 60% stays, named as a heuristic. Forearms, traps, lower back and adductors stay without hints. A hidden hint comes back only after a change of the plan that is about this hint, for example the number of sets for its muscle.
+
+**A · Independent review of `feat/own-plan-targets`** by the [checklist of 16 points](handoff-archive.md) ("Own training plan, stage 2"), first without a change of the code. Then the decisions above, P1, P2 and clear P3 with tests, full verification, merge to `main`, push, delete the branch, read both CI jobs.
+
+| Finding of the review | State |
+| --- | --- |
+| R1 · P2: in the Hypertrophy profile the traps got a hint, because the limit was a weight and not the four regions | FIXED |
+| R2 · P2: every change of a plan showed all hidden hints again, also a new target load and "Change in the plan" | FIXED |
+| R3 · P2: after a break a target counted as done without a word about the present load, the start of the steps had no date, and Next workout said "done" | FIXED |
+| R4 · P3: on the target date itself the page said that it had passed | FIXED |
+| R5 · P3: **Show again** in a form that is not saved changed the saved plan at once | FIXED |
+| R6 · P3: earlier commits of the branch still had a sentence about the user's history, which the last one removed. The branch was not pushed, so it is gone from every commit; `1f6e152` is `302151d` now, with the same files | FIXED |
+| R7 · P2: 0 kg as a target or a first load of an exercise with a normal load could be saved, and then the steps of the whole plan failed (HTTP 500) | FIXED |
+| R8 · P2: a target with a date failed in the same way for an exercise without history whose load is written in another way than in the library, for example a pull-up with assistance | FIXED |
+| R9 · P3: hiding a hint, showing them again and closing a preview lost the place of the keyboard; the last one in every dialog | FIXED |
+
+Without a finding, by own probes: 96 random plans in all four profiles have the same hints before and after saving; "Save as goal" gives the paces of an ordinary goal for total loads, per hand, added weight and assistance; dates in both notations, wrong dates and a second date; a copy of a database at `0010_own_plans` is stored, read back and restored by the present code; 399 steps in 0.03 s.
+
+**A, VERIFIED locally on 2026-12-27.** 1698 pytest in six parts, 275 Vitest, Playwright on desktop and mobile in six parts: 161 passed, 5 skipped; Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to 0010 and to the base, and up again. The 270 answers of `main` and of the branch on one demo database with two plans: only `target_by`, `hidden_hints`, `/targets` and `/hints` differ. The own-plan pages at 320, 360 and 390 px without sideways scrolling, also after a break and on the target date. No text of the working database is in the changes or commits, except two muscle names.
+
+**B · The working database, only after a successful A and a green CI.** Make sure that AST is stopped; if it runs, do not close it by force and skip B. Make a copy, check it and try the migration on another copy. If everything agrees, migrate the working database and compare the results before and after; workouts or a plan that the user added meanwhile are no difference. Make a second copy on `C:` and check its restore; start AST with the shortcut, check it and close it. At any difference leave the database as it is or restore the copy, and say so in the report.
+
+**A is done:** `feat/own-plan-targets` is merged into `main` (`fc3cde3`, `76ca8b6`), pushed and deleted. Run 45 of "Verify" passed in both jobs.
+
+**B is done, VERIFIED on 2026-12-27:**
+
+- AST was stopped: no listener on its ports and no process of it. No workout and no plan was added since the last migration.
+- **Backup** in the folder of the weekly task: integrity ok, 0 foreign key violations, all 30 tables the same as in the database.
+- **Trial** on another copy: all 1204 rows the same; new are only the empty columns `target_by` and `hidden_hints`. 237 answers of the code of `76ed5c9` on the old copy and of `76ca8b6` on the migrated one are identical.
+- **Migration** to `0011_plan_targets_and_hints`: integrity ok, 0 foreign key violations, `alembic check` clean, every row as in the backup, all 237 answers as before except the time of the export.
+- **Second copy** on `C:`, stored and read back; restored into a temporary file it has the same 30 tables and rows.
+- **AST started with the shortcut** in 3.7 s: dashboard, My plan (an empty form), Next workout and Settings open without an error message and without a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.

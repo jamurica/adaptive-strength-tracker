@@ -129,6 +129,7 @@ Everybody can change the muscles of an exercise in **Administration**.
 - **A name in use wins.** An exercise is not added when one of its names already belongs to another exercise. The command names both.
 - **Polish names come once.** An exercise of the first catalog gets them only while it still has its original name; afterwards its source says version 2, so a deleted alias does not return.
 - **The second run adds nothing.** An updated database has the same catalog as a new one.
+- **A data file fits both catalogs.** One of 0.6.0a4 goes into the new catalog without a difference in an exercise. One with a workout on a new exercise goes into a database of `main`: it brings only this exercise, and the update then adds the other 60.
 
 ## 5. The notebook import and remembered names
 
@@ -151,6 +152,10 @@ The old code with the old catalog against the new code with the new one, for 60 
 | GET answers that are the same | 255 of 267 | 225 of 237 |
 
 The other answers differ only in the catalog itself, in substitutes, in the versions of the rules and in the ranges listed by the settings. **Records, goals, muscle map and history are identical.**
+
+The three replays on the demo ([proposals](../../research/planning-replay.md), [profiles](../../research/profile-replay.md), [targets](../../research/progression-replay.md)) were run again: no broken limit, no gap to the optimum, and the same results except for substitutes. Of 236 proposed exercises 222 now have two substitutes (162 before) and none is without one (18 before).
+
+A database that is not updated works with the new code as before: on the demo 262 of 267 answers are the same, and the other five differ in version names, in the two new fields of the library and in the time of the export.
 
 A new exercise is proposed by itself only by the rules of before: where nothing of the user's own and no basic exercise is there, or when the only own exercise of a region rests after two workouts (DECISIONS 069).
 
