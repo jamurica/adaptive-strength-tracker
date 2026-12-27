@@ -6,7 +6,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 - **Release:** 0.6.0a4 on `main` ([CHANGELOG](../CHANGELOG.md)): stage 1 of the [own training plan](plans/own-plan.md) (DECISIONS 093, 094), readiness in the notes, and the count of the data for the next stages (DECISIONS 092). Migration `0010_own_plans` since 0.6.0a3.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** stage 2 of the own training plan, at once: the user decided on 2026-12-27 not to wait for a month of use (DECISIONS 095). The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
+- **Next:** the independent review of stage 2 of the own training plan, which is finished on `feat/own-plan-targets` (`main..feat/own-plan-targets`, not pushed). The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" run 43 for `8ab2307` (0.6.0a4) on `main`: **both jobs succeeded**, `verify` in 13 min 21 s (155 browser tests passed, 5 skipped) and `iphone` in 4 min 34 s (76 passed, 4 skipped). Run 42 for `400e9ad` needed 15 min 39 s, so the limit of `verify` is 25 minutes now. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). Only documents changed after `8ab2307`.
 - **Working database** `.ast-local/ast.sqlite3`: at `0010_own_plans` since 2026-12-27, with 60 catalog exercises, profile Hybrid (the default, no choice stored), no goals, no saved proposal and no plan. A backup from before the migration and a second copy from after it are checked. Migrate it only at the user's request, after a backup.
@@ -37,7 +37,7 @@ User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5
 | B2 | Pace: the needed one beside the recent one, with the rules of V0.4, no chances. With too little data say so, and how many sessions are missing. Without a target date only the steps. "Save as goal" makes an ordinary goal after a click | VERIFIED |
 | B3 | Hints for the plan: at most three, each can be hidden. Too few sets for a muscle, a muscle left out completely, an exercise replaced three times in a row by the same other one. A plan changes only after a click, with a preview. The text says that the share is a heuristic and no recommended volume | VERIFIED |
 | B4 | The hints already while a plan is put together, before it is saved. They never keep it from being saved | VERIFIED |
-| C | USER_GUIDE, METHODOLOGY, the local Polish guides, screenshots of the demo, full verification with the whole Playwright, checklist for the review | next |
+| C | USER_GUIDE, METHODOLOGY, the local Polish guides, screenshots of the demo, full verification with the whole Playwright, checklist for the review | VERIFIED |
 
 **Conditions:** without a target and hints a plan works exactly as on `main`, and without a plan every result is the same except for A. Tests for a target below the present result, a reached one, a change of the range or the exercise, a break, no history, body weight, a load per hand and assistance. A hidden hint does not come back until the plan changes. Export, import, copies and a migration, if there is one, in both directions. The iPhone suite only in CI.
 
@@ -53,12 +53,35 @@ User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5
 
 **Conditions, VERIFIED on 2026-12-27.** `main` and the branch answered every GET endpoint, and then the same changes (a proposal, a workout, a new name, a change, switching off and deleting the plan), on the demo and on a temporary copy of the working database, which is deleted. Three times each: without a plan, with a plan of three modules and eight workouts since, and with target loads on it. That is 339, 343 and 343 answers on the demo and 321, 325 and 325 on the copy. The only differences are the new empty fields `target_by` and `hidden_hints` and the time of the export, so a plan with target loads also has the same workouts as on `main`. Both copies were migrated from 0010 to 0011.
 
+**C, VERIFIED on 2026-12-27.** README, guides, stage plan, ROADMAP and CHANGELOG; the local Polish guides, with every example of the plan text read by the parser; five pictures of the demo, two of them new (`plan-targets-desktop.png`, `plan-hint-desktop.png`). Full verification of the branch: 1666 pytest, 274 Vitest, Playwright on desktop and mobile 161 passed and 5 skipped, Ruff, ESLint, `tsc`, build, `pip check`, Alembic up, `check`, down to the base and to 0010, and up again. Not run: the iPhone suite, only in CI after a push.
+
+### Checklist for the independent review
+
+The branch is `main..feat/own-plan-targets`, not pushed. The reviewer should not be the author of the code. Use the demo or a temporary copy, never the working database.
+
+1. **Nothing else changes.** Compare every GET answer of `main` (0010) and of the branch (0011) on one database: without a plan, with a plan, and with target loads on it. Only `target_by`, `hidden_hints` and days with two workouts may differ.
+2. **Two workouts on one day** (`planning/outcomes.py`, DECISIONS 096). The better fit wins, a tie goes to the one entered first, and the earlier day still goes before the better fit. Try a third workout, a deleted one, one without sets, and entering them in the other order. Modules of a plan keep the order of entry.
+3. **A target makes nothing faster.** Look for any path from `target_load_kg` or `target_by` to a proposed load, a number of sets or a choice of exercise. `planning/own_workout.py` must not read them.
+4. **Steps** (`forecasting/target_path.py`, `own_plan_targets.py`). They are the loads that the progression could propose, also with a minimum step of one's own, a machine whose loads end, a load per hand, added weight and assistance, where fewer kilograms are more. Judge one rule: a set from long before the plan counts as done, as for a goal.
+5. **Pace** (`forecasting/target_pace.py`). The same numbers as a goal with the same date. Is every sentence about the past, without a chance or a promise? Is the number of missing sessions right for somebody who trains the exercise rarely?
+6. **"Save as goal".** Only after a click, only with a date that is ahead, once. The goal equals the target. What does the page show when that goal is archived, reached or deleted?
+7. **Hints** (`planning/plan_hints.py`). Count one plan by hand: the sets of a round, half for secondary muscles, the share of the profile, 60% and two missing sets. Does each option bring the share that its preview promises? Are three swaps in a row really the last three workouts that trained the line, also over two versions of the plan?
+8. **No hint changes a plan.** Neither `POST /plans/hints` nor hiding makes a version. The form alone saves, and a second tab with an old version gets a conflict.
+9. **Before saving.** The form and pasted text show what the saved plan then shows. An unfinished line, an exercise named twice, 11 sets, an empty module and a deleted module must neither break the form nor change the wrong line. Saving is possible with every hint open, also while the hints are loading or fail.
+10. **Hidden stays hidden** until the content of the plan changes: after a reload, under another name, with another next module, after export and import, and after a merge of exercises.
+11. **Migration `0011_plan_targets_and_hints`.** Up and down on a copy with data. The downgrade loses only dates and hidden hints and says how many. A backup from before it can be restored and migrated.
+12. **Data file.** A file of 0.6.0a4 is read, a file with dates and hidden hints comes back the same, and a wrong date or key is refused before anything is stored.
+13. **Owner scoping (DECISIONS 039).** `/plans/{id}/targets`, `/hints`, `/hidden-hints`, and `plan_id` in `POST /plans/hints` answer 404 for a plan of somebody else.
+14. **Text format.** `target 100 by 2027-03-31`, `cel 100 do 31.03.2027`, a date without a target, an impossible day; a copied plan reads back the same.
+15. **Pages.** Keyboard only, a screen reader's names of the steps, 320–390 px without sideways scrolling, a long exercise name in the steps and the preview. The iPhone suite in CI after a push.
+16. **Privacy.** No load, date or description of a private workout in documents, tests, screenshots or commits.
+
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a4 (2026-12-27). They are not tested by CI and can become stale with the next change of a page.
+- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with `feat/own-plan-targets` (2026-12-27), so they are ahead of `main` until it is merged. They are not tested by CI and can become stale with the next change of a page.
 
 
 ## Open decisions
@@ -69,5 +92,5 @@ User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5
 
 ## Next executable step
 
-1. The first point of the active stage that is not VERIFIED.
+1. An independent review of `feat/own-plan-targets` by the checklist above. Then, each only at the user's request: merge and push, CI with the iPhone suite, migration of the working database to 0011 after a backup, a release.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.
