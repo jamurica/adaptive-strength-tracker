@@ -4,11 +4,11 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Current state · 2026-12-27
 
-- **Release:** 0.6.0a5 on `main` ([CHANGELOG](../CHANGELOG.md)): stage 2 of the [own training plan](plans/own-plan.md) (DECISIONS 095 to 100), the [larger catalog](plans/larger-catalog.md) and the variety decision (DECISIONS 101 to 103). Migration `0011_plan_targets_and_hints` since 0.6.0a4, and `python -m ast_app.seed` for the new exercises.
+- **Release:** 0.6.0a6 on `main` ([CHANGELOG](../CHANGELOG.md)): [a lighter week by hand](plans/lighter-week.md) (DECISIONS 105 and 106) with migration `0012_lighter_weeks`, and windows that start in their first field.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** the merge of the lighter week, stage C of the active request below. Its review is done. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
+- **Next:** stages B and C of the active request below. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 48 for `6907511`, the release 0.6.0a5: **both jobs succeeded**, `verify` in 20 min 7 s and `iphone` in 5 min 41 s. Run 47 for `3e9bdb4`, the merged catalog, passed too (16 min 23 s and 5 min 4 s). The limit of `verify` is 25 minutes; its time varies by some minutes from run to run. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). The commits after `6907511` change only documents and are not pushed.
+- **CI:** "Verify" run 49 for `a58bb0e`, the merged lighter week: **both jobs succeeded**, `verify` in 21 min 32 s and `iphone` in 5 min 40 s. Run 48 for `6907511`, the release 0.6.0a5, succeeded too (20 min 7 s and 5 min 41 s). The limit of `verify` is 25 minutes, and pytest takes 12 of them; its time varies by some minutes from run to run. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0011_plan_targets_and_hints` since 2026-12-27, with the 121 exercises of 0.6.0a5 since the same day ([archive](handoff-archive.md), "The working database with the larger catalog"), profile Hybrid (the default, no choice stored), no goals, no saved proposal and no plan. A copy from before the exercises and a second copy from after them are checked. Change it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
@@ -55,7 +55,7 @@ Fix errors that disagree with the described rules, with tests. When an odd resul
 
 **Report at the end:** each stage apart, hashes, tests, CI, the state of the working database and its copies, the errors found by weight, proposals for changed rules with examples, decisions for the user.
 
-**State of A, VERIFIED on 2026-12-27:**
+**State of A, VERIFIED on 2026-12-27:** merged into `main` by fast-forward and pushed (`a58bb0e`), the branch `feat/lighter-week` is deleted.
 
 - **The fixes of the review** (`4e90c2b`): read again, no finding.
 - **Without a lighter week as on `main`:** one demo database with a plan, goals, saved targets and proposals, made by the code of `main` and read by both: 327 answers. The only differences are the new empty fields, the two shares, the count for the next stages and the empty table of the data file. After four weeks that were switched on and undone the answers are the same again.
@@ -68,7 +68,7 @@ Fix errors that disagree with the described rules, with tests. When an odd resul
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a5 (2026-12-27). They are not tested by CI and can become stale with the next change of a page.
+- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a6 (2026-12-27). They are not tested by CI and can become stale with the next change of a page.
 
 ## Open decisions
 
@@ -78,5 +78,5 @@ Fix errors that disagree with the described rules, with tests. When an odd resul
 
 ## Next executable step
 
-1. At the user's request: fast-forward `main` to `feat/lighter-week`, push, and wait for CI with the iPhone suite. Only then, also at the user's request and after a backup, migration 0012 on the working database; until then AST on this computer has to run from `main`, because the code of the branch needs the new table.
+1. Stage B of the active request when the CI of the release is green, then stage C. Until migration 0012 has run on the working database, AST on this computer cannot start from `main`: the code needs the new table.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.

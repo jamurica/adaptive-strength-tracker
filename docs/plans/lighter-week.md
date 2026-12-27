@@ -1,6 +1,6 @@
 # A lighter week by hand
 
-**Status: planned, implemented and reviewed at the user's request on 2026-12-27 (DECISIONS 105). It is not on `main` yet.** Loads and dates in the examples are synthetic.
+**Status: planned, implemented and reviewed at the user's request on 2026-12-27 (DECISIONS 105), released in 0.6.0a6.** Loads and dates in the examples are synthetic.
 
 ## 1. What the user decided
 

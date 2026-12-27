@@ -1,17 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.6.0a6 · A lighter week, when you want one · 2026-12-27
 
-**A lighter week, when you want one** ([plan](docs/plans/lighter-week.md), [guide](docs/USER_GUIDE.md#a-lighter-week), DECISIONS 105):
+Everything since 0.6.0a5. **Without a lighter week AST works as before**; only the windows changed, which start in their first field.
+
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0012_lighter_weeks`: the table `lighter_weeks` and two empty columns in `user_settings`, no existing row changes). The README has the [commands](README.md#upgrade-a-v05-or-v06-database). No new dependency, and no new exercises to seed. Decisions 105 and 106.
+
+**A lighter week** ([plan](docs/plans/lighter-week.md), [guide](docs/USER_GUIDE.md#a-lighter-week), DECISIONS 105):
 
 - **You switch it on** on Next workout, from a chosen day for 7 days, and can end it, move it or undo it. AST never suggests one and does not judge how tired you are.
 - **The same exercises with fewer sets and lighter loads,** with and without your own plan: about 60% of the sets, 90% of the load and at least RIR 4. The two shares are rules of thumb and can be changed in Settings. The ordinary target stands beside the lighter one. The print and the dashboard name the week.
 - **It is no decline.** Its workouts lower no later load, are no stagnation and no missed target, and do not slow the pace to a goal. Afterwards your targets go on from before the week. A workout that was heavier in spite of it counts. Records, volume and the muscle map show what you did.
-- **A window starts in its first field** and not at **Close**; one without fields starts at the button that changes nothing.
 - **Settings › Data for the next stages** also counts lighter weeks and breaks of at least 7 days.
 - `GET` and `POST /lighter-weeks`, `PUT` and `DELETE /lighter-weeks/{id}`, `POST /lighter-weeks/{id}/end`. New fields: `lighter` in a proposal, `ordinary` in its exercises. The export has one more table; earlier files are accepted.
 
-**To upgrade:** migration `0012_lighter_weeks` adds the table `lighter_weeks` and two empty columns to `user_settings`; no existing row changes.
+**Fixed:** a window starts in its first field and not at **Close**. One without fields starts at the button that changes nothing.
+
+**Reviewed** before the release by a session that did not write it ([handoff-archive](docs/handoff-archive.md)).
 
 ## 0.6.0a5 · Targets and hints for your plan, and twice as many exercises · 2026-12-27
 
