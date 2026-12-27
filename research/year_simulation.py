@@ -1280,7 +1280,10 @@ class Year:
             for code in (entry["code"] for entry in item["reasons"]):
                 self.report.messages[f"workout: {code}"] += 1
             codes = {entry["code"] for entry in item["reasons"]}
-            hurt = action_of(item) == "hold_discomfort"
+            # A second session in a plan has a reason of its own, which does not name the action.
+            hurt = action_of(item) == "hold_discomfort" or (
+                {"plan_second_session", "plan_discomfort"} <= codes
+            )
             self.report.check(
                 # After discomfort the rule repeats the last session, whatever its repetitions.
                 "L5 after discomfort" if hurt else "L5",

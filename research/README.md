@@ -36,6 +36,12 @@ The replay assumes no saved targets, so a changed repetition range never trigger
 .\.venv\Scripts\python.exe research\careful_start_replay.py --database .ast-local\ast.sqlite3
 ```
 
+[year-simulation.md](year-simulation.md) is a simulated year of use: 48 artificial people train for 52 weeks with what AST proposes, with pauses, an illness, plans, lighter weeks, mistakes and two gyms. It looks for errors and odd behaviour and does **not** show that the rules are good for a person. What counts as an error was written down before the first run ([year-simulation-plan.md](year-simulation-plan.md)). [year_simulation.py](year_simulation.py) uses the API as the pages do and compares every target with [year_referee.py](year_referee.py), which works it out again from the description of the rules; [year_speed.py](year_speed.py) measures the speed and the size of the database after one and after five years. It never reads your own database. A run of 48 people takes about 45 minutes, and some weeks of two people are among the tests:
+
+```powershell
+.\.venv\Scripts\python.exe research\year_simulation.py --people 48 --workers 8
+```
+
 Keep experiments here as self-contained scripts or notebooks with dataset provenance and a reproducible manifest. Use an ignored local directory for private observations, large downloads and derived datasets. Publish a schema, revision or release identifier, sample construction rules, units, exclusions and license metadata with each experiment.
 
 Each run records a label for synthetic or empirical inputs, generator seed where applicable, time cutoff, model version, configuration, selected outcome and metrics. Use expanding chronological windows and fit feature transforms on each training window. Benchmark against a naive or deterministic baseline. Report errors with sample counts and assess sensitivities by rep count, RIR availability, equipment and logging quality.
