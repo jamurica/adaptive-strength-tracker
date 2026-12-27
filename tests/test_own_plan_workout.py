@@ -420,6 +420,60 @@ def test_the_only_result_of_the_other_module_is_still_a_result() -> None:
     assert item.item.candidate.load_kg is not None and item.item.candidate.load_kg > 60
 
 
+# A lighter week (DECISIONS 105): the target after it is the one from before it.
+
+
+def light(day: date, entries: dict[str, tuple[str | None, list[int]]]) -> list[SetObservation]:
+    return [replace(item, lighter=True) for item in workout(day, entries, label="-light")]
+
+
+def test_a_changed_range_is_still_a_change_after_a_lighter_week() -> None:
+    # Seven repetitions at 80 kg in the usual range of 5 to 8. The plan asks for 8 to 10, and only
+    # this change is a reason to work the load out again: seven are not far below the new range.
+    history = [
+        item
+        for number in range(3)
+        for item in workout(DAY - timedelta(days=4 + 7 * number), {BENCH: ("80", [7, 7, 7])})
+    ]
+    modules, after = {"A": [line(BENCH, 3, "8-10")]}, DAY + timedelta(days=7)
+    before = only(propose(modules, history, as_of=after)).item.candidate
+    assert before.recommendation is not None
+    assert before.recommendation.action == Action.RECALIBRATE
+    # The lighter session already has the range of the plan. It does not hide the change.
+    done = light(DAY + timedelta(days=1), {BENCH: ("67.5", [8, 8])})
+    found = only(propose(modules, history + done, as_of=after)).item.candidate
+    assert found.recommendation is not None
+    assert found.recommendation.action == Action.RECALIBRATE
+    assert (found.load_kg, found.target_reps) == (before.load_kg, before.target_reps)
+    # An ordinary session in the new range ends the change, as always.
+    ordinary = workout(DAY + timedelta(days=1), {BENCH: ("75", [8, 8, 8])})
+    later = only(propose(modules, history + ordinary, as_of=after)).item.candidate
+    assert (later.load_kg, later.target_reps) == (75, 9)
+
+
+def test_a_first_light_session_in_a_module_is_no_result_beside_an_ordinary_one() -> None:
+    modules = {
+        "A": [line(BENCH, 4, "4-6"), line(ROW, 3)],
+        "B": [line(BENCH, 3, "10-15"), line(SQUAT)],
+    }
+    known, after = DAY - timedelta(days=60), DAY + timedelta(days=7)
+    history = [
+        item
+        for number in range(2)
+        for item in workout(
+            DAY - timedelta(days=7 * number), {BENCH: ("90", [5, 5, 5]), ROW: ("50", [10])}
+        )
+    ]
+    before = propose(modules, history, "B", known_on=known, as_of=after).items[0].item.candidate
+    done = light(DAY + timedelta(days=2), {BENCH: ("55", [10, 10]), SQUAT: ("80", [6, 6])})
+    found = propose(modules, history + done, "B", known_on=known, as_of=after)
+    candidate = found.items[0].item.candidate
+    assert (candidate.load_kg, candidate.target_reps) == (before.load_kg, before.target_reps)
+    # When nothing else was ever logged, the light session is the beginning.
+    alone = propose(modules, done, "B", known_on=known, as_of=after).items[0].item.candidate
+    assert alone.recommendation is not None and len(alone.recommendation.sessions) == 1
+
+
 # A line with only a muscle.
 
 

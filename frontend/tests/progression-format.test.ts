@@ -98,7 +98,7 @@ describe('explanations', () => {
     expect(reasonText(reason('next_load', { from_kg: 42.5, to_kg: 45, min_step_kg: 2 }), 'total', 'hold_after_gap'))
       .toBe('The load would rise to 45 kg; after the gap it stays at 42.5 kg this time.')
     expect(reasonText(reason('break_days', { days: 15, rhythm_days: 7, gap_after: 14, break_after: 28 }), 'total'))
-      .toBe('15 days since the last session; this group is usually trained every 7 days (a gap after 14 days, a break after 28).')
+      .toBe('15 days without a session; this group is usually trained every 7 days (a gap after 14 days, a break after 28).')
     expect(reasonText(reason('break_reduction', { share: 0.1, base: 'load' }), 'total'))
       .toBe('After a break the load restarts 10% lower, from the last working load.')
     expect(reasonText(reason('e1rm_estimate', { e1rm_kg: 85.2, sets: 3, repetitions: 10, confidence: 'low' }), 'total'))

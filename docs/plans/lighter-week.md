@@ -1,6 +1,6 @@
 # A lighter week by hand
 
-**Status: planned and implemented at the user's request from 2026-12-27 (DECISIONS 105). It waits for an independent review.** Loads and dates in the examples are synthetic.
+**Status: planned, implemented and reviewed at the user's request on 2026-12-27 (DECISIONS 105). It is not on `main` yet.** Loads and dates in the examples are synthetic.
 
 ## 1. What the user decided
 
@@ -60,6 +60,8 @@ The usual number of exercises and sets of a workout comes from the workouts outs
 
 An exercise that was done for the first time in a lighter week has nothing to go back to, so this session is its beginning.
 
+**In an own plan** the range of an exercise can differ from the one before the plan or from the one in another module. Whether it changed follows from the last session that the rules read. A lighter session with the new range does not hide the change, and is no result to go on from while another module has an ordinary one (review).
+
 ## 5. Where it is
 
 - **Next workout** · a line among the choices at the top switches it on, with the first day. During the week it says until when, what is lighter, and has **End now**, **Change the days** and **Undo**. Each exercise shows its ordinary load and sets beside the lighter ones. Earlier weeks are listed and can be corrected.
@@ -87,7 +89,7 @@ The data file has one more table. A file from before is accepted. An earlier ver
 8. Discomfort in the week.
 9. An exercise done for the first time in it.
 10. Saved targets, goals, stagnation, the pace to a target.
-11. A plan: the same modules in the same order; a swap during the week.
+11. A plan: the same modules in the same order; a swap during the week; another range than before the plan, or than in another module.
 12. Two owners, export and import, the migration in both directions.
 
 ## 8. Not a part of it

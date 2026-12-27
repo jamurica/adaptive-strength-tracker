@@ -1160,7 +1160,7 @@ export const messages = {
       discomfort_hold: (value: number) =>
         `Discomfort ${value} of 5 was recorded last time, so the target repeats that session. Consider rest or a professional's advice if it persists.`,
       break_days: (days: number, rhythm: string, gap: string, breakAfter: string) =>
-        `${days} days since the last session; this group is usually trained every ${rhythm} days (a gap after ${gap} days, a break after ${breakAfter}).`,
+        `${days} days without a session; this group is usually trained every ${rhythm} days (a gap after ${gap} days, a break after ${breakAfter}).`,
       break_reduction: (share: string, fromEstimate: boolean) =>
         `After a break the load restarts ${share} lower, from ${fromEstimate ? 'the estimated load for the range' : 'the last working load'}.`,
       range_changed: (previousLow: number, previousHigh: number, low: number, high: number) =>

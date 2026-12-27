@@ -638,9 +638,10 @@ The owner switches it on, for up to 7 days (DECISIONS 105, [design](plans/lighte
 
 - **A heavier workout in spite of the week counts.** A session is an ordinary one when it has the usual number of sets, and a heavier load than the last ordinary session or, at the same load, more repetitions in its weakest set. It can raise the next load.
 - **No decline from a lighter week.** A load falls after two weaker sessions only when both are ordinary ones by their dates.
-- **First sessions.** An exercise without an earlier ordinary session has nothing to return to. Its sessions of the week are then its history.
+- **First sessions.** An exercise without an earlier ordinary session has nothing to return to. Its first session of the week is then its beginning, and a later one of the week counts when it is a heavier one.
 - **Breaks.** A gap or a break is the longest time without the exercise since the last ordinary session, so the lighter sessions divide it. A break right after the week is a break as always. The rhythm that judges it is the one from before the week until the next ordinary session. Otherwise a lighter session after a long time without the exercise would raise the usual gap, and the break would become a gap with the full load.
 - **Discomfort** recorded in the week still holds the load.
+- **An own plan with another range.** Whether the range changed follows from the last session that the rules read, not from a lighter one after it. A module whose only session is a lighter one goes on from the ordinary sessions of the other module with this exercise.
 
 **What reads everything:** records, the strength chart, volume, the muscle map, goals reached, the steps to a target load, and in the proposals the balance of the regions, variety and the days between workouts. The usual number of exercises and sets comes from workouts outside such weeks, the usual number of workouts a week from all. The order of an own plan follows every workout.
 

@@ -39,6 +39,7 @@ from ast_app.analytics.progression import (
     reason,
     recommend_next,
     resolve_rep_range,
+    set_lighter_aside,
 )
 from ast_app.domain import LoadingConvention, Mechanics, PlanMuscle
 from ast_app.planning.candidates import (
@@ -342,7 +343,8 @@ class _Maker:
         """The sets of the group without those that another module trained in another range.
 
         A heavy and a light day of one exercise then each go on from their own last session. Without
-        any session left, the other module's result is the only one there is.
+        any session left, the other module's result is the only one there is. One of a lighter week
+        is no result to go on from while there is an ordinary one (DECISIONS 105).
         """
         own = self.sets_of.get(key, [])
 
@@ -355,10 +357,13 @@ class _Maker:
             )
 
         left = [item for item in own if not of_other_range(item)]
+        for sets in (left, own):
+            if any(not item.lighter for item in build_sessions(sets, self.inputs.as_of)):
+                return sets
         return left if build_sessions(left, self.inputs.as_of) else own
 
     def range_before(self, key: ComparisonKey, last: Session) -> tuple[int, int]:
-        """The range that applied in the last session, so that another one counts as a change."""
+        """The range that applied in a session, so that another one counts as a change."""
         found = self.trained_as.get((last.workout_id, key.exercise_id))
         if found is not None:
             return self.rep_range(key.exercise_id, found.line).bounds
@@ -374,7 +379,11 @@ class _Maker:
         recommendation = None
         if candidate.recommendation is not None:
             own = self.own_sets(key, wanted)
-            sessions = build_sessions(own, self.inputs.as_of)
+            # The last session that the rules read. One of a lighter week already has the new range, and
+            # it would hide that the ordinary one before it has another (DECISIONS 105).
+            sessions, _aside = set_lighter_aside(
+                build_sessions(own, self.inputs.as_of), self.sources.progression
+            )
             recommendation = recommend_next(
                 key,
                 own,
