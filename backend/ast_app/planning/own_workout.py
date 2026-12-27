@@ -657,7 +657,7 @@ class _Maker:
             found.append(
                 reason(
                     "plan_second_session",
-                    days_since=recommendation.days_since_last,
+                    days_since=(self.inputs.as_of - last.performed_on).days,
                 )
             )
         else:

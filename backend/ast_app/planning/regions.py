@@ -58,18 +58,22 @@ def _frequency(gaps: Sequence[int], config: PlanConfig) -> float:
 
 
 def typical_size(counted: Sequence[SetObservation], config: PlanConfig) -> WorkoutSize:
-    """Medians of the last workouts, rounded half up (decision 12)."""
+    """Medians of the last workouts, rounded half up (decision 12).
+
+    Workouts of lighter weeks say nothing about the usual size, only about the frequency.
+    """
     by_workout: dict[tuple[date, str], dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for item in counted:
         by_workout[item.performed_on, item.workout_id][item.key.exercise_id] += 1
-    recent = sorted(by_workout)[-config.typical_workouts :]
+    lighter = {(item.performed_on, item.workout_id) for item in counted if item.lighter}
+    recent = sorted(by_workout.keys() - lighter)[-config.typical_workouts :]
     if len(recent) < config.min_typical_workouts:
         return WorkoutSize(
             exercises=config.default_exercises,
             sets=config.default_sets,
             sessions_per_week=config.default_sessions_per_week,
         )
-    days = sorted({day for day, _ in recent})
+    days = sorted({day for day, _ in sorted(by_workout)[-config.typical_workouts :]})
     gaps = [(later - earlier).days for earlier, later in zip(days, days[1:], strict=False)]
     gap = float(statistics.median(gaps)) if gaps else None
     return WorkoutSize(

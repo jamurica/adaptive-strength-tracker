@@ -13,7 +13,14 @@ from ast_app.models import LOCAL_USER_ID
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import structure
-from test_migration_0003 import OWN_PLAN_COLUMNS, OWN_PLAN_TABLES, full_snapshot, later_names
+from test_migration_0003 import (
+    LIGHTER_COLUMNS,
+    LIGHTER_TABLES,
+    OWN_PLAN_COLUMNS,
+    OWN_PLAN_TABLES,
+    full_snapshot,
+    later_names,
+)
 from test_migration_0006 import run, v04_database
 from test_migration_0007 import add_settings, v05a_database
 
@@ -46,7 +53,12 @@ def test_upgrade_adds_an_empty_choice_and_downgrade_restores_the_table(
             (None,)
         ]
         # The models match head, which test_migration_0010 compares; here only later ones differ.
-        assert later_names(engine) == {*OWN_PLAN_TABLES, *OWN_PLAN_COLUMNS}
+        assert later_names(engine) == {
+            *OWN_PLAN_TABLES,
+            *OWN_PLAN_COLUMNS,
+            *LIGHTER_TABLES,
+            *LIGHTER_COLUMNS,
+        }
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
     assert {k: v for k, v in upgraded.items() if k != "user_settings"} == {
         k: v for k, v in original.items() if k != "user_settings"

@@ -96,6 +96,8 @@ class SetObservation:
     # Null means not recorded. Only progression reads them (V0.3).
     muscular_failure: bool | None = None
     discomfort: int | None = None
+    # Done in a lighter week of the owner (DECISIONS 105). It follows from the date alone.
+    lighter: bool = False
 
 
 def key_order(key: ComparisonKey) -> tuple[str, str, str, str]:
@@ -201,6 +203,24 @@ class SetLoad:
     load_kg: Decimal | None
     body_mass: BodyMassMeasurement | None
     unavailable: Exclusion | None = None
+
+
+def lifted_load(convention: LoadingConvention, recorded: Decimal, body_mass: Decimal) -> Decimal:
+    """The load that a recorded weight stands for: with the body mass for added weight and help."""
+    if convention == LoadingConvention.ADDED:
+        return body_mass + recorded
+    if convention == LoadingConvention.ASSISTANCE:
+        return body_mass - recorded
+    return recorded
+
+
+def recorded_load(convention: LoadingConvention, lifted: Decimal, body_mass: Decimal) -> Decimal:
+    """The weight to record for a lifted load, the other way round of ``lifted_load``."""
+    if convention == LoadingConvention.ADDED:
+        return lifted - body_mass
+    if convention == LoadingConvention.ASSISTANCE:
+        return body_mass - lifted
+    return lifted
 
 
 def set_load(observation: SetObservation, body_mass: BodyMassSeries) -> SetLoad:

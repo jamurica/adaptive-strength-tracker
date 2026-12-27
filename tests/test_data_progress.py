@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from ast_app.config import Settings
-from ast_app.data_progress import NEEDED, RIR_SHARE, DataCount, count_data
+from ast_app.data_progress import BREAK_DAYS, NEEDED, RIR_SHARE, DataCount, count_data
 from ast_app.database import make_engine
 from ast_app.models import PlanProposal
 from fastapi.testclient import TestClient
@@ -108,7 +108,7 @@ def test_readiness_needs_all_three_values_and_is_split_at_the_own_median(
 
 
 def test_an_even_number_of_entries_has_a_median_between_two() -> None:
-    counts = count_data({}, {"a": 2, "b": 2, "c": 3, "d": 5}, 0)
+    counts = count_data({}, {"a": 2, "b": 2, "c": 3, "d": 5}, 0, 0)
     assert counts[DataCount.ENERGY_BELOW_MEDIAN] == counts[DataCount.ENERGY_ABOVE_MEDIAN] == 2
 
 
@@ -138,7 +138,8 @@ def test_only_accepted_proposals_with_a_workout_after_them_count_for_one_profile
 
     def state() -> tuple[int, str]:
         shown = client.get(f"{API}/data-progress").json()
-        return shown["counts"][-1]["recorded"], shown["proposal_profile"]
+        found = {item["key"]: item["recorded"] for item in shown["counts"]}
+        return found["proposals_with_outcome"], shown["proposal_profile"]
 
     log(client, MONDAY, [2])
     save(MONDAY + timedelta(days=2), accept=True)
@@ -179,6 +180,8 @@ def test_the_needed_numbers_are_those_of_the_roadmap() -> None:
         r"{readiness_with_rir} of them also with RIR, with at least {energy_below_median} below "
         r"and {energy_above_median} above the own median of energy",
         r"\*\*{proposals_with_outcome} accepted proposals, each compared with its workout\*\*",
+        r"\*\*{lighter_weeks_or_breaks} lighter weeks or breaks of at least "
+        rf"{BREAK_DAYS} days\*\*",
     ):
         assert re.search(pattern.format(**needed), roadmap), pattern
     assert f"at least {RIR_SHARE}% of the completed working sets" in roadmap

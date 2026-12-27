@@ -19,6 +19,7 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, CREATED, alembic_config, insert_v01_history, structure
 from test_migration_0003 import (
+    LIGHTER_TABLES,
     OWN_PLAN_COLUMNS,
     OWN_PLAN_TABLES,
     SETTINGS_TABLES,
@@ -132,7 +133,12 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v04(
     assert {name: tables[name] for name in v04_structure} == v04_structure
     with engine.connect() as connection:
         # The models match head, which test_migration_0010 compares; here only later ones differ.
-        assert later_names(engine) == {*SETTINGS_TABLES, *OWN_PLAN_TABLES, *OWN_PLAN_COLUMNS}
+        assert later_names(engine) == {
+            *SETTINGS_TABLES,
+            *OWN_PLAN_TABLES,
+            *OWN_PLAN_COLUMNS,
+            *LIGHTER_TABLES,
+        }
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 
     add_proposal(engine)

@@ -17,6 +17,10 @@ are in METHODOLOGY "V0.3 adaptive progression". In short, the first match wins:
 8. otherwise: one more repetition, up to the top, never below the bottom.
 
 Repetitions decide; RIR only makes a rule more careful, and a missing RIR never counts as 0.
+
+A session of a lighter week is set aside, unless it was an ordinary one all the same
+(``set_lighter_aside``, DECISIONS 105). The rules then go on from the last ordinary session. Only the
+days without the exercise and a recorded discomfort are read from every session.
 """
 
 import statistics
@@ -55,7 +59,9 @@ from ast_app.analytics.observations import (
     Exclusion,
     SetObservation,
     group_by_key,
+    lifted_load,
     observation_order,
+    recorded_load,
     set_load,
 )
 from ast_app.domain import EquipmentType, LoadingConvention, Mechanics, SetStatus, SetType
@@ -171,6 +177,15 @@ class Session:
     def median_repetitions(self) -> Decimal:
         return statistics.median(Decimal(value) for value in self.repetitions)
 
+    @property
+    def lighter(self) -> bool:
+        """Done in a lighter week."""
+        return any(item.lighter for item in self.sets)
+
+    @property
+    def order(self) -> tuple[date, str]:
+        return self.performed_on, self.workout_id
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Rhythm:
@@ -205,7 +220,7 @@ class Recommendation:
     reasons: tuple[Reason, ...]
     rep_range: RepRange
     previous_range: tuple[int, int] | None
-    # Newest first: every session of the group up to as_of.
+    # Newest first: every session of the group up to as_of that the rules read.
     sessions: tuple[Session, ...]
     rhythm: Rhythm
     days_since_last: int | None
@@ -215,6 +230,8 @@ class Recommendation:
     estimate: Estimate | None = None
     body_mass: BodyMassMeasurement | None = None
     ignored_rir_sets: tuple[str, ...] = field(default=())
+    # Newest first: the sessions of lighter weeks that are no part of ``sessions``.
+    aside: tuple[Session, ...] = field(default=())
 
     @property
     def last_session(self) -> Session | None:
@@ -241,7 +258,9 @@ class Recommendation:
         The outcome is the first later session of the group that is not one of these.
         """
         latest = self.sessions[:3]
-        same_day = [item for item in self.sessions if item.performed_on >= self.as_of]
+        # One of a lighter week too: when the week is undone, it is still from before the target.
+        every = (*self.sessions, *self.aside)
+        same_day = [item for item in every if item.performed_on >= self.as_of]
         ordered = dict.fromkeys(item.workout_id for item in (*latest, *same_day))
         return tuple(ordered)
 
@@ -323,8 +342,55 @@ def build_sessions(observations: Iterable[SetObservation], as_of: date) -> tuple
                 discomfort=max(discomfort) if discomfort else None,
             )
         )
-    sessions.sort(key=lambda item: (item.performed_on, item.workout_id), reverse=True)
+    sessions.sort(key=lambda item: item.order, reverse=True)
     return tuple(sessions)
+
+
+def set_lighter_aside(
+    sessions: tuple[Session, ...], config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG
+) -> tuple[tuple[Session, ...], tuple[Session, ...]]:
+    """The sessions that the rules read, and those of lighter weeks that they do not. Newest first.
+
+    A session of a lighter week is read when it was an ordinary one: with the usual number of sets, and
+    a harder load than the last ordinary session or more repetitions in the weakest set at the same
+    load. The first session of all is read too, as there is nothing else to go on from. Only earlier
+    sessions decide about one, so a later workout never changes what an earlier one meant.
+    """
+    if not any(item.lighter for item in sessions):
+        return sessions, ()
+    read: list[Session] = []
+    aside: list[Session] = []
+    for session in reversed(sessions):
+        ordinary = not session.lighter or _was_ordinary(session, tuple(reversed(read)), config)
+        (read if ordinary else aside).append(session)
+    return tuple(reversed(read)), tuple(reversed(aside))
+
+
+def _was_ordinary(session: Session, before: tuple[Session, ...], config: ProgressionConfig) -> bool:
+    if not before:
+        return True
+    last = before[0]
+    if len(session.at_load) < typical_sets(before, config):
+        return False
+    now, then = session.working_load, last.working_load
+    if now == then:
+        return min(session.repetitions) > min(last.repetitions)
+    if now is None or then is None:
+        return False
+    inverted = session.sets[0].key.loading_convention == LoadingConvention.ASSISTANCE
+    return now < then if inverted else now > then
+
+
+def workouts_set_aside(
+    observations: Iterable[SetObservation], config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG
+) -> frozenset[str]:
+    """The workouts of lighter weeks whose sets of this one group say nothing about a trend."""
+    own = list(observations)
+    marked = {item.workout_id for item in own if item.lighter}
+    if not marked:
+        return frozenset()
+    read, _aside = set_lighter_aside(build_sessions(own, date.max), config)
+    return frozenset(marked - {item.workout_id for item in read})
 
 
 def group_rhythm(sessions: Iterable[Session], as_of: date, config: ProgressionConfig) -> Rhythm:
@@ -373,6 +439,8 @@ class _Context:
     config: ProgressionConfig
     strength: ModelConfig
     reasons: list[Reason]
+    # Sessions of lighter weeks after the last one that the rules read, newest first.
+    aside: tuple[Session, ...] = ()
     previous_range: tuple[int, int] | None = None
     estimate: Estimate | None = None
     used_mass: BodyMassMeasurement | None = None
@@ -414,23 +482,37 @@ class _Context:
         low, high = self.rep_range.bounds
         return all(low <= value <= high for value in session.repetitions)
 
+    @property
+    def two_ordinary(self) -> bool:
+        """Whether two weaker sessions in a row may lower a load: neither is of a lighter week."""
+        return not (self.last.lighter or self.previous.lighter)
+
+    @property
+    def discomfort(self) -> int | None:
+        """Of the last session, and of a lighter one after it: a warning is never set aside."""
+        found = [item.discomfort for item in (self.last, *self.aside[:1])]
+        return max((item for item in found if item is not None), default=None)
+
+    @property
+    def days_without(self) -> int:
+        """The longest time without the exercise since the last session that the rules read.
+
+        Lighter sessions are training, so they make no break. They also do not hide one.
+        """
+        days = {self.last.performed_on, self.as_of, *(item.performed_on for item in self.aside)}
+        ordered = sorted(days)
+        gaps = [(b - a).days for a, b in zip(ordered, ordered[1:], strict=False)]
+        return max(gaps, default=0)
+
     def mass(self) -> BodyMassMeasurement | None:
         """Body mass of the last session, used to convert effective loads back to recorded ones."""
         return self.body_mass.on(self.last.performed_on)
 
     def effective(self, recorded: Decimal, mass: Decimal) -> Decimal:
-        if self.convention == LoadingConvention.ADDED:
-            return mass + recorded
-        if self.convention == LoadingConvention.ASSISTANCE:
-            return mass - recorded
-        return recorded
+        return lifted_load(self.convention, recorded, mass)
 
     def recorded(self, effective: Decimal, mass: Decimal) -> Decimal:
-        if self.convention == LoadingConvention.ADDED:
-            return effective - mass
-        if self.convention == LoadingConvention.ASSISTANCE:
-            return mass - effective
-        return effective
+        return recorded_load(self.convention, effective, mass)
 
     def reduced(self, share: Decimal, base: Decimal | None = None) -> LoadChoice:
         """A base (the working load by default) reduced by a share of its comparable load.
@@ -530,13 +612,19 @@ class _Context:
             self.reasons.append(reason("below_smallest_available", load_kg=choice.load_kg))
 
 
-def _warm_ups(ctx: _Context, load: Decimal | None) -> tuple[WarmUp, ...]:
-    config = ctx.config
+def warm_ups_for(
+    load: Decimal | None,
+    *,
+    convention: LoadingConvention,
+    equipment_type: EquipmentType,
+    mechanics: Mechanics,
+    config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
+) -> tuple[WarmUp, ...]:
     if (
         load is None
-        or ctx.scale.equipment_type != EquipmentType.BARBELL
-        or ctx.exercise.mechanics != Mechanics.COMPOUND
-        or ctx.convention != LoadingConvention.TOTAL
+        or equipment_type != EquipmentType.BARBELL
+        or mechanics != Mechanics.COMPOUND
+        or convention != LoadingConvention.TOTAL
         or load < config.warm_up_min_load_kg
     ):
         return ()
@@ -577,9 +665,10 @@ def recommend_next(
     own = [item for item in observations if item.key == key]
     if len({item.set_id for item in own}) != len(own):
         raise ValueError("Each set observation must appear once.")
-    sessions = build_sessions(own, as_of)
-    rhythm = group_rhythm(sessions, as_of, config)
-    days = (as_of - sessions[0].performed_on).days if sessions else None
+    every = build_sessions(own, as_of)
+    sessions, aside = set_lighter_aside(every, config)
+    rhythm = group_rhythm(every, as_of, config)
+    days = (as_of - every[0].performed_on).days if every else None
     ignored = tuple(
         item.set_id for session in sessions for item in session.working if rir_ignored(item)
     )
@@ -594,7 +683,10 @@ def recommend_next(
         "days_since_last": days,
         "active": days is not None and days <= rhythm.active_until,
         "ignored_rir_sets": ignored,
+        "aside": aside,
     }
+    since = tuple(item for item in aside if item.order > sessions[0].order)
+    left_out = (reason("lighter_sessions", sessions=len(since)),) if since else ()
     if key.loading_convention == LoadingConvention.UNKNOWN:
         return Recommendation(
             action=Action.UNAVAILABLE, target=None, reasons=(reason("unknown_convention"),), **base
@@ -604,7 +696,7 @@ def recommend_next(
             "insufficient_sessions", sessions=len(sessions), required=config.min_sessions
         )
         return Recommendation(
-            action=Action.INSUFFICIENT_DATA, target=None, reasons=(found,), **base
+            action=Action.INSUFFICIENT_DATA, target=None, reasons=(found, *left_out), **base
         )
     history = (item.weight_kg for s in sessions for item in s.working if item.weight_kg is not None)
     scale = load_scale(
@@ -625,11 +717,13 @@ def recommend_next(
         config=config,
         strength=strength,
         reasons=[],
+        aside=since,
         previous_range=previous_range,
     )
     if ignored:
         ctx.reasons.append(reason("rir_ignored", sets=len(ignored)))
-    action, load, aim, sets = _decide(ctx, days or 0, rhythm)
+    action, load, aim, sets = _decide(ctx, ctx.days_without, rhythm)
+    ctx.reasons += left_out
     if action in NO_TARGET:
         return Recommendation(
             action=action,
@@ -647,7 +741,13 @@ def recommend_next(
         rep_high=rep_range.high,
         target_reps=aim,
         target_rir=config.target_rir,
-        warm_ups=_warm_ups(ctx, load),
+        warm_ups=warm_ups_for(
+            load,
+            convention=ctx.convention,
+            equipment_type=scale.equipment_type,
+            mechanics=exercise.mechanics,
+            config=config,
+        ),
     )
     return Recommendation(
         action=action,
@@ -670,11 +770,11 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
     high = ctx.rep_range.high
     typical = typical_sets(ctx.sessions, config)
     lowest = min(last.repetitions)
-    if last.discomfort is not None and last.discomfort >= config.discomfort_hold_from:
+    if ctx.discomfort is not None and ctx.discomfort >= config.discomfort_hold_from:
         ctx.reasons.append(
             reason(
                 "discomfort_hold",
-                discomfort=last.discomfort,
+                discomfort=ctx.discomfort,
                 threshold=config.discomfort_hold_from,
             )
         )
@@ -811,7 +911,7 @@ def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
             sets_reason,
         ]
         return Action.INCREASE_LOAD, choice.load_kg, low, typical
-    if ctx.below(last) and ctx.below(previous) and same_load:
+    if ctx.below(last) and ctx.below(previous) and same_load and ctx.two_ordinary:
         reduced_sets = min(typical, len(last.at_load))
         ctx.reasons.append(reason("sustained_decline", low=low, share=config.decline_reduction))
         sets_note = (
@@ -854,7 +954,7 @@ def _recalibration_reason(ctx: _Context) -> Reason | None:
         )
     if ctx.far_above(last):
         return reason("history_above_range", median=last.median_repetitions, high=high)
-    if ctx.far_below(last) and ctx.far_below(previous):
+    if ctx.far_below(last) and ctx.far_below(previous) and ctx.two_ordinary:
         return reason("history_below_range", median=last.median_repetitions, low=low)
     return None
 
@@ -1006,4 +1106,6 @@ def snapshot(recommendation: Recommendation) -> dict[str, object]:
         "target": target_payload(recommendation.target),
         "reasons": reasons_payload(recommendation.reasons),
     }
+    if recommendation.aside:
+        payload["set_aside"] = [_session_payload(item) for item in recommendation.aside[:3]]
     return _plain(payload)  # type: ignore[return-value]

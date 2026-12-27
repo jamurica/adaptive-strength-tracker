@@ -48,6 +48,7 @@ from ast_app import (
     __version__,
     catalog,
     goals,
+    lighter_weeks,
     next_workout,
     notebook,
     own_plans,
@@ -143,6 +144,7 @@ PERSONAL = (
     Personal("workout_exercises", parent="workout_id", place=("position",)),
     Personal("workout_sets", parent="workout_exercise_id", place=("position",)),
     Personal("body_measurements", twin=("measured_on",)),
+    Personal("lighter_weeks"),
     Personal("user_exercise_aliases", twin=("normalized_name",)),
     Personal("progression_rep_ranges", twin=("exercise_id",)),
     Personal("goals"),
@@ -181,6 +183,9 @@ BOOKKEEPING = {"id", "created_at", "updated_at", "revision", "evaluated_at", "ac
 ADDED_LATER: frozenset[str | tuple[str, str]] = frozenset(
     {
         ("user_settings", "training_profile"),
+        ("user_settings", "lighter_load_percent"),
+        ("user_settings", "lighter_sets_percent"),
+        "lighter_weeks",
         "training_plans",
         "training_plan_revisions",
         "training_plan_modules",
@@ -584,6 +589,7 @@ def check_contents(rows: Rows) -> None:
         ),
         "workouts": (workout_input, ("title",)),
         "body_measurements": (simple(BodyMeasurementInput), ()),
+        "lighter_weeks": (simple(lighter_weeks.WeekInput), ()),
         "user_exercise_aliases": (simple(NameInput), ("name",)),
         "progression_rep_ranges": (simple(RepRangeInput), ()),
         "goals": (simple(GoalInput), ()),
@@ -975,6 +981,11 @@ class DataImport:
         if item.name == "workouts":
             twin = self.workout_twin(row["id"], row["performed_on"])
             return self.read(table, table.c.id == twin) if twin else None
+        if item.name == "lighter_weeks":
+            # The one that has the same days, or some of them: two weeks never share a day.
+            shared = lighter_weeks.sharing_days(self.user_id, row["starts_on"], row["ends_on"])
+            found = self.session.execute(select(table).where(shared)).first()
+            return dict(found._mapping) if found else None
         if not item.twin:
             return None
         return self.read(
@@ -1008,6 +1019,7 @@ class DataImport:
                 next_workout.stored_basis(row)
                 next_workout.stored_request(row)
                 next_workout.stored_profile(row)
+                next_workout.lighter_changed(row, {})
                 if not isinstance(row.inputs["gym_types"], list):
                     raise TypeError("gym_types")
                 plan_proposals.check_stored(row)

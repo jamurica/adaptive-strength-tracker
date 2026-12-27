@@ -14,7 +14,14 @@ from ast_app.models import LOCAL_USER_ID
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import CREATED, structure
-from test_migration_0003 import OWN_PLAN_COLUMNS, OWN_PLAN_TABLES, full_snapshot, later_names
+from test_migration_0003 import (
+    LIGHTER_COLUMNS,
+    LIGHTER_TABLES,
+    OWN_PLAN_COLUMNS,
+    OWN_PLAN_TABLES,
+    full_snapshot,
+    later_names,
+)
 from test_migration_0006 import add_item, add_proposal, add_type, run, v04_database
 
 __all__ = ["v04_database"]
@@ -69,6 +76,8 @@ def test_upgrade_adds_an_empty_table_and_downgrade_restores_v05a(
             "user_settings.training_profile",
             *OWN_PLAN_TABLES,
             *OWN_PLAN_COLUMNS,
+            *LIGHTER_TABLES,
+            *LIGHTER_COLUMNS,
         }
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 

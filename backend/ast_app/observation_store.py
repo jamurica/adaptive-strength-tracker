@@ -7,6 +7,7 @@ measurements with a body mass. Loaders of personal data take the owner's ``user_
 
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
@@ -37,6 +38,7 @@ from ast_app.models import (
     Equipment,
     Exercise,
     ExerciseMuscle,
+    LighterWeek,
     Muscle,
     Workout,
     WorkoutExercise,
@@ -47,6 +49,27 @@ from ast_app.models import (
 def to_decimal(value: float | None) -> Decimal | None:
     # str() gives the shortest repr, so 82.4 stays 82.4 rather than its binary expansion.
     return Decimal(str(value)) if value is not None else None
+
+
+@dataclass(frozen=True, slots=True, order=True)
+class LighterDays:
+    """The first and the last day of a lighter week."""
+
+    starts_on: date
+    ends_on: date
+
+    def has(self, day: date) -> bool:
+        return self.starts_on <= day <= self.ends_on
+
+
+def load_lighter_weeks(session: Session, *, user_id: str) -> tuple[LighterDays, ...]:
+    """The owner's lighter weeks, the oldest first."""
+    rows = session.execute(
+        select(LighterWeek.starts_on, LighterWeek.ends_on)
+        .where(LighterWeek.user_id == user_id)
+        .order_by(LighterWeek.starts_on)
+    )
+    return tuple(LighterDays(first, last) for first, last in rows)
 
 
 def load_observations(
@@ -60,8 +83,9 @@ def load_observations(
     """Saved sets of completed workouts dated from since (optional) to as_of.
 
     Every set is returned, including warm-ups, failed and planned sets: the analytics package
-    decides which sets count for which result.
+    decides which sets count for which result. Those of a lighter week are marked by their date.
     """
+    weeks = load_lighter_weeks(session, user_id=user_id)
     conditions = [
         Workout.user_id == user_id,
         Workout.status == WorkoutStatus.COMPLETED,
@@ -96,6 +120,7 @@ def load_observations(
             order=(entry.position, workout_set.position),
             muscular_failure=workout_set.muscular_failure,
             discomfort=entry.discomfort,
+            lighter=any(week.has(performed_on) for week in weeks),
         )
         for workout_set, entry, performed_on in rows
     ]

@@ -44,6 +44,8 @@ class SettingsInput(APIModel):
     body_mass_max_age_days: Annotated[int, Field(strict=True, ge=0, le=365)] | None = None
     default_exercises: Annotated[int, Field(strict=True, ge=1, le=10)] | None = None
     default_sets: Annotated[int, Field(strict=True, ge=1, le=6)] | None = None
+    lighter_load_percent: Annotated[int, Field(strict=True, ge=50, le=95)] | None = None
+    lighter_sets_percent: Annotated[int, Field(strict=True, ge=30, le=80)] | None = None
 
     @model_validator(mode="after")
     def map_limits(self) -> Self:
@@ -62,6 +64,8 @@ class SettingsValues(APIModel):
     body_mass_max_age_days: int | None
     default_exercises: int | None
     default_sets: int | None
+    lighter_load_percent: int | None
+    lighter_sets_percent: int | None
 
 
 class Source(StrEnum):

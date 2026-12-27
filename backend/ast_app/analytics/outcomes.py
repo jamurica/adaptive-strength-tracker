@@ -10,6 +10,9 @@ after saving counts. The comparison gives a decision and, at the target load, a 
 - not followed: a load further away;
 - met, partly met or missed: every, some or no judged set reached the aim, only at the target
   load; otherwise the result is not comparable.
+
+A session of a lighter week is no missed target. The target waits for the next session that the rules
+read (``set_lighter_aside``).
 """
 
 from collections.abc import Iterable
@@ -20,7 +23,13 @@ from enum import StrEnum
 
 from ast_app.analytics.model import DEFAULT_PROGRESSION_CONFIG, ProgressionConfig
 from ast_app.analytics.observations import ComparisonKey, SetObservation
-from ast_app.analytics.progression import Session, Target, build_sessions, usable_rir
+from ast_app.analytics.progression import (
+    Session,
+    Target,
+    build_sessions,
+    set_lighter_aside,
+    usable_rir,
+)
 
 
 class Decision(StrEnum):
@@ -83,7 +92,7 @@ def evaluate_outcome(
     ``zero_margin_kg`` is the band for a target of 0 kg (``Recommendation.zero_margin_kg``).
     """
     own = [item for item in observations if item.key == key]
-    sessions = build_sessions(own, date.max)
+    sessions, _aside = set_lighter_aside(build_sessions(own, date.max), config)
     session = next_session_after(
         sessions, generated_on=generated_on, input_workout_ids=input_workout_ids
     )

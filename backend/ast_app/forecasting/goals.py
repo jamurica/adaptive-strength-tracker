@@ -346,9 +346,14 @@ def best_measured(goal: GoalSpec, history: GroupHistory | None, as_of: date) -> 
 
 
 def repetition_series(goal: GoalSpec, history: GroupHistory | None, as_of: date) -> list[Point]:
-    """The most repetitions per training date in counted sets at exactly the goal's load."""
+    """The most repetitions per training date in counted sets at exactly the goal's load.
+
+    The lighter sessions of a lighter week are no part of it (DECISIONS 105).
+    """
     best: dict[date, int] = {}
     for item in attainment_sets(history, as_of):
+        if item.aside:
+            continue
         if goal.key.loading_convention != LoadingConvention.BODYWEIGHT:
             assert goal.target_load_kg is not None
             weight = item.observation.weight_kg
@@ -650,6 +655,8 @@ def forecast_goal(
 
     if low_confidence:
         notes.append(reason("low_confidence_series"))
+    if history is not None and (light := history.lighter_dates(as_of, config.measurable_days)):
+        notes.append(reason("lighter_sessions", sessions=len(light)))
     gap = last_break(training_dates, as_of, threshold)
     if gap is not None and (as_of - gap[1]).days < config.measurable_days:
         notes.append(

@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     # Size of a proposed workout without a choice on the page. None follows the last workouts.
     default_exercises: int | None = Field(default=None, ge=1, le=10)
     default_sets: int | None = Field(default=None, ge=1, le=6)
+    # What a workout keeps in a lighter week, in percent of the ordinary load and sets. Only the
+    # owner starts such a week. The shares are a heuristic (METHODOLOGY, "A lighter week").
+    lighter_load_percent: int = Field(default=90, ge=50, le=95)
+    lighter_sets_percent: int = Field(default=60, ge=30, le=80)
 
     # The profile of an owner who has not chosen one. Hybrid changes nothing (planning/profiles.py).
     training_profile: ProfileName = ProfileName.HYBRID

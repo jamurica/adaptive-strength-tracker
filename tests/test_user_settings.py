@@ -20,11 +20,15 @@ UNSET = {
     "body_mass_max_age_days": None,
     "default_exercises": None,
     "default_sets": None,
+    "lighter_load_percent": None,
+    "lighter_sets_percent": None,
 }
 DEFAULTS = UNSET | {
     "muscle_map_moderate_from": 10,
     "muscle_map_high_above": 20,
     "body_mass_max_age_days": 30,
+    "lighter_load_percent": 90,
+    "lighter_sets_percent": 60,
 }
 DAY_A = {"Leg Press": 100, "Barbell Bench Press": 80, "Seated Cable Row": 50}
 DAY_B = {"Barbell Romanian Deadlift": 80, "Incline Dumbbell Press": 26, "Lat Pulldown": 60}
@@ -124,6 +128,10 @@ def test_own_values_replace_all_earlier_ones_and_can_be_unset(client: TestClient
         ({"default_exercises": 11}, "less than or equal to 10"),
         ({"default_sets": 7}, "less than or equal to 6"),
         ({"default_sets": True}, "valid integer"),
+        ({"lighter_load_percent": 49}, "greater than or equal to 50"),
+        ({"lighter_load_percent": 96}, "less than or equal to 95"),
+        ({"lighter_sets_percent": 29}, "greater than or equal to 30"),
+        ({"lighter_sets_percent": 81}, "less than or equal to 80"),
         ({"default_sets": "3"}, "valid integer"),
         ({"theme": "light"}, "Extra inputs"),
     ],

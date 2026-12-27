@@ -21,6 +21,7 @@ from ast_app.domain import GoalRecordStatus, LoadingConvention, ProfileName
 from ast_app.identity import CurrentUserId
 from ast_app.models import Goal
 from ast_app.next_workout import (
+    Lightener,
     Live,
     ModuleDraft,
     Planner,
@@ -140,19 +141,22 @@ def level_changes(
     return found
 
 
-def items_read(live: Live | ModuleDraft, names: dict[str, str]) -> list[PreviewItemRead]:
+def items_read(
+    live: Live | ModuleDraft, names: dict[str, str], lightener: Lightener | None
+) -> list[PreviewItemRead]:
+    ordinary = [item.candidate for item in live.proposal.items]
     return [
         PreviewItemRead(
             exercise_name=names[item.exercise_id],
-            sets=item.candidate.sets,
-            rep_low=item.candidate.rep_low,
-            rep_high=item.candidate.rep_high,
-            target_rir=float(item.candidate.target_rir),
-            loading_convention=item.candidate.key.loading_convention,
-            load_kg=optional_kg(item.candidate.load_kg),
-            needs_own_load=needs_own_load(item.candidate),
+            sets=item.sets,
+            rep_low=item.rep_low,
+            rep_high=item.rep_high,
+            target_rir=float(item.target_rir),
+            loading_convention=item.key.loading_convention,
+            load_kg=optional_kg(item.load_kg),
+            needs_own_load=needs_own_load(item),
         )
-        for item in live.proposal.items
+        for item in (lightener.target(x).candidate if lightener else x for x in ordinary)
     ]
 
 
@@ -217,8 +221,8 @@ def preview_profile(
         trained_exercises=len(ranges),
         own_ranges=sum(range_source(item) == "own" for item in ranges.values()),
         workout_on=day,
-        workout_now=items_read(lives[0], names),
-        workout_then=items_read(lives[1], names),
+        workout_now=items_read(lives[0], names, planners[0].lighter_on(day)),
+        workout_then=items_read(lives[1], names, planners[1].lighter_on(day)),
         levels=level_changes(session, choices, then, user_id=user_id),
         open_targets=len(targets),
         waiting_proposals=int(waiting),

@@ -23,6 +23,7 @@ from ast_app.analytics import (
 )
 from ast_app.analytics.estimation import set_strength
 from ast_app.analytics.observations import group_by_key, set_exclusion
+from ast_app.analytics.progression import workouts_set_aside
 from ast_app.forecasting.config import DEFAULT_FORECAST_CONFIG, ForecastConfig
 
 
@@ -60,6 +61,8 @@ class CountedSet:
 
     observation: SetObservation
     load: SetLoad
+    # Of a lighter week, so it is no point of a series. It still counts as done.
+    aside: bool = False
 
     @property
     def performed_on(self) -> date:
@@ -75,6 +78,16 @@ class GroupHistory:
     training_dates: tuple[date, ...]
     sets: tuple[CountedSet, ...]
 
+    def lighter_dates(self, as_of: date, days: int) -> list[date]:
+        """The dates of the last days with sets that no series reads."""
+        return sorted(
+            {
+                item.performed_on
+                for item in self.sets
+                if item.aside and 0 <= (as_of - item.performed_on).days < days
+            }
+        )
+
 
 def build_histories(
     observations: Iterable[SetObservation],
@@ -86,19 +99,21 @@ def build_histories(
 
     A counted set is completed, not a warm-up or failed attempt, of a known convention (the records'
     rule). Several workouts on one date give one point, the best of the date; a tie keeps the first
-    set in recorded order.
+    set in recorded order. The lighter sessions of a lighter week give none (DECISIONS 105).
     """
     result: dict[ComparisonKey, GroupHistory] = {}
     for key, ordered in group_by_key(observations, start=None, end=date.max).items():
         normal: dict[date, Point] = {}
         fallback: dict[date, Point] = {}
         counted: list[CountedSet] = []
+        aside = workouts_set_aside(ordered)
         for observation in ordered:
             if set_exclusion(observation) is not None:
                 continue
             load = set_load(observation, body_mass)
-            counted.append(CountedSet(observation=observation, load=load))
-            if load.load_kg is None:
+            light = observation.workout_id in aside
+            counted.append(CountedSet(observation=observation, load=load, aside=light))
+            if load.load_kg is None or light:
                 continue
             raw = set_strength(observation, load, strength).raw
             if raw is None:

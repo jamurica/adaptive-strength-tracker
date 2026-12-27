@@ -125,6 +125,12 @@ class UserSettings(CreatedAt, Base):
         ),
         CheckConstraint("default_exercises BETWEEN 1 AND 10", name="ck_user_settings_exercises"),
         CheckConstraint("default_sets BETWEEN 1 AND 6", name="ck_user_settings_sets"),
+        CheckConstraint(
+            "lighter_load_percent BETWEEN 50 AND 95", name="ck_user_settings_lighter_load"
+        ),
+        CheckConstraint(
+            "lighter_sets_percent BETWEEN 30 AND 80", name="ck_user_settings_lighter_sets"
+        ),
         choice_constraint("training_profile", ProfileName, name="ck_user_settings_profile"),
     )
 
@@ -134,6 +140,9 @@ class UserSettings(CreatedAt, Base):
     body_mass_max_age_days: Mapped[int | None]
     default_exercises: Mapped[int | None]
     default_sets: Mapped[int | None]
+    # What is left of the ordinary load and number of sets in a lighter week (DECISIONS 105).
+    lighter_load_percent: Mapped[int | None]
+    lighter_sets_percent: Mapped[int | None]
     # Its values stand between the ones above and the installation (``planning/profiles.py``).
     training_profile: Mapped[str | None] = mapped_column(String(32))
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
@@ -504,6 +513,28 @@ class BodyMeasurement(CreatedAt, Base):
     calf_cm: Mapped[float | None]
     notes: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+
+class LighterWeek(CreatedAt, Base):
+    """Up to 7 days that the owner wants to train lighter in (DECISIONS 105).
+
+    No workout points to it: whether one is in a lighter week follows from its date alone.
+    """
+
+    __tablename__ = "lighter_weeks"
+    __table_args__ = (
+        UniqueConstraint("user_id", "starts_on", name="uq_lighter_weeks_owner_start"),
+        CheckConstraint(
+            "ends_on >= starts_on AND julianday(ends_on) - julianday(starts_on) <= 6",
+            name="ck_lighter_weeks_days",
+        ),
+    )
+
+    id: Mapped[Identifier]
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    starts_on: Mapped[date]
+    # The last lighter day.
+    ends_on: Mapped[date]
 
 
 class ModelVersion(CreatedAt, Base):

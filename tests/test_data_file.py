@@ -231,7 +231,9 @@ def fill(client: TestClient) -> None:
     item = next(item for item in second["items"] if item["substitutes"])
     swap = {"item_id": item["id"], "exercise_id": item["substitutes"][0]["group"]["exercise_id"]}
     send(client, "POST", f"/planning/proposals/{second['id']}/swap", swap)
-    send(client, "PUT", "/settings", {"body_mass_max_age_days": 40, "default_sets": 2})
+    shares = {"lighter_load_percent": 85, "lighter_sets_percent": 50}
+    send(client, "PUT", "/settings", {"body_mass_max_age_days": 40, "default_sets": 2} | shares)
+    send(client, "POST", "/lighter-weeks", {"starts_on": (DAY + timedelta(days=30)).isoformat()})
     # An own plan with two revisions. It is switched off, so the pages above stay as they are.
     target = {"target_load_kg": 100, "target_by": "2027-03-31"}
     lines = [{"exercise_id": bench, "sets": 4} | target, {"muscle": "shoulders"}]
@@ -283,6 +285,7 @@ def pages(client: TestClient) -> dict[str, object]:
         "/settings",
         "/notebook/names",
         "/plans",
+        "/lighter-weeks",
     ]
     result = {}
     for path in paths:

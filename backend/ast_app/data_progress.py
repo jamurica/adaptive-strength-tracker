@@ -6,7 +6,7 @@ from the owner's completed workouts and saved proposals on request, and nothing 
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import date
+from datetime import date, timedelta
 from enum import StrEnum
 from statistics import median
 from typing import Annotated
@@ -22,6 +22,7 @@ from ast_app.domain import ProfileName, ProposalStatus, SetStatus, WorkoutStatus
 from ast_app.identity import CurrentUserId
 from ast_app.models import PlanProposal, ReadinessLog, Workout
 from ast_app.next_workout import Planner, stored_profile
+from ast_app.observation_store import LighterDays
 from ast_app.schemas import APIModel
 from ast_app.user_settings import OwnerChoices
 
@@ -42,6 +43,7 @@ class DataCount(StrEnum):
     ENERGY_BELOW_MEDIAN = "energy_below_median"
     ENERGY_ABOVE_MEDIAN = "energy_above_median"
     PROPOSALS_WITH_OUTCOME = "proposals_with_outcome"
+    LIGHTER_WEEKS_OR_BREAKS = "lighter_weeks_or_breaks"
 
 
 NEEDED = {
@@ -52,7 +54,10 @@ NEEDED = {
     DataCount.ENERGY_BELOW_MEDIAN: 10,
     DataCount.ENERGY_ABOVE_MEDIAN: 10,
     DataCount.PROPOSALS_WITH_OUTCOME: 20,
+    DataCount.LIGHTER_WEEKS_OR_BREAKS: 2,
 }
+# Days in a row without training that make a break.
+BREAK_DAYS = 7
 
 
 class CountRead(APIModel):
@@ -83,8 +88,24 @@ def workouts_with_rir(observations: Iterable[SetObservation]) -> dict[str, date]
     }
 
 
+def lighter_weeks_and_breaks(
+    training_days: Iterable[date], weeks: Iterable[LighterDays], today: date
+) -> int:
+    """Lighter weeks that are over and had a workout, and breaks that a workout ended.
+
+    A week without a workout is a break when it is long enough, and only then.
+    """
+    days = sorted(set(training_days))
+    trained = sum(week.ends_on < today and any(map(week.has, days)) for week in weeks)
+    long = timedelta(days=BREAK_DAYS)
+    return trained + sum(b - a > long for a, b in zip(days, days[1:], strict=False))
+
+
 def count_data(
-    with_rir: Mapping[str, date], energy: Mapping[str, int], proposals_with_outcome: int
+    with_rir: Mapping[str, date],
+    energy: Mapping[str, int],
+    proposals_with_outcome: int,
+    lighter_or_breaks: int,
 ) -> dict[DataCount, int]:
     """``energy`` holds the workouts that have sleep, energy and soreness."""
     middle = median(energy.values()) if energy else 0
@@ -96,6 +117,7 @@ def count_data(
         DataCount.ENERGY_BELOW_MEDIAN: sum(value < middle for value in energy.values()),
         DataCount.ENERGY_ABOVE_MEDIAN: sum(value > middle for value in energy.values()),
         DataCount.PROPOSALS_WITH_OUTCOME: proposals_with_outcome,
+        DataCount.LIGHTER_WEEKS_OR_BREAKS: lighter_or_breaks,
     }
 
 
@@ -145,6 +167,11 @@ def get_data_progress(
         workouts_with_rir(planner.observations),
         energy_of_complete_entries(session, user_id=user_id),
         by_profile[profile],
+        lighter_weeks_and_breaks(
+            (item.performed_on for item in planner.observations),
+            planner.lighter_weeks,
+            date.today(),
+        ),
     )
     return DataProgressRead(
         counts=[

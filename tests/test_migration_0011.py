@@ -12,7 +12,7 @@ from alembic.config import Config
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, structure
-from test_migration_0003 import full_snapshot, later_names
+from test_migration_0003 import LIGHTER_COLUMNS, LIGHTER_TABLES, full_snapshot, later_names
 from test_migration_0006 import run, v04_database
 from test_migration_0007 import v05a_database
 from test_migration_0010 import add_line, fill
@@ -47,8 +47,8 @@ def test_upgrade_adds_two_empty_columns_and_downgrade_restores_every_row(
     assert upgraded == {
         name: rows for name, rows in original.items() if name not in (ITEMS, REVISIONS)
     }
-    # The models match the newest migration.
-    assert later_names(engine) == set()
+    # Only what 0012 adds is missing.
+    assert later_names(engine) == {*LIGHTER_TABLES, *LIGHTER_COLUMNS}
     with engine.connect() as connection:
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 

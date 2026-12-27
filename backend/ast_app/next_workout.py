@@ -6,6 +6,9 @@ proposal is stored only on request, with the basis that decides whether it is sh
 ``ast_app.planning``; values are rounded only here. A saved proposal keeps the training profile it was
 made with (DECISIONS 089).
 
+In a lighter week of the owner the workout is made as on any other day and then lowered: the same
+exercises with fewer sets and lighter loads (DECISIONS 105). Without such a week nothing here differs.
+
 While an own plan is on, a module of it takes the place of the selection (DECISIONS 093). Without
 one, no proposal of a plan plays any part here.
 """
@@ -47,10 +50,12 @@ from ast_app.models import (
     utc_now,
 )
 from ast_app.observation_store import (
+    LighterDays,
     device_profiles,
     equipment_names,
     exercise_names,
     load_body_mass,
+    load_lighter_weeks,
     load_muscle_assignments,
     workout_titles,
 )
@@ -99,6 +104,7 @@ from ast_app.planning import (
     workout_outcome,
 )
 from ast_app.planning import Gym as PlanGym
+from ast_app.planning.lighter import LighterShares, LighterTarget, lighter_target
 from ast_app.planning.own_workout import (
     ModuleWorkout,
     TargetSources,
@@ -133,10 +139,30 @@ CONFIG: PlanConfig = DEFAULT_PLAN_CONFIG
 
 # A gym without its own list is assumed to have what a proposal without a gym uses.
 ASSUMED_TYPES = (EquipmentType.BARBELL, EquipmentType.DUMBBELL, EquipmentType.BODYWEIGHT)
+# The keys of the lighter week inside ``inputs`` of a proposal and ``details`` of an item.
+LIGHTER = "lighter"
+LIGHTER_WORKOUTS = "lighter_workouts"
+ORDINARY = "ordinary"
 # Statuses of a proposal that is still a plan, trained or not.
 LIVE = (ProposalStatus.PROPOSED, ProposalStatus.ACCEPTED, ProposalStatus.MODIFIED)
 ExerciseCount = Annotated[int, Field(strict=True, ge=1, le=10)]
 SetCount = Annotated[int, Field(strict=True, ge=1, le=6)]
+
+
+class OrdinaryRead(APIModel):
+    """What the exercise would have outside a lighter week."""
+
+    sets: int
+    target_reps: int | None
+    target_rir: float
+    load_kg: float | None
+
+
+class LighterRead(APIModel):
+    """The workout is for a day of a lighter week, with these shares of the ordinary one."""
+
+    load_percent: int
+    sets_percent: int
 
 
 class PlannedRead(APIModel):
@@ -152,6 +178,8 @@ class PlannedRead(APIModel):
     load_kg: float | None
     needs_own_load: bool
     warm_ups: list[WarmUpRead]
+    # Null outside a lighter week.
+    ordinary: OrdinaryRead | None = None
 
 
 class SubstituteRead(PlannedRead):
@@ -234,6 +262,8 @@ class ProposalRead(APIModel):
     outcome: ProposalOutcomeRead | None
     # The module it was made from. Null: AST chose the workout.
     plan: ProposalPlanRead | None
+    # Null outside a lighter week.
+    lighter: LighterRead | None = None
 
 
 class ItemChangeRead(APIModel):
@@ -367,6 +397,22 @@ class ModuleDraft:
 
 
 @dataclass(frozen=True)
+class Lightener:
+    """Lowers the exercises of a workout in a lighter week."""
+
+    shares: LighterShares
+    sources: TargetSources
+
+    def target(self, ordinary: Candidate) -> LighterTarget:
+        return lighter_target(
+            ordinary,
+            self.shares,
+            body_mass=self.sources.body_mass,
+            progression=self.sources.progression,
+        )
+
+
+@dataclass(frozen=True)
 class Planner:
     """One owner's history, read once per request."""
 
@@ -385,7 +431,7 @@ class Planner:
     def with_profile(self, name: ProfileName) -> "Planner":
         """The same history under another profile."""
         other = replace(self, choices=self.choices.with_profile(name))
-        for read in ("observations", "counted", "main_regions", "entered"):
+        for read in ("observations", "counted", "lighter_weeks", "main_regions", "entered"):
             if read in self.__dict__:
                 other.__dict__[read] = self.__dict__[read]
         return other
@@ -397,6 +443,32 @@ class Planner:
     @cached_property
     def counted(self) -> list[SetObservation]:
         return counted_sets(self.observations, date.max)
+
+    def lighter_on(self, day: date) -> "Lightener | None":
+        """How a workout of this day is lowered. None outside the owner's lighter weeks."""
+        if not any(week.has(day) for week in self.lighter_weeks):
+            return None
+        settings = self.settings
+        return Lightener(
+            LighterShares(
+                load_percent=settings.lighter_load_percent,
+                sets_percent=settings.lighter_sets_percent,
+            ),
+            self.sources,
+        )
+
+    def lighter_inputs(self, day: date) -> dict[str, Any]:
+        """What a proposal stores about lighter weeks. Nothing at all without one."""
+        found: dict[str, Any] = {}
+        if lighter := self.lighter_on(day):
+            found[LIGHTER] = asdict(lighter.shares)
+        if workouts := sorted({item.workout_id for item in self.counted if item.lighter}):
+            found[LIGHTER_WORKOUTS] = workouts
+        return found
+
+    @cached_property
+    def lighter_weeks(self) -> tuple[LighterDays, ...]:
+        return load_lighter_weeks(self.session, user_id=self.user_id)
 
     @cached_property
     def entered(self) -> dict[str, str]:
@@ -613,12 +685,30 @@ def gym_types(inputs: PlanInputs) -> list[str]:
     return sorted(item.value for item in inputs.gym.equipment_types) if inputs.gym else []
 
 
+def lighter_changed(row: PlanProposal, now: Mapping[str, Any]) -> bool:
+    """Whether a lighter week was switched on, moved or taken back since a proposal was made.
+
+    ``now`` is what the proposal would store today. A workout from after it is no change of a week.
+    """
+    known = set(row.inputs["basis"]["workout_ids"])
+    marked = known.intersection(now.get(LIGHTER_WORKOUTS, ()))
+    before = known.intersection(row.inputs.get(LIGHTER_WORKOUTS, ()))
+    return row.inputs.get(LIGHTER) != now.get(LIGHTER) or marked != before
+
+
 def reasons_to_replace(
-    row: PlanProposal, inputs: PlanInputs, rules: PlanConfig, *, today: date, date_given: bool
+    row: PlanProposal,
+    inputs: PlanInputs,
+    rules: PlanConfig,
+    *,
+    lighter: Mapping[str, Any],
+    today: date,
+    date_given: bool,
 ) -> list[str]:
     """Why a saved proposal is not shown again (decision 6). A new date counts when chosen.
 
-    ``inputs`` and ``rules`` are those of the profile the proposal was made with.
+    ``inputs`` and ``rules`` are those of the profile the proposal was made with. ``lighter`` is what
+    the proposal would store about lighter weeks now.
     """
     found = [
         item.value
@@ -632,6 +722,8 @@ def reasons_to_replace(
     ]
     if "gym_changed" not in found and row.inputs["gym_types"] != gym_types(inputs):
         found.append("gym_changed")
+    if lighter_changed(row, lighter):
+        found.append("lighter_week_changed")
     if date_given and row.generated_on != inputs.as_of:
         found.append("date_changed")
     exercises = [item.exercise_id for item in current_items(row)]
@@ -643,12 +735,22 @@ def reasons_to_replace(
 # Conversion of pure results into stored values, and of stored values into responses.
 
 
-def planned_payload(candidate: Candidate) -> dict[str, Any]:
+def planned_payload(candidate: Candidate, lightener: Lightener | None = None) -> dict[str, Any]:
     """An exercise and its target as plain JSON values, the same for items and substitutes."""
     key, found = candidate.key, candidate.recommendation
     target = found.target if found is not None else None
     # Warm-ups belong to the V0.3 load, which a careful start can lower.
     warm_ups = target.warm_ups if target and target.load_kg == candidate.load_kg else ()
+    ordinary: dict[str, Any] = {}
+    if lightener is not None:
+        lighter = lightener.target(candidate)
+        ordinary[ORDINARY] = {
+            "sets": candidate.sets,
+            "target_reps": candidate.target_reps,
+            "target_rir": rounded(candidate.target_rir),
+            "load_kg": optional_kg(candidate.load_kg),
+        }
+        candidate, warm_ups = lighter.candidate, lighter.warm_ups
     return {
         "exercise_id": key.exercise_id,
         "equipment_id": key.equipment_id,
@@ -667,18 +769,20 @@ def planned_payload(candidate: Candidate) -> dict[str, Any]:
                 for item in warm_ups
             ],
             "credits": dict(candidate.credits),
-        },
+        }
+        | ordinary,
     }
 
 
-def item_payloads(proposal: WorkoutProposal) -> list[dict[str, Any]]:
+def item_payloads(proposal: WorkoutProposal, lightener: Lightener | None) -> list[dict[str, Any]]:
     return [
-        planned_payload(item.candidate)
+        planned_payload(item.candidate, lightener)
         | {
             "place": item.place,
             "reasons": [entry.model_dump() for entry in reasons_read(item.reasons)],
             "substitutes": [
-                planned_payload(found.candidate) | {"other_equipment": found.other_equipment}
+                planned_payload(found.candidate, lightener)
+                | {"other_equipment": found.other_equipment}
                 for found in item.substitutes
             ],
         }
@@ -686,11 +790,13 @@ def item_payloads(proposal: WorkoutProposal) -> list[dict[str, Any]]:
     ]
 
 
-def module_payloads(workout: ModuleWorkout) -> list[dict[str, Any]]:
+def module_payloads(workout: ModuleWorkout, lightener: Lightener | None) -> list[dict[str, Any]]:
     """The same as ``item_payloads``, with the line of the plan in the details."""
     return [
         values | {"details": values["details"] | {PLAN: line_payload(item)}}
-        for values, item in zip(item_payloads(workout.proposal), workout.items, strict=True)
+        for values, item in zip(
+            item_payloads(workout.proposal, lightener), workout.items, strict=True
+        )
     ]
 
 
@@ -770,6 +876,7 @@ class Names:
             "load_kg": values["load_kg"],
             "needs_own_load": values["details"]["needs_own_load"],
             "warm_ups": [WarmUpRead(**item) for item in values["details"]["warm_ups"]],
+            "ordinary": values["details"].get(ORDINARY),
         }
 
     def item(self, values: Mapping[str, Any], **saved: Any) -> ItemRead:
@@ -844,7 +951,8 @@ def draft_read(
 ) -> ProposalRead:
     """``items`` and ``plan`` are those of a module of an own plan."""
     session, user_id = planner.session, planner.user_id
-    items = items if items is not None else item_payloads(proposal)
+    lightener = planner.lighter_on(proposal.as_of)
+    items = items if items is not None else item_payloads(proposal, lightener)
     names = Names.load(session, items, user_id=user_id)
     gym = get_gym(session, request.gym_id, user_id=user_id) if request.gym_id else None
     return ProposalRead(
@@ -868,6 +976,7 @@ def draft_read(
         decided_at=None,
         outcome=None,
         plan=plan,
+        lighter=LighterRead(**asdict(lightener.shares)) if lightener else None,
     )
 
 
@@ -939,6 +1048,7 @@ def saved_read(planner: Planner, rows: Sequence[PlanProposal]) -> list[ProposalR
                 if outcome
                 else None,
                 plan=stored_plan_read(row),
+                lighter=row.inputs.get(LIGHTER),
             )
         )
     return result
@@ -1006,7 +1116,12 @@ def next_selected(planner: Planner, rows: Sequence[PlanProposal], asked: Asked) 
             judge = planner.with_profile(made_with)
             inputs = judge.inputs(reference, request)
         regenerated = reasons_to_replace(
-            live.last, inputs, judge.rules, today=reference, date_given=asked.as_of is not None
+            live.last,
+            inputs,
+            judge.rules,
+            lighter=planner.lighter_inputs(reference),
+            today=reference,
+            date_given=asked.as_of is not None,
         )
         if (
             live.waiting
@@ -1070,6 +1185,7 @@ def next_in_plan(
                 waiting,
                 draft.inputs,
                 draft.rules,
+                lighter=planner.lighter_inputs(reference),
                 today=reference,
                 date_given=asked.as_of is not None,
             )
@@ -1084,7 +1200,7 @@ def next_in_plan(
             planner,
             draft.proposal,
             Request(gym_id),
-            items=module_payloads(draft.workout),
+            items=module_payloads(draft.workout, planner.lighter_on(reference)),
             plan=proposal_plan_read(
                 wanted,
                 plan_payload(followed, wanted),
@@ -1180,7 +1296,7 @@ def save_proposal(
     if payload.module is None:
         live = compute(planner, reference, request, selected_rows(rows))
         proposal, inputs, previous = live.proposal, live.inputs, live.previous
-        items = item_payloads(proposal)
+        items = item_payloads(proposal, planner.lighter_on(reference))
     else:
         plan = own_plans.active_plan(session, user_id=user_id)
         if plan is not None:
@@ -1192,7 +1308,7 @@ def save_proposal(
             followed, payload.module, as_of=reference, gym_id=request.gym_id
         )
         proposal, inputs, rules = draft.proposal, draft.inputs, draft.rules
-        items = module_payloads(draft.workout)
+        items = module_payloads(draft.workout, planner.lighter_on(reference))
         module = {PLAN: plan_payload(followed, payload.module)}
     if not proposal.items:
         raise HTTPException(422, "There is no exercise to propose for this choice.")
@@ -1223,6 +1339,7 @@ def save_proposal(
             "previous": list(previous),
             "regions": region_payloads(proposal),
         }
+        | planner.lighter_inputs(reference)
         | module,
         explanation=notes_payload(proposal),
         decided_at=utc_now() if accepted else None,
@@ -1380,9 +1497,19 @@ def swap_in_module(
         instead=instead | ({index: new} if own_choice else {}),
         current=current,
     )
-    if reasons_to_replace(row, draft.inputs, draft.rules, today=row.generated_on, date_given=False):
+    if reasons_to_replace(
+        row,
+        draft.inputs,
+        draft.rules,
+        lighter=planner.lighter_inputs(row.generated_on),
+        today=row.generated_on,
+        date_given=False,
+    ):
         raise HTTPException(409, OUTDATED)
-    found = {values["details"][PLAN]["index"]: values for values in module_payloads(draft.workout)}
+    found = {
+        values["details"][PLAN]["index"]: values
+        for values in module_payloads(draft.workout, planner.lighter_on(row.generated_on))
+    }
     if index not in found or found[index]["exercise_id"] != new:
         raise HTTPException(409, "This exercise does not fit the rest of the workout any more.")
     for item in items:
@@ -1439,7 +1566,14 @@ def swap_item(
     inputs = planner.inputs(
         row.generated_on, Request(row.gym_id, exercises=row.exercises, sets=row.sets)
     )
-    if reasons_to_replace(row, inputs, planner.rules, today=row.generated_on, date_given=False):
+    if reasons_to_replace(
+        row,
+        inputs,
+        planner.rules,
+        lighter=planner.lighter_inputs(row.generated_on),
+        today=row.generated_on,
+        date_given=False,
+    ):
         raise HTTPException(409, OUTDATED)
     result = swap_exercise(
         inputs,
@@ -1451,7 +1585,8 @@ def swap_item(
     )
     if result is None:
         raise HTTPException(409, "This exercise does not fit the rest of the workout any more.")
-    for index, values in enumerate(item_payloads(result)):
+    lightener = planner.lighter_on(row.generated_on)
+    for index, values in enumerate(item_payloads(result, lightener)):
         if index == position:
             row.items.append(
                 PlanProposalItem(position=old.position, version=old.version + 1, **values)
