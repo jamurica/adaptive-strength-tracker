@@ -159,6 +159,8 @@ test('the ranges in use name where they come from', async ({ page, request }) =>
     await expect(cells('EZ-Bar Curl')).toHaveText(['8–10', 'Profile Strength'])
     await expect(cells('Barbell Bench Press')).toHaveText(['4–7', 'Your range'])
     await page.getByRole('button', { name: 'Remove the range for Barbell Bench Press' }).click()
+    // The list is read again and is closed then.
+    await expect(table).toBeHidden()
     await page.getByText('Ranges of the exercises you trained in the last year').click()
     await expect(cells('Barbell Bench Press')).toHaveText(['3–6', 'Profile Strength'])
   } finally {

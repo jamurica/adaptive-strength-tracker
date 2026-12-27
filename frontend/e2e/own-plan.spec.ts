@@ -322,6 +322,35 @@ test('a hint is previewed, put into the form and hidden', async ({ page }, testI
   }
 })
 
+test('what is typed right after saving stays in the form', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const lines = page.getByLabel(/^Exercise or muscle, A line/)
+  try {
+    await page.goto('/#/progression/plan')
+    await page.getByRole('button', { name: 'Paste text' }).click()
+    await page.getByLabel('Text of the plan').fill([`Plan: Quick ${mine}`, 'Order: A', 'A:', 'Barbell Back Squat 3x5-8'].join('\n'))
+    await page.locator('.plan-paste').getByRole('button', { name: 'Fill in the form' }).click()
+    // The list of plans is slow. The form of the saved plan does not wait for it.
+    await page.route(/\/plans$/, async (route) => {
+      if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.continue()
+    })
+    for (const count of [2, 3]) {
+      const listed = page.waitForResponse((response) => /\/plans$/.test(response.url()) && response.request().method() === 'GET')
+      await page.getByRole('button', { name: 'Save only' }).click()
+      await page.getByRole('button', { name: 'Add an exercise or a muscle to A' }).click()
+      await page.getByLabel(`Exercise or muscle, A line ${count}`).fill(count === 2 ? 'abs' : 'calves')
+      await page.getByRole('option', { name: /^Any exercise for/ }).click()
+      await listed
+      await expect(lines).toHaveCount(count)
+      await expect(lines.nth(count - 1)).toHaveValue(count === 2 ? 'Any exercise for abdominals' : 'Any exercise for calves')
+    }
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await removePlans(page.request, mine)
+  }
+})
+
 test('the hints are there before a plan is saved, and never stop it', async ({ page }, testInfo) => {
   const mine = label(testInfo)
   const text = [

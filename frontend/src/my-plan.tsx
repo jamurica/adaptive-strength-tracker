@@ -192,7 +192,10 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
             <ClipboardPaste size={16} aria-hidden="true" />{copy.paste.open}
           </button>
         </header>
-        <PlanForm draft={draft} library={library} onAdded={onAdded} onChange={change} onOrder={(next) => { setChosen(null); change(next) }} />
+        {/* What is typed while the plan is being saved would be lost with the form that follows. */}
+        <div inert={action.pending}>
+          <PlanForm draft={draft} library={library} onAdded={onAdded} onChange={change} onOrder={(next) => { setChosen(null); change(next) }} />
+        </div>
         {hints.latest && (
           <PlanHintsPanel found={hints.latest} draft={draft} busy={hiding.pending || hints.data === null}
             onHide={hide} onShowHidden={showHidden} onUse={applyHint} />
@@ -241,6 +244,11 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
   )
 }
 
+function withSaved(list: OwnPlan[] | null, saved: OwnPlan | null) {
+  if (!list || !saved) return list
+  return list.some((plan) => plan.id === saved.id) ? list.map((plan) => plan.id === saved.id ? saved : plan) : [...list, saved]
+}
+
 export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
   const plans = useResource<OwnPlan[]>('/plans')
   const library = useResource<Exercise[]>(libraryPath())
@@ -249,7 +257,9 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
   const [selected, setSelected] = useState<string | null | undefined>(undefined)
   const [shownText, setShownText] = useState<{ name: string; text: string } | null>(null)
   const action = useAction()
-  const list = plans.latest
+  // The plan just saved, until the list is read again. Its form is there at once, so that what is typed next stays.
+  const [justSaved, setJustSaved] = useState<OwnPlan | null>(null)
+  const list = plans.pending ? withSaved(plans.latest, justSaved) : plans.latest
   const known = library.latest
   const shown = selected === null ? null
     : list?.find((plan) => plan.id === selected) ?? list?.find((plan) => plan.active) ?? list?.[0] ?? null
@@ -263,8 +273,9 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
     setSelected(id)
   }
 
-  function done(text: string) {
+  function done(text: string, saved: OwnPlan | null = null) {
     notify(text)
+    setJustSaved(saved)
     plans.refresh()
   }
 
@@ -304,7 +315,7 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
           onAdded={(exercise) => setAdded((current) => [...current, exercise])}
           onSaved={(plan, switchedOn) => {
             setSelected(plan.id)
-            done(switchedOn ? copy.form.savedOn(plan.name) : copy.form.saved(plan.name))
+            done(switchedOn ? copy.form.savedOn(plan.name) : copy.form.saved(plan.name), plan)
             // What it is for comes next: the workout of its first module.
             if (switchedOn) navigate(links.nextWorkout)
           }} />
