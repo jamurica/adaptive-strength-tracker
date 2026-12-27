@@ -12,13 +12,14 @@ from datetime import date
 import pytest
 from ast_app import seed
 from ast_app.analytics.model import DEFAULT_MUSCLE_MAP_CONFIG
+from ast_app.catalog import search_library
 from ast_app.config import Settings
 from ast_app.database import make_engine
 from ast_app.domain import LoadingConvention, normalize_name, personal_name_key
 from ast_app.models import LOCAL_USER_ID, Exercise, ExerciseAlias
 from ast_app.notebook import CANDIDATES, LATER_CANDIDATES, match_names
 from ast_app.planning.plan_text import MUSCLE_WORDS
-from ast_app.starter_catalog import catalog_source, later_names, load_catalog
+from ast_app.starter_catalog import added_exercises, catalog_source, later_names, load_catalog
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -334,12 +335,14 @@ def test_the_search_finds_words_in_any_order_and_without_accents(
 ) -> None:
     run_seed()
     assert found(client, "press incline")[:2] == [
-        "Incline Barbell Bench Press",
         "Incline Dumbbell Press",
+        "Smith Machine Incline Press",
     ]
     assert found(client, "PODCIAGANIE drazku") == found(client, "podciąganie drążku") != []
-    assert found(client, "skos lawce")[0] == "Decline Sit-Up"
-    # The same name first, then names that start so, then the other ones.
+    assert found(client, "skos lawce") == found(client, "ławce skos") != []
+    # Of names with all the words, the closest first.
+    assert found(client, "barbell press")[0] == "Barbell Bench Press"
+    # The same name first.
     assert found(client, "leg press")[0] == "Leg Press"
     assert found(client, "crunch")[0] == "Crunch"
     # Only similar letters: nothing has the word, so the closest names are offered.
@@ -363,12 +366,34 @@ def test_the_search_knows_the_words_for_muscles(
     assert "Hanging Leg Raise" in found(client, "brzuch")
 
 
+def test_a_search_does_not_put_a_new_exercise_before_the_ones_of_before(session: Session) -> None:
+    update(session)
+    exercises = list(session.scalars(select(Exercise).order_by(Exercise.canonical_name)))
+    added = added_exercises()
+    searches = set()
+    for name in FIRST_NAMES:
+        words = personal_name_key(name).split()
+        searches |= {" ".join(words[start:]) for start in range(len(words))}
+        searches |= {" ".join(words[:end]) for end in range(1, len(words))}
+    assert "lateral raise" in searches
+    for search in sorted(searches):
+        first = search_library(exercises, search, ())[0]
+        if first.id in added:
+            # Only a new exercise with exactly this name goes first.
+            assert search in catalog_names(first.canonical_name), search
+    assert search_library(exercises, "lateral raise", ())[0].canonical_name == (
+        "Dumbbell Lateral Raise"
+    )
+
+
 def test_logged_exercises_come_first_among_equally_good_ones(
     client: TestClient, other_client: TestClient, run_seed: Callable[[], int]
 ) -> None:
     run_seed()
     plain = found(client, "dumbbell", 40)
-    assert plain == sorted(plain, key=str.casefold)
+    # First the exercises of the first catalog, then the new ones.
+    first = {record.canonical_name for record in FIRST}
+    assert plain == sorted(plain, key=lambda name: name not in first)
     chosen = RECORDS["dumbbell-shrug"]
     response = client.post(
         f"{API}/workouts",

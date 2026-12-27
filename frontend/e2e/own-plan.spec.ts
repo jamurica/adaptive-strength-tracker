@@ -44,7 +44,7 @@ test('a plan is written with the keyboard, saved and switched on', async ({ page
     await enter(`Keys ${mine}`, 'Bench day')
     await expect(page.getByLabel('Exercise or muscle, A line 1')).toBeFocused()
     await page.keyboard.type('barbell bench')
-    await expect(page.getByRole('option', { name: 'Barbell Bench Press' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('option', { name: 'Barbell Bench Press', exact: true })).toHaveAttribute('aria-selected', 'true')
     // The first suggestion, 4 sets of 5 to 8, then a line for a muscle in Polish with one number.
     await enter('', '4', '5-8', 'barki', '3', '10')
     await expect(page.getByLabel('Reps, A line 2')).toHaveValue('8-10')

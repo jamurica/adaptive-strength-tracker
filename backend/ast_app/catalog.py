@@ -1,4 +1,5 @@
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
+from enum import IntEnum
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -51,6 +52,7 @@ from ast_app.schemas import (
     ExerciseRequestRead,
     NameInput,
 )
+from ast_app.starter_catalog import added_exercises
 
 router = APIRouter(tags=["Exercise catalog"])
 DatabaseSession = Annotated[Session, Depends(get_session)]
@@ -181,36 +183,72 @@ def muscles_of_word(query: str) -> frozenset[str]:
     )
 
 
-def search_rank(
-    exercise: Exercise, words: Sequence[str], muscles: Collection[str]
-) -> tuple[int, float]:
-    """The place in the search of the library.
+class Fit(IntEnum):
+    """How an exercise fits a search of the library, the best last."""
 
-    The same name, a name that starts so, one with every word at the start of a word in any order,
-    one with every word somewhere, an exercise for the searched muscle, else 0 and how similar the
-    letters are.
-    """
+    LETTERS = 0
+    MUSCLE = 1
+    PART = 2
+    WORDS = 3
+    EXACT = 4
+
+
+def search_fit(
+    exercise: Exercise, words: Sequence[str], muscles: Collection[str]
+) -> tuple[Fit, float]:
+    """The same name; every word at the start of a word, in any order; every word somewhere; an
+    exercise for the searched muscle; else only similar letters. With it how good that is: 100 for a
+    name that starts with the search, else how similar the letters are."""
     query = " ".join(words)
-    best: tuple[int, float] = (0, 0)
+    best = (Fit.LETTERS, 0.0)
     if any(
         item.role == MuscleRole.PRIMARY and item.muscle.slug in muscles
         for item in exercise.muscle_assignments
     ):
-        best = (1, 100)
+        best = (Fit.MUSCLE, 0.0)
     for alias in exercise.aliases:
         name = personal_name_key(alias.normalized_name)
         if name == query:
-            return (5, 100)
+            return (Fit.EXACT, 0.0)
         if name.startswith(query):
-            rank = (4, 100.0)
+            fit = (Fit.WORDS, 100.0)
         elif all(any(part.startswith(word) for part in name.split()) for word in words):
-            rank = (3, 100.0)
+            fit = (Fit.WORDS, fuzz.ratio(query, name))
         elif all(word in name for word in words):
-            rank = (2, 100.0)
+            fit = (Fit.PART, fuzz.ratio(query, name))
         else:
-            rank = (0, fuzz.WRatio(query, name, score_cutoff=65))
-        best = max(best, rank)
+            fit = (Fit.LETTERS, fuzz.WRatio(query, name, score_cutoff=65))
+        best = max(best, fit)
     return best
+
+
+def search_library(
+    exercises: Iterable[Exercise], query: str, logged: Collection[str]
+) -> list[Exercise]:
+    """What a search finds, the best first.
+
+    Of exercises that fit in the same way, the logged ones come first, and those that a later
+    version of the catalog added come last: a search and Enter gives what it gave before. Similar
+    letters count only when nothing else fits, so a search for "dip" does not end in unrelated
+    names.
+    """
+    words = query.split()
+    muscles = muscles_of_word(query)
+    added = added_exercises()
+    ranked = []
+    for exercise in exercises:
+        fit, quality = search_fit(exercise, words, muscles)
+        if fit == Fit.LETTERS:
+            place = (fit, quality, exercise.id in logged, exercise.id not in added)
+        else:
+            place = (fit, exercise.id in logged, exercise.id not in added, quality)
+        ranked.append((fit, quality, place, exercise))
+    if any(fit > Fit.LETTERS for fit, *_ in ranked):
+        ranked = [item for item in ranked if item[0] > Fit.LETTERS]
+    else:
+        ranked = [item for item in ranked if item[1] > 0]
+    ranked.sort(key=lambda item: item[2], reverse=True)
+    return [exercise for *_, exercise in ranked]
 
 
 def logged_exercises(session: Session, user_id: str) -> set[str]:
@@ -232,11 +270,7 @@ def list_exercises(
     q: Annotated[str, Query(max_length=120)] = "",
     limit: Annotated[int, Query(ge=1, le=500)] = 500,
 ) -> list[ExerciseListRead]:
-    """The library by name, or what a search finds, best first.
-
-    Of equally good results the owner's logged exercises come first. Similar letters count only when
-    nothing else fits, so a search for "dip" does not end in unrelated names.
-    """
+    """The library by name, or what a search finds, best first."""
     query = personal_name_key(q)
     if q.strip() and not query:
         return []
@@ -248,15 +282,13 @@ def list_exercises(
     logged = logged_exercises(session, user_id)
     ordered = sorted(exercises, key=lambda exercise: exercise.canonical_name.casefold())
     if query:
-        words = query.split()
-        muscles = muscles_of_word(query)
-        ranked = [(search_rank(exercise, words, muscles), exercise) for exercise in ordered]
-        named = any(rank[0] > 0 for rank, _ in ranked)
-        ranked = [item for item in ranked if (item[0][0] > 0 if named else item[0][1] > 0)]
-        ranked.sort(key=lambda item: (item[0], item[1].id in logged), reverse=True)
-        ordered = [exercise for _rank, exercise in ranked]
+        ordered = search_library(ordered, query, logged)
     return [
-        ExerciseListRead(**dict(exercise_response(exercise)), logged=exercise.id in logged)
+        ExerciseListRead(
+            **dict(exercise_response(exercise)),
+            logged=exercise.id in logged,
+            added_later=exercise.id in added_exercises(),
+        )
         for exercise in ordered[:limit]
     ]
 

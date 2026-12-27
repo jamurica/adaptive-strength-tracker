@@ -16,16 +16,17 @@ export type DeviceStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' |
 
 /** What is needed to add an exercise without a connection: the shared catalog, no personal data. */
 export type CatalogEntry = Pick<
-  Exercise, 'id' | 'canonical_name' | 'aliases' | 'status' | 'equipment_type' | 'loading_convention' | 'execution'
+  Exercise, 'id' | 'canonical_name' | 'aliases' | 'status' | 'equipment_type' | 'loading_convention' | 'execution' | 'added_later'
 >
 
 /** A plain search for the time without a connection: every typed word is part of one of the names, with or without accents. */
 export function matchingEntries(entries: CatalogEntry[], query: string, limit = 12): CatalogEntry[] {
   const words = nameKey(query).split(' ').filter(Boolean)
-  return entries.filter((entry) => {
+  const found = entries.filter((entry) => {
     const names = nameKey([entry.canonical_name, ...entry.aliases.map((alias) => alias.name)].join(' '))
     return words.every((word) => names.includes(word))
-  }).slice(0, limit)
+  })
+  return [...found.filter((entry) => !entry.added_later), ...found.filter((entry) => entry.added_later)].slice(0, limit)
 }
 
 /**
@@ -190,6 +191,7 @@ export class WorkoutStore {
     const slim: CatalogEntry[] = exercises.map((item) => ({
       id: item.id, canonical_name: item.canonical_name, aliases: item.aliases, status: item.status,
       equipment_type: item.equipment_type, loading_convention: item.loading_convention, execution: item.execution,
+      added_later: item.added_later,
     }))
     try {
       this.storage().setItem(catalogKey, JSON.stringify(slim))

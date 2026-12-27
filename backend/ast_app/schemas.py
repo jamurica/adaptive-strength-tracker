@@ -191,8 +191,10 @@ class ExerciseRead(ExerciseMetadata):
 
 
 class ExerciseListRead(ExerciseRead):
-    # Whether the owner has logged it, for the order of the lists.
+    # Both are for the order of the lists: whether the owner has logged it, and whether it came with
+    # a later version of the starter catalog.
     logged: bool
+    added_later: bool
 
 
 class ExerciseRequestRead(APIModel):

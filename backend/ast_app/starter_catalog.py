@@ -79,6 +79,12 @@ def load_catalog() -> list[StarterExercise]:
 
 
 @lru_cache
+def added_exercises() -> frozenset[str]:
+    """The IDs of the exercises that a version after the first one added."""
+    return frozenset(record.exercise_id for record in load_catalog() if record.since > 1)
+
+
+@lru_cache
 def later_names() -> Mapping[str, frozenset[str]]:
     """The normalized names that version 2 added, by the ID of their exercise."""
     return {

@@ -207,6 +207,14 @@ describe('the catalog without a connection', () => {
     expect(found('squat')).toEqual([])
   })
 
+  it('puts an exercise that the catalog got later after the others', () => {
+    const entries = [
+      { id: 'new', canonical_name: 'Cable Lateral Raise', aliases: [], added_later: true }, { id: 'old', canonical_name: 'Dumbbell Lateral Raise', aliases: [] },
+    ] as unknown as CatalogEntry[]
+    expect(matchingEntries(entries, 'lateral raise').map((item) => item.id)).toEqual(['old', 'new'])
+    expect(matchingEntries(entries, 'lateral raise', 1).map((item) => item.id)).toEqual(['old'])
+  })
+
   it('finds a Polish name with or without its letters', () => {
     const entries = [
       { id: 'a', canonical_name: 'Leg Press', aliases: [{ name: 'Wypychanie nóg na suwnicy' }] },

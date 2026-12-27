@@ -120,10 +120,13 @@ describe('the name field', () => {
     expect(names(' ')).toEqual([])
   })
 
-  it('puts the exercises of the own workouts first among equally good names', () => {
-    const presses = [entry('a', 'Bench Dip'), entry('b', 'Bench Pull'), { ...entry('c', 'Bench Row'), logged: true }, { ...entry('d', 'Wide Bench Press'), logged: true }]
+  it('puts the exercises of the own workouts first, and those that the catalog got later last', () => {
+    const presses = [
+      { ...entry('a', 'Bench Dip'), added_later: true }, entry('b', 'Bench Pull'), { ...entry('c', 'Bench Row'), logged: true },
+      entry('d', 'Flat Bench Press'), { ...entry('e', 'Wide Bench Press'), logged: true, added_later: true },
+    ]
     const found = (text: string) => nameOptions(text, presses).map((option) => option.name)
-    expect(found('bench')).toEqual(['Bench Row', 'Bench Dip', 'Bench Pull', 'Wide Bench Press'])
+    expect(found('bench')).toEqual(['Bench Row', 'Wide Bench Press', 'Bench Pull', 'Flat Bench Press', 'Bench Dip'])
     expect(found('bench dip')).toEqual(['Bench Dip'])
   })
 

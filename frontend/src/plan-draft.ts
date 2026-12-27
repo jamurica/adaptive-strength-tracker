@@ -289,6 +289,7 @@ export interface LibraryEntry {
   aliases: { name: string }[]
   status: 'active' | 'pending'
   logged?: boolean
+  added_later?: boolean
 }
 
 export type NameOption =
@@ -309,11 +310,13 @@ export function nameOptions(text: string, library: LibraryEntry[]): NameOption[]
   const ranked = library.flatMap((entry) => {
     const names = [entry.canonical_name, ...entry.aliases.map((alias) => alias.name)].map(nameKey)
     if (!words.every((word) => names.some((name) => name.includes(word)))) return []
-    const rank = names.includes(typed) ? 0 : names.some((name) => name.startsWith(typed)) ? 1 : 2
+    // The same name, then the exercises of the owner's workouts, and those that a later version of the catalog added last.
+    const rank = [
+      !names.includes(typed), !entry.logged, entry.added_later === true, !names.some((name) => name.startsWith(typed)),
+    ].reduce((value, worse) => 2 * value + Number(worse), 0)
     return [{ rank, entry }]
   })
-  // Of equally good names, the exercises of the owner's workouts come first.
-  ranked.sort((first, second) => first.rank - second.rank || Number(second.entry.logged ?? false) - Number(first.entry.logged ?? false))
+  ranked.sort((first, second) => first.rank - second.rank)
   const exercises = ranked.slice(0, SHOWN_EXERCISES).map(({ entry }): NameOption => ({
     kind: 'exercise', id: entry.id, name: entry.canonical_name, pending: entry.status === 'pending',
   }))

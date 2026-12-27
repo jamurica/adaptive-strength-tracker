@@ -66,6 +66,8 @@ export interface Exercise extends ExerciseMetadata {
   unmapped_muscle_labels: UnmappedMuscleLabel[]
   /** In the list of the library: whether the owner has a workout with it. */
   logged?: boolean
+  /** In the list of the library: whether it came with a later version of the catalog. Then it goes after the others that fit. */
+  added_later?: boolean
 }
 
 export interface ExerciseMusclesUpdate {
