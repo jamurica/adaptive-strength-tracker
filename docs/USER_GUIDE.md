@@ -458,6 +458,32 @@ Only a workout dated on or after the day you saved the proposal can be compared 
 
 So save a proposal before you train. For a workout done earlier than the day of saving there is no comparison.
 
+### A lighter week
+
+You decide when to take a few easier days. AST does not suggest them, does not judge how tired you are and does not promise that they help. It only does two things: it makes the workouts of these days lighter, and it does not take them for a decline.
+
+[![A lighter week on Next workout, synthetic demo data](images/lighter-week-desktop.png)](images/lighter-week-desktop.png)
+
+1. On **Next workout** open **Lighter week** under the choices.
+2. Choose the **First lighter day** and select **Switch on**. The week has 7 days with that one. It can also begin later, or lie in the past when you had such a week already.
+
+During the week **Next workout** has the same exercises as otherwise, with or without your own plan, with about 60% of the sets, 90% of the load and at least 4 repetitions in reserve. For example, 4 × 6 at 100 kg becomes 2 × 6 at 90 kg. Under each target you see what it would be **On an ordinary day**. Where no lighter load exists, the page says so. The sheet, the page to photograph and the dashboard say that it is a lighter week. The two shares are rules of thumb, and you can change them in [Settings](#your-own-values).
+
+**After the week** your targets go on from where they were before it. Its workouts lower no load, do not count as stagnation or as a missed target, and do not slow the pace to a goal. **Why this target** says how many sessions were left out. **All targets** and the steps of **My plan** always show the ordinary targets, also during the week, and say so.
+
+- **You lifted more than planned?** An exercise with the usual number of sets counts as always when its load is heavier than in the last ordinary workout, or the same with more repetitions in the weakest set. So progress in the week is not lost.
+- **Records, volume and the muscle map** count every workout as it was.
+- **The order of your plan** goes on: a lighter module B is module B.
+- **Recorded discomfort** and long breaks count as always.
+
+Open **Lighter week** again to correct it:
+
+- **End now** makes today an ordinary day again. If you have logged a workout today, today stays the last lighter day.
+- **Change the days** moves the first or the last day, up to 7 days.
+- **Undo** takes the week back. Its workouts then count as ordinary ones, so lighter loads can lower the next targets.
+
+Only the date of a workout decides, also when you enter it later or change its date. A workout that waits is made again when you switch a week on, change or undo it, and says why. Two weeks can follow each other, but cannot share a day.
+
 ## 14. See the targets of all exercises
 
 Open **Next workout** and select the tab **All targets**. It gives targets; to choose which exercises to train, see [Proposed workout](#13-choose-the-next-workout).
@@ -579,7 +605,7 @@ One file holds everything you entered, for example for a new computer. The CSV f
 
 ### Everything in one file
 
-1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names, your own training plans with every version, and your settings with the training profile, with the exercises they use.
+1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names, your own training plans with every version, your lighter weeks, and your settings with the training profile, with the exercises they use.
 2. In the other AST, open the same place, select **Import a file** and choose the file. A table shows what it holds, how much of it would be added, how much is here already and how much is here with other values. Nothing is stored yet.
 3. Select **Import**. Everything is added, or nothing if something in the file is wrong.
 
@@ -591,7 +617,7 @@ Good to know:
 - An exercise that is there keeps its muscles. If they differ from the file, the table names the exercise, because its muscle volume can differ.
 - A workout that you log set by set and have not saved yet is only on that device, so it is not in the file. Exercises you never used are not in it either.
 - A plan comes in switched off when another one is on here.
-- A file from before the own plans, the target dates or the training profiles is accepted. Without a choice of your own the profile is then Hybrid.
+- A file from before the own plans, the target dates, the lighter weeks or the training profiles is accepted. Without a choice of your own the profile is then Hybrid.
 - Install the same or a newer version of AST on the other computer first.
 
 ### Workouts as CSV
@@ -758,6 +784,7 @@ The numbers are rules of thumb. Studies give their direction ([SOURCES.md](SOURC
 | --- | --- | --- |
 | **Exercises**, **Sets per exercise** | The number of sets of your profile, else the usual size of your last 8 workouts | The size of the proposal on **Next workout**, until you choose another number there |
 | **Moderate from**, **High above** | The limits of your profile, in Hybrid 10 and 20 weighted sets a week | Only the shade of a region on the muscle map. Give both or none |
+| **Load** and **Sets** of a lighter week | 90% and 60% | What a [lighter week](#a-lighter-week) keeps of the ordinary load and number of sets. Allowed are 50–95% of the load and 30–80% of the sets |
 | **Oldest measurement used** | 30 days | How old a body measurement may be to count for a workout. With 0 only a measurement of the same day counts |
 
 **Repetition ranges** lists the exercises with a range of your own. **Add a range** finds an exercise and asks for the lowest and highest number of repetitions; the pencil changes a range, and the bin returns the exercise to the range of your profile or its default. **Ranges of the exercises you trained in the last year** shows the range of each exercise and whether it is yours, from the profile or the default. These are the same ranges as under **Why this target** in [section 14](#14-see-the-targets-of-all-exercises).
@@ -771,6 +798,7 @@ The numbers are rules of thumb. Studies give their direction ([SOURCES.md](SOURC
 - **Workouts with RIR**: completed workouts in which at least 80% of the completed working sets have an RIR, and the calendar weeks (Monday to Sunday) with such a workout.
 - **Workouts with sleep, energy and soreness**: all three values are entered. Below it: how many of them also have RIR, and how many have an energy below and above your own median.
 - **Accepted proposals with a workout after them**: for one training profile, the one with the most.
+- **Lighter weeks, or breaks of at least 7 days**: a [lighter week](#a-lighter-week) counts once it is over and has a workout, a break when at least 7 days lie between two workouts.
 
 If you have set limits in the file `.env`, they stay the default until you give your own value here.
 

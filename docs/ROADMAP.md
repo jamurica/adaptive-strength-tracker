@@ -22,7 +22,7 @@
 | Own training plan, stage 1 | Released in 0.6.0a4. Implemented on 2026-12-26 and independently reviewed on 2026-12-27 ([plan](plans/own-plan.md), DECISIONS 093, 094): modules in the owner's order, a form and text, the next module with loads by the known rules, Busy, swaps once or in the plan, the sheet, and what a workout counted as (migration `0010_own_plans`) | Without a plan every answer of the API as before; A, B, C set up in under 3 minutes; both examples from the text to the second workout of every module; no comparison group split by a plan |
 | Own training plan, stage 2 | Released in 0.6.0a5 after an independent review on 2026-12-27 ([plan](plans/own-plan.md), DECISIONS 095 to 100): steps to a target load, whether the pace is enough (without faster progression), at most three hints for the plan, also before it is saved (migration `0011_plan_targets_and_hints`) | Without a target and hints a plan works as before, and without a plan every answer of the API is as before, except on days with two workouts (DECISIONS 096); checked on the demo and on the existing history. Open until it is used: whether the limit of 60% and three hints are right, and whether the pace helps |
 | Larger exercise catalog | Released in 0.6.0a5 after an independent review on 2026-12-27 ([plan](plans/larger-catalog.md), DECISIONS 101 to 103): 121 exercises with English and Polish names, chosen for substitutes on other equipment, an update that only adds, and a library that is easy to search | Notes, remembered names, records, goals, map and history the same as before on the demo and on a copy of the user's database |
-| **Next:** a lighter week by hand | The user switches it on for up to 7 days (user decision, 2026-12-27). Next workout then has fewer sets and lighter loads, and those workouts are no decline for the progression. AST never suggests one | Without a lighter week every answer as before; after one the targets from before it |
+| A lighter week by hand | Implemented on 2026-12-27 on `feat/lighter-week`, not reviewed and not on `main` yet ([plan](plans/lighter-week.md), DECISIONS 105): the user switches it on for up to 7 days. Next workout then has fewer sets and lighter loads, and those workouts are no decline for the progression. AST never suggests one (migration `0012_lighter_weeks`) | Without a lighter week every answer as before; after one the targets from before it |
 | V0.5, deferred until there is data | Recent load, readiness and deload suggestions (DECISIONS 068). Each starts when [its data is there](#what-waits-for-data) | The suggestions replayed on the user's own history, without medical claims |
 | V1.0 · Personalized Training System | Regularized personal models, model comparison (including the Epley n = 1 convention kept in `ast-strength-v1`, DECISIONS 029), advanced analytics and separate optional LLM integration | Walk-forward validation against simpler baselines and documented applicability and failure modes |
 
@@ -30,7 +30,7 @@
 
 These stages need records that do not exist yet. Code cannot replace them: on synthetic data every rule looks good. Each stage has a condition that can be counted, and none starts before it, unless the user decides otherwise (DECISIONS 091). The numbers are rules of thumb of this project, not results of studies.
 
-Only completed workouts count, no drafts and no demo data. A **workout with RIR** is one in which at least 80% of the completed working sets have an RIR. Its weeks are the calendar weeks with at least one such workout, so a break does not count (DECISIONS 092). **Settings** shows the counts of the first two stages and of the accepted proposals under **Data for the next stages**.
+Only completed workouts count, no drafts and no demo data. A **workout with RIR** is one in which at least 80% of the completed working sets have an RIR. Its weeks are the calendar weeks with at least one such workout, so a break does not count (DECISIONS 092). **Settings** shows the counts of the first two stages, of the accepted proposals and of the lighter weeks and breaks under **Data for the next stages**. A [lighter week](METHODOLOGY.md#a-lighter-week-by-hand) counts when it is over and has a workout.
 
 | Stage | Starts with | Why this much |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 ## Next step
 
-**A lighter week by hand** (user decision, 2026-12-27): the user switches it on, and AST never suggests one. It is no deload suggestion, which still waits for its data.
+**The independent review of the lighter week by hand** (DECISIONS 105), then its merge. It is no deload suggestion, which still waits for its data.
 
 Every other stage waits for its data ([What waits for data](#what-waits-for-data)). Release 0.6.0a5 has both stages of the own plan and the larger catalog. AST is used meanwhile, and faults found in use are fixed.
 

@@ -1371,7 +1371,7 @@ export const messages = {
     },
     data: {
       title: 'All your data in one file',
-      intro: 'Workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names and these settings, with the exercises they use. Use it to move to another computer or to keep a readable copy.',
+      intro: 'Workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, your plans and lighter weeks, repetition ranges, remembered names and these settings, with the exercises they use. Use it to move to another computer or to keep a readable copy.',
       notBackup: 'The file holds your training data, so keep it private. It does not replace a backup of the database, which also has the whole library.',
       export: 'Export everything',
       import: 'Import a file',

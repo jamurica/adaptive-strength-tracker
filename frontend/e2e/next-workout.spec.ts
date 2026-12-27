@@ -519,16 +519,22 @@ test('a lighter week from today is named on the dashboard and ends with one clic
     const row = control.getByRole('listitem').filter({ hasText: '· now' })
     await expect(row).toHaveCount(1)
 
+    // Later workouts of other tests can be in the history, so the dashboard is asked for today.
+    await page.route('**/planning/next-workout', (route) => route.continue({ url: `${route.request().url()}?as_of=${today}` }))
     await page.goto('/#/')
     await expect(page.locator('.next-summary')).toContainText('Lighter week')
 
     await page.goto('/#/next-workout')
     await summary.click()
+    // Another test of this run can have left a workout of today, and then today stays in the week.
+    const logged = await (await page.request.get(`${API}/workouts`)).json() as { performed_on: string }[]
+    const trained = logged.some((workout) => workout.performed_on === today)
+    await expect(row.getByText('Today stays in it, because you logged a workout today.')).toHaveCount(trained ? 1 : 0)
     await row.getByRole('button', { name: 'End now' }).click()
-    // Nothing was trained in it, so nothing is left of it.
-    await expect(row).toHaveCount(0)
-    expect((await isToday()).on).toBe(false)
-    await expect(page.locator('.lighter-note')).toHaveCount(0)
+    await expect(control.getByRole('button', { name: 'End now' })).toHaveCount(0)
+    if (trained) await expect(row).toContainText(`${shownDate(today)} – ${shownDate(today)}`)
+    else await expect(row).toHaveCount(0)
+    expect((await isToday()).on).toBe(trained)
   } finally {
     await removeWeeks(page.request, (first) => first === today)
   }

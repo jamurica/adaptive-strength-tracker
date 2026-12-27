@@ -44,7 +44,7 @@ The rules first make the ordinary workout, with the ordinary exercises, sets and
 
 For each exercise, a session in a lighter week is **set aside**: the progression, the level and trend of a goal, the pace to a target, stagnation and the outcome of a saved target do not read it. The next saved target waits for the next ordinary session.
 
-**It still counts as an ordinary session when it was one:** with the usual number of sets, and a heavier load than in the last ordinary session or more repetitions in its weakest set at the same load. A heavier workout in spite of the week is therefore not lost. Such a session can raise the next load. It is never read as a weaker one.
+**It still counts as an ordinary session when it was one:** with the usual number of sets, and with a heavier load than in the last ordinary session, or with more repetitions in its weakest set at the same load. A heavier workout in spite of the week is therefore not lost, and it can raise the next load. A load is lowered after two weaker sessions only when neither of them is from a lighter week.
 
 **What still reads every session:**
 
@@ -62,11 +62,12 @@ An exercise that was done for the first time in a lighter week has nothing to go
 
 ## 5. Where it is
 
-- **Next workout** · a line under the heading switches it on, with the first day. During the week it says until when, what is lighter, and has **End now**, **Change the days** and **Undo**. Each exercise shows its ordinary load and sets beside the lighter ones. Earlier weeks are listed and can be corrected.
+- **Next workout** · a line among the choices at the top switches it on, with the first day. During the week it says until when, what is lighter, and has **End now**, **Change the days** and **Undo**. Each exercise shows its ordinary load and sets beside the lighter ones. Earlier weeks are listed and can be corrected.
+- **Goals:** the chart shows the points that the trend reads, and a note says how many sessions are left out.
 - **All targets** and the steps of **My plan** keep the ordinary targets, those of after the week, and say so.
 - **Settings** has the two shares.
 - The printed sheet and the dashboard name the week.
-- `GET /lighter-weeks`, `POST /lighter-weeks`, `PUT` and `DELETE /lighter-weeks/{id}`; `lighter` in `GET /planning/next-workout` and in a saved proposal.
+- `GET` and `POST /lighter-weeks`, `PUT` and `DELETE /lighter-weeks/{id}`, `POST /lighter-weeks/{id}/end`; `lighter` in a proposal and `ordinary` in each of its exercises.
 
 ## 6. Data
 

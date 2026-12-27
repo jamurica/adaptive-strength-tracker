@@ -185,6 +185,7 @@ test('next workout print', async ({ page }, testInfo) => {
 
 // The server's own date can be later than the demo, so the page is told the day of the demo.
 test('lighter week', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'The user guide shows this page on a desktop screen.')
   const added = await page.request.post('/api/v1/lighter-weeks', { data: { starts_on: '2026-12-17' } })
   expect(added.status()).toBe(201)
   const { weeks: [week] } = await added.json() as { weeks: { id: string }[] }
@@ -196,12 +197,10 @@ test('lighter week', async ({ page }, testInfo) => {
     })
     await openNextWorkout(page)
     await page.locator('.lighter-week summary').click()
-    await resize(page, testInfo, 1500)
-    if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.lighter-week'))
+    await resize(page, testInfo, 1320)
     await capture(page, testInfo, 'lighter-week')
-    if (testInfo.project.name === 'mobile') return
     await page.emulateMedia({ media: 'print' })
-    await resize(page, testInfo, 620)
+    await resize(page, testInfo, 480)
     await expect(page.locator('.print-sheet .sheet-lighter')).toBeVisible()
     await capture(page, testInfo, 'lighter-week-print')
   } finally {
@@ -306,6 +305,10 @@ test('own plan', async ({ page }, testInfo) => {
     await page.route('**/plans/*/targets', (route) => route.continue({ url: `${route.request().url()}?as_of=2026-12-18` }))
     await page.goto('/#/progression/plan')
     await expect(page.getByRole('heading', { name: 'Change Three days' })).toBeVisible()
+    // The page is longer with what is computed after the form.
+    await expect(page.locator('.own-hints')).toBeVisible()
+    await expect(page.locator('.own-targets')).toContainText('Your recent pace is')
+    await expect(page.getByText('Last counted: A on Dec 16, 2026.')).toBeVisible()
     await resize(page, testInfo, await page.evaluate(() => document.documentElement.scrollHeight))
     await capture(page, testInfo, 'my-plan')
     await expect(page.locator('.own-targets')).toContainText('Your recent pace is')

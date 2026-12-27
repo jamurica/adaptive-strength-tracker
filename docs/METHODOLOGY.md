@@ -617,6 +617,37 @@ The owner's plan decides the exercises, the sets, the ranges and the order. AST 
 
 **Checks.** A test compares the two examples of the plan, with every load and substitute, with what the demo gives. On the demo and on the user's history two rounds of a plan with the most trained exercises started no new group for an exercise with history. These checks say that the rules do what they state, not that they train better than another plan.
 
+## A lighter week by hand
+
+The owner switches it on, for up to 7 days (DECISIONS 105, [design](plans/lighter-week.md)). AST never suggests one, does not judge fatigue and does not say that such a week helps. It is an input of the rules, like the history, and no version of them. Without a lighter week every result is as before.
+
+**The lighter workout.** The rules make the ordinary workout first. Then each of its exercises and substitutes is lowered:
+
+| | Default | Can be |
+| --- | --- | --- |
+| Sets | 60% of the ordinary number, rounded; at least one less, and at least 1 | 30–80% |
+| Load | 90% of the ordinary one, rounded down to an available load, at least one step lighter | 50–95% |
+| Repetitions | As on an ordinary day; the lower end of the range where no lighter load exists, as with body weight alone | – |
+| RIR | At least 4 | – |
+
+- Example: 4 × 6 at 100 kg, RIR 2 becomes 2 × 6 at 90 kg, RIR 4.
+- Added weight and assistance: the share counts for what is lifted together with the body mass, as in every reduction of V0.3. Without a body mass the load falls by one step.
+- **The shares are a heuristic.** Coaches describe fewer sets, fewer repetitions or both, and no study gives the best amount ([SOURCES](SOURCES.md#a-lighter-week)).
+
+**What is set aside.** A session dated in a lighter week is not read by the progression (V0.3), by the level, trend and pace of a goal, by stagnation (V0.4) and as the outcome of a saved target, which waits for the next ordinary session. So the target after the week is the one from before it. The explanation names how many sessions were left out (`lighter_sessions`).
+
+- **A heavier workout in spite of the week counts.** A session is an ordinary one when it has the usual number of sets, and a heavier load than the last ordinary session or, at the same load, more repetitions in its weakest set. It can raise the next load.
+- **No decline from a lighter week.** A load falls after two weaker sessions only when both are ordinary ones by their dates.
+- **First sessions.** An exercise without an earlier ordinary session has nothing to return to. Its sessions of the week are then its history.
+- **Breaks.** A gap or a break is the longest time without the exercise since the last ordinary session, so the lighter sessions divide it. A break right after the week is a break as always.
+- **Discomfort** recorded in the week still holds the load.
+
+**What reads everything:** records, the strength chart, volume, the muscle map, goals reached, the steps to a target load, and in the proposals the balance of the regions, variety and the days between workouts. The usual number of exercises and sets comes from workouts outside such weeks, the usual number of workouts a week from all. The order of an own plan follows every workout.
+
+**From the date alone.** Nothing is stored in a workout, so one that is entered later or moved to another day belongs to the week that has its date. A changed, ended or undone week changes the reading of its workouts at once. A proposal that waits is then made again and says why (`lighter_week_changed`).
+
+**Checks.** Without a week: every answer of the API on the demo is the one of the version before, apart from the new empty fields. On random histories, lighter sessions put between two ordinary ones do not change the next target. They say that the rules do what they state, not that such a week does any good.
+
 ## Planned muscle, fatigue and decisions
 
 The Exercise–Muscle matrix (stored since V0.1.1) assigns 1.0 for primary and 0.5 for secondary sets by default, and 0.0 for unassigned muscles. Coefficients need not sum to one. They allocate counts for comparison across days. Direct sets, weighted sets and volume load are defined above (V0.2b), and body regions under V0.2c. Goal attainment, estimated stimulus, balance and fatigue are later work with their own definitions and legends. No EMG, hypertrophy or atrophy measurement is implied by these assignments.

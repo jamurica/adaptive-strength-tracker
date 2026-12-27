@@ -71,6 +71,17 @@ For the study in the [plan of own training plans](plans/own-plan.md#2-study-of-t
 | Wong, Ngo, Tse and Smith (2013), 6RM of other exercises from the bench press. [J Sports Sci Med 12(1):38–43](https://pmc.ncbi.nlm.nih.gov/articles/PMC3761768/) | Mean errors of 6.5–8.5% in the 29 active men from whom the formulas were made | That a group formula has errors of this size even in its own data. No formula is used |
 | Ebben and colleagues (2008), leg exercises from the squat. J Strength Cond Res 22(6):1947–1949 | Standard errors of about 10–13 kg | That such estimates are wide. No formula is used |
 
+## A lighter week
+
+The user switches it on and AST does what it is told (DECISIONS 105). These sources say how such weeks are done, not how much is best. Only their abstracts were read (2026-12-27).
+
+| Source | What it says | What AST takes from it |
+| --- | --- | --- |
+| Rogerson and colleagues (2024), a survey of 246 strength and physique athletes. [Sports Med Open](https://pmc.ncbi.nlm.nih.gov/articles/PMC10948666) | All of them have such weeks, mostly to manage fatigue, and mostly with the same exercises | The same exercises |
+| Bell and colleagues (2023), a Delphi study with coaches. [Sports Med Open](https://pmc.ncbi.nlm.nih.gov/articles/PMC10511399/) | Coaches lower the volume by fewer repetitions in a set, fewer sets, or both | Fewer sets |
+| Coleman and colleagues (2024), a controlled trial with 39 people. [PeerJ](https://peerj.com/articles/16777) | One week without any training in the middle of nine weeks: less gain of strength in the legs, no difference in muscle growth | That AST promises no effect. It was a week without training, not a lighter one |
+| 90% of the load, 60% of the sets, RIR 4 | None | Judgment. The user can change the first two |
+
 ## Candidate experimental sources
 
 - STMr is an R package for load–repetitions relationships and prescription models. Review its included example data, variable support and applicable terms before using any dataset. AST cites the package as methodology context and bundles no STMr content. [STMr repository](https://github.com/mladenjovanovic/STMr)
