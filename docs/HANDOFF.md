@@ -51,6 +51,8 @@ User request, without supervision, on `feat/own-plan-targets` from `main` `76ed5
 
 **B4, VERIFIED on 2026-12-27.** `POST /plans/hints` reads the plan in the form and stores nothing; `hidden_hints` in `POST` and `PUT /plans` saves what was hidden there. My plan and **Paste a plan** show the hints before saving. `tests/test_own_plan_hints.py` compares the hints of a draft with those of the same plan once it is saved, for four plans, a change of a saved plan, hiding and another owner. Checks: the backend tests of the plan in parallel parts, Vitest, `tsc`, ESLint, Ruff, the plan specs of Playwright on desktop and mobile, screenshots looked at.
 
+**Conditions, VERIFIED on 2026-12-27.** `main` and the branch answered every GET endpoint, and then the same changes (a proposal, a workout, a new name, a change, switching off and deleting the plan), on the demo and on a temporary copy of the working database, which is deleted. Three times each: without a plan, with a plan of three modules and eight workouts since, and with target loads on it. That is 339, 343 and 343 answers on the demo and 321, 325 and 325 on the copy. The only differences are the new empty fields `target_by` and `hidden_hints` and the time of the export, so a plan with target loads also has the same workouts as on `main`. Both copies were migrated from 0010 to 0011.
+
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.

@@ -435,6 +435,7 @@ Only a workout dated on or after the day you saved the proposal can be compared 
 - You save a proposal on Tuesday, train on Wednesday and enter that workout on Friday: it is compared.
 - You enter a forgotten workout of Monday instead: it is not compared, because it was done before the proposal was saved. The proposal still waits, and the page shows a new one made from the longer history.
 - You enter a forgotten workout between the saving of an older proposal and the workout it was compared with: the forgotten one takes its place, because it came first.
+- You train twice on one day: the workout that fits the proposal better is compared. If both fit equally, it is the one that you entered first.
 
 So save a proposal before you train. For a workout done earlier than the day of saving there is no comparison.
 
@@ -571,7 +572,7 @@ Good to know:
 - An exercise that is there keeps its muscles. If they differ from the file, the table names the exercise, because its muscle volume can differ.
 - A workout that you log set by set and have not saved yet is only on that device, so it is not in the file. Exercises you never used are not in it either.
 - A plan comes in switched off when another one is on here.
-- A file from before the own plans or the training profiles is accepted. Without a choice of your own the profile is then Hybrid.
+- A file from before the own plans, the target dates or the training profiles is accepted. Without a choice of your own the profile is then Hybrid.
 - Install the same or a newer version of AST on the other computer first.
 
 ### Workouts as CSV
@@ -803,6 +804,8 @@ Seated Dumbbell Shoulder Press 3x8-12 start 14
 
 Below the form, **Steps to your targets** lists the available loads from where you started to each target. A target of 100 kg on a line with 5–8 repetitions is reached with 100 kg or more for at least 5 repetitions in one set.
 
+[![Steps to three targets and the pace of two, synthetic demo data](images/plan-targets-desktop.png)](images/plan-targets-desktop.png)
+
 - A step with a check mark is done, with the date. **next** marks the first one that is not.
 - **AST proposes 92.5 kg for now** is the load of the next workout. Your usual progression alone decides when it rises. A target never makes it faster, and a break never takes a done step away.
 - If you had done the target before you wrote it, the page names that set. If no available load is exactly your target, it names the first one that reaches it.
@@ -824,6 +827,8 @@ Below the modules, and below a plan that you paste, **Hints for this plan** show
 The share comes from the weights of your training profile and spreads the sets of your own plan over the body. **It is a heuristic, not a recommended volume.** A plan that leaves something out on purpose is fine.
 
 **See the change** shows the module with the change, and you can choose between several, for example more sets on one line or a new line in another module. **Put it into the form** fills in the form. The plan changes only when you save it. **Hide** removes a hint until you change the plan, and **Show again** brings it back.
+
+[![Preview of a change that a hint offers, synthetic demo data](images/plan-hint-desktop.png)](images/plan-hint-desktop.png)
 
 The hints are there while you still fill in the form, as soon as every module of the order has an exercise or a muscle, and they follow every change. **You can always save the plan with hints open.** What you hide before saving stays hidden in the saved plan.
 

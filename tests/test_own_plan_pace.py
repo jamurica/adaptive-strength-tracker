@@ -284,6 +284,10 @@ def test_the_demo_has_every_answer(demo: TestClient) -> None:
     assert [item["pace"]["state"] for item in found] == [
         *("faster", "slower", "not_measurable", "date_passed", "about")
     ]
+    # The table in section 9 of docs/plans/own-plan.md, in kg of estimated 1RM a week.
+    [near, *_, far] = [item["pace"] for item in found]
+    paces = [pace[name]["per_week"] for pace in (near, far) for name in ("needed", "recent")]
+    assert paces == [pytest.approx(value, abs=0.005) for value in (0.58, 0.95, 0.97, 0.95)]
     # A date moves nothing in the next workout.
     dated = get(demo, "/planning/next-workout", as_of=DAY.isoformat())["proposal"]
     plain = from_text(demo, text.replace(" by 2027-03-31", "").replace(" by 2027-01-31", ""))

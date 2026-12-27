@@ -8,11 +8,11 @@ import type { Locator, Page, TestInfo } from '@playwright/test'
 const demoDay = '2026-12-16'
 const maxBytes = 300 * 1024
 
-async function capture(page: Page, testInfo: TestInfo, name: string) {
+async function capture(page: Page, testInfo: TestInfo, name: string, part: Page | Locator = page) {
   await expect(page.locator('.loading')).toHaveCount(0)
   await page.mouse.move(0, 0)
   const path = fileURLToPath(new URL(`../../docs/images/${name}-${testInfo.project.name}.png`, import.meta.url))
-  await page.screenshot({ path, animations: 'disabled' })
+  await part.screenshot({ path, animations: 'disabled' })
   expect(statSync(path).size, `${path} is too large`).toBeLessThan(maxBytes)
 }
 
@@ -221,16 +221,15 @@ const ownPlan = `Plan: Three days
 Order: A, B, C
 
 A: Bench day
-Barbell Bench Press 4x5-8 target 100
-Seated Cable Row 3x8-12
+Barbell Bench Press 4x5-8 target 100 by 2027-03-31
+Seated Cable Row 3x8-12 target 85 by 2027-03-31
 shoulders 3x10-15
 triceps 3x10-15
 
 B: Leg day
-Barbell Back Squat 4x5-8
+Barbell Back Squat 4x5-8 target 140
 Barbell Romanian Deadlift 3x6-10
 calves 3x10-15
-abs 3x12-20
 
 C: Pull-up day
 Pull-Up 3x6-12
@@ -244,7 +243,7 @@ test('own plan', async ({ page }, testInfo) => {
   const read = await (await page.request.post('/api/v1/plans/parse', { data: { text: ownPlan } })).json() as {
     name: string; order: string[]; modules: { label: string; name: string; items: Record<string, unknown>[] }[]
   }
-  const fields = ['exercise_id', 'muscle', 'sets', 'rep_min', 'rep_max', 'target_load_kg', 'start_load_kg']
+  const fields = ['exercise_id', 'muscle', 'sets', 'rep_min', 'rep_max', 'target_load_kg', 'target_by', 'start_load_kg']
   const created = await page.request.post('/api/v1/plans', { data: {
     name: read.name, order: read.order, activate: true,
     modules: read.modules.map(({ label, name, items }) => ({
@@ -258,20 +257,37 @@ test('own plan', async ({ page }, testInfo) => {
     const sets = (weight: number, repetitions: number, count: number) => (
       Array.from({ length: count }, () => ({ set_type: 'working', status: 'completed', weight_kg: weight, repetitions, rir: 2 }))
     )
+    // On the equipment of the demo, so that the sets go on with its history.
+    const latest = async (name: string) => {
+      const id = await exerciseId(page, name)
+      for (const { id: workoutId } of await (await page.request.get('/api/v1/workouts')).json() as { id: string }[]) {
+        const { exercises } = await (await page.request.get(`/api/v1/workouts/${workoutId}`)).json() as { exercises: { exercise_id: string; equipment_id: string | null }[] }
+        const found = exercises.find((entry) => entry.exercise_id === id)
+        if (found) return { exercise_id: id, equipment_id: found.equipment_id, loading_convention: 'total', execution: 'bilateral' }
+      }
+      throw new Error(`The demo has no ${name}`)
+    }
     const trained = await page.request.post('/api/v1/workouts', { data: {
       title: 'Synthetic · Bench day', performed_on: demoDay, status: 'completed',
       exercises: [
-        { exercise_id: await exerciseId(page, 'Barbell Bench Press'), loading_convention: 'total', execution: 'bilateral', sets: sets(92.5, 6, 4) },
-        { exercise_id: await exerciseId(page, 'Seated Cable Row'), loading_convention: 'total', execution: 'bilateral', sets: sets(70, 10, 3) },
+        { ...await latest('Barbell Bench Press'), sets: sets(92.5, 6, 4) },
+        { ...await latest('Seated Cable Row'), sets: sets(70, 10, 3) },
       ],
     } })
     expect(trained.status()).toBe(201)
     workout = (await trained.json() as { id: string }).id
 
+    await page.route('**/plans/*/targets', (route) => route.continue({ url: `${route.request().url()}?as_of=2026-12-18` }))
     await page.goto('/#/progression/plan')
     await expect(page.getByRole('heading', { name: 'Change Three days' })).toBeVisible()
     await resize(page, testInfo, await page.evaluate(() => document.documentElement.scrollHeight))
     await capture(page, testInfo, 'my-plan')
+    await expect(page.locator('.own-targets')).toContainText('Your recent pace is')
+    await capture(page, testInfo, 'plan-targets', page.locator('.own-targets'))
+    await page.locator('.own-hints').getByRole('button', { name: 'See the change for abdominals' }).click()
+    await resize(page, testInfo, 620)
+    await capture(page, testInfo, 'plan-hint')
+    await page.keyboard.press('Escape')
 
     await page.goto('/#/next-workout')
     await page.getByLabel('Workout date').fill('2026-12-18')
