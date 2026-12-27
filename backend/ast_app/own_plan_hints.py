@@ -2,10 +2,10 @@
 
 A hint only offers changes. The form of the plan makes them, after a preview, and saves them as any
 other change (DECISIONS 099). Stored is only which hints the owner has hidden, for one revision of
-the plan.
+the plan. A plan that is not saved yet has the same hints, and they never keep it from being saved.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -24,10 +24,15 @@ from ast_app.goals import reference_date
 from ast_app.identity import CurrentUserId
 from ast_app.next_workout import Planner, Request
 from ast_app.observation_store import exercise_names
-from ast_app.own_plan_progress import FollowedPlan, follow_plan
+from ast_app.own_plan_progress import follow_plan, new_progress, pure_revision
 from ast_app.own_plans import HintKey
-from ast_app.planning.own_plan import MUSCLE_REGIONS, PlanLine
-from ast_app.planning.own_workout import named_exercises, own_plan_rules, planned_exercises
+from ast_app.planning.own_plan import MUSCLE_REGIONS, PlanLine, Progress
+from ast_app.planning.own_workout import (
+    kept_in_every_module,
+    named_exercises,
+    own_plan_rules,
+    planned_exercises,
+)
 from ast_app.planning.plan_hints import (
     MAX_HINTS,
     LineSets,
@@ -104,6 +109,13 @@ class PlanHintsRead(APIModel):
     without_muscles: list[str]
 
 
+class PlanDraftInput(own_plans.PlanContent):
+    """A plan as it stands in the form. ``plan_id`` is the saved one that it would change."""
+
+    plan_id: UUID | None = None
+    hidden: list[HintKey] = Field(default_factory=list, max_length=own_plans.MAX_HIDDEN)
+
+
 class HiddenHintsInput(APIModel):
     revision: Revision
     hidden: list[HintKey] = Field(max_length=own_plans.MAX_HIDDEN)
@@ -112,7 +124,9 @@ class HiddenHintsInput(APIModel):
 @dataclass(frozen=True)
 class PlanHints:
     planner: Planner
-    followed: FollowedPlan
+    progress: Progress
+    # What each muscle line keeps, by module and number of the line.
+    kept: Mapping[str, Mapping[int, str]]
     as_of: date
 
     @cached_property
@@ -123,7 +137,7 @@ class PlanHints:
     @cached_property
     def lines(self) -> list[tuple[LineSets, PlanLine, str | None]]:
         """Every line with its sets and the exercise that it has in the next workout."""
-        progress, kept = self.followed.progress, self.followed.kept
+        progress, kept = self.progress, self.kept
         rules = own_plan_rules(self.planner.rules)
         inputs = self.planner.inputs(
             self.as_of, Request(), rules=rules, named=named_exercises(progress, kept)
@@ -146,12 +160,12 @@ class PlanHints:
         if exercise_id is None and line.muscle is not None:
             # No exercise of the library trains it. The line still stands for its muscle.
             return dict.fromkeys(MUSCLE_REGIONS[line.muscle], 1.0)
-        shares = self.followed.progress.likeness.shares(exercise_id or "")
+        shares = self.progress.likeness.shares(exercise_id or "")
         return dict(self.regions.credits(shares))
 
     @cached_property
     def without_muscles(self) -> set[str]:
-        known = self.followed.progress.likeness
+        known = self.progress.likeness
         return {
             exercise_id
             for _sets, _line, exercise_id in self.lines
@@ -160,8 +174,8 @@ class PlanHints:
 
     def all(self) -> list[tuple[HintKey, SwapHint | RegionHint]]:
         """What the owner does himself first, then what is left out, then what has few sets."""
-        revision = self.followed.progress.revision
-        swaps = swap_hints(self.followed.progress)
+        revision = self.progress.revision
+        swaps = swap_hints(self.progress)
         regions = Round(
             places=revision.places,
             modules=revision.modules,
@@ -239,7 +253,7 @@ def hints_read(session: Session, found: PlanHints, hidden: list[HintKey]) -> Pla
         )
 
     return PlanHintsRead(
-        revision=found.followed.progress.revision.number,
+        revision=found.progress.revision.number,
         hints=[hint_read(key, hint) for key, hint in shown],
         hidden=hidden,
         hidden_now=sum(key in hidden for key, _hint in every),
@@ -253,8 +267,40 @@ def plan_hints_read(
     plan = own_plans.get_plan(session, plan_id, user_id=user_id)
     planner = Planner(session, choices, user_id)
     followed = follow_plan(planner, plan, planner.rows())
-    found = PlanHints(planner=planner, followed=followed, as_of=reference_date(day))
+    found = PlanHints(planner, followed.progress, followed.kept, reference_date(day))
     return hints_read(session, found, current_keys(session, plan.current.hidden_hints))
+
+
+@router.post("/hints")
+def draft_hints(
+    payload: PlanDraftInput,
+    session: DatabaseSession,
+    choices: OwnerChoices,
+    user_id: CurrentUserId,
+    as_of: Annotated[date | None, Query()] = None,
+) -> PlanHintsRead:
+    """The hints for a plan that is still in the form. Nothing is stored."""
+    plan = None
+    if payload.plan_id is not None:
+        plan = own_plans.get_plan(session, payload.plan_id, user_id=user_id)
+    draft = pure_revision(
+        own_plans.new_revision(
+            session,
+            own_plans.stored_content(session, payload, user_id=user_id),
+            number=plan.current.number + 1 if plan is not None else 1,
+            first_place=None,
+            user_id=user_id,
+        )
+    )
+    planner = Planner(session, choices, user_id)
+    if plan is None:
+        progress = new_progress(planner, draft)
+        kept = kept_in_every_module(progress)
+    else:
+        followed = follow_plan(planner, plan, planner.rows(), draft=draft)
+        progress, kept = followed.progress, followed.kept
+    found = PlanHints(planner, progress, kept, reference_date(as_of))
+    return hints_read(session, found, payload.hidden)
 
 
 @router.get("/{plan_id}/hints")

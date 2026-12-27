@@ -133,11 +133,20 @@ def followed_proposals(
 
 
 def follow_plan(
-    planner: "Planner", plan: TrainingPlan, rows: Sequence[PlanProposal]
+    planner: "Planner",
+    plan: TrainingPlan,
+    rows: Sequence[PlanProposal],
+    *,
+    draft: PlanRevision | None = None,
 ) -> FollowedPlan:
-    """``rows`` are the live proposals of the owner, newest first."""
+    """``rows`` are the live proposals of the owner, newest first.
+
+    With a ``draft``, the plan as it would be after that change is saved.
+    """
     accepted, swapped = followed_proposals(planner, plan, rows)
     revisions = tuple(pure_revision(row) for row in plan.revisions)
+    if draft is not None:
+        revisions = (*revisions, draft)
     progress = follow(
         revisions,
         done_workouts(planner),
@@ -146,6 +155,11 @@ def follow_plan(
         accepted=accepted,
     )
     return FollowedPlan(plan=plan, progress=progress, swapped=swapped, revisions=revisions)
+
+
+def new_progress(planner: "Planner", draft: PlanRevision) -> Progress:
+    """A plan that was never saved. Every workout is from before it."""
+    return follow((draft,), done_workouts(planner), likeness(planner))
 
 
 # Reading.

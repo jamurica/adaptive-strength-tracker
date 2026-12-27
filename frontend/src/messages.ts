@@ -1767,6 +1767,7 @@ export const messages = {
     hints: {
       title: 'Hints for this plan',
       intro: 'They compare the sets of one round of the order with the share of each muscle in your training profile. A set counts partly for a muscle that it trains along the way. The share is a heuristic for spreading your sets over the body. It is no recommended volume.',
+      inForm: 'In the form you can preview and use a change. The hints never keep you from saving.',
       few: (muscle: string, now: string, share: string, more: number) =>
         `${muscle}: ${now} weighted sets in a round, and the share is ${share}. About ${count(more, 'more set')} would reach it.`,
       leftOut: (muscle: string, more: number) => `${muscle}: no set in a round, also not along the way. About ${count(more, 'set')} would reach the share.`,

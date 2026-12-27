@@ -1487,6 +1487,8 @@ export interface OwnPlanInput {
   modules: OwnPlanModuleOf<OwnPlanItemInput>[]
   /** Where the next workout is in the order. Null goes on where the plan is. */
   next_place: number | null
+  /** The hints that were hidden in the form for the plan as it is now saved. */
+  hidden_hints: PlanHintKey[]
 }
 
 export interface OwnPlan {
@@ -1595,6 +1597,14 @@ export interface PlanHints {
   hidden_now: number
   /** Exercises without muscles in the library, which no hint can count. */
   without_muscles: string[]
+}
+
+/** A plan as it stands in the form, without what no hint reads. */
+export interface PlanHintsInput {
+  plan_id: string | null
+  order: string[]
+  modules: { label: string; items: Pick<OwnPlanItemInput, 'exercise_id' | 'muscle' | 'sets'>[] }[]
+  hidden: PlanHintKey[]
 }
 
 export interface PlanTextIssue {

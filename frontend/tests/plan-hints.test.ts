@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { newLine, planInput } from '../src/plan-draft'
+import { hintsInput, newLine, planInput } from '../src/plan-draft'
 import type { LineDraft, PlanDraft } from '../src/plan-draft'
 import { afterText, hintText, optionText, previewLines, sameKey, withHint } from '../src/plan-hints-format'
 import type { PlanHint, PlanHintOption } from '../src/types'
@@ -81,5 +81,32 @@ describe('hints for a plan', () => {
 
   it('are told apart by what they are about', () => {
     expect([sameKey(hamstrings.key, { ...hamstrings.key }), sameKey(hamstrings.key, swapped.key)]).toEqual([true, false])
+  })
+})
+
+describe('the hints for a form', () => {
+  it('are asked with the lines that say something, in the numbers that the options use', () => {
+    const open: PlanDraft = { ...draft, modules: [
+      { ...draft.modules[0], lines: [line({ text: 'bnch', sets: '3' }), draft.modules[0].lines[0], line({ text: 'Seated Cable Row', exercise_id: 'row' }), draft.modules[0].lines[2]] },
+      { ...draft.modules[1], lines: [line({ text: 'x', exercise_id: 'rdl', sets: '40' })] },
+      { key: 'c', label: 'C', name: '', lines: [line({})] },
+    ] }
+    expect(hintsInput(open, 'plan', [hamstrings.key])).toEqual({
+      plan_id: 'plan', order: ['A', 'B'], hidden: [hamstrings.key], modules: [
+        // Without the name that is still open and the exercise that is there twice.
+        { label: 'A', items: [{ exercise_id: 'row', muscle: null, sets: 3 }, { exercise_id: 'bench', muscle: null, sets: 4 }] },
+        // A number of sets that the form will refuse is left to AST for now.
+        { label: 'B', items: [{ exercise_id: 'rdl', muscle: null, sets: null }] },
+      ],
+    })
+    expect(withHint(open, swapped, replace)!.line).toMatchObject({ exercise_id: 'dumbbell', sets: '4' })
+    // While a module of the order is empty, nobody knows what the plan leaves out.
+    expect(hintsInput({ ...open, order: ['A', 'B', 'C'] }, null, [])).toBeNull()
+    expect(hintsInput({ ...draft, order: [] }, null, [])).toBeNull()
+  })
+
+  it('that were hidden there are saved with the plan', () => {
+    expect(planInput(draft, null, [hamstrings.key]).hidden_hints).toEqual([hamstrings.key])
+    expect(planInput(draft, null).hidden_hints).toEqual([])
   })
 })

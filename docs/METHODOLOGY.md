@@ -592,10 +592,11 @@ The owner's plan decides the exercises, the sets, the ranges and the order. AST 
 
 - *The sets of a round.* Every module as often as it comes in the order. A set counts for a region with the largest weight among its muscles there, 1 for a primary and usually 0.5 for a secondary muscle, as in the V0.5 proposals. A line with a muscle counts with the exercise that it has in the next workout, and a line without sets with the usual number.
 - *The share.* Sets of the round × 2 weighted sets × the weight of the region / the sum of the weights. The weights are those of the training profile. So the plan is only compared with itself: a plan with twice the sets has twice the share.
-- *Few sets.* Below 60% of the share, for regions with at least half of the full weight, and only when at least 2 sets are missing. The forearms, the traps, the lower back and the adductors have a quarter in most profiles and are trained along the way. A plan that has only begun therefore has no hint.
+- *Few sets.* Below 60% of the share, for regions with at least half of the full weight, and only when at least 2 sets are missing. The forearms, the traps, the lower back and the adductors have a quarter in most profiles and are trained along the way.
 - *Left out.* The same with no weighted set at all.
 - *A lasting swap.* In the last three workouts that trained the line of a named exercise, it was the same other one each time. Workouts that left the line out do not count.
 - *What is offered.* More sets on a line that trains the region directly, up to 5, or a new line for the muscle with 2 to 5 sets in a module that does not, first where its neighbours are trained. Each offer shows the share with the change, which also counts the longer round.
+- *Before the plan is saved.* The same rules read the form and pasted text, so the hints are those that the plan will have once it is saved. They wait until every module of the order has a line, because an empty module would make everything look left out that it is going to train. For a change of a saved plan, its workouts still count for a lasting swap.
 
 **The share is a heuristic and no recommended volume.** It spreads the sets that the owner has chosen evenly over the body, by weights that somebody chose. It does not know how much training is enough, and nothing in the literature supports 60% as a limit. No hint is shown as a warning, and none keeps a plan from being saved.
 

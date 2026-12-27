@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { read, write } from './api'
 import { formatDate } from './dates'
-import { useAction, useResource, useUnsavedEntries } from './hooks'
+import { useAction, usePreview, useResource, useUnsavedEntries } from './hooks'
 import { messages } from './messages'
 import { links, navigate } from './navigation'
-import { carriedPlace, draftOf, draftOfText, draftProblem, newPlan, planInput, sameDraft } from './plan-draft'
+import { carriedPlace, draftOf, draftOfText, draftProblem, hintsInput, newPlan, planInput, sameDraft } from './plan-draft'
 import type { DraftProblem, PlanDraft } from './plan-draft'
 import { PlanForm } from './plan-form'
 import { PlanHintsPanel } from './plan-hints'
@@ -94,8 +94,15 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
   const action = useAction()
   const progress = useResource<PlanProgress>(plan ? planPath(plan.id, '/progress') : null)
   const changed = !sameDraft(draft, saved)
-  // The hints are about the plan that is saved.
-  const hints = useResource<PlanHints>(plan && !changed ? planPath(plan.id, '/hints') : null)
+  // The hints of the saved plan, and those of the form as soon as it says something else.
+  const savedHints = useResource<PlanHints>(plan ? planPath(plan.id, '/hints') : null)
+  const inForm = plan === null || changed
+  // Hidden in the form. They are saved with the plan, and those of the saved plan are not: it changes.
+  const [hiddenHere, setHiddenHere] = useState<PlanHintKey[]>([])
+  const ready = plan === null || savedHints.latest !== null
+  const formHints = usePreview<PlanHints>('/plans/hints',
+    inForm && ready ? hintsInput(draft, plan?.id ?? null, [...savedHints.latest?.hidden ?? [], ...hiddenHere]) : null, 400)
+  const hints = inForm ? formHints : savedHints
   const hiding = useAction()
   const dirty = changed || chosen !== null
   useUnsavedEntries(dirty)
@@ -112,9 +119,18 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
     setDraft(next)
   }
 
-  function hide(keys: PlanHintKey[]) {
-    if (!plan) return
-    void hiding.run(() => write(planPath(plan.id, '/hidden-hints'), 'PUT', { revision: plan.revision, hidden: keys }), hints.refresh)
+  const hideSaved = (hidden: PlanHintKey[]) => plan && void hiding.run(
+    () => write(planPath(plan.id, '/hidden-hints'), 'PUT', { revision: plan.revision, hidden }), savedHints.refresh,
+  )
+
+  function hide(key: PlanHintKey) {
+    if (inForm) setHiddenHere([...hiddenHere, key])
+    else hideSaved([...savedHints.latest?.hidden ?? [], key])
+  }
+
+  function showHidden() {
+    setHiddenHere([])
+    if (savedHints.latest?.hidden.length) hideSaved([])
   }
 
   /** The form with the change of a hint. The changed line gets the focus, so that it is in sight. */
@@ -139,12 +155,17 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
       return
     }
     setProblem(null)
-    const body = planInput(draft, chosen)
+    const body = planInput(draft, chosen, hiddenHere)
     void action.run(async () => {
       if (!plan) return write<OwnPlan>('/plans', 'POST', { ...body, activate: switchOn })
       const result = await write<OwnPlan>(planPath(plan.id), 'PUT', { ...body, revision: plan.revision })
       return switchOn ? write<OwnPlan>(planPath(plan.id, '/activate'), 'POST') : result
-    }, (result) => onSaved(result, switchOn))
+    }, (result) => {
+      // The form stays open when the plan kept its revision, as with a new name.
+      setHiddenHere([])
+      savedHints.refresh()
+      onSaved(result, switchOn)
+    })
   }
 
   return (
@@ -166,8 +187,8 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
         </header>
         <PlanForm draft={draft} library={library} onAdded={onAdded} onChange={change} onOrder={(next) => { setChosen(null); change(next) }} />
         {hints.latest && (
-          <PlanHintsPanel found={hints.latest} draft={draft} busy={hiding.pending || hints.pending}
-            onHide={(key) => hide([...hints.latest!.hidden, key])} onShowHidden={() => hide([])} onUse={applyHint} />
+          <PlanHintsPanel found={hints.latest} draft={draft} busy={hiding.pending || hints.data === null}
+            onHide={hide} onShowHidden={showHidden} onUse={applyHint} />
         )}
         <Feedback text={hiding.error} error />
         <div className="own-save">
@@ -199,7 +220,7 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
               </>
             )}
             {plan && dirty && (
-              <button type="button" className="button subtle" disabled={action.pending} onClick={() => { setChosen(null); change(saved) }}>{copy.form.discard}</button>
+              <button type="button" className="button subtle" disabled={action.pending} onClick={() => { setChosen(null); setHiddenHere([]); change(saved) }}>{copy.form.discard}</button>
             )}
           </div>
           <p className="hint">

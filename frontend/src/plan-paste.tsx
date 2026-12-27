@@ -2,9 +2,10 @@ import { useId, useState } from 'react'
 import { formatDate } from './dates'
 import { usePreview } from './hooks'
 import { messages, planLabels } from './messages'
-import { nameKey } from './plan-draft'
+import { draftOfText, hintsInput, nameKey } from './plan-draft'
+import { PlanHintsNote } from './plan-hints'
 import { loadText } from './progression-format'
-import type { PlanTextIssue, PlanTextLine, PlanTextRead } from './types'
+import type { PlanHints, PlanTextIssue, PlanTextLine, PlanTextRead } from './types'
 import { ResourceFeedback } from './ui'
 
 const copy = messages.myPlan.paste
@@ -55,6 +56,7 @@ export function PlanPaste({ replaces, onUse, onClose }: {
   const names = Object.values(picked)
   const preview = usePreview<PlanTextRead>('/plans/parse', text.trim() ? { text, names } : null, 250)
   const read = preview.latest
+  const hints = usePreview<PlanHints>('/plans/hints', read && read.modules.length > 0 ? hintsInput(draftOfText(read, ''), null, []) : null, 250)
   const wrong = new Set(read?.issues.filter((issue) => issue.severity === 'error').map((issue) => issue.line))
   const errors = wrong.size
   const open = read?.modules.flatMap((module) => module.items).filter((item) => !item.muscle && !item.exercise_id).length ?? 0
@@ -100,6 +102,7 @@ export function PlanPaste({ replaces, onUse, onClose }: {
                   </ol>
                 </div>
               ))}
+              {errors === 0 && hints.latest && <PlanHintsNote found={hints.latest} />}
             </>
           )}
         </div>

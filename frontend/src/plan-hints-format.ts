@@ -1,5 +1,5 @@
 import { messages, planLabels } from './messages'
-import { MAX_LINES, isBlankLine, newLine, shownReps } from './plan-draft'
+import { MAX_LINES, countedLines, isBlankLine, newLine, shownReps } from './plan-draft'
 import type { LineDraft, PlanDraft } from './plan-draft'
 import type { PlanHint, PlanHintKey, PlanHintOption, PlanHintShare } from './types'
 
@@ -23,11 +23,13 @@ export function hintText(hint: PlanHint): string {
   return text.few(muscleName(hint), oneDecimal.format(hint.now!.sets), oneDecimal.format(hint.now!.share), hint.sets_missing!)
 }
 
-/** The lines that the server counts. It never sees the blank ones. */
 const filled = (lines: LineDraft[]) => lines.filter((line) => !isBlankLine(line))
 
-const lineOf = (draft: PlanDraft, option: PlanHintOption) =>
-  option.line === null ? undefined : filled(draft.modules.find((module) => module.label === option.module)?.lines ?? [])[option.line]
+/** The line that an option changes. Its number is among the lines that the server was asked about. */
+function lineOf(draft: PlanDraft, option: PlanHintOption): LineDraft | undefined {
+  const module = draft.modules.find((item) => item.label === option.module)
+  return module && option.line !== null ? countedLines(module)[option.line] : undefined
+}
 
 export function optionText(draft: PlanDraft, hint: PlanHint, option: PlanHintOption): string {
   if (option.kind === 'new_line') return text.option.new_line(option.module, planLabels.anyExercise(planLabels.muscle[hint.muscle!]), option.sets!)

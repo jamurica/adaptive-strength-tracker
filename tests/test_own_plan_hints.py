@@ -358,3 +358,105 @@ def test_a_hint_changes_nothing(demo: TestClient) -> None:
     found = hints(demo, plan)
     hide(demo, plan, [hint["key"] for hint in found["hints"]])
     assert answers() == before
+
+
+# While the plan is put together.
+
+
+def draft_of(plan: dict, **changes: object) -> dict:
+    """What the form asks with: no loads and no ranges."""
+    modules = [
+        {
+            "label": module["label"],
+            "items": [{k: item[k] for k in ("exercise_id", "muscle", "sets")} for item in items],
+        }
+        for module in plan["modules"]
+        if (items := module["items"])
+    ]
+    return {"order": plan["order"], "modules": modules} | changes
+
+
+def preview(client: TestClient, body: dict, code: int = 0) -> dict:
+    return send(client, "POST", f"/plans/hints?as_of={DAY.isoformat()}", body, code)
+
+
+@pytest.mark.parametrize("text", [THREE_DAYS, FULL, PUSH, THREE_DAYS.replace("A, B, C", "A, C, B")])
+def test_the_form_shows_the_hints_that_the_saved_plan_will_have(
+    demo: TestClient, text: str
+) -> None:
+    read = send(demo, "POST", "/plans/parse", {"text": text})
+    before = get(demo, "/plans")
+    found = preview(demo, draft_of(read))
+    assert found["hints"]
+    # Nothing was stored for it.
+    assert get(demo, "/plans") == before
+    # The hints keep nothing from being saved, and they stay the same.
+    assert hints(demo, from_text(demo, text)) == found
+
+
+def test_the_hints_go_along_with_the_lines_of_the_form(demo: TestClient) -> None:
+    read = send(demo, "POST", "/plans/parse", {"text": FULL})
+    assert about(preview(demo, draft_of(read))) == ["abdominals", "calves"]
+    more = draft_of(read)
+    more["modules"][1]["items"].append(line(muscle="calves"))
+    assert about(preview(demo, more)) == ["abdominals"]
+    # A single line is too little to compare a share with.
+    more = {"order": ["A"], "modules": [{"label": "A", "items": [line(muscle="calves")]}]}
+    assert about(preview(demo, more)) == []
+
+
+def test_a_change_of_a_saved_plan_is_judged_with_its_workouts(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    bench, dumbbell = exercises[BENCH], exercises[DUMBBELL]
+    log(client, 0, bench, (80, 6))
+    plan = one_module(client, line(bench, 3, "5-8"))
+    for day in (3, 6, 9):
+        log(client, day, dumbbell, (30, 8))
+    more = {
+        "order": ["A"],
+        "modules": [{"label": "A", "items": [line(bench, 4), line(muscle="back")]}],
+    }
+    # Without the plan nobody knows of the swaps.
+    assert BENCH not in about(preview(client, more))
+    found = preview(client, more | {"plan_id": plan["id"]})
+    assert BENCH in about(found) and found["revision"] == 2
+    changed = saved_with(client, plan, line(bench, 4), line(muscle="back"))
+    assert hints(client, changed) == found
+    replaced = {"order": ["A"], "modules": [{"label": "A", "items": [line(dumbbell, 4)]}]}
+    assert preview(client, replaced | {"plan_id": plan["id"]})["hints"] == []
+
+
+def test_what_is_hidden_in_the_form_stays_hidden_in_the_saved_plan(demo: TestClient) -> None:
+    read = send(demo, "POST", "/plans/parse", {"text": PUSH})
+    before = preview(demo, draft_of(read))
+    first = before["hints"][0]["key"]
+    found = preview(demo, draft_of(read, hidden=[first]))
+    assert first not in [hint["key"] for hint in found["hints"]] and found["hidden_now"] == 1
+
+    body = {k: v for k, v in content(from_text(demo, PUSH)).items() if k != "revision"}
+    plan = send(demo, "POST", "/plans", body | {"hidden_hints": [first]})
+    assert hints(demo, plan) == found
+
+    # A changed plan keeps only what was hidden in the form for this change.
+    second = before["hints"][1]["key"]
+    body = content(plan)
+    body["modules"][0]["items"][0]["sets"] = 5
+    changed = send(demo, "PUT", f"/plans/{plan['id']}", body | {"hidden_hints": [second]})
+    assert changed["revision"] == 2 and hints(demo, plan)["hidden"] == [second]
+    # The same plan under another name keeps what was hidden before.
+    body = content(changed) | {"name": "Other", "hidden_hints": [first]}
+    assert send(demo, "PUT", f"/plans/{plan['id']}", body)["revision"] == 2
+    assert hints(demo, plan)["hidden"] == [second, first]
+
+
+def test_a_draft_names_only_what_the_owner_has(
+    client: TestClient, other_client: TestClient, exercises: dict[str, str]
+) -> None:
+    plan = one_module(client, line(exercises[BENCH], 5), line(exercises[ROW], 5))
+    body = draft_of(plan, plan_id=plan["id"])
+    assert preview(client, body)["revision"] == 2
+    preview(other_client, body, 404)
+    preview(client, body | {"plan_id": str(uuid4())}, 404)
+    unknown = [{"label": "A", "items": [line(str(uuid4()))]}]
+    preview(client, {"order": ["A"], "modules": unknown}, 404)

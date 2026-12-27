@@ -117,17 +117,6 @@ class PlanContent(APIModel):
         return self
 
 
-class PlanInput(NameInput, PlanContent):
-    # Where the next workout is in ``order``. Null goes on where the plan is.
-    next_place: int | None = Field(default=None, ge=0, lt=MAX_PLACES)
-
-    @model_validator(mode="after")
-    def place_in_the_order(self) -> Self:
-        if self.next_place is not None and self.next_place >= len(self.order):
-            raise ValueError("The next workout is not in the order.")
-        return self
-
-
 class HintKey(APIModel):
     """What a hint is about: a muscle, or an exercise that a module names (``own_plan_hints``)."""
 
@@ -153,6 +142,19 @@ MAX_HIDDEN = 200
 def stored_hints(hidden: Iterable[HintKey]) -> list[dict[str, str]] | None:
     found = [key.model_dump(mode="json", exclude_none=True) for key in dict.fromkeys(hidden)]
     return found or None
+
+
+class PlanInput(NameInput, PlanContent):
+    # Where the next workout is in ``order``. Null goes on where the plan is.
+    next_place: int | None = Field(default=None, ge=0, lt=MAX_PLACES)
+    # The hints that were hidden in the form for the plan as it is now saved.
+    hidden_hints: list[HintKey] = Field(default_factory=list, max_length=MAX_HIDDEN)
+
+    @model_validator(mode="after")
+    def place_in_the_order(self) -> Self:
+        if self.next_place is not None and self.next_place >= len(self.order):
+            raise ValueError("The next workout is not in the order.")
+        return self
 
 
 class PlanCreate(PlanInput):
@@ -394,7 +396,7 @@ def stored_line(session: Session, item: PlanItemInput, *, user_id: str) -> Line:
 type Content = tuple[tuple[str, ...], list[tuple[str, str | None, list[Line]]]]
 
 
-def stored_content(session: Session, payload: PlanInput, *, user_id: str) -> Content:
+def stored_content(session: Session, payload: PlanContent, *, user_id: str) -> Content:
     modules = []
     for module in payload.modules:
         lines = [stored_line(session, item, user_id=user_id) for item in module.items]
@@ -454,13 +456,14 @@ def known_workouts(session: Session, *, user_id: str) -> tuple[date | None, list
     return last, list(session.scalars(day))
 
 
-def add_revision(
-    session: Session, plan: TrainingPlan, content: Content, first_place: int | None
+def new_revision(
+    session: Session, content: Content, *, number: int, first_place: int | None, user_id: str
 ) -> TrainingPlanRevision:
+    """The plan from now on. It is stored only once a plan has it."""
     places, modules = content
-    known_on, known = known_workouts(session, user_id=plan.user_id)
-    revision = TrainingPlanRevision(
-        number=plan.current.number + 1 if plan.revisions else 1,
+    known_on, known = known_workouts(session, user_id=user_id)
+    return TrainingPlanRevision(
+        number=number,
         places=list(places),
         first_place=None if first_place is None else first_place % len(places),
         known_on=known_on,
@@ -479,6 +482,15 @@ def add_revision(
             )
             for position, (label, name, lines) in enumerate(modules)
         ],
+    )
+
+
+def add_revision(
+    session: Session, plan: TrainingPlan, content: Content, first_place: int | None
+) -> TrainingPlanRevision:
+    number = plan.current.number + 1 if plan.revisions else 1
+    revision = new_revision(
+        session, content, number=number, first_place=first_place, user_id=plan.user_id
     )
     plan.revisions.append(revision)
     return revision
@@ -511,7 +523,8 @@ def create_plan(payload: PlanCreate, session: DatabaseSession, user_id: CurrentU
             activated_at=utc_now() if payload.activate else None,
         )
         session.add(plan)
-        add_revision(session, plan, content, payload.next_place)
+        revision = add_revision(session, plan, content, payload.next_place)
+        revision.hidden_hints = stored_hints(payload.hidden_hints)
         session.flush()
         return one_read(session, plan)
 
@@ -532,11 +545,14 @@ def change_plan(
             raise HTTPException(409, CHANGED)
         content = stored_content(session, payload, user_id=user_id)
         plan.name = payload.name
-        same, hidden = content == content_of(plan.current), plan.current.hidden_hints
+        same, hidden = content == content_of(plan.current), payload.hidden_hints
+        if same:
+            # Another name or place in the order leaves the plan as it is, and so its hints.
+            earlier = plan.current.hidden_hints or []
+            hidden = [*(HintKey.model_validate(item) for item in earlier), *hidden]
         if not same or payload.next_place is not None:
-            revision = add_revision(session, plan, content, payload.next_place)
-            # Only another place in the order: the plan is the same, and so are its hints.
-            revision.hidden_hints = hidden if same else None
+            add_revision(session, plan, content, payload.next_place)
+        plan.current.hidden_hints = stored_hints(hidden)
         session.flush()
         return one_read(session, plan)
 

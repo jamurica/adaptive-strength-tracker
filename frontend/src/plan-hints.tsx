@@ -48,10 +48,23 @@ function HintPreview({ hint, draft, onUse, onClose }: {
   )
 }
 
+/** The hints for pasted text, only to read. In the form each one offers its change. */
+export function PlanHintsNote({ found }: { found: PlanHints }) {
+  if (found.hints.length === 0) return null
+  return (
+    <section className="own-hints" aria-labelledby="own-hints-note">
+      <h3 id="own-hints-note">{text.title}</h3>
+      <p className="hint">{text.intro} {text.inForm}</p>
+      <ul>{found.hints.map((hint) => <li key={JSON.stringify(hint.key)}><p>{hintText(hint)}</p></li>)}</ul>
+    </section>
+  )
+}
+
 /** At most three hints. Each can be hidden, and none of them changes or stops anything by itself. */
 export function PlanHintsPanel({ found, draft, busy, onHide, onShowHidden, onUse }: {
   found: PlanHints
   draft: PlanDraft
+  /** The hints are from before the last change of the form, or are being hidden. */
   busy: boolean
   onHide: (key: PlanHintKey) => void
   onShowHidden: () => void
@@ -71,7 +84,7 @@ export function PlanHintsPanel({ found, draft, busy, onHide, onShowHidden, onUse
               <p>{hintText(hint)}{hint.options.length === 0 && ` ${text.full}`}</p>
               <span className="actions">
                 {hint.options.length > 0 && (
-                  <button type="button" className="button secondary small" aria-label={text.seeFor(hintSubject(hint))} onClick={() => setOpen(hint)}>{text.see}</button>
+                  <button type="button" className="button secondary small" aria-label={text.seeFor(hintSubject(hint))} disabled={busy} onClick={() => setOpen(hint)}>{text.see}</button>
                 )}
                 <button type="button" className="button subtle small" aria-label={text.hideFor(hintSubject(hint))} disabled={busy} onClick={() => onHide(hint.key)}>
                   <EyeOff size={16} aria-hidden="true" />{text.hide}

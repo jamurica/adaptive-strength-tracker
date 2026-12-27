@@ -816,7 +816,7 @@ Below the form, **Steps to your targets** lists the available loads from where y
 
 ### Hints for the plan
 
-Below the modules, **Hints for this plan** shows at most three things that you may want to change:
+Below the modules, and below a plan that you paste, **Hints for this plan** shows at most three things that you may want to change:
 
 - a muscle with clearly fewer sets than its share, or without any set, in one round of the order;
 - an exercise that you replaced by the same other one in the last three workouts of its module.
@@ -824,6 +824,8 @@ Below the modules, **Hints for this plan** shows at most three things that you m
 The share comes from the weights of your training profile and spreads the sets of your own plan over the body. **It is a heuristic, not a recommended volume.** A plan that leaves something out on purpose is fine.
 
 **See the change** shows the module with the change, and you can choose between several, for example more sets on one line or a new line in another module. **Put it into the form** fills in the form. The plan changes only when you save it. **Hide** removes a hint until you change the plan, and **Show again** brings it back.
+
+The hints are there while you still fill in the form, as soon as every module of the order has an exercise or a muscle, and they follow every change. **You can always save the plan with hints open.** What you hide before saving stays hidden in the saved plan.
 
 ### The next workout with a plan
 

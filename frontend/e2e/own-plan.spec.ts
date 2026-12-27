@@ -317,6 +317,59 @@ test('a hint is previewed, put into the form and hidden', async ({ page }, testI
   }
 })
 
+test('the hints are there before a plan is saved, and never stop it', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const text = [
+    `Plan: Early ${mine}`, 'Order: A, B', 'A:', 'Barbell Back Squat 3x5-8', 'Barbell Bench Press 3x5-8', 'Seated Cable Row 3x8-12',
+    'B:', 'Barbell Romanian Deadlift 3x6-10', 'Seated Dumbbell Shoulder Press 3x8-12', 'Pull-Up 3x6-12',
+  ]
+  const hints = page.getByRole('region', { name: 'Hints for this plan' })
+  try {
+    await page.goto('/#/progression/plan')
+    await page.getByRole('button', { name: 'Paste text' }).click()
+    const dialog = page.locator('.plan-paste')
+    const field = page.getByLabel('Text of the plan')
+    // With a line to correct and with a module that is still empty there is nothing to compare.
+    await field.fill([...text.slice(0, 6), 'B:'].join('\n'))
+    await expect(dialog.getByRole('status')).toContainText('to correct')
+    await expect(hints).toHaveCount(0)
+    await field.fill(text.join('\n'))
+    await expect(hints.getByRole('listitem')).toHaveCount(2)
+    await expect(hints).toContainText('The hints never keep you from saving.')
+    await expectNoHorizontalOverflow(page)
+    await dialog.getByRole('button', { name: 'Fill in the form' }).click()
+
+    // The same hints are under the form of the plan that nobody saved yet.
+    await expect(hints.getByRole('listitem')).toHaveCount(2)
+    await hints.getByRole('button', { name: 'See the change for calves' }).click()
+    const preview = page.getByRole('dialog', { name: 'Preview of the change' })
+    await preview.getByRole('button', { name: 'Put it into the form' }).click()
+    await expect(page.getByLabel('Exercise or muscle, A line 4')).toHaveValue('Any exercise for calves')
+    await expect(hints.getByRole('listitem')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Remove line 4 of A' }).click()
+    await expect(hints.getByRole('listitem')).toHaveCount(2)
+    await hints.getByRole('button', { name: 'Hide the hint about abdominals' }).click()
+    await expect(hints.getByRole('listitem')).toHaveCount(1)
+    expect(await savedPlan(page.request, `Early ${mine}`)).toBeUndefined()
+
+    // One hint is still open. The plan is saved as it is, and what was hidden stays away.
+    await page.getByRole('button', { name: 'Save only' }).click()
+    await expect.poll(async () => (await savedPlan(page.request, `Early ${mine}`))?.modules.map((module) => module.items.length)).toEqual([3, 3])
+    await page.reload()
+    await expect(hints).toContainText('1 hint hidden until the plan changes.')
+    await expect(hints.getByRole('listitem')).toHaveCount(1)
+    await expect(hints).toContainText('Calves: no set in a round')
+
+    // A change of the plan brings it back, already in the form.
+    await page.getByLabel('Sets, A line 1').fill('4')
+    await expect(hints.getByRole('listitem')).toHaveCount(1)
+    await page.getByRole('button', { name: 'Save only' }).click()
+    await expect(hints.getByRole('listitem')).toHaveCount(2)
+  } finally {
+    await removePlans(page.request, mine)
+  }
+})
+
 /**
  * A module reads the whole log, and saving one needs a date after every workout. Each execution
  * trains in its own year from 2900, later than every other test, and deletes what it logged.

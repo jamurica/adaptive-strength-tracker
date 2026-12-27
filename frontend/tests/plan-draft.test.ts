@@ -35,8 +35,9 @@ describe('the form of a plan', () => {
   it('saves a plan that was only opened as it was', () => {
     const draft = draftOf(plan)
     expect(sameDraft(draft, draftOf(plan))).toBe(true)
-    const { next_place, ...input } = planInput(draft, null)
+    const { next_place, hidden_hints, ...input } = planInput(draft, null)
     expect(next_place).toBeNull()
+    expect(hidden_hints).toEqual([])
     expect(input).toEqual({
       name: plan.name, order: plan.order,
       modules: plan.modules.map((module) => ({ ...module, items: module.items.map((entry) => { const { exercise_name, ...rest } = entry; return exercise_name === undefined ? entry : rest }) })),

@@ -1,6 +1,6 @@
 import { messages, planLabels, planMuscleWords } from './messages'
 import type {
-  LoadingConvention, OwnPlan, OwnPlanInput, OwnPlanItemInput, PlanMuscle, PlanTextRead,
+  LoadingConvention, OwnPlan, OwnPlanInput, OwnPlanItemInput, PlanHintKey, PlanHintsInput, PlanMuscle, PlanTextRead,
 } from './types'
 
 /** What the form of a plan holds while it is being filled in. Every number is as typed. */
@@ -37,6 +37,7 @@ export const MAX_MODULES = 10
 export const MAX_LINES = 12
 export const MAX_PLACES = 14
 export const MAX_REPS = 20
+export const MAX_SETS = 10
 
 const key = () => crypto.randomUUID()
 
@@ -139,17 +140,44 @@ function itemInput(line: LineDraft): OwnPlanItemInput {
 }
 
 /** The body that saves the plan. Empty lines at the end of a module are left out. */
-export function planInput(draft: PlanDraft, nextPlace: number | null): OwnPlanInput {
+export function planInput(draft: PlanDraft, nextPlace: number | null, hiddenHints: PlanHintKey[] = []): OwnPlanInput {
   return {
     name: draft.name.trim() || messages.myPlan.title,
     order: draft.order,
     next_place: nextPlace,
+    hidden_hints: hiddenHints,
     modules: draft.modules.map((module) => ({
       label: module.label,
       name: module.name.trim() || null,
       items: module.lines.filter((line) => !isBlankLine(line)).map(itemInput),
     })),
   }
+}
+
+/**
+ * The lines of a module that say what is trained. While a plan is filled in, a line can still be open
+ * or name an exercise twice, and the hints go past it.
+ */
+export function countedLines(module: ModuleDraft): LineDraft[] {
+  const seen = new Set<string>()
+  return module.lines.filter((line) => {
+    if (!isPicked(line) || (line.exercise_id !== null && seen.has(line.exercise_id))) return false
+    if (line.exercise_id !== null) seen.add(line.exercise_id)
+    return true
+  })
+}
+
+/**
+ * What the hints for a form are asked with. Null while a module of the order is still empty: they would
+ * name what that module is going to train.
+ */
+export function hintsInput(draft: PlanDraft, planId: string | null, hidden: PlanHintKey[]): PlanHintsInput | null {
+  const modules = draft.modules.map((module) => ({ label: module.label, items: countedLines(module).map((line) => {
+    const sets = Number(line.sets)
+    return { exercise_id: line.exercise_id, muscle: line.muscle, sets: Number.isInteger(sets) && sets >= 1 && sets <= MAX_SETS ? sets : null }
+  }) })).filter((module) => module.items.length > 0)
+  const complete = draft.order.length > 0 && draft.order.every((label) => modules.some((module) => module.label === label))
+  return complete ? { plan_id: planId, order: draft.order, modules, hidden } : null
 }
 
 export type DraftProblem =
