@@ -6,7 +6,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 - **Release:** 0.6.0a5 on `main` ([CHANGELOG](../CHANGELOG.md)): stage 2 of the [own training plan](plans/own-plan.md) (DECISIONS 095 to 100), the [larger catalog](plans/larger-catalog.md) and the variety decision (DECISIONS 101 to 103). Migration `0011_plan_targets_and_hints` since 0.6.0a4, and `python -m ast_app.seed` for the new exercises.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** the review and merge of the lighter week, stage C of the active request below. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
+- **Next:** the merge of the lighter week, stage C of the active request below. Its review is done. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" run 48 for `6907511`, the release 0.6.0a5: **both jobs succeeded**, `verify` in 20 min 7 s and `iphone` in 5 min 41 s. Run 47 for `3e9bdb4`, the merged catalog, passed too (16 min 23 s and 5 min 4 s). The limit of `verify` is 25 minutes; its time varies by some minutes from run to run. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). The commits after `6907511` change only documents and are not pushed.
 - **Working database** `.ast-local/ast.sqlite3`: at `0011_plan_targets_and_hints` since 2026-12-27, with the 121 exercises of 0.6.0a5 since the same day ([archive](handoff-archive.md), "The working database with the larger catalog"), profile Hybrid (the default, no choice stored), no goals, no saved proposal and no plan. A copy from before the exercises and a second copy from after them are checked. Change it only at the user's request, after a backup.
@@ -37,40 +37,14 @@ User request, without supervision. English only in the repository, no private da
 
 **B is done** on 2026-12-27, after the green CI of the release: the working database has the new exercises, and nothing else in it changed. See the archive, "The working database with the larger catalog".
 
-**C is implemented and verified** on the local branch `feat/lighter-week`, not merged and not pushed. Results and the checklist for the review are below, after the task. The task was: **a lighter week by hand,** branch `feat/lighter-week` from the new `main`. A short plan in `docs/plans/`, then implement without waiting:
+**C is implemented, reviewed and verified** on the local branch `feat/lighter-week` (design, results, checklist and findings in the [archive](handoff-archive.md), "A lighter week by hand"). It is **not merged and not pushed**, because the user asked for neither. CI and the iPhone suite have not seen the branch.
 
-- The user switches it on, from a chosen day for 7 days, and can end it early or undo it. AST never suggests when to do it and does not judge fatigue.
-- During it Next workout, with and without a plan, gives fewer sets and lighter loads for the same exercises. Propose default values, describe them as a heuristic, and let them be changed in Settings.
-- These workouts are no decline: they do not lower later loads, do not count as stagnation or a missed target, and do not spoil the pace. After the week the progression returns to the state before it. Records, map and volume show the truth.
-- The modules of the plan go on in their order; the print and the dashboard say that it is a lighter week.
-- Count such weeks in "Data for the next stages"; export, import, copies, migration in both directions.
-- Cases for tests: a workout entered later, changed dates, a heavier workout in spite of the lighter week, two such weeks in a row, a long break right after it. Without a lighter week the results are identical to `main`.
-- Tests, USER_GUIDE, METHODOLOGY, the local Polish guides, screenshots of the demo, full verification. No merge and no push, no migration of the working database; a checklist for the review in this file.
+**Review of C on 2026-12-27**, by a later session than the one that wrote it: one error and one wrong sentence, both fixed in `4e90c2b`. The rules without a plan, the answers without a lighter week, the migration, the data file and the pages had no finding.
 
-**Results of C, VERIFIED on 2026-12-27** (DECISIONS 105, [design](plans/lighter-week.md), migration `0012_lighter_weeks`):
+**Open points of C, none of them blocks the merge:**
 
-- **Commits** after `main` `bc107a7`: rules and API, screens, documents and screenshots, and a fix found by following a week on a copy of the working database: a lighter session after a long time without an exercise made this break look like an ordinary gap, and the full load came back.
-- **Tests:** 1830 pytest in six parts, 291 Vitest, Playwright on desktop and mobile in six parts: 169 passed, 5 skipped. Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to 0011 and to the base, and up; the seed twice. Screenshots of the demo. **CI and the iPhone suite have not seen the branch,** because it is not pushed.
-- **Without a lighter week** compared with `main`: the demo without and with a plan (443 answers each) and a copy of the working database with the 121 exercises (505 answers). 80 of 80 proposals are the same in each. The only differences are the new empty fields `lighter` and `ordinary`, the two shares in the settings, the count for the next stages, the empty table in the data file and the time of the export.
-- **A lighter week followed for three workouts and undone:** after it every exercise on the copy has the target from before it (9 of 9), and on the demo 15 of 16. The one that differs crossed the limit of a break in these days, 27 days before and 29 at its lighter session. The modules of the plan went A, B, C.
-- **Migration on the copy:** 28 tables with the same rows after 0012, and all 30 after the way back.
-
-**Checklist for the independent review of C.** The branch is `main..feat/lighter-week`. The reviewer should not be the author. Use the demo or a temporary copy, never the working database.
-
-1. **Without a week:** every answer, proposal and export as on `main`, also with a plan, with saved proposals and with past weeks that were undone.
-2. **After a week:** the next target is the one from before it for every action: more load, more repetitions, hold, less load, after a gap, after a break, a changed range, one session only. Also for added weight, assistance, body weight alone, and one or two sides.
-3. **`set_lighter_aside` in `analytics/progression.py`:** is a session read that should not be, or the reverse? The rule for a heavier workout: the usual sets, and a heavier load or more repetitions in the weakest set. Can a tired but heavier single workout do harm?
-4. **Gaps:** a break before the week, right after it, and one between two such weeks. The rhythm comes from before the week until the next ordinary session.
-5. **Entered later, moved, changed dates, ended today, undone, two in a row, a week in the past over many workouts:** the results follow at once and a waiting proposal is made again with the reason. An accepted proposal stays.
-6. **The lighter workout:** the same exercises, order and substitutes as on an ordinary day; the load is never above the ordinary one and one that the equipment allows; at least one set; swaps, both modules of a day and the start load of a plan.
-7. **Goals:** level, trend, pace, forecast, stagnation and the outcome of a saved target do not read the week; a goal that is reached in it counts as reached.
-8. **Truth:** records, charts, volume, map, history and CSV with every lighter workout.
-9. **Words:** nothing suggests such a week, judges fatigue or promises an effect. The values are called a heuristic in the guide, METHODOLOGY and Settings. SOURCES agrees with the papers; of two of them only the abstract could be read.
-10. **Pages:** switching on, ending, correcting and undoing with the keyboard only, 320–390 px without sideways scrolling, the print, the dashboard, the notes in All targets, My plan and Goals. The iPhone suite in CI after a push.
-11. **Data:** migration both ways on a copy, a data file of 0.6.0a5 and one with weeks, a week that overlaps one that is there, a file with a wrong week.
-12. **Owner scoping (DECISIONS 039):** the weeks of somebody else give 404 and change no target.
-13. **Data for the next stages:** which weeks count, and that a future or an empty one does not.
-14. **Privacy:** no load, date or name from private notes in documents, tests, screenshots or commits.
+- **A plan with many more sets than usual.** With 5 sets in the plan and 3 so far, the lighter workout has 3 sets, which is the usual number. When the plan also asks for a heavier range, its load is above the last ordinary one, so it counts as a heavier workout. After the week the load goes on from it instead of being worked out again. In 25 of 400 random plans of this kind with the exercise in two modules, and in none of 400 with it in one; for example 102.5 kg instead of 115 kg: careful, and never below the last ordinary load. Not changed, because the rule would have to know the plan.
+- **A heavier but failed workout in the week** can hold its load for one session longer than on ordinary days, because a load falls only after two weaker ordinary sessions (as decided in 105).
 
 **Report at the end:** each stage apart, findings, hashes, tests, CI, the state of the working database and its copies, decisions for the user.
 
@@ -78,9 +52,9 @@ User request, without supervision. English only in the repository, no private da
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
+- **The first field of a dialog has no focus** (`main`, P3, found in the review of C): `autoFocus` has no effect in `Dialog` of `frontend/src/ui.tsx`, because React asks for the focus before `showModal()`. The keyboard starts at **Close**, one Tab before the field.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a5 (2026-12-27). They are not tested by CI and can become stale with the next change of a page.
-
 
 ## Open decisions
 
@@ -90,5 +64,5 @@ User request, without supervision. English only in the repository, no private da
 
 ## Next executable step
 
-1. An independent review of `feat/lighter-week` with the checklist in HANDOFF.md of that branch, then the merge and a push at the user's request. The working database needs migration 0012 only after that.
+1. At the user's request: fast-forward `main` to `feat/lighter-week`, push, and wait for CI with the iPhone suite. Only then, also at the user's request and after a backup, migration 0012 on the working database; until then AST on this computer has to run from `main`, because the code of the branch needs the new table.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.

@@ -3417,3 +3417,65 @@ Stage B of the request "Review and merge of the larger catalog, the working data
 - **The working database:** the same numbers. 27 tables have the same rows; new are 61 exercises, 267 names and 145 muscles, and of the old exercises only the version of the catalog changed. Its answers are those of the trial.
 - **Second copy** on `C:` with `scripts/offsite_backup.py copy`, read back; `restore` into a temporary file: integrity ok, all 30 tables the same as the working database.
 - **AST started with the shortcut** in 7 s: dashboard, Next workout, My plan, Goals, Muscle map, Exercise library with 121 exercises and Settings open without an error and without a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
+
+## A lighter week by hand · 2026-12-27
+
+Stage C of the request "Review and merge of the larger catalog, the working database, a lighter week". The first part is the handoff of the session that implemented it, unchanged.
+
+**C is implemented and verified** on the local branch `feat/lighter-week`, not merged and not pushed. Results and the checklist for the review are below, after the task. The task was: **a lighter week by hand,** branch `feat/lighter-week` from the new `main`. A short plan in `docs/plans/`, then implement without waiting:
+
+- The user switches it on, from a chosen day for 7 days, and can end it early or undo it. AST never suggests when to do it and does not judge fatigue.
+- During it Next workout, with and without a plan, gives fewer sets and lighter loads for the same exercises. Propose default values, describe them as a heuristic, and let them be changed in Settings.
+- These workouts are no decline: they do not lower later loads, do not count as stagnation or a missed target, and do not spoil the pace. After the week the progression returns to the state before it. Records, map and volume show the truth.
+- The modules of the plan go on in their order; the print and the dashboard say that it is a lighter week.
+- Count such weeks in "Data for the next stages"; export, import, copies, migration in both directions.
+- Cases for tests: a workout entered later, changed dates, a heavier workout in spite of the lighter week, two such weeks in a row, a long break right after it. Without a lighter week the results are identical to `main`.
+- Tests, USER_GUIDE, METHODOLOGY, the local Polish guides, screenshots of the demo, full verification. No merge and no push, no migration of the working database; a checklist for the review in this file.
+
+**Results of C, VERIFIED on 2026-12-27** (DECISIONS 105, [design](plans/lighter-week.md), migration `0012_lighter_weeks`):
+
+- **Commits** after `main` `bc107a7`: rules and API, screens, documents and screenshots, and a fix found by following a week on a copy of the working database: a lighter session after a long time without an exercise made this break look like an ordinary gap, and the full load came back.
+- **Tests:** 1830 pytest in six parts, 291 Vitest, Playwright on desktop and mobile in six parts: 169 passed, 5 skipped. Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to 0011 and to the base, and up; the seed twice. Screenshots of the demo. **CI and the iPhone suite have not seen the branch,** because it is not pushed.
+- **Without a lighter week** compared with `main`: the demo without and with a plan (443 answers each) and a copy of the working database with the 121 exercises (505 answers). 80 of 80 proposals are the same in each. The only differences are the new empty fields `lighter` and `ordinary`, the two shares in the settings, the count for the next stages, the empty table in the data file and the time of the export.
+- **A lighter week followed for three workouts and undone:** after it every exercise on the copy has the target from before it (9 of 9), and on the demo 15 of 16. The one that differs crossed the limit of a break in these days, 27 days before and 29 at its lighter session. The modules of the plan went A, B, C.
+- **Migration on the copy:** 28 tables with the same rows after 0012, and all 30 after the way back.
+
+**Checklist for the independent review of C.** The branch is `main..feat/lighter-week`. The reviewer should not be the author. Use the demo or a temporary copy, never the working database.
+
+1. **Without a week:** every answer, proposal and export as on `main`, also with a plan, with saved proposals and with past weeks that were undone.
+2. **After a week:** the next target is the one from before it for every action: more load, more repetitions, hold, less load, after a gap, after a break, a changed range, one session only. Also for added weight, assistance, body weight alone, and one or two sides.
+3. **`set_lighter_aside` in `analytics/progression.py`:** is a session read that should not be, or the reverse? The rule for a heavier workout: the usual sets, and a heavier load or more repetitions in the weakest set. Can a tired but heavier single workout do harm?
+4. **Gaps:** a break before the week, right after it, and one between two such weeks. The rhythm comes from before the week until the next ordinary session.
+5. **Entered later, moved, changed dates, ended today, undone, two in a row, a week in the past over many workouts:** the results follow at once and a waiting proposal is made again with the reason. An accepted proposal stays.
+6. **The lighter workout:** the same exercises, order and substitutes as on an ordinary day; the load is never above the ordinary one and one that the equipment allows; at least one set; swaps, both modules of a day and the start load of a plan.
+7. **Goals:** level, trend, pace, forecast, stagnation and the outcome of a saved target do not read the week; a goal that is reached in it counts as reached.
+8. **Truth:** records, charts, volume, map, history and CSV with every lighter workout.
+9. **Words:** nothing suggests such a week, judges fatigue or promises an effect. The values are called a heuristic in the guide, METHODOLOGY and Settings. SOURCES agrees with the papers; of two of them only the abstract could be read.
+10. **Pages:** switching on, ending, correcting and undoing with the keyboard only, 320–390 px without sideways scrolling, the print, the dashboard, the notes in All targets, My plan and Goals. The iPhone suite in CI after a push.
+11. **Data:** migration both ways on a copy, a data file of 0.6.0a5 and one with weeks, a week that overlaps one that is there, a file with a wrong week.
+12. **Owner scoping (DECISIONS 039):** the weeks of somebody else give 404 and change no target.
+13. **Data for the next stages:** which weeks count, and that a future or an empty one does not.
+14. **Privacy:** no load, date or name from private notes in documents, tests, screenshots or commits.
+
+**Review of C, done and VERIFIED on 2026-12-27** by a later session, after an interruption of the first one. The worktree was clean and nothing was lost. 1830 pytest and Ruff passed before any change.
+
+| Finding | State |
+| --- | --- |
+| C1 · P2: in an own plan with another range than before, the target after the week was not the one from before it. The range came from the lighter session, the repetitions from the ordinary one, so the change of the range was not seen and the load was not worked out again. The same for an exercise in two modules with different ranges, when one of them was first trained in the week. In 158 of 400 and 146 of 400 random plans; for example 80 kg instead of 77.5 kg, or 50 kg instead of 72.5 kg | FIXED (`4e90c2b`), 0 of 800 after it, two tests that fail on the code before |
+| C2 · P3: "35 days since the last session" was wrong when a lighter session lay after the break. Now "35 days without a session" | FIXED |
+| C3 · P3: METHODOLOGY said that all first sessions of an exercise in the week count, but later ones count only when they are heavier; two slips in DATA_DICTIONARY | FIXED |
+| C4 · P3 (`main`): the first field of a dialog has no focus | Open, in HANDOFF |
+| C5 · P3: a plan with many more sets than usual and a heavier range | Open, in HANDOFF |
+
+**Checks of the review, by number of the checklist:**
+
+- **1:** `main`, the branch, and the branch after four weeks that were switched on and undone, each with its own demo database: 344 answers, among them 29 proposals, every goal, the previews of the profiles, an own plan with its targets and hints, saved targets and proposals, and the exports. The only differences are the new empty fields, the two shares, the count for the next stages, the empty table and times of saving.
+- **2, 4:** 7200 random histories with one to three lighter workouts (total load, added weight, assistance, body weight alone, with and without a body mass, changed ranges): the target is the one from before the week in all of them, except where the longer pause alone makes a gap or a break.
+- **3:** a heavier workout can only raise or hold a load. It can hold one for a session longer (HANDOFF).
+- **5, 6, 7, 8, 12, 13:** the code and its tests read, no finding.
+- **9:** the words in the pages and documents read. The sources were not looked up again.
+- **10:** Next workout with the open panel, All targets, My plan, dashboard, Log set by set, Settings and two goals at 320, 360 and 390 px without sideways scrolling; switching on, ending and undoing with the keyboard only.
+- **11:** Alembic up, `check`, down to 0011 and to the base, and up. A data file written by the code of 0.6.0a5 (74 workouts, 1055 sets, a plan, two proposals) into an empty database, twice: all added, then all present.
+- **14:** no private path, address or note in the changes or commit messages.
+
+**After the fixes:** 1832 pytest (nine files at a time, 134 s), 291 Vitest, Ruff check and format, ESLint, `tsc`, build, `pip check`; Playwright on desktop and mobile in six parts (2.4 min): 169 passed, 5 skipped. The working database was not opened: the fixes concern only an own plan, and it has none.
