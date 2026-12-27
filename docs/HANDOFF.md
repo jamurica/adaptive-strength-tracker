@@ -41,7 +41,10 @@ User request, without supervision. English only in the repository, no private da
 | A2 · P2: in an own plan, a line with only a muscle took a catalog exercise that was never done, when the own one stood in another module. Against the variety decision | FIXED |
 | A3 · P2 (`main`): a target or a date added to a plan withdrew an accepted workout, although nothing in it changes | FIXED |
 | A4 · P3: a Polish name that was not added, because the user has it for another exercise, was not listed | FIXED |
+| A6 · P3 (`main`), found by a browser test under load: what is typed into the form of a plan right after saving was lost, until the list of plans was read again | FIXED |
 | A5 · P3: "Bodyweight Calf Raise" was a name of the raise on one leg; mostly it means both legs | FIXED |
+
+**A is VERIFIED locally on 2026-12-27.** 1729 pytest in eight parts, 282 Vitest, Playwright on desktop and mobile in six parts: 165 passed, 5 skipped. In the first run two browser tests failed under load: one showed A6, the other clicked before the page had read its list again (the test waits now). Ruff, ESLint, `tsc`, build, `pip check`; Alembic up, `check`, down to 0010 and to the base, and up; the update of an empty catalog twice. 584 and 280 past proposals have the same exercises, loads, sets and substitutes with `ast-plan-v3` and `v4`; in 105 simulated workouts on a copy of the working database an exercise that was never done came 6 times before and never after. No match of 4261 and 4502 written names was lost.
 
 Without a finding, by own probes: 80 proposals each on the demo and on a copy of the working database with the same exercises, sets and loads as on `main`; 4502 written names without a lost match or a changed order; the notes with the same preview; a merged own exercise, a second update, an error in the middle, a data file between the catalogs. Of the targets: 14 random plans with targets, dates and hidden hints added in the middle of the history or at its end give the same loads, order, progress, goals, stagnation, hints and CSV as without them.
 

@@ -21,6 +21,7 @@
 
 - Of two workouts on one day, a proposal that AST chose is compared with the one that fits it better, and of equal ones with the one entered first (DECISIONS 096).
 - A new target or date in a plan leaves an accepted workout as it is. Only a change of what the workouts contain asks for a new one (DECISIONS 103).
+- What you type into the form of a plan right after saving it is no longer lost.
 
 **To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0011_plan_targets_and_hints`: two empty columns; no existing row changes). For the new exercises, run `python -m ast_app.seed` afterwards.
 
