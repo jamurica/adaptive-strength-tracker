@@ -35,12 +35,12 @@ flowchart LR
 
 ## How the rules are tested
 
-A limit that is chosen after the result proves nothing. So the aim and the limit are written down and committed before a study runs.
+A limit that is chosen after the result proves nothing, so the aim and the limit are set first. For the simulated year and the changed rules, the git history shows it. The limit for forecasts is weaker: it was chosen on the demo and only then tried on a real log.
 
-| Question | Limit set before | Result | Decision |
+| Question | Limit | Result | Decision |
 | --- | --- | --- | --- |
 | Can similar exercises give the first weight of a new one? | Median error of at most 15% | 38% on one real log | **Rejected.** AST leaves the choice to you |
-| When may a goal show a trend? | 20 past forecasts, 10% better than two simple ones | In the demo for one of four time spans | Shown only there, with its past error |
+| When may a goal show a trend? | 20 past forecasts, 10% better than two simple ones | In the demo for one of four time spans; a real log was too short | Shown only where it passes, with its past error |
 | Does the program follow its own rules for a year? | No difference from the independent referee | None in 103,181 targets, but one broken promise and nine odd results | **Four rules changed** |
 | Did the changes help? | 25% fewer standstills (the weight stays while strength grows), nothing else clearly worse | 17% fewer; large drops in weight from 71 to 14 | Kept, **aim missed** |
 | May AST say "Declining"? | True in 70% of the weeks | 10%, and 14% with another rule | **Word removed** |
