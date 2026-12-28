@@ -911,4 +911,6 @@ You need not mark anything. After you save or import a workout, AST says **Count
 | You trained something else | B stays next. The workout counts for your loads and records as always |
 | You enter, change or delete an earlier workout | The place in the order is worked out again |
 
+**The same exercise in two modules,** for example a squat of 4-6 in A and 10-12 in B, has two loads that go on separately. A light squat does not take the heavy one down, and a heavy one does not move the light one up, also when you squat outside the plan. AST then sees from the load and the repetitions which of the two it was. If that is not clear, neither changes.
+
 **Change** corrects the answer: another module, **Outside the plan**, or later **As AST counts it** to take the correction back. A workout from before the plan was saved does not count in it.

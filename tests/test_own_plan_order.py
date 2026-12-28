@@ -1,4 +1,4 @@
-"""Which module a workout was and which one is next (rules ``ast-own-plan-v2``).
+"""Which module a workout was and which one is next (rules ``ast-own-plan-v3``).
 
 Pure rules on synthetic workouts. The cases are those of docs/plans/own-plan.md, section 3.
 """

@@ -268,7 +268,7 @@ def test_the_next_module_is_the_next_workout(demo: TestClient) -> None:
         "then": "B",
         "then_name": "Leg day",
     }
-    assert proposal["version"] == "ast-own-plan-v2"
+    assert proposal["version"] == "ast-own-plan-v3"
     assert (found["regenerated"], found["changes"]) == ([], [])
     assert names(proposal)[:2] == [BENCH, ROW]
     size = proposal["size"]
@@ -746,10 +746,10 @@ def test_a_module_that_waits_moves_with_the_data_file(
     row["inputs"]["plan"]["next"] = "A"
     # The rules of a plan are compared like all others.
     known = data_file.rules_here()
-    assert "ast-own-plan-v2" in known
-    changed = known | {"ast-own-plan-v2": "0" * 64}
+    assert "ast-own-plan-v3" in known
+    changed = known | {"ast-own-plan-v3": "0" * 64}
     monkeypatch.setattr(data_file, "rules_here", lambda: changed)
-    assert "ast-own-plan-v2" in send(empty, "POST", "/transfer/data", data, 409)["detail"]
+    assert "ast-own-plan-v3" in send(empty, "POST", "/transfer/data", data, 409)["detail"]
     monkeypatch.setattr(data_file, "rules_here", lambda: known)
     send(empty, "POST", "/transfer/data", data)
     assert get(empty, NEXT) == get(demo, NEXT)

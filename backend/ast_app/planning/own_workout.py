@@ -1,4 +1,4 @@
-"""The workout of one module of an own plan (``ast-own-plan-v2``, DECISIONS 093).
+"""The workout of one module of an own plan (``ast-own-plan-v3``, DECISIONS 093).
 
 There is no second engine. Loads and repetitions come from the V0.3 rules with the range of the
 line, the exercise for a muscle from the values of the V0.5 selection, and the substitutes from the
@@ -80,6 +80,8 @@ SIMILAR_FROM = 0.8
 SIMILAR_RESULTS = 2
 # A main region trained directly this many days ago or less gets a note.
 RECENT_DAYS = 1
+# A load this close to the last one of a heavy or a light line is a load of that line.
+SAME_LOAD_SHARE = Decimal("0.10")
 
 
 @lru_cache
@@ -145,6 +147,40 @@ class ModuleWorkout:
     label: str
     items: tuple[PlannedItem, ...]
     proposal: WorkoutProposal
+
+
+def closest_range(
+    session: Session,
+    ranges: Collection[tuple[int, int]],
+    last: Mapping[tuple[int, int], Decimal | None],
+) -> tuple[int, int] | None:
+    """Which of the ranges of a heavy and a light line a session belongs to, or None.
+
+    ``last`` holds the last working load of each. A load close to that of one line only decides.
+    Otherwise the nearest load and the nearest repetitions have to agree. While a line has no load
+    yet, the repetitions decide, but never for a line with a load that is far from this one.
+    """
+
+    def nearest(distance: Mapping[tuple[int, int], Decimal]) -> tuple[int, int] | None:
+        least = min(distance.values())
+        found = [bounds for bounds, value in distance.items() if value == least]
+        return found[0] if len(found) == 1 else None
+
+    median = session.median_repetitions
+    by_repetitions = nearest(
+        {bounds: max(bounds[0] - median, median - bounds[1], Decimal(0)) for bounds in ranges}
+    )
+    load = session.working_load
+    known = {bounds: value for bounds in ranges if (value := last.get(bounds)) is not None}
+    if load is None or not known:
+        return by_repetitions
+    away = {bounds: abs(load - value) for bounds, value in known.items()}
+    close = [bounds for bounds, value in away.items() if value <= known[bounds] * SAME_LOAD_SHARE]
+    if len(known) < len(ranges):
+        return None if by_repetitions in known and by_repetitions not in close else by_repetitions
+    if len(close) == 1:
+        return close[0]
+    return by_repetitions if nearest(away) == by_repetitions else None
 
 
 def named_exercises(progress: Progress, kept: Mapping[str, Mapping[int, str]]) -> frozenset[str]:
@@ -334,6 +370,42 @@ class _Maker:
                     found[index] = (name, False)
         return filled
 
+    # The same exercise as a heavy and a light one.
+
+    def ranges_of(self, exercise_id: str) -> dict[tuple[int, int], set[str]]:
+        """The ranges that the plan has for an exercise it names, each with its modules."""
+        found: dict[tuple[int, int], set[str]] = defaultdict(set)
+        for module in self.progress.revision.modules:
+            for line in module.lines:
+                if line.exercise_id == exercise_id:
+                    found[self.rep_range(exercise_id, line).bounds].add(module.label)
+        return found
+
+    def placed(self, key: ComparisonKey) -> dict[str, tuple[int, int] | None]:
+        """The range that each workout without a line for the exercise belongs to (DECISIONS 108).
+
+        Only for an exercise that the plan names with different ranges, and only since the plan was
+        saved: a workout outside the plan, one that fits two modules, or the exercise as something
+        more in a third module. Without a clear answer the range is None, and no line reads it.
+        """
+        ranges = self.ranges_of(key.exercise_id)
+        if len(ranges) < 2:
+            return {}
+        since = {item.workout.workout_id for item in self.progress.workouts}
+        last: dict[tuple[int, int], Decimal | None] = {}
+        found: dict[str, tuple[int, int] | None] = {}
+        for session in reversed(build_sessions(self.sets_of.get(key, []), self.inputs.as_of)):
+            line = self.trained_as.get((session.workout_id, key.exercise_id))
+            if line is not None:
+                bounds = self.rep_range(key.exercise_id, line.line).bounds
+            elif session.workout_id in since:
+                bounds = found[session.workout_id] = closest_range(session, tuple(ranges), last)
+            else:
+                continue
+            if bounds in ranges and not session.lighter:
+                last[bounds] = session.working_load
+        return found
+
     # Targets.
 
     def rep_range(self, exercise_id: str, line: PlanLine) -> RepRange:
@@ -342,21 +414,26 @@ class _Maker:
         return resolve_rep_range(exercise_id, self.sources.user_ranges, self.sources.progression)
 
     def own_sets(self, key: ComparisonKey, wanted: RepRange) -> list[SetObservation]:
-        """The sets of the group without those that another module trained in another range.
+        """The sets of the group without those that belong to another range of the plan.
 
         A heavy and a light day of one exercise then each go on from their own last session. Without
         any session left, the other module's result is the only one there is. One of a lighter week
         is no result to go on from while there is an ordinary one (DECISIONS 105).
         """
         own = self.sets_of.get(key, [])
+        placed, ranges = self.placed(key), self.ranges_of(key.exercise_id)
 
         def of_other_range(item: SetObservation) -> bool:
+            if item.workout_id in placed:
+                return placed[item.workout_id] != wanted.bounds
             found = self.trained_as.get((item.workout_id, key.exercise_id))
-            return (
-                found is not None
-                and found.label != self.label
-                and self.rep_range(key.exercise_id, found.line).bounds != wanted.bounds
-            )
+            if found is None:
+                return False
+            bounds = self.rep_range(key.exercise_id, found.line).bounds
+            if bounds == wanted.bounds:
+                return False
+            # Of this module, but from before its line and another one changed places.
+            return found.label != self.label or bool(ranges.get(bounds, set()) - {self.label})
 
         left = [item for item in own if not of_other_range(item)]
         for sets in (left, own):
@@ -369,6 +446,9 @@ class _Maker:
         found = self.trained_as.get((last.workout_id, key.exercise_id))
         if found is not None:
             return self.rep_range(key.exercise_id, found.line).bounds
+        placed = self.placed(key).get(last.workout_id)
+        if placed is not None:
+            return placed
         saved = range_at(self.sources.saved_ranges.get(key, ()), last)
         if saved is not None:
             return saved

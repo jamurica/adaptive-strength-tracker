@@ -567,7 +567,7 @@ Three compound lifts with free weights keep the range of "All others" in Strengt
 
 **Checks.** On the demo, 59 proposals of each profile: no broken limit and no gap to the optimum ([report](../research/profile-replay.md)). The demo followed no profile, so this says nothing about an effect of training.
 
-## Own training plan (rules `ast-own-plan-v2`)
+## Own training plan (rules `ast-own-plan-v3`)
 
 The owner's plan decides the exercises, the sets, the ranges and the order. AST adds loads, exercises for a muscle, substitutes and notes, with the rules above. For a muscle it takes an own exercise, then a basic one, each first when no other module has it. One from the rest of the catalog comes only when neither is left (`ast-own-plan-v2`, DECISIONS 103; in v1 it came before an own exercise of another module). The design with its reasons is [own-plan.md](plans/own-plan.md) (DECISIONS 093).
 
@@ -582,6 +582,14 @@ The owner's plan decides the exercises, the sets, the ranges and the order. AST 
 **What is next.** The place in the order after the last counted workout, by date. If another module was trained, the order goes on from its nearest place, and the modules in between are named as skipped. A module that is not in the order moves nothing. Only completed workouts after the last one known when the plan was saved count. Nothing is stored but the corrections.
 
 **Loads.** The V0.3 target with the range of the line. When this range differs from the one used so far, V0.3 works the load out again (DECISIONS 048). After a single session it is worked out from that result: e1RM and two repetitions above the lower end of the range. Without a session there is the owner's `start` load or none, and the last recorded results in at most two similar exercises stand beside it: same movement pattern and mechanics, a cosine of the muscle weights of at least 0.8, trained in the last 365 days. No load is estimated from them. [The study](../research/careful-start-replay.md) found no kind of pair that is reliable enough.
+
+**The same exercise as a heavy and a light one** (DECISIONS 108). When the plan names an exercise with two or more different ranges, each line reads only the sessions of its own range. A workout that counted as one of these modules belongs to the range of its line. A workout since the plan was saved that counted for no line, because it was outside the plan, fits two modules, or had the exercise as something more in a third module, is given to a line by its result:
+
+- A working load within 10% of the last one of exactly one line belongs to that line.
+- Otherwise the nearest load and the nearest repetitions have to agree. If they do not, the workout belongs to no line and changes no load.
+- While a line has no session of its own, the repetitions decide, but not for another line whose load is far away.
+
+So a light workout never takes the heavy line down, and a heavy one never moves the light line up. A lower result in the module itself and a break work as always. An exercise in one module only, or with equal ranges, is not touched by this. 10% is a heuristic: it is what the rule for a break takes off, and two lines closer than that are told apart by the repetitions. A line without any session of its own still begins from the other line's result, worked out for its range. The workout stays in history, records and progress of the exercise in every case.
 
 **A target load as steps** (DECISIONS 097). `target 100` means what a goal means: 100 kg or more for at least the lower end of the range in one completed set that is no warm-up. The steps are the loads that V0.3 could give one after the other: the same device list, grid or ladder, the same minimum step.
 

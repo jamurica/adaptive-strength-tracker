@@ -1,6 +1,6 @@
 """The workout of a module of an own plan: what the plan decides and what AST adds.
 
-Pure rules on a synthetic history (``ast-own-plan-v2``, docs/plans/own-plan.md, section 4).
+Pure rules on a synthetic history (``ast-own-plan-v3``, docs/plans/own-plan.md, section 4).
 """
 
 from collections.abc import Iterable, Mapping
@@ -28,6 +28,7 @@ from ast_app.planning.own_workout import (
     PlannedItem,
     TargetSources,
     kept_in_every_module,
+    line_targets,
     named_exercises,
     own_plan_rules,
     propose_module,
@@ -163,7 +164,7 @@ def test_named_exercises_stay_in_their_order_with_the_sets_and_range_of_the_line
     # What the line leaves open comes from the usual size and the usual range.
     assert (row.sets, row.rep_low, row.rep_high) == (3, 8, 10)
     assert {item.item.place for item in found.items} == {"plan"}
-    assert found.proposal.version == "ast-own-plan-v2"
+    assert found.proposal.version == "ast-own-plan-v3"
 
 
 def test_loads_are_those_of_v03_with_the_range_of_the_line() -> None:
@@ -421,6 +422,162 @@ def test_the_only_result_of_the_other_module_is_still_a_result() -> None:
     assert item.item.candidate.load_kg is not None and item.item.candidate.load_kg > 60
 
 
+HEAVY_LIGHT = {
+    "A": [line(BENCH, 3, "5-8"), line(ROW, 3)],
+    "B": [line(BENCH, 3, "10-12"), line("leg-press", 3)],
+    "C": [line(PRESS, 3), line(DEADLIFT, 3)],
+}
+
+
+def heavy_and_light(
+    modules: Mapping[str, list[PlanLine]] = HEAVY_LIGHT, *, last: int = 3
+) -> list[SetObservation]:
+    """Two rounds of the plan: 100 kg on the heavy day and 75 kg on the light one."""
+    days = [DAY - timedelta(days=back) for back in (last + 14, last + 10, last + 7, last + 3)]
+    entries = [
+        {BENCH: ("100", [6, 6, 6]), ROW: ("70", [8, 8, 8])},
+        {BENCH: ("75", [10, 10, 10]), "leg-press": ("150", [9, 9, 9])},
+        {BENCH: ("100", [7, 7, 7]), ROW: ("70", [9, 9, 9])},
+        {BENCH: ("75", [11, 11, 11]), "leg-press": ("150", [10, 9, 9])},
+    ]
+    return [
+        item
+        for day, entry in zip(days, entries, strict=True)
+        for item in workout(day, entry, label="-round")
+    ]
+
+
+def lines_of_bench(
+    history: Iterable[SetObservation], modules: Mapping[str, list[PlanLine]] = HEAVY_LIGHT, **more
+) -> list[tuple]:
+    found = []
+    for label in ("A", "B"):
+        done = propose(modules, history, label, known_on=DAY - timedelta(days=40), **more)
+        item = done.items[0].item.candidate
+        found.append((item.recommendation.action, item.load_kg, item.target_reps))
+    return found
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        # Nothing but the bench press is no module, so AST does not know whose session it was.
+        {BENCH: ("75", [12, 12, 12])},
+        {BENCH: ("75", [7, 6, 6])},
+        {BENCH: ("60", [15, 15, 15])},
+        {BENCH: ("100", [8, 8, 8])},
+        {BENCH: ("105", [4, 4, 4])},
+        # Something more in the third module, which has no line for it.
+        {PRESS: ("40", [8, 8, 8]), DEADLIFT: ("150", [5, 5, 5]), BENCH: ("70", [12, 12, 12])},
+        {PRESS: ("40", [8, 8, 8]), DEADLIFT: ("150", [5, 5, 5]), BENCH: ("102.5", [5, 5, 5])},
+        # Between the two: heavier than a light day, with few repetitions.
+        {BENCH: ("87.5", [9, 9, 9])},
+    ],
+)
+def test_a_session_of_one_kind_moves_no_line_of_the_other(entry: dict) -> None:
+    """In a heavy and a light module, whatever workout the session was in (DECISIONS 108)."""
+    before = lines_of_bench(heavy_and_light())
+    assert before == [
+        (Action.INCREASE_REPS, D(100), 8),
+        (Action.INCREASE_REPS, D(75), 12),
+    ]
+    history = [*heavy_and_light(), *workout(DAY - timedelta(days=2), entry, label="-more")]
+    after = lines_of_bench(history)
+    load = float(entry[BENCH][0])
+    heavy, light = load >= 90, load < 80
+    assert (after[0] == before[0], after[1] == before[1]) == (not heavy, not light)
+
+
+def test_two_days_with_the_same_exercises_go_on_apart_without_an_answer() -> None:
+    """Both modules fit every workout, so AST asks. The loads do not mix until then."""
+    modules = {
+        "A": [line(BENCH, 3, "5-8"), line(ROW, 3, "5-8")],
+        "B": [line(BENCH, 3, "10-12"), line(ROW, 3, "10-12")],
+    }
+    history = []
+    for back, load, reps in ((16, "100", 6), (12, "75", 10), (9, "100", 7), (5, "75", 11)):
+        entry = {BENCH: (load, [reps] * 3), ROW: (load, [reps] * 3)}
+        history += workout(DAY - timedelta(days=back), entry, label="-round")
+    assert lines_of_bench(history, modules) == [
+        (Action.INCREASE_REPS, D(100), 8),
+        (Action.INCREASE_REPS, D(75), 12),
+    ]
+
+
+def test_a_light_session_does_not_count_for_the_heavy_line_before_the_light_one_began() -> None:
+    history = heavy_and_light()
+    heavy = [item for item in history if item.weight_kg != D(75)]
+    before = lines_of_bench(heavy)[0]
+    for reps in (12, 7):
+        more = workout(DAY - timedelta(days=2), {BENCH: ("70", [reps] * 3)}, label="-more")
+        assert lines_of_bench([*heavy, *more])[0] == before
+
+
+def test_a_real_decline_and_a_break_of_a_line_work_as_before() -> None:
+    weaker = [
+        item
+        for back in (10, 3)
+        for item in workout(
+            DAY - timedelta(days=back),
+            {BENCH: ("100", [4, 4, 3]), ROW: ("70", [8, 8, 8])},
+            label="-weak",
+        )
+    ]
+    heavy, light = lines_of_bench([*heavy_and_light(last=14), *weaker])
+    assert (heavy, light[1]) == ((Action.DECREASE_LOAD, D(95), 5), D(75))
+    # Only the light day went on: the heavy line restarts after its own break.
+    later = [
+        item
+        for back in (30, 23, 16, 9, 2)
+        for item in workout(
+            DAY - timedelta(days=back),
+            {BENCH: ("75", [11, 11, 11]), "leg-press": ("150", [9, 9, 9])},
+            label="-light",
+        )
+    ]
+    heavy, light = lines_of_bench([*heavy_and_light(last=33), *later])
+    assert (heavy, light) == (
+        (Action.RECALIBRATE_BREAK, D(90), 5),
+        (Action.INCREASE_REPS, D(75), 12),
+    )
+
+
+def test_heavy_and_light_that_change_places_keep_their_loads() -> None:
+    old = plan(HEAVY_LIGHT, known_on=DAY - timedelta(days=40))
+    swapped = HEAVY_LIGHT | {
+        "A": [line(BENCH, 3, "10-12"), line(ROW, 3)],
+        "B": [line(BENCH, 3, "5-8"), line("leg-press", 3)],
+    }
+    new = replace(plan(swapped, known_on=DAY - timedelta(days=1)), number=2)
+    history = heavy_and_light()
+    progress = follow([old, new], done(history), likeness())
+    inputs = prepare(
+        history, CATALOG, as_of=DAY, size=SIZE, config=RULES, named=named_exercises(progress, {})
+    )
+    found = {
+        label: line_targets(inputs, TargetSources(), progress, label, config=RULES)[0].load_kg
+        for label in ("A", "B")
+    }
+    assert found == {"A": 75, "B": 100}
+
+
+@pytest.mark.parametrize("same", ["one module", "equal ranges"])
+def test_one_module_or_equal_ranges_read_every_session(same: str) -> None:
+    second = [line(PRESS, 3)] if same == "one module" else [line(BENCH, 3, "5-8")]
+    modules = HEAVY_LIGHT | {"B": [*second, line("leg-press", 3)]}
+    history = heavy_and_light()
+    entry = {BENCH: ("75", [12, 12, 12])}
+    more = [*history, *workout(DAY - timedelta(days=2), entry, label="-more")]
+    found = propose(modules, more, "A", known_on=DAY - timedelta(days=40)).items[0].item.candidate
+    own = [item for item in more if item.key.exercise_id == starter_id(BENCH)]
+    expected = recommend_next(
+        found.key, own, as_of=DAY, rep_range=RepRange(5, 8, RangeSource.USER)
+    ).target
+    assert expected is not None
+    assert (found.load_kg, found.target_reps) == (expected.load_kg, expected.target_reps)
+    assert found.load_kg < 100
+
+
 # A lighter week (DECISIONS 105): the target after it is the one from before it.
 
 
@@ -671,7 +828,7 @@ def test_an_exercise_without_known_muscles_can_stand_in_a_plan() -> None:
 
 
 def test_the_rules_of_a_plan_keep_the_needs_and_drop_the_limits() -> None:
-    assert RULES.version == "ast-own-plan-v2"
+    assert RULES.version == "ast-own-plan-v3"
     assert dict(RULES.region_weights)["obliques"] == 0
     assert RULES.total_weight == pytest.approx(sum(w for _s, w in RULES.region_weights))
     assert own_plan_rules() is RULES
