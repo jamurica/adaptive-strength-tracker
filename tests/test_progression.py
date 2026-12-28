@@ -765,6 +765,21 @@ def test_above_the_range_the_exceptions_of_the_top_apply() -> None:
         assert last(many, days=40) == (Action.RECALIBRATE_BREAK, (D(10), 8, 3))
 
 
+def test_a_low_rir_above_the_range_holds_the_step_but_not_the_estimate() -> None:
+    def last(load: str, many: int) -> tuple:
+        sets = weekly((load, [9, 9, 9]))
+        sets += session(START + timedelta(weeks=1), load, [many] * 3, rir=["0"] * 3)
+        found = recommend(sets)
+        return found.action, target_tuple(found)
+
+    # 60 kg x 11 allows 61.9 kg for 10 repetitions, so 60: only the step of the top would rise.
+    assert last("60", 11) == (Action.HOLD_EFFORT, (D(60), 10, 3))
+    # 60 kg x 12 allows 63.9 kg. The estimate counts no repetition as left, so it holds at RIR 0 too.
+    assert last("60", 12) == (Action.RECALIBRATE, (D("62.5"), 8, 3))
+    # Above 15 repetitions there is no estimate.
+    assert last("60", 16) == (Action.HOLD_EFFORT, (D(60), 10, 3))
+
+
 def test_a_rise_that_a_gap_holds_keeps_the_repetitions_of_the_top() -> None:
     sets = weekly(("60", [10, 10, 10]), ("60", [15, 15, 15]))
     found = recommend(sets, days=20)

@@ -40,7 +40,7 @@ from ast_app import data_file, models
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.database import make_engine
 from ast_app.forecasting.series import build_histories, e1rm_state
-from ast_app.forecasting.stagnation import assess_stagnation
+from ast_app.forecasting.stagnation import StagnationState, assess_stagnation
 from ast_app.main import create_app
 from ast_app.observation_store import load_body_mass
 from ast_app.progression import owner_observations
@@ -1252,16 +1252,14 @@ class Year:
         change = self.shares[day] / before - 1 if before else 0
         real_change = "up" if change > 0.01 else "down" if change < -0.01 else "same"
         self.report.messages[f"stagnation: {still['state']}, hidden strength {real_change}"] += 1
-        if still["state"] == "declining":
+        if still["state"] == StagnationState.LOWER:
             details = dict(exercise=name, action=item["action"], change=round(change, 3),
                            shown=still["change_pct"], range=item["rep_range"],
                            last=[(str(s.day), referee.working_load(s), referee.reps(s))
                                  for s in sessions[:8]])  # fmt: skip
-            self.report.check(
-                "C3 declining and heavier", item["action"] != "increase_load", **details
-            )
+            self.report.check("C3 lower and heavier", item["action"] != "increase_load", **details)
             self.report.check("C4", real_change != "up", **details)
-        elif still["state"] == "stalled":
+        elif still["state"] == StagnationState.STALLED:
             self.report.check("C3 stalled and heavier", item["action"] != "increase_load")
 
     def check_proposal(self, saved: Json, day: date, gym: Json | None) -> None:
@@ -2101,8 +2099,8 @@ ERROR_CHECKS = {
 ODD_CHECKS = {
     "L12": "More repetitions gave a lower target than fewer would",
     "C5": "Another load in All targets than in the workout of the own plan",
-    "C4": "“Declining” while the hidden strength grew by more than 1%",
-    "C3 declining and heavier": "“Declining” beside a heavier target",
+    "C4": "Lower estimate while the hidden strength grew by more than 1%",
+    "C3 lower and heavier": "Lower estimate beside a heavier target",
     "C3 stalled and heavier": "“Stalled” beside a heavier target",
     "C3 far forecast": "Trend of a goal more than 50% away from the level",
     "L13": "The same load again after a session far below the range",
