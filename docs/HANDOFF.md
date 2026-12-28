@@ -49,7 +49,22 @@ User request, without supervision. English only in the repository, no private da
 
 **After it, CI run 54** for `462ccd3`, a commit with documents only, failed in one browser test on the size of a phone: `goals.spec.ts`, "a lower estimate is a plain fact on every page". The test was new in stage A and wrong, not the program: every page has a reference date of its own, and the test could fill the field of the page before it. With the change of the page delayed by 400 ms the old test fails and the corrected one passes, on desktop and mobile. CI run 55 for the correction, `3e02e40`: all jobs succeeded, with the iPhone.
 
-**Stage B** is on the local branch `docs/portfolio`, whose version of this file has its state.
+### State of B, on the local branch `docs/portfolio`
+
+**What a reader with 2 minutes does not understand today,** written before any change:
+
+1. The first paragraph is one block of 230 words with the names of pages (Quick entry, Log set by set, Hybrid). It does not say what is special, or why the project exists.
+2. Words of the project stand without an explanation: RIR, e1RM, module, comparison group, V0.6c, "explainable adaptive progression".
+3. No technologies, no architecture, no tests and no state of CI. A data engineer has to open the code to see that the rules are pure functions.
+4. **The strongest part is hidden:** limits set before a study, rejected features and the simulated year are in `research/` and DECISIONS, and the README does not mention them.
+5. 24 screenshots in a table and 14 more of a phone. Nothing says which one matters.
+6. Half of the text is for one person who upgrades an old database: seven upgrade sections, backups, the task scheduler.
+7. The demo comes after the setup of an own database and needs two terminals.
+8. No limits are named: one user, artificial demo data, numbers without a source.
+9. Nothing says who made it and how.
+10. `docs/` has 13 documents without an index. HANDOFF and an archive of 3,600 lines look as important as ARCHITECTURE.
+
+### State of A
 
 ### Decisions for the user, from stage A
 
