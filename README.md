@@ -31,7 +31,7 @@ flowchart LR
 - **The rules are pure functions.** They know neither the database nor the web, and a test enforces that. The same log always gives the same answer.
 - **Results are computed from the logged sets,** not stored, so a corrected set corrects everything that follows from it.
 - **Rules have versions.** A saved target or forecast keeps the version that made it.
-- **Every push** runs 1,893 backend, 292 frontend and 171 browser tests, also in an emulated iPhone.
+- **Every push** runs 1,893 backend, 292 frontend and 171 browser tests, and the browser tests once more as on an iPhone.
 
 ## How the rules are tested
 
@@ -39,11 +39,11 @@ A limit that is chosen after the result proves nothing. So the aim and the limit
 
 | Question | Limit set before | Result | Decision |
 | --- | --- | --- | --- |
-| Can similar exercises give the first weight of a new one? | Median error of at most 15% | 38% on a real log | **Rejected.** AST leaves the choice to you |
+| Can similar exercises give the first weight of a new one? | Median error of at most 15% | 38% on one real log | **Rejected.** AST leaves the choice to you |
 | When may a goal show a trend? | 20 past forecasts, 10% better than two simple ones | In the demo for one of four time spans | Shown only there, with its past error |
-| Does the program follow its own rules for a year? | No difference from the referee | None in 103,181 targets, but one broken promise and nine odd results | **Four rules changed** |
-| Did the changes help? | 25% fewer standstills, nothing else clearly worse | 17% fewer; large drops in weight from 71 to 14 | Kept, **aim missed** |
-| May AST say "Declining"? | True in 70% of the weeks | 10%, and 14% with a better rule | **Word removed** |
+| Does the program follow its own rules for a year? | No difference from the independent referee | None in 103,181 targets, but one broken promise and nine odd results | **Four rules changed** |
+| Did the changes help? | 25% fewer standstills (the weight stays while strength grows), nothing else clearly worse | 17% fewer; large drops in weight from 71 to 14 | Kept, **aim missed** |
+| May AST say "Declining"? | True in 70% of the weeks | 10%, and 14% with another rule | **Word removed** |
 
 **What did not work** is in the reports too. The missed aim stayed as it was written. A later review found an error by hand that the simulation could not see, because none of its people trained that way.
 
