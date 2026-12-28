@@ -105,7 +105,7 @@ def test_a_goal_is_created_listed_and_forecast(
     assert listed["stagnation"]["state"] == "not_stalled"
 
     forecast = get(client, f"{GOALS}/{goal['id']}/forecast", as_of=AS_OF)
-    assert forecast["version"] == "ast-forecast-v1"
+    assert forecast["version"] == "ast-forecast-v2"
     assert forecast["goal"]["id"] == goal["id"]
     assert len(forecast["series"]) == WEEKS and all(p["in_range"] for p in forecast["series"])
     assert forecast["rep_range"] == {
@@ -337,7 +337,7 @@ def test_snapshots_are_saved_listed_and_deleted_with_their_goal(
     assert first.status_code == 201, first.text
     second = client.post(path, json={"as_of": AS_OF}).json()
     saved = first.json()
-    assert (saved["version"], saved["generated_on"]) == ("ast-forecast-v1", "2026-10-01")
+    assert (saved["version"], saved["generated_on"]) == ("ast-forecast-v2", "2026-10-01")
     assert saved["snapshot"]["as_of"] == "2026-10-01"
     assert len(saved["snapshot"]["series"]) == 9
     assert saved["snapshot"]["config_hash"]
@@ -347,7 +347,7 @@ def test_snapshots_are_saved_listed_and_deleted_with_their_goal(
     try:
         with Session(engine) as session:
             [version] = session.scalars(select(ModelVersion).where(ModelVersion.kind == "forecast"))
-            assert version.version == "ast-forecast-v1"
+            assert version.version == "ast-forecast-v2"
             version.config_hash = "changed"
             session.commit()
     finally:
@@ -385,7 +385,7 @@ def test_stagnation_lists_active_groups_and_next_session_carries_it(
     client: TestClient, weekly: dict
 ) -> None:
     result = get(client, f"{API}/analytics/stagnation", as_of=AS_OF)
-    assert result["version"] == "ast-forecast-v1"
+    assert result["version"] == "ast-forecast-v2"
     [group] = result["groups"]
     assert group["group"]["exercise_name"] == "Barbell Bench Press"
     assert group["stagnation"]["state"] == "not_stalled"

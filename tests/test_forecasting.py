@@ -1,4 +1,4 @@
-"""V0.4 checkpoint 2: the pure forecasting package (rules ast-forecast-v1) on synthetic histories."""
+"""V0.4 checkpoint 2: the pure forecasting package (rules ast-forecast-v2) on synthetic histories."""
 
 import ast
 import random
@@ -164,7 +164,7 @@ def load_goal(load: str, reps: int, deadline: date | None = None, key=KEY, **kwa
 
 
 def test_config_is_versioned_and_hashed_stably() -> None:
-    assert CFG.version == "ast-forecast-v1"
+    assert CFG.version == "ast-forecast-v2"
     assert CFG.payload()["horizons"] == [14, 28, 56, 84, 126, 182]
     assert CFG.payload_hash() == ForecastConfig().payload_hash()
     assert CFG.payload_hash() != ForecastConfig(stagnation_max_noise_pct=15.0).payload_hash()
@@ -543,27 +543,27 @@ def test_six_sessions_without_a_new_best_are_needed() -> None:
     assert result.state == StagnationState.NOT_STALLED
 
 
-def test_one_weak_session_is_neither_stalled_nor_declining() -> None:
+def test_one_weak_session_is_neither_stalled_nor_lower() -> None:
     loads = [100 * 1.01**i for i in range(13)] + [100 * 1.01**12 * 0.9]
     result = stagnation(sessions(loads))
     assert result.state == StagnationState.NOT_STALLED
 
 
-def test_a_sustained_decline_is_declining() -> None:
+def test_an_estimate_that_falls_for_weeks_is_lower() -> None:
     loads = [100 * 1.01**i for i in range(8)] + [108 * 0.985**i for i in range(1, 7)]
     result = stagnation(sessions(loads))
-    assert result.state == StagnationState.DECLINING
+    assert result.state == StagnationState.LOWER
     assert result.change_pct < -result.noise_band_pct
 
 
-def test_a_very_noisy_group_is_neither_stalled_nor_declining() -> None:
+def test_a_very_noisy_group_is_neither_stalled_nor_lower() -> None:
     """User addition 1: above the noise limit the state is not assessed, inconsistent_history."""
     flat = [100, 125, 98, 122, 101, 126, 99, 124, 100, 125, 99, 123, 100, 124]
     falling = [130, 100, 128, 98, 125, 95, 121, 92, 117, 90, 112, 86, 108, 83]
     for loads in (flat, falling):
         result = stagnation(sessions(loads))
         assert result.state == StagnationState.NOT_ASSESSED
-        assert result.state not in {StagnationState.STALLED, StagnationState.DECLINING}
+        assert result.state not in {StagnationState.STALLED, StagnationState.LOWER}
         assert result.reason == "inconsistent_history"
         assert result.noise_band_pct > result.noise_limit_pct == 10.0
     # Without the limit the same histories would be labelled from noise.
@@ -571,7 +571,7 @@ def test_a_very_noisy_group_is_neither_stalled_nor_declining() -> None:
     for loads in (flat, falling):
         assert stagnation(sessions(loads), config=loose).state in {
             StagnationState.STALLED,
-            StagnationState.DECLINING,
+            StagnationState.LOWER,
         }
 
 
@@ -614,14 +614,14 @@ def test_sparse_history_and_an_old_last_session_are_not_assessed() -> None:
 
 
 def test_a_noise_band_of_zero_is_raised_to_the_configured_floor() -> None:
-    """Review P3-8: identical sets give a band of 0, and a 1% dip is not a decline."""
+    """Review P3-8: identical sets give a band of 0, and a 1% dip is no lower estimate."""
     loads = [100, 101, 102, 103, 104, 105, 105, 105, 105, 105, 105, 104, 104, 104]
     result = stagnation(sessions(loads))
     assert result.noise_band_pct == 0 and result.noise_floor_pct == CFG.stagnation_min_noise_pct
     assert -CFG.stagnation_min_noise_pct < result.change_pct < 0
     assert result.state == StagnationState.STALLED
     no_floor = ForecastConfig(stagnation_min_noise_pct=0.0)
-    assert stagnation(sessions(loads), config=no_floor).state == StagnationState.DECLINING
+    assert stagnation(sessions(loads), config=no_floor).state == StagnationState.LOWER
 
 
 def test_not_stalled_says_which_condition_holds() -> None:

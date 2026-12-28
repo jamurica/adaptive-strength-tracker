@@ -326,7 +326,7 @@ def test_the_stagnation_section_counts_the_product_states(fr: ModuleType) -> Non
     section = report.split("## Stagnation", 1)[1]
     assert "| State | Reason | Group-dates |" in section
     assert "deload" not in section
-    for state in (StagnationState.STALLED, StagnationState.DECLINING, StagnationState.NOT_STALLED):
+    for state in (StagnationState.STALLED, StagnationState.LOWER, StagnationState.NOT_STALLED):
         assert f"| {state.value} | – |" in section
     # Reference dates step back 7 days from the last date, down to the first training date.
     dates = fr.reference_dates(date(2026, 3, 1), date(2026, 2, 14))

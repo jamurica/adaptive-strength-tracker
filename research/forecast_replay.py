@@ -18,7 +18,7 @@ end date) in a temporary folder and writes ``research/forecast-replay.md``. The 
 and its loads come from Epley, so it shows the procedure, not which model is better for real
 training.
 
-The configuration is the accepted ``ast-forecast-v1`` (2026-12-23). The product holds the same values
+The configuration is the accepted ``ast-forecast-v2`` (2026-12-23). The product holds the same values
 in ``ast_app.forecasting.ForecastConfig``, and a test checks that they agree. The stagnation section
 uses the product's own ``assess_stagnation``.
 
@@ -95,12 +95,12 @@ check_output = progression_replay.check_output
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ReplayConfig:
-    """The accepted ``ast-forecast-v1``: fixed before any evaluation, never tuned per user.
+    """The accepted ``ast-forecast-v2``: fixed before any evaluation, never tuned per user.
 
     Proposed in checkpoint 1 and accepted by the user on 2026-12-23 (DECISIONS 059–065).
     """
 
-    version: str = "ast-forecast-v1 (accepted 2026-12-23)"
+    version: str = "ast-forecast-v2 (accepted 2026-12-23, with the neutral state of 2026-12-28)"
     # Days ahead. The longest forecast is min(26 weeks, span of usable history) (decision D8).
     horizons: tuple[int, ...] = (14, 28, 56, 84, 126, 182)
     target_window_days: int = 7
@@ -321,7 +321,7 @@ MODELS = (
     Model(
         "linear_84_range",
         "Least squares, last 84 days, ≥ 6 points in the current repetition range spanning "
-        "≥ 42 days (`ast-forecast-v1`)",
+        "≥ 42 days (`ast-forecast-v2`)",
         True,
         least_squares(
             DEFAULT_CONFIG.trend_days,
@@ -1262,7 +1262,7 @@ def thresholds_section(context: Context) -> list[str]:
 
 STATE_ORDER = (
     StagnationState.STALLED,
-    StagnationState.DECLINING,
+    StagnationState.LOWER,
     StagnationState.NOT_STALLED,
     StagnationState.NOT_ASSESSED,
 )
@@ -1370,11 +1370,11 @@ def stagnation_section(context: Context) -> list[str]:
     lines = [
         "## Stagnation",
         "",
-        "The stagnation state of `ast-forecast-v1` (`ast_app.forecasting.assess_stagnation`, "
+        "The stagnation state of `ast-forecast-v2` (`ast_app.forecasting.assess_stagnation`, "
         'METHODOLOGY "V0.4 goal forecasting") of every active group, assessed every 7 days '
         f"back from {as_of} as Next session would show it on that day. A noise band above "
         f'{config.stagnation_max_noise_pct:g}% gives "not assessed" (`inconsistent_history`), '
-        'never "stalled" or "declining".',
+        'never "stalled" or "lower".',
         "",
     ]
     pooled = Counter((item.state, item.reason) for results in assessed.values() for item in results)
@@ -1422,7 +1422,7 @@ def stagnation_section(context: Context) -> list[str]:
             "Group",
             "Dates active",
             "Stalled",
-            "Declining",
+            "Lower",
             "Not stalled",
             "Not assessed",
             f"On {as_of}",

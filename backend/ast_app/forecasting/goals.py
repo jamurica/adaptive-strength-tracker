@@ -1,7 +1,7 @@
 """Goals: attainment, measurability, level, paces, forecasts, schedule and plan effectiveness.
 
 Everything is computed from the group's history up to the reference date, the owner's gates and the
-rules of ``ast-forecast-v1`` (METHODOLOGY "V0.4 goal forecasting"). Nothing is a probability.
+rules of ``ast-forecast-v2`` (METHODOLOGY "V0.4 goal forecasting"). Nothing is a probability.
 """
 
 import math

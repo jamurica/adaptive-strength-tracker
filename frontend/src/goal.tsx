@@ -295,7 +295,7 @@ function Facts({ data }: { data: GoalForecast }) {
       </div>}
       <div>
         <dt>{copy.stagnation}</dt>
-        <dd>{stagnationLabel(data.stagnation)}: {stagnationText(data.stagnation)}</dd>
+        <dd>{[stagnationLabel(data.stagnation), stagnationText(data.stagnation)].filter(Boolean).join(': ')}</dd>
       </div>
     </dl>
   )

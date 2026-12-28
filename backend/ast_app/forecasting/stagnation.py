@@ -35,7 +35,9 @@ __all__ = [
 
 class StagnationState(StrEnum):
     STALLED = "stalled"
-    DECLINING = "declining"
+    # The estimate is lower than four weeks ago, by more than the band. That is no loss of strength:
+    # it also happens when a heavier load leaves fewer repetitions (v2, DECISIONS 110).
+    LOWER = "lower"
     NOT_STALLED = "not_stalled"
     NOT_ASSESSED = "not_assessed"
 
@@ -85,7 +87,7 @@ def new_bests(points: list[Point]) -> list[int]:
 def assess_stagnation(
     history: GroupHistory, as_of: date, config: ForecastConfig = DEFAULT_FORECAST_CONFIG
 ) -> Stagnation:
-    """Stalled, declining, not stalled or not assessed, with the facts behind it."""
+    """Stalled, lower, not stalled or not assessed, with the facts behind it."""
     state = e1rm_state(history.days, as_of, config)
     base = {"as_of": as_of, "low_confidence": state.low_confidence}
     found = state.found
@@ -172,7 +174,7 @@ def assess_stagnation(
     }
     by = None
     if change < -decisive:
-        result = StagnationState.DECLINING
+        result = StagnationState.LOWER
     elif since_best >= config.stagnation_no_best_sessions and abs(change) <= decisive:
         result = StagnationState.STALLED
     else:

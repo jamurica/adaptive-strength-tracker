@@ -1,4 +1,4 @@
-"""Pure goal forecasting (rules ``ast-forecast-v1``): series, the trend and its gate, stagnation, goals.
+"""Pure goal forecasting (rules ``ast-forecast-v2``): series, the trend and its gate, stagnation, goals.
 
 Like ``ast_app.analytics``, this package imports only the standard library, ``ast_app.domain`` and
 ``ast_app.analytics``. It never imports FastAPI, Pydantic, SQLAlchemy or other application modules,

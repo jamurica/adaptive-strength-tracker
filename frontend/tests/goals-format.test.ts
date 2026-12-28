@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   forecastReasonText, gateResult, goalChartData, goalInput, goalTarget, noteText, paceText, percentText, reasonText,
-  remainingText, signedPercent, spreadText, stagnationLine, stagnationText, valueText,
+  remainingText, signedPercent, spreadText, stagnationLabel, stagnationLine, stagnationText, valueText,
 } from '../src/goals-format'
 import type { GroupChoice } from '../src/goals-format'
 import { goalLabels, messages } from '../src/messages'
@@ -136,7 +136,7 @@ describe('reasons and notes', () => {
 })
 
 describe('stagnation', () => {
-  it('states facts for a stalled or declining group and adds the line to Next session', () => {
+  it('states facts for a stalled group or a lower estimate and adds the line to Next session', () => {
     const stalled: Stagnation = {
       ...notAssessed, state: 'stalled', reason: null, sessions: 8, sessions_since_best: 8, last_best_on: '2026-09-07',
       value_low_kg: 130.4, value_high_kg: 131.7, noise_band_pct: 0.96, noise_limit_pct: 10, change_pct: 0,
@@ -147,12 +147,16 @@ describe('stagnation', () => {
     expect(stagnationText({ ...stalled, value_low_kg: 37.5, value_high_kg: 37.5, low_confidence: true })).toBe(
       'No new best in 8 sessions since Sep 7, 2026; estimated 1RM 37.5 kg. Estimates from sets of 11–15 reps, which are less reliable.',
     )
-    const declining: Stagnation = { ...stalled, state: 'declining', change_pct: -4.2, noise_band_pct: 2.5, noise_floor_pct: 2 }
-    expect(stagnationText(declining)).toBe(
-      'The level fell 4.2% over the last 4 weeks, more than the usual change of 2.5% between sessions.',
-    )
+    const lower: Stagnation = { ...stalled, state: 'lower', change_pct: -4.2, noise_band_pct: 2.5, noise_floor_pct: 2 }
+    const fact = 'Estimate 4.2% lower than four weeks ago; sessions usually differ by 2.5%.'
+    expect(stagnationText(lower)).toBe(fact)
+    // A fact stands alone: no label and no "Stagnation" before it, and no text calls it a decline.
+    expect(stagnationLine(lower)).toBe(fact)
+    expect(stagnationLabel(lower)).toBeNull()
+    expect(stagnationLabel(stalled)).toBe('Stalled')
+    expect(fact + JSON.stringify(goalLabels.stagnation)).not.toMatch(/declin|fell|fall|drop|weaker/i)
     // The band shown is the one that decided: never below the floor (review P3-8).
-    expect(stagnationText({ ...declining, noise_band_pct: 0 })).toContain('usual change of 2% between sessions')
+    expect(stagnationText({ ...lower, noise_band_pct: 0 })).toContain('sessions usually differ by 2%')
     expect(stagnationLine({ ...stalled, state: 'not_stalled' })).toBeNull()
     expect(stagnationLine(undefined)).toBeNull()
   })

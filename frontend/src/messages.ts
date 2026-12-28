@@ -114,7 +114,7 @@ export const goalLabels = {
   },
   stagnation: {
     stalled: 'Stalled',
-    declining: 'Declining',
+    lower: null,
     not_stalled: 'Not stalled',
     not_assessed: 'Not assessed',
   },
@@ -2119,8 +2119,9 @@ export const messages = {
       stalled: (sessions: number, date: string, range: string) =>
         `No new best in ${sessions} sessions since ${date}; estimated 1RM ${range}.`,
       lowConfidence: 'Estimates from sets of 11–15 reps, which are less reliable.',
-      declining: (change: string, band: string) =>
-        `The level fell ${change} over the last 4 weeks, more than the usual change of ${band} between sessions.`,
+      // A fact and no judgement: the estimate is also lower after a step to a heavier load (DECISIONS 110).
+      lower: (change: string, band: string) =>
+        `Estimate ${change} lower than four weeks ago; sessions usually differ by ${band}.`,
       not_stalled: 'New bests or a level change beyond the usual variation.',
       recent_best: (since: number) =>
         since === 0 ? 'A new best in the last session.' : `A new best ${since} ${since === 1 ? 'session' : 'sessions'} ago, within the last 6.`,

@@ -1022,13 +1022,13 @@ export interface DataImportResult {
   other_muscles: string[]
 }
 
-// V0.4 goal forecasting (rules ast-forecast-v1). Nothing here is a probability.
+// V0.4 goal forecasting (rules ast-forecast-v2). Nothing here is a probability.
 
 export type GoalType = 'load_for_reps' | 'reps_at_load'
 export type GoalRecordStatus = 'active' | 'abandoned'
 export type GoalState = 'active' | 'reached' | 'expired' | 'abandoned'
 export type Measurability = 'measurable' | 'partly_measurable' | 'not_measurable'
-export type StagnationState = 'stalled' | 'declining' | 'not_stalled' | 'not_assessed'
+export type StagnationState = 'stalled' | 'lower' | 'not_stalled' | 'not_assessed'
 
 export interface GoalInput {
   exercise_id: string

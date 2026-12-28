@@ -348,7 +348,9 @@ The outcome of a saved target is the group's first session dated on or after the
 
 **Limits:** these are conservative rules of thumb for one person's log, not a validated training model. The walk-forward replay in `research/` measures how often a rule agrees with what was done next on synthetic data; it cannot show that the rule improves training.
 
-## V0.4 goal forecasting (rules `ast-forecast-v1`)
+## V0.4 goal forecasting (rules `ast-forecast-v2`)
+
+`ast-forecast-v2` (DECISIONS 110) differs from v1 only in one state of [stagnation](#stagnation): "declining" is now the neutral fact "lower". No number, forecast or limit changes.
 
 The user accepted these rules on 2026-12-23: decisions D1–D18, proposals P1–P7 of [plans/V0.4.md](plans/V0.4.md) section 14, P5 with a clarification, and two additions (the noise limit of stagnation and goals outside the current repetition range). They are implemented in the pure package `ast_app.forecasting`, and their parameters in `ForecastConfig`, version `ast-forecast-v1`, which every response repeats. The parameters were fixed on the synthetic demo and by reasoning before the user's history was replayed, and nothing is tuned per user (D7). An independent review on 2026-12-23 led to the fixes of [DECISIONS 066](DECISIONS.md), accepted by the user and included below; the version name stays `ast-forecast-v1` and the configuration hash changed (V0.4 was not yet released). Strength estimates follow `ast-strength-v1` unchanged. A goal stores only its definition. Everything else is computed on request from the current snapshot (DECISIONS 013), and a forecast snapshot stores only what was shown.
 
@@ -447,7 +449,7 @@ Notes in any state: `low_confidence_series`, `recent_break` (a break inside the 
 
 ### Stagnation
 
-Descriptive, per comparison group, on the current-range points of the e1RM series (D9). It answers "stalled", "declining", "not stalled" or "not assessed" with a reason, checked in this order:
+Descriptive, per comparison group, on the current-range points of the e1RM series (D9). It answers "stalled", "lower", "not stalled" or "not assessed" with a reason, checked in this order:
 
 1. **Not assessed:**
    - `no_estimate`: the group has no e1RM points.
@@ -455,20 +457,21 @@ Descriptive, per comparison group, on the current-range points of the e1RM serie
    - `few_sessions`: fewer than 6 current-range points in the last 56 days.
    - `no_recent_session`: the last point is older than the break threshold.
    - `after_break`: suppressed for 21 days after the first session following a break.
-   - `inconsistent_history` (user addition): the noise band is above 10%. A history this noisy is never called stalled or declining.
+   - `inconsistent_history` (user addition): the noise band is above 10%. For a history this noisy neither a stall nor a lower estimate is shown.
    - `no_level_before` (review P3-2): no current-range point of the last 56 days is dated at least 28 days before the reference date, so there is no earlier level to compare with.
-2. The **noise band** is the group's median absolute relative change between consecutive current-range points in the last 84 days. The **decisive band** is the noise band, but at least 2% (`stagnation_min_noise_pct`, review P3-8), so that identical sets (a band of 0) do not turn a 1% dip into a decline. The noise limit applies to the noise band itself.
+2. The **noise band** is the group's median absolute relative change between consecutive current-range points in the last 84 days. The **decisive band** is the noise band, but at least 2% (`stagnation_min_noise_pct`, review P3-8), so that identical sets (a band of 0) do not turn a 1% dip into a lower estimate. The noise limit applies to the noise band itself.
 3. The **level change** compares the level now with the level of the points of the last 56 days dated at least 28 days before the reference date.
-4. **Declining:** the level fell by more than the decisive band.
+4. **Lower:** the level is lower than before by more than the decisive band. The page says only that, "Estimate 4.3% lower than four weeks ago", and draws no conclusion.
+   - Until v1 this was called "declining". In the [simulated year](../research/year-simulation.md) that word was wrong in most cases: the estimate also gets lower when a heavier load leaves fewer repetitions, or when a set stops at the target.
 5. **Stalled:** none of the last 6 points set a new best of the current range, and the level changed by no more than the decisive band either way. A new best is higher than every earlier point in the range, and the first point of the range counts as its first best, so "stalled" needs at least 7 points.
 6. Otherwise **not stalled**, with the condition that holds: `recent_best` (a new best within the last 6 points) or `level_rise` (no new best, but the level rose by more than the decisive band).
 
-The output is facts, never advice: "no new best in 7 sessions since 3 Nov; estimated 1RM 102–104 kg", one value when both ends are equal, and a flag for low-confidence estimates (review P3-7). It appears on the goal page, in "Why this target" under All targets as one line for a stalled or declining group (D10), and in `GET /analytics/stagnation`.
+The output is facts, never advice: "no new best in 7 sessions since 3 Nov; estimated 1RM 102–104 kg", one value when both ends are equal, and a flag for low-confidence estimates (review P3-7). It appears on the goal page, in "Why this target" under All targets as one line for a stalled group (D10) or a lower estimate, and in `GET /analytics/stagnation`.
 
 **The noise limit of 10%** (proposed for the user's addition, which suggested 15% as a starting point):
 - On the demo every group's band is 3.7–7.1% at the end date and the pooled median is 5.4%, so 10% is about twice the noise of a periodized plan with deloads and above every demo group then.
 - Over the demo history, assessed every 7 days ([research/forecast-replay.md](../research/forecast-replay.md), "Stagnation"), bands reached 13.8% at some dates, after deload weeks and the break, and 16 of 300 group-dates were not assessed for `inconsistent_history`.
-- At 15%, a level fall of up to 15% in four weeks would read as "stalled" instead of "declining", which is more than a demo deload week lowers the raw e1RM (10–15%).
+- At 15%, a level fall of up to 15% in four weeks would read as "stalled" instead of "lower", which is more than a demo deload week lowers the raw e1RM (10–15%).
 - A band above 10% points to mixed machines in one group, alternating heavy and light days within ±2 repetitions, or inconsistent logging. None of these is a plateau.
 
 ### Schedule and plan effectiveness

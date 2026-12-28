@@ -513,7 +513,7 @@ Targets are suggestions, not medical or coaching advice. Change them as you see 
 
 Select **Why this target** under a target for every reason, your last session and how often you usually train the exercise ("Usually every 7 days; last session 3 days ago.").
 
-When an exercise has stalled or is declining, its target also shows one line such as "Stagnation: No new best in 8 sessions since Nov 3, 2026; estimated 1RM 102–104 kg." It states what your logs show and does not change the target. [Section 15](#15-set-goals-and-follow-their-forecasts) explains when an exercise counts as stalled.
+When an exercise has stalled, its target also shows one line such as "Stagnation: No new best in 8 sessions since Nov 3, 2026; estimated 1RM 102–104 kg." A lower estimate is shown as a fact: "Estimate 4.3% lower than four weeks ago; sessions usually differ by 2.5%." That does not mean that you are weaker. It also happens after a step to a heavier load, or when you stop at the target. The line states what your logs show and does not change the target. [Section 15](#15-set-goals-and-follow-their-forecasts) explains when an exercise counts as stalled.
 
 ### Repetition ranges
 
@@ -598,7 +598,7 @@ Open a goal from the list.
 The stagnation state describes an exercise group over the last 8 weeks:
 
 - **Stalled:** no new best in the last 6 sessions, and a level within your usual session-to-session variation, counted as at least 2%.
-- **Declining:** a fall over 4 weeks larger than that variation.
+- **Estimate lower than four weeks ago,** by more than that variation. This is only a comparison of two numbers. AST cannot tell from it whether you are weaker.
 - **Not assessed**, with the reason: fewer than 6 sessions in 8 weeks, a recent change of repetitions, a recent break, no recent session, no session 4 to 8 weeks ago to compare with, or sessions that vary by more than 10% from one to the next. With that much variation a stall cannot be told from noise.
 - Otherwise **Not stalled**, with what holds: a new best within the last 6 sessions, or a level that rose by more than the usual variation.
 

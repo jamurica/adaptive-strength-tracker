@@ -425,7 +425,7 @@ def test_the_repetitions_of_a_lighter_session_are_no_point_of_a_goal() -> None:
     assert [item.value for item in points] == [10, 11]
 
 
-def test_a_lighter_week_is_no_decline_and_no_stagnation() -> None:
+def test_a_lighter_week_is_no_lower_estimate_and_no_stagnation() -> None:
     steady = [("100", [8, 8, 8]), ("100", [9, 8, 8])]
     sets = weekly(*(steady[number % 2] for number in range(11)))
     down = [item for n in (11, 12) for item in session(week(n), "80", [8, 8])]
@@ -434,12 +434,12 @@ def test_a_lighter_week_is_no_decline_and_no_stagnation() -> None:
         [history] = build_histories(items).values()
         return assess_stagnation(history, week(12) + timedelta(days=1))
 
-    assert state(sets + down).state == StagnationState.DECLINING
+    assert state(sets + down).state == StagnationState.LOWER
     assert state(sets + light(down)).state == StagnationState.STALLED
     # The same after a steady rise.
     up = rising(11)
     pause = [item for n in (11, 12) for item in session(week(n), "95", [8, 8, 8])]
-    assert state(up + pause).state == StagnationState.DECLINING
+    assert state(up + pause).state == StagnationState.LOWER
     assert state(up + light(pause)).state == StagnationState.NOT_STALLED
 
 

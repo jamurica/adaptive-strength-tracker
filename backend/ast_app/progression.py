@@ -157,7 +157,7 @@ class RhythmRead(APIModel):
 
 
 class StagnationRead(APIModel):
-    """Descriptive stagnation of a group (ast-forecast-v1): facts, never advice."""
+    """Descriptive stagnation of a group (ast-forecast-v2): facts, never advice."""
 
     state: StagnationState
     # Why it was not assessed; null when assessed.

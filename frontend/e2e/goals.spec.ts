@@ -141,7 +141,7 @@ test('a goal is created with a live check, forecast, saved and removed', async (
   await page.getByRole('button', { name: 'Save this forecast' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Forecast saved.' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Saved forecasts' }))
-    .toContainText(`For ${monthDay(reference)} (rules ast-forecast-v1)`)
+    .toContainText(`For ${monthDay(reference)} (rules ast-forecast-v2)`)
 
   await page.getByRole('button', { name: 'Abandon' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Goal abandoned.' })).toBeVisible()

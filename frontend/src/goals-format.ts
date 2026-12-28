@@ -191,8 +191,8 @@ export function stagnationText(item: Stagnation): string {
     case 'stalled':
       return t.stalled(item.sessions_since_best ?? 0, item.last_best_on ? formatDate(item.last_best_on) : '–',
         rangeText(item.value_low_kg, item.value_high_kg)) + low
-    case 'declining':
-      return t.declining(percentText(Math.abs(item.change_pct ?? 0)), percentText(decisiveBand(item))) + low
+    case 'lower':
+      return t.lower(percentText(Math.abs(item.change_pct ?? 0)), percentText(decisiveBand(item))) + low
     case 'not_stalled':
       if (item.not_stalled_by === 'recent_best') return t.recent_best(item.sessions_since_best ?? 0) + low
       if (item.not_stalled_by === 'level_rise') {
@@ -213,13 +213,15 @@ export function stagnationText(item: Stagnation): string {
   }
 }
 
-/** The one line for "Why this target": only for a stalled or declining group (D10). */
+/** The one line for "Why this target": only for a stalled group (D10) or a lower estimate. */
 export function stagnationLine(item: Stagnation | undefined): string | null {
-  if (!item || (item.state !== 'stalled' && item.state !== 'declining')) return null
+  if (item?.state === 'lower') return stagnationText(item)
+  if (item?.state !== 'stalled') return null
   return copy.stagnationText.line(stagnationText(item))
 }
 
-export function stagnationLabel(item: Stagnation): string {
+/** Null for a lower estimate, which is only a fact. */
+export function stagnationLabel(item: Stagnation): string | null {
   return goalLabels.stagnation[item.state]
 }
 

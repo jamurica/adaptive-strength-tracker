@@ -1,4 +1,4 @@
-"""Versioned parameters of goal forecasting, ``ast-forecast-v1`` (METHODOLOGY "V0.4 goal forecasting").
+"""Versioned parameters of goal forecasting, ``ast-forecast-v2`` (METHODOLOGY "V0.4 goal forecasting").
 
 The values were fixed on the synthetic demo and by reasoning before the user's history was replayed,
 and accepted by the user on 2026-12-23 (plan V0.4, section 14; DECISIONS 059–065). Nothing is tuned
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ForecastConfig:
-    version: str = "ast-forecast-v1"
+    version: str = "ast-forecast-v2"
     # Evaluated horizons in days (P5). The walk-forward scores horizon h on targets h to
     # h + target_window_days after the origin, so a forecast H days after the series' last point is
     # judged at the smallest h with H <= h + target_window_days; beyond that of the largest, no
@@ -63,7 +63,7 @@ class ForecastConfig:
     stagnation_suppress_days: int = 21
     stagnation_noise_days: int = 84
     stagnation_max_noise_pct: float = 10.0
-    # A noise band below this is raised to it before "stalled" and "declining" are decided, so
+    # A noise band below this is raised to it before "stalled" and "lower" are decided, so
     # identical sessions do not make a tiny change decisive (review P3-8, user decision).
     stagnation_min_noise_pct: float = 2.0
     # Rhythm, break and active groups, as in V0.3 (DECISIONS 049).

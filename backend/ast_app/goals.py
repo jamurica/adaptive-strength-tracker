@@ -1,4 +1,4 @@
-"""Goals, goal forecasts, saved forecasts and stagnation (V0.4, rules ``ast-forecast-v1``).
+"""Goals, goal forecasts, saved forecasts and stagnation (V0.4, rules ``ast-forecast-v2``).
 
 GET responses compute everything from the owner's current history and write nothing
 (DECISIONS 013). A forecast is saved only on request (D13). The rules live in the pure
