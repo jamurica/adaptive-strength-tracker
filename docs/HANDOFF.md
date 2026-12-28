@@ -49,11 +49,33 @@ METHODOLOGY, USER_GUIDE, the local Polish guides, tests, full verification with 
 | --- | --- |
 | 1 · Saved targets | Done, `969ede9`, `ast-progression-v4`, DECISIONS 107 |
 | 2 · Heavy and light line | Done, `82e12df`, `ast-own-plan-v3`, DECISIONS 108 |
-| 3 · Above the range | Done, `1449bca`, `ast-progression-v4`, DECISIONS 109. Kept only if the simulation on new seeds stays within the limits |
-| 4 · "Declining" | The neutral fact is done, `9034e0e`, `ast-forecast-v2`, DECISIONS 110. The other rule for the label is being tried |
-| Simulation before and after | Open: seeds 20270111 and 20270122, 48 people, 52 weeks; report `research/rules-after-simulation.md` |
+| 3 · Above the range | Done, `1449bca`, `ast-progression-v4`, DECISIONS 109. Kept: no limit for "not worse" was broken |
+| 4 · "Declining" | The neutral fact is done, `9034e0e`, `ast-forecast-v2`, DECISIONS 110. The other rule for the label is true in 14% of its weeks, the limit was 70%, so the label stays away |
+| Simulation before and after | Done, `f8c53f2`: seeds 20270111 and 20270122, 48 people each, 52 weeks ([report](../research/rules-after-simulation.md)). Standstills 186 → 155 (17%; the aim of 25% is missed), sessions below the range 4.5% → 5.1%, large drops 71 → 14, circling 1.26 → 1.07 per 100 sessions, strength the same by design. All 19 checks for errors silent |
 | Copy of the user's database | Done 2026-12-28 on a temporary copy, deleted. 6 of 23 targets of that day change, all by point 3 and none downwards; over 37 dates 286 of 639 (195 heavier loads, 91 with more repetitions at the same load). The choice of exercises does not change. The loads are in `.ast-local/rules-after-simulation-effect.md` |
-| Full verification, checklist for the review | Open |
+| Full verification | VERIFIED 2026-12-28 on the branch: 1888 pytest in three parts beside each other (4 min 21 s), Ruff, `pip check`, `alembic upgrade head` on an empty database and `alembic check`, ESLint, `tsc` and build, 292 Vitest, Playwright with Chrome: desktop 87 passed, mobile 82 passed and 5 skipped. The iPhone suite did not run for the branch; it runs in CI after a push |
+
+**No migration is needed.** The new versions of the rules get their rows in `model_versions` when something is saved for the first time.
+
+### Checklist for the independent review of `feat/rules-after-simulation`
+
+1. **The criteria came first.** `research/rules-after-simulation-plan.md` is older than every change of a rule, and the margin of the label (`edfa18e`) is older than the runs on the new seeds. Is each entry under "Later changes" fair?
+2. **Saved targets** (`range_at` in `analytics/progression.py`): the range of the last target saved before the session, else of the first one after it. Try: save on the day of the workout before and after logging it; two changes of the range without training; a workout entered later with an earlier date; deleting a workout.
+3. **Heavy and light line** (`closest_range`, `placed`, `own_sets` in `planning/own_workout.py`): are 10% and "load and repetitions have to agree" reasonable? Try: three ranges, assistance, a gym without a device, a break, a lighter week, a plan whose range was changed.
+4. **Nothing changes for one module or equal ranges.** The random comparison was 600 histories. The other side of this: with one module, a light workout outside the plan still moves the line.
+5. **Above the range** (`_progress`, `_gives_more`, `above`): can a result above the range still give less than its top? The test cuts 3,000 random histories; sets of more than 15 beside a set below the range are left out there, because they have no estimate. Is that exception acceptable?
+6. **The exceptions:** RIR of 1 or less in every set, discomfort, a gap, a break, a lighter week, the limited rise of the profiles Strength and Hypertrophy, assistance and added weight.
+7. **`large_step`:** shown on All targets and on Next workout, not in a gap, not beside a lighter load. Is 10% a good limit?
+8. **"Lower" instead of "declining":** no text of the program calls it a decline. The state in the API changed its name; does anything read the old one?
+9. **The simulation:** are the numbers of the table defined as in the plan? "Before" ran without the referee. The people of the heavy and light plan are new, and most of the large drops before came from them.
+10. **The missed aim** (standstills) is in the report, the decision and the changelog. Is the explanation by causes right?
+11. **Documents:** METHODOLOGY, USER_GUIDE, ARCHITECTURE, DATA_DICTIONARY, own-plan.md, CHANGELOG, the four replays. The screenshots in `docs/images` still show the old targets of the demo and are renewed with the next release.
+
+### Decisions for the user
+
+- **Merge** the branch after its review, or without one.
+- **A line in one module only** still follows a light workout done elsewhere. The request said that nothing changes there. Should the rule of point 2 hold for it too?
+- **Standstills inside the range** (126 of the 186) are now the largest group. Nothing is planned for them.
 
 ## Open issues
 
@@ -70,5 +92,5 @@ METHODOLOGY, USER_GUIDE, the local Polish guides, tests, full verification with 
 
 ## Next executable step
 
-1. The first point of the active request that has no state yet. Stage B is on the local branch `feat/rules-after-simulation`; its criteria are in `research/rules-after-simulation-plan.md` there.
+1. Independent review of `feat/rules-after-simulation` by the checklist above. Then, at the user's word, merge, push and CI with the iPhone.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.
