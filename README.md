@@ -31,7 +31,7 @@ flowchart LR
 - **The rules are pure functions.** They know neither the database nor the web, and a test enforces that. The same log always gives the same answer.
 - **Results are computed from the logged sets,** not stored, so a corrected set corrects everything that follows from it.
 - **Rules have versions.** A saved target or forecast keeps the version that made it.
-- **Every push** runs 1,893 backend, 292 frontend and 171 browser tests, and the browser tests once more as on an iPhone.
+- **Every push** runs about 1,900 backend, 290 frontend and 170 browser tests, and the browser tests once more as on an iPhone.
 
 ## How the rules are tested
 

@@ -14,7 +14,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Environment
 
-- Use the commands in README.md from a normal Windows PowerShell at the repository root. Backend checks use `.\.venv\Scripts\python.exe`.
+- Use the commands in [SETUP.md](SETUP.md) from a normal Windows PowerShell at the repository root. Backend checks use `.\.venv\Scripts\python.exe`.
 - Node.js 24.24.0 with npm 11.21.3 is installed normally in `C:\Program Files\nodejs`. The ignored `.tools/` directory is not a requirement.
 - Check the load of the processor before the iPhone suite; above about 90 % its time limits are exceeded.
 - Playwright runs with the installed Chrome: `$env:AST_E2E_BROWSER_CHANNEL='chrome'`.
@@ -53,18 +53,33 @@ User request, without supervision. English only in the repository, no private da
 
 **What a reader with 2 minutes does not understand today,** written before any change:
 
-1. The first paragraph is one block of 230 words with the names of pages (Quick entry, Log set by set, Hybrid). It does not say what is special, or why the project exists.
+1. The first paragraph is one block of nearly 250 words with the names of pages (Quick entry, Log set by set, Hybrid). It does not say what is special, or why the project exists.
 2. Words of the project stand without an explanation: RIR, e1RM, module, comparison group, V0.6c, "explainable adaptive progression".
 3. No technologies, no architecture, no tests and no state of CI. A data engineer has to open the code to see that the rules are pure functions.
 4. **The strongest part is hidden:** limits set before a study, rejected features and the simulated year are in `research/` and DECISIONS, and the README does not mention them.
 5. 24 screenshots in a table and 14 more of a phone. Nothing says which one matters.
-6. Half of the text is for one person who upgrades an old database: seven upgrade sections, backups, the task scheduler.
+6. Half of the text is for one person who upgrades an old database: six upgrade sections, backups, the task scheduler.
 7. The demo comes after the setup of an own database and needs two terminals.
 8. No limits are named: one user, artificial demo data, numbers without a source.
 9. Nothing says who made it and how.
-10. `docs/` has 13 documents without an index. HANDOFF and an archive of 3,600 lines look as important as ARCHITECTURE.
+10. `docs/` has 15 documents without an index. HANDOFF and an archive of 3,600 lines look as important as ARCHITECTURE.
 
-### State of A
+**Done,** not merged and not pushed:
+
+- **README** of about 900 words, code and tables included, before 4,100. Two sentences, one picture, technologies, a diagram, the method with its numbers, limits, the demo in eight commands, four more pictures, how it was made.
+- **Moved word for word,** checked line by line: [TOUR](TOUR.md) (features and all pictures), [SETUP](SETUP.md), [UPGRADE](UPGRADE.md), [BACKUP](BACKUP.md), [DATA_TRANSFER](DATA_TRANSFER.md). [docs/README.md](README.md) is the index for 5, 15 and 60 minutes.
+- **Links:** every link in 48 documents is checked, none is broken. `start.ps1` names SETUP instead of the README in its messages.
+- **Four new pictures** of the demo, cut for the README: `next-workout-top`, `goal-chart`, `strength-chart-only`, `notebook-import-top` (`npm run screenshots`).
+- **Tried in an empty folder,** VERIFIED on 2026-12-28 from a clone of this branch: every command of the README (28 s up to the demo), five pages opened in Chrome without an error; then SETUP for an own database with `start.ps1 -Check`, `pip check` and `alembic check`. The address of the clone was the local repository, because the branch is not pushed, and the browser was opened by the test (`-NoBrowser`).
+- **Checked:** 122 pytest that read documents or scripts, Ruff, ESLint, `tsc`, and the README with its diagram rendered locally.
+
+**Unused, only listed.** Nothing was removed:
+
+- `docs/images/train-mobile.png`: no document shows it; `npm run screenshots` takes it.
+- `best_value` in `analytics/sessions.py`, `EquipmentOptionRead` in `notebook.py`, the texts `shortName` and `csvRequired` in `messages.ts`: no use found.
+- About 80 `export` words in `frontend/src` for names that only their own file uses. Harmless.
+- `scripts/backfill_personal_aliases.py` is only for databases from before 0.3.1.
+- Dependencies: every one is used. `httpx` is not imported, but the test client of FastAPI needs it.
 
 ### Decisions for the user, from stage A
 
@@ -72,12 +87,20 @@ User request, without supervision. English only in the repository, no private da
 - **A new plan with a heavy and a light line:** before the first session of each, both start from the last session of all, for example a light one. A `start` load in the plan counts only for an exercise without history.
 - **A single maximum outside the plan** (95 kg × 1) counts as a session of the heavy line and holds its load once.
 
+### Decisions for the user, from stage B
+
+- **Merge and push** of `docs/portfolio`.
+- **A licence.** Today there is none, so others may read the code and not use it. Recommended: MIT, short and known to every reader. Apache-2.0 adds a patent clause; AGPL-3.0 obliges whoever runs a changed version for others to publish it; no licence keeps everything open for later. A version that was published under MIT stays under MIT.
+- **Description for GitHub:** "Strength-training log that works out the next workout and says why. Python, FastAPI, SQLite, React. Rules are pure functions, tested against limits set in advance and on a simulated year."
+- **Topics:** `python`, `fastapi`, `sqlalchemy`, `sqlite`, `react`, `typescript`, `playwright`, `data-analysis`, `forecasting`, `simulation`, `strength-training`, `workout-tracker`.
+
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a7 (2026-12-28). They are not tested by CI and can become stale with the next change of a page.
+- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a7 (2026-12-28). They are not tested by CI and can become stale with the next change of a page. After the merge of `docs/portfolio` three links of the user guide and one of the notation to sections of the README have to go to SETUP, UPGRADE, BACKUP and USER_GUIDE.
+- **The version number** stands in `docs/TOUR.md` instead of the README since `docs/portfolio`; a release changes it there.
 
 ## Open decisions
 
@@ -87,5 +110,5 @@ User request, without supervision. English only in the repository, no private da
 
 ## Next executable step
 
-1. Stage B of the active request on `docs/portfolio`; its merge and push only at the user's word.
+1. At the user's word: merge `docs/portfolio` into `main` by fast-forward, push, CI. Then the links of the local Polish guides and, if chosen, the licence.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A README for new readers,** with the method and its results, the limits and a short way to the demo. Setup, upgrades, backups, data transfer and all pictures moved to [docs/](docs/README.md), word for word.
+
 ## 0.6.0a7 · Rules corrected after a simulated year · 2026-12-28
 
 Everything since 0.6.0a6.
