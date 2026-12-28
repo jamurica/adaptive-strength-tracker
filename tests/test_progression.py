@@ -1,4 +1,4 @@
-"""Pure progression rules ast-progression-v3: deterministic scenarios on synthetic sets."""
+"""Pure progression rules ast-progression-v4: deterministic scenarios on synthetic sets."""
 
 import json
 import random
@@ -17,6 +17,7 @@ from ast_app.analytics import (
     ProgressionConfig,
     RangeSource,
     RepRange,
+    SavedRange,
     SetObservation,
     next_session,
     recommend_next,
@@ -225,7 +226,7 @@ def test_equipment_change_starts_a_new_group() -> None:
         exercises={"exercise-a": BARBELL},
         devices={},
         user_ranges={},
-        previous_ranges={},
+        saved_ranges={},
     )
     by_device = {item.key.equipment_id: item.action for item in found}
     assert by_device == {"device-a": Action.INCREASE_REPS, "device-b": Action.INSUFFICIENT_DATA}
@@ -247,7 +248,7 @@ def test_machines_with_different_ratios_and_increments_stay_separate() -> None:
             ),
         },
         user_ranges={},
-        previous_ranges={},
+        saved_ranges={},
     )
     loads = {item.key.equipment_id: item.target.load_kg for item in found}
     # Minimum step 2 kg for machines: 52 or more, on each device's own grid. No conversion.
@@ -336,7 +337,7 @@ def test_active_window_follows_the_rhythm() -> None:
             exercises={},
             devices={},
             user_ranges={},
-            previous_ranges={},
+            saved_ranges={},
         )
         return bool(found)
 
@@ -530,7 +531,7 @@ def test_no_history_and_a_single_session() -> None:
     assert nothing.action == Action.INSUFFICIENT_DATA
     assert not nothing.active
     assert (
-        next_session([], as_of=START, exercises={}, devices={}, user_ranges={}, previous_ranges={})
+        next_session([], as_of=START, exercises={}, devices={}, user_ranges={}, saved_ranges={})
         == ()
     )
     single = recommend(session(START, "80", [9, 9, 8]))
@@ -678,6 +679,33 @@ def test_changed_range_recalibrates_unless_the_last_session_fits_it() -> None:
     }
     fits = recommend(sets, rep_range=RepRange(9, 12, RangeSource.USER), previous_range=(8, 10))
     assert fits.action == Action.INCREASE_REPS
+
+
+def saved_range(low: int, high: int, on: date, *known: str) -> SavedRange:
+    return SavedRange(bounds=(low, high), generated_on=on, input_workout_ids=frozenset(known))
+
+
+def test_the_range_of_a_session_comes_from_the_target_saved_before_it() -> None:
+    sets = weekly(("80", [9, 9, 8]), ("80", [9, 9, 9]))
+    first, last = START, START + timedelta(weeks=1)
+    known = sets[-1].workout_id
+    wide = RepRange(10, 12, RangeSource.USER)
+    old, new = saved_range(8, 10, first), saved_range(10, 12, last, known)
+
+    def found(*saved: SavedRange):
+        result = recommend(sets, rep_range=wide, saved_ranges=saved)
+        return result.action, target_tuple(result)
+
+    again = (Action.RECALIBRATE, (D("72.5"), 10, 3))
+    assert found(old) == again
+    # Saving the new range after the session changes nothing until the exercise is trained.
+    assert found(old, new) == found(old, new, new) == again
+    # Without a target from before the session, the first one after it tells the range.
+    late = saved_range(8, 10, last, known)
+    assert found(late) == found(late, new) == again
+    # A target that was saved on the day of the session, before it was logged, is an earlier one.
+    assert found(old, saved_range(10, 12, last)) == found() == found(new)
+    assert found()[0] == Action.DECREASE_LOAD
 
 
 def test_recalibration_without_an_estimate_is_insufficient_data() -> None:
@@ -836,7 +864,7 @@ def test_same_inputs_in_any_order_give_the_same_snapshot() -> None:
         "target_rir": "2",
         "warm_ups": [{"load_kg": "40", "repetitions": 5}, {"load_kg": "57.5", "repetitions": 3}],
     }
-    assert expected["version"] == "ast-progression-v3"
+    assert expected["version"] == "ast-progression-v4"
     assert len(expected["sessions"]) == 2
     assert expected["loads"]["source"] == "default_grid"
 

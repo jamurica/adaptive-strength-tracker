@@ -1138,7 +1138,7 @@ export const messages = {
       save: 'Save range',
       profile: (profile: string) => `Profile ${profile}`,
       reset: 'Use default',
-      hint: 'Applies to this exercise in every group. If your last saved target used another range and your last session is outside the new one, the load is recalibrated.',
+      hint: 'Applies to this exercise in every group. If your last session was done with another range and is outside the new one, the load is recalibrated until you train the exercise again.',
       saved: (exercise: string) => `Repetition range saved for ${exercise}.`,
       removed: (exercise: string) => `${exercise} uses the default range again.`,
       label: (exercise: string) => `Repetition range for ${exercise}`,

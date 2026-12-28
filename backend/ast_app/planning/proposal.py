@@ -24,7 +24,7 @@ from ast_app.analytics.observations import (
     ComparisonKey,
     SetObservation,
 )
-from ast_app.analytics.progression import Reason, reason
+from ast_app.analytics.progression import Reason, SavedRange, reason
 from ast_app.domain import LoadingConvention, Mechanics
 from ast_app.planning.candidates import (
     Blocked,
@@ -110,7 +110,7 @@ def prepare(
     rejections: Mapping[str, date] | None = None,
     devices: Mapping[str, DeviceProfile] | None = None,
     user_ranges: Mapping[str, tuple[int, int]] | None = None,
-    previous_ranges: Mapping[ComparisonKey, tuple[int, int]] | None = None,
+    saved_ranges: Mapping[ComparisonKey, Sequence[SavedRange]] | None = None,
     body_mass: BodyMassSeries = NO_BODY_MASS,
     config: PlanConfig = DEFAULT_PLAN_CONFIG,
     progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
@@ -137,7 +137,7 @@ def prepare(
         rejections=rejections,
         devices=devices,
         user_ranges=user_ranges,
-        previous_ranges=previous_ranges,
+        saved_ranges=saved_ranges,
         body_mass=body_mass,
         progression=progression,
         strength=strength,
@@ -450,7 +450,7 @@ def propose_workout(
     rejections: Mapping[str, date] | None = None,
     devices: Mapping[str, DeviceProfile] | None = None,
     user_ranges: Mapping[str, tuple[int, int]] | None = None,
-    previous_ranges: Mapping[ComparisonKey, tuple[int, int]] | None = None,
+    saved_ranges: Mapping[ComparisonKey, Sequence[SavedRange]] | None = None,
     body_mass: BodyMassSeries = NO_BODY_MASS,
     config: PlanConfig = DEFAULT_PLAN_CONFIG,
     progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
@@ -466,7 +466,7 @@ def propose_workout(
         rejections=rejections,
         devices=devices,
         user_ranges=user_ranges,
-        previous_ranges=previous_ranges,
+        saved_ranges=saved_ranges,
         body_mass=body_mass,
         config=config,
         progression=progression,

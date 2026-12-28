@@ -32,6 +32,7 @@ from ast_app.analytics import (
     Reason,
     RepRange,
     Result,
+    SavedRange,
     SetObservation,
     Target,
     WarmUp,
@@ -599,14 +600,23 @@ def user_ranges(session: Session, *, user_id: str) -> dict[str, tuple[int, int]]
     return {exercise_id: (low, high) for exercise_id, low, high in rows}
 
 
-def previous_ranges(session: Session, *, user_id: str) -> dict[ComparisonKey, tuple[int, int]]:
-    """The range of the latest saved target per group, to detect a changed range."""
+def saved_ranges(session: Session, *, user_id: str) -> dict[ComparisonKey, list[SavedRange]]:
+    """The ranges of every group's saved targets, oldest first, to detect a changed range."""
     rows = session.scalars(
         select(Recommendation)
         .where(Recommendation.user_id == user_id)
         .order_by(Recommendation.generated_on, Recommendation.created_at)
     )
-    return {stored_key(row): (row.rep_min, row.rep_max) for row in rows}
+    found: dict[ComparisonKey, list[SavedRange]] = defaultdict(list)
+    for row in rows:
+        found[stored_key(row)].append(
+            SavedRange(
+                bounds=(row.rep_min, row.rep_max),
+                generated_on=row.generated_on,
+                input_workout_ids=frozenset(row.inputs.get("input_workout_ids", ())),
+            )
+        )
+    return dict(found)
 
 
 def target_rules(settings: Settings) -> ProgressionConfig:
@@ -640,7 +650,7 @@ def compute_targets(
         exercises=exercise_profiles(session, exercise_ids),
         devices=device_profiles(session, equipment_ids, user_id=user_id),
         user_ranges=user_ranges(session, user_id=user_id),
-        previous_ranges=previous_ranges(session, user_id=user_id),
+        saved_ranges=saved_ranges(session, user_id=user_id),
         body_mass=load_body_mass(session, settings.body_mass_max_age_days, user_id=user_id),
         config=target_rules(settings),
         strength=strength_model(settings),

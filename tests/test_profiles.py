@@ -101,10 +101,10 @@ def test_hybrid_is_the_rules_of_ast_and_nothing_else() -> None:
     ("name", "plan", "targets"),
     [
         # Hybrid and Maintenance: the hashes of the rules of AST.
-        ("hybrid", "7d48dbf413b5e4c0", "6ea72172c1b0baea"),
-        ("strength", "ce9dfaba461efacf", "982e6b566a81b576"),
-        ("hypertrophy", "ae0935f66b449740", "62c2eba8c7d7f92e"),
-        ("maintenance", "7d48dbf413b5e4c0", "6ea72172c1b0baea"),
+        ("hybrid", "7d48dbf413b5e4c0", "962a591f5480ae47"),
+        ("strength", "ce9dfaba461efacf", "d1ff45713e771116"),
+        ("hypertrophy", "ae0935f66b449740", "4a9005a206832763"),
+        ("maintenance", "7d48dbf413b5e4c0", "962a591f5480ae47"),
     ],
 )
 def test_one_version_has_one_content(name: str, plan: str, targets: str) -> None:
@@ -115,7 +115,7 @@ def test_one_version_has_one_content(name: str, plan: str, targets: str) -> None
     own = f"-{PROFILES[profile].version}" if profile not in ("hybrid", "maintenance") else ""
     # Version 2 of these has ranges for the exercises of version 2 of the catalog.
     assert PROFILES[profile].version == f"{name}-v{2 if own else 1}"
-    assert [item.version for item in rules] == [f"ast-plan-v4{own}", f"ast-progression-v3{own}"]
+    assert [item.version for item in rules] == [f"ast-plan-v4{own}", f"ast-progression-v4{own}"]
 
 
 @pytest.mark.parametrize(
@@ -459,7 +459,7 @@ def test_the_ranges_in_use_name_their_source(demo: TestClient) -> None:
     targets = get(demo, "/progression/next-session", as_of=DAY.isoformat())
     assert (targets["profile"], targets["version"]) == (
         "strength",
-        "ast-progression-v3-strength-v2",
+        "ast-progression-v4-strength-v2",
     )
     used = {
         item["group"]["exercise_name"]: tuple(item["rep_range"].values())
@@ -593,11 +593,11 @@ def test_saved_targets_keep_their_range_and_their_rules(demo: TestClient, databa
 
     log_deadlift(demo, DAY + timedelta(days=1))
     later = send(demo, "POST", TARGETS, {"as_of": (DAY + timedelta(days=1)).isoformat()})
-    assert {item["version"] for item in later["saved"]} == {"ast-progression-v3-strength-v2"}
+    assert {item["version"] for item in later["saved"]} == {"ast-progression-v4-strength-v2"}
     found = {item["id"]: item for item in get(demo, TARGETS, limit=100)}
     [old] = [item for item in before if item["group"] == deadlift["group"]][:1]
     after = found[old["id"]]
-    assert (after["version"], after["target"]) == ("ast-progression-v3", old["target"])
+    assert (after["version"], after["target"]) == ("ast-progression-v4", old["target"])
     assert after["outcome"]["status"] == "evaluated"
 
 
@@ -702,7 +702,7 @@ def test_the_profile_and_its_results_are_in_the_file(demo: TestClient, empty: Te
     content = get(demo, "/transfer/data.json")
     assert content["tables"]["user_settings"][0]["training_profile"] == "strength"
     versions = {row["version"] for row in content["tables"]["model_versions"]}
-    assert {"ast-plan-v4-strength-v2", "ast-progression-v3-strength-v2"} <= versions
+    assert {"ast-plan-v4-strength-v2", "ast-progression-v4-strength-v2"} <= versions
     upload(empty, content)
     assert get(empty, "/settings")["profile"] == {"name": "strength", "source": "own"}
     copied = get(empty, f"{SAVED}/{saved['id']}")

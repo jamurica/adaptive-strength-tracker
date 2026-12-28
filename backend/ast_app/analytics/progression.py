@@ -1,4 +1,4 @@
-"""Next-session targets by double progression with conservative rules (``ast-progression-v3``).
+"""Next-session targets by double progression with conservative rules (``ast-progression-v4``).
 
 For one comparison group, the rules read the group's sessions up to a reference date and return a
 target (load, sets, repetition range and aim, target RIR, warm-ups) with reason codes. The rules
@@ -9,7 +9,7 @@ are in METHODOLOGY "V0.3 adaptive progression". In short, the first match wins:
 3. a break longer than max(28, 2 × T) days, T being the group's rhythm: 90 % of the lower of the
    working load and the e1RM load, at least one minimum step below the working load;
 3a. a gap longer than max(14, 1.5 × T) days: the rules below without a load increase;
-4. a changed range with the last session outside it, or history far outside the range: recalibrate
+4. a range other than that of the last session, which lies outside it, or history far outside the range: recalibrate
    from the estimated one-repetition maximum, in some training profiles with a limited rise;
 5. every working set at the top of the range: more load (held once when each set had RIR <= 1);
 6. two sessions in a row below the range at the same load: about 5 % less load;
@@ -25,7 +25,7 @@ days without the exercise and a recorded discomfort are read from every session.
 
 import statistics
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_FLOOR, Decimal
@@ -279,6 +279,35 @@ def resolve_rep_range(
             return RepRange(low, high, RangeSource.EXERCISE_DEFAULT)
     low, high = config.default_rep_range
     return RepRange(low, high, RangeSource.DEFAULT)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SavedRange:
+    """The range of a saved target, and what tells whether it was saved before a session."""
+
+    bounds: tuple[int, int]
+    generated_on: date
+    input_workout_ids: frozenset[str]
+
+    def before(self, session: Session) -> bool:
+        """Whether the session came later, as the one that judges the target does."""
+        return (
+            session.performed_on >= self.generated_on
+            and session.workout_id not in self.input_workout_ids
+        )
+
+
+def range_at(saved: Sequence[SavedRange], session: Session) -> tuple[int, int] | None:
+    """The range that a session was done in, as far as the saved targets tell. Oldest first.
+
+    That is the range of the last target saved before the session, or of the first one after it. A
+    later one says nothing about the session: if the newest counted, saving alone would take a
+    change of the range as done and give another target than the saved one.
+    """
+    earlier = [item.bounds for item in saved if item.before(session)]
+    if earlier:
+        return earlier[-1]
+    return saved[0].bounds if saved else None
 
 
 def usable_rir(observation: SetObservation) -> Decimal | None:
@@ -651,12 +680,16 @@ def recommend_next(
     exercise: ExerciseProfile = UNKNOWN_EXERCISE,
     device: DeviceProfile | None = None,
     previous_range: tuple[int, int] | None = None,
+    saved_ranges: Sequence[SavedRange] = (),
     body_mass: BodyMassSeries = NO_BODY_MASS,
     config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
     strength: ModelConfig = DEFAULT_MODEL,
     from_first: bool = False,
 ) -> Recommendation:
     """The next-session target of one group from its observations up to as_of.
+
+    ``previous_range`` is the range that the last session was done in. When the caller does not know
+    it, the ``saved_ranges`` of the group's saved targets tell it.
 
     With ``from_first``, a single session is enough: its result gives the load of the second one,
     by the rule for a changed range (own plans, DECISIONS 093). From two sessions on it changes
@@ -668,6 +701,8 @@ def recommend_next(
     every = build_sessions(own, as_of)
     sessions, aside = set_lighter_aside(every, config)
     since = tuple(item for item in aside if item.order > sessions[0].order)
+    if previous_range is None and sessions:
+        previous_range = range_at(saved_ranges, sessions[0])
     # The rhythm from before the week judges the time around it. With the lighter sessions, a long
     # time without the exercise would count as a gap of its own rhythm and hide the break.
     rhythm = group_rhythm((item for item in every if item not in since), as_of, config)
@@ -968,7 +1003,7 @@ def next_session(
     exercises: Mapping[str, ExerciseProfile],
     devices: Mapping[str, DeviceProfile],
     user_ranges: Mapping[str, tuple[int, int]],
-    previous_ranges: Mapping[ComparisonKey, tuple[int, int]],
+    saved_ranges: Mapping[ComparisonKey, Sequence[SavedRange]],
     body_mass: BodyMassSeries = NO_BODY_MASS,
     config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
     strength: ModelConfig = DEFAULT_MODEL,
@@ -983,7 +1018,7 @@ def next_session(
             rep_range=resolve_rep_range(key.exercise_id, user_ranges, config),
             exercise=exercises.get(key.exercise_id, UNKNOWN_EXERCISE),
             device=devices.get(key.equipment_id) if key.equipment_id else None,
-            previous_range=previous_ranges.get(key),
+            saved_ranges=saved_ranges.get(key, ()),
             body_mass=body_mass,
             config=config,
             strength=strength,

@@ -233,11 +233,13 @@ The level is decided on the value as it is shown: weighted sets per week rounded
 
 Next to the value, the map splits a region's counted sets by recorded RIR: 4 or less, over 4 and not recorded. The three parts are whole sets and add up to the region's counted sets. A missing RIR is its own part and never counts as 0, also for a failed set. The split does not change the value or the color: a set far from failure counts as much as a hard one. A mode that counts only hard sets is planned (ROADMAP).
 
-## V0.3 adaptive progression (rules `ast-progression-v3`)
+## V0.3 adaptive progression (rules `ast-progression-v4`)
 
 `ast-progression-v2` (V0.5a, DECISIONS 069) differs from `ast-progression-v1` only in two default ranges: 12–20 repetitions for Captain's Chair Leg Raise and Hanging Knee Raise, which were 8–10. Targets saved under v1 keep their version, range and inputs and are still evaluated.
 
 `ast-progression-v3` (DECISIONS 102) differs from v2 only in the default ranges of exercises that version 2 of the starter catalog added. No exercise of the first catalog changes.
+
+`ast-progression-v4` (DECISIONS 107) changes rule 4 after the [simulated year](../research/year-simulation.md): which saved target tells the range of the last session.
 
 For every comparison group trained recently, AST proposes the next session's target: load, sets, repetition range and aim, target RIR and, for heavy barbell lifts, warm-ups. Each target comes with reason codes, so the rule that produced it can always be read back. No language model is involved. This is Mode A: there is no training plan, and AST never chooses or swaps exercises. The rules are in the pure package (`loads.py`, `progression.py`, `outcomes.py`), and their parameters in `ProgressionConfig` (`model.py`). Strength estimates follow `ast-strength-v1` unchanged.
 
@@ -267,7 +269,7 @@ The first rule that applies decides.
 | 2 | Exercise discomfort ≥ 2 in S1 | `hold_discomfort` | S1's load, sets and lowest repetitions |
 | 3 | More than max(28, 2 × T) days since S1 | `recalibrate_break` | 90 % of the lower of W and the e1RM load (the latter only when S1 was far outside the range), at least one minimum step below W, aim L |
 | 3a | More than max(14, 1.5 × T) days since S1 | Rules 4–8 without a load increase | See "Gaps" below |
-| 4 | Range changed since the last saved target and S1 not inside it; S1 far above; or S1 and S2 far below | `recalibrate` | e1RM load, aim L |
+| 4 | S1 was done in another range and is not inside the present one (see "A changed range"); S1 far above; or S1 and S2 far below | `recalibrate` | e1RM load, aim L |
 | 5 | S1 top | `increase_load`, `hold_effort` or `top_no_load` | The next load, aim L; see "Effort" |
 | 6 | S1 and S2 below at the same W | `decrease_load` | About 5 % less, aim L |
 | 7 | S1 below | `hold_single_weaker` | W, aim L |
@@ -281,6 +283,9 @@ The first rule that applies decides.
   - A *break* is more than max(28, 2 × T) days. The restart takes 90 % of a base and is a cut: at least one minimum step below W. The base is W, or the e1RM load when S1 was far outside the range and that load is lighter than W. History far above the range therefore never lifts a restart to W or above: 60 kg × 15 for 8–10 restarts at 52.5 kg (review P2-1, user decision).
   - The reason `break_days` gives the days, T and both thresholds.
   - Weekly group: 15 days is a gap, 29 a break. Group with gaps of 28, 11 and 29 days (T = 28): 43 days is a gap, 57 a break.
+- **A changed range** (v4, DECISIONS 107). AST does not store the range of a session. It takes the one of the last target that was saved before S1, or of the first one saved after S1 when there is none before. "Before" means that S1 could be the outcome of that target.
+  - A later saved target decides nothing. **Save targets** therefore never changes a target: the load stays worked out again until the exercise is trained. In v3 the newest saved target counted, so saving took the change as done, and the page then showed another load than the saved one.
+  - Example: 80 kg × 9, 9, 9 for 8–10, then the range 10–12. The target is 72.5 kg before and after saving.
 - **Recalibration:** used after a range change, for history far outside the range, and as a break base when it is lighter than W.
   - AST takes the median raw ensemble e1RM of S1's judged sets. Low confidence (up to 15 repetitions) is accepted and stated. The raw estimate treats RIR as 0, which errs low.
   - The load is the one that gives L + 2 repetitions under the inverse of the ensemble, rounded down to an available load. Example: 60 kg × 12 gives an e1RM of 85.2 kg and 62.5 kg for 8–10.
@@ -554,9 +559,9 @@ Three compound lifts with free weights keep the range of "All others" in Strengt
 
 **Weekly target.** The target of a region spreads the owner's usual weekly sets by the weights. The usual sets follow the number of sets in use, so with 4 sets the targets are higher and with 2 sets lower, while the number of exercises and workouts stays the owner's.
 
-**Change of a profile.** Saved targets, proposals and goals keep the rules they were made by, which are named with each of them. A changed range follows rule 4 of V0.3. The load is worked out again from the estimated 1RM when the last session lies far outside the new range, or when it lies outside it and the last saved target had another range. Otherwise it goes on from the last load.
+**Change of a profile.** Saved targets, proposals and goals keep the rules they were made by, which are named with each of them. A changed range follows rule 4 of V0.3. The load is worked out again from the estimated 1RM when the last session lies far outside the new range, or when it lies outside it and was done in another one, as the saved targets tell. Otherwise it goes on from the last load.
 
-**No sudden jump.** In Strength and Hypertrophy a load that is worked out again (`recalibrate`) is at most 5% above the last working load, or one step above it when 5% is less than a step (`rise_limited`, DECISIONS 090). With body mass the 5% count on the effective load. Example: after 100 kg × 8, Strength (3–6) gives 105 kg and not 107.5 kg; if that is too light, the next sessions raise it further. A lower load is not limited. Hybrid and Maintenance use `ast-progression-v3`, which has no such limit, so a return from Hypertrophy can raise a load by more, as after a change of an own range.
+**No sudden jump.** In Strength and Hypertrophy a load that is worked out again (`recalibrate`) is at most 5% above the last working load, or one step above it when 5% is less than a step (`rise_limited`, DECISIONS 090). With body mass the 5% count on the effective load. Example: after 100 kg × 8, Strength (3–6) gives 105 kg and not 107.5 kg; if that is too light, the next sessions raise it further. A lower load is not limited. Hybrid and Maintenance use `ast-progression-v4`, which has no such limit, so a return from Hypertrophy can raise a load by more, as after a change of an own range.
 
 **Not in a profile:** the skeleton, the limits of a workout, rest between workouts, the target RIR, the number of exercises, and everything about goals and records.
 

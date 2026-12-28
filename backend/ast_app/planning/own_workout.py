@@ -8,7 +8,7 @@ none, with the last results in similar exercises beside it.
 """
 
 from collections import defaultdict
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal
@@ -34,8 +34,10 @@ from ast_app.analytics.progression import (
     RangeSource,
     Reason,
     RepRange,
+    SavedRange,
     Session,
     build_sessions,
+    range_at,
     reason,
     recommend_next,
     resolve_rep_range,
@@ -108,7 +110,7 @@ class TargetSources:
 
     devices: Mapping[str, DeviceProfile] = field(default_factory=dict)
     user_ranges: Mapping[str, tuple[int, int]] = field(default_factory=dict)
-    previous_ranges: Mapping[ComparisonKey, tuple[int, int]] = field(default_factory=dict)
+    saved_ranges: Mapping[ComparisonKey, Sequence[SavedRange]] = field(default_factory=dict)
     body_mass: BodyMassSeries = NO_BODY_MASS
     progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG
     strength: ModelConfig = DEFAULT_MODEL
@@ -367,10 +369,12 @@ class _Maker:
         found = self.trained_as.get((last.workout_id, key.exercise_id))
         if found is not None:
             return self.rep_range(key.exercise_id, found.line).bounds
-        usual = resolve_rep_range(
+        saved = range_at(self.sources.saved_ranges.get(key, ()), last)
+        if saved is not None:
+            return saved
+        return resolve_rep_range(
             key.exercise_id, self.sources.user_ranges, self.sources.progression
-        )
-        return self.sources.previous_ranges.get(key, usual.bounds)
+        ).bounds
 
     def fitted(self, candidate: Candidate, line: PlanLine) -> Candidate:
         """The exercise with the sets and the range of the line and its own V0.3 target."""

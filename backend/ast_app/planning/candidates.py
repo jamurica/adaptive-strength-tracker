@@ -29,6 +29,7 @@ from ast_app.analytics.progression import (
     Action,
     ExerciseProfile,
     Recommendation,
+    SavedRange,
     recommend_next,
     resolve_rep_range,
 )
@@ -182,7 +183,7 @@ def build_candidates(
     rejections: Mapping[str, date] | None = None,
     devices: Mapping[str, DeviceProfile] | None = None,
     user_ranges: Mapping[str, tuple[int, int]] | None = None,
-    previous_ranges: Mapping[ComparisonKey, tuple[int, int]] | None = None,
+    saved_ranges: Mapping[ComparisonKey, Sequence[SavedRange]] | None = None,
     body_mass: BodyMassSeries = NO_BODY_MASS,
     progression: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
     strength: ModelConfig = DEFAULT_MODEL,
@@ -194,7 +195,7 @@ def build_candidates(
     """
     config = regions.config
     devices, user_ranges = devices or {}, user_ranges or {}
-    previous_ranges = previous_ranges or {}
+    saved_ranges = saved_ranges or {}
     history: dict[str, dict[ComparisonKey, list[SetObservation]]] = defaultdict(dict)
     for item in observations:
         if item.performed_on <= as_of:
@@ -258,7 +259,7 @@ def build_candidates(
                     equipment_type=exercise.equipment_type, mechanics=exercise.mechanics
                 ),
                 device=devices.get(key.equipment_id) if key.equipment_id else None,
-                previous_range=previous_ranges.get(key),
+                saved_ranges=saved_ranges.get(key, ()),
                 body_mass=body_mass,
                 config=progression,
                 strength=strength,

@@ -126,6 +126,23 @@ def heavier(item: Session, read: Sequence[Session]) -> bool:
     return now is not None and then is not None and now > then
 
 
+@dataclass(frozen=True)
+class Saved:
+    """The range of a saved target, and the sessions that were known then."""
+
+    day: date
+    bounds: tuple[int, int]
+    known: frozenset[str]
+
+
+def range_then(saved: Sequence[Saved], session: Session) -> tuple[int, int] | None:
+    """The range of the last target saved before a session, else of the first one after it."""
+    before = [
+        item for item in saved if item.day <= session.day and session.identity not in item.known
+    ]
+    return (before[-1] if before else saved[0]).bounds if saved else None
+
+
 def e1rm(load: float, count: int) -> float | None:
     if not 1 <= count <= 15:
         return None
@@ -154,6 +171,7 @@ def decide(
     loads: Loads,
     convention: str,
     max_rise: float | None = None,
+    saved: Sequence[Saved] = (),
 ) -> tuple | None:
     """Action, load, repetitions and sets by the table "Rules". None: not for this referee."""
     if convention == "assistance":
@@ -179,6 +197,8 @@ def decide(
     if max(hurt) >= 2:
         return "hold_discomfort", load, max(min(done), 1), len(done)
 
+    then = range_then(saved, last)
+    changed = then not in (None, (low, high)) and not all(low <= count <= high for count in done)
     median = statistics.median(done)
     far_above, far_below = median >= high + 2, median <= low - 3
 
@@ -197,8 +217,9 @@ def decide(
         return "recalibrate_break", value, low, sets
 
     action, value, aim, count = usual_rule(
-        read, load, low, high, sets, loads, convention, estimated, far_above, far_below, max_rise
-    )
+        read, load, low, high, sets, loads, convention, estimated, changed, far_above, far_below,
+        max_rise,
+    )  # fmt: skip
     if without > max(14, 1.5 * rhythm):
         if action == "increase_load":
             return "hold_after_gap", load, high, count
@@ -210,7 +231,8 @@ def decide(
 
 
 def usual_rule(
-    read, load, low, high, sets, loads, convention, estimated, far_above, far_below, max_rise
+    read, load, low, high, sets, loads, convention, estimated, changed, far_above, far_below,
+    max_rise,
 ) -> tuple:  # fmt: skip
     last, before = read[0], read[1]
     done, weigh = reps(last), convention != "added"
@@ -218,7 +240,7 @@ def usual_rule(
     same_load = load == working_load(before)
     if load is not None:
         earlier = statistics.median(reps(before)) <= low - 3
-        if far_above or (far_below and earlier and both):
+        if changed or far_above or (far_below and earlier and both):
             if not weigh:
                 return UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN
             wanted = estimated()

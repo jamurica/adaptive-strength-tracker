@@ -566,7 +566,7 @@ class Year:
         self.module_of: dict[str, str] = {}
         self.shares: dict[date, float] = {}
         self.rules_changed = START
-        self.saved_on = START
+        self.saved: dict[Key, list[referee.Saved]] = defaultdict(list)
         self.goal_ids: list[str] = []
         self.workouts = 0
         self.without_plan: list[tuple[date, date | None]] = [(START, None)]
@@ -1179,11 +1179,12 @@ class Year:
                 loads=self.loads(key[0], key[1]).with_history(sessions),
                 convention=key[2],
                 max_rise=0.05 if self.profile in ("strength", "hypertrophy") else None,
+                saved=self.saved[key],
             )  # fmt: skip
             target = item["target"] or {}
             got = (item["action"], target.get("load_kg"), target.get("target_reps"),
                    target.get("sets"))  # fmt: skip
-            if "range_changed" not in codes and wanted is not None and self.described_rules:
+            if wanted is not None and self.described_rules:
                 names = ("action", "load", "reps", "sets")
                 pairs = [(name, a, b) for name, a, b in zip(names, wanted, got, strict=True)
                          if a is not referee.UNKNOWN]  # fmt: skip
@@ -1211,6 +1212,7 @@ class Year:
         other = referee.decide(
             fewer, day, low, high, loads=self.loads(key[0], key[1]).with_history(sessions),
             convention=key[2], max_rise=0.05 if self.profile in ("strength", "hypertrophy") else None,
+            saved=self.saved[key],
         )  # fmt: skip
         if other is None or referee.UNKNOWN in (other[1], wanted[1]) or other[1] is None:
             return
@@ -1439,9 +1441,6 @@ class Year:
             codes = {e["code"] for e in old["reasons"]}
             if read or "break_days" in codes:
                 continue
-            if "range_changed" in codes and self.saved_on >= first:
-                # Saving changes such a target, with a lighter week and without one (T3).
-                continue
             hurt = [s for s in sessions if s.day >= first and (s.discomfort or 0) >= 2]
             if hurt:
                 continue
@@ -1456,7 +1455,11 @@ class Year:
         if not any(item["target"] for item in before.values()):
             return  # The button is off.
         self.program.ask("POST", "/progression/recommendations", json={})
-        self.saved_on = day
+        known = frozenset(self.stored)
+        for key, item in before.items():
+            if item["target"]:
+                bounds = item["target"]["rep_low"], item["target"]["rep_high"]
+                self.saved[key].append(referee.Saved(day, bounds, known))
         for key, new in self.targets(day).items():
             old = before[key]
             self.report.check(
@@ -2008,6 +2011,7 @@ ERROR_CHECKS = {
     "D6": "Damaged database",
     "T1": "Workout on another day than its own, or not found by its proposal",
     "T2": "Wrong outcome of a saved target",
+    "T3": "Saving the targets changes them",
     "G1": "Equipment of another gym",
 }
 ODD_CHECKS = {
@@ -2017,7 +2021,6 @@ ODD_CHECKS = {
     "C3 declining and heavier": "“Declining” beside a heavier target",
     "C3 stalled and heavier": "“Stalled” beside a heavier target",
     "C3 far forecast": "Trend of a goal more than 50% away from the level",
-    "T3": "Saving the targets changes them",
     "L13": "The same load again after a session far below the range",
     "L5 after discomfort": "Repetitions outside the range, repeated after discomfort",
     "L6": "Jump of more than 10% and two steps",

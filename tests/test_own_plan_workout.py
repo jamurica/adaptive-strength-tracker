@@ -110,7 +110,7 @@ def propose(
         gym=gym,
         devices=source.devices,
         user_ranges=source.user_ranges,
-        previous_ranges=source.previous_ranges,
+        saved_ranges=source.saved_ranges,
         body_mass=source.body_mass,
         config=RULES,
         named=named_exercises(progress, kept),

@@ -844,7 +844,7 @@ def test_the_target_is_the_v03_target_of_the_group() -> None:
             },
             devices={},
             user_ranges={},
-            previous_ranges={},
+            saved_ranges={},
         )
     }
     checked = 0

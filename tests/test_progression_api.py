@@ -134,7 +134,7 @@ def test_next_session_gives_a_rounded_target_and_writes_nothing(
     result = get(client, NEXT, as_of="2026-11-12")
     assert (result["as_of"], result["version"], result["strength_version"]) == (
         "2026-11-12",
-        "ast-progression-v3",
+        "ast-progression-v4",
         "ast-strength-v1",
     )
     [group] = result["groups"]
@@ -248,7 +248,7 @@ def test_saving_stores_targets_and_evaluates_them_at_the_next_save(
     assert (target["status"], target["action"], target["version"]) == (
         "open",
         "increase_load",
-        "ast-progression-v3",
+        "ast-progression-v4",
     )
     assert target["target"]["load_kg"] == 82.5
     assert target["outcome"]["status"] == "pending"
@@ -257,7 +257,7 @@ def test_saving_stores_targets_and_evaluates_them_at_the_next_save(
     assert version.config == DEFAULT_PROGRESSION_CONFIG.payload()
 
     detail = get(client, f"{SAVED}/{target['id']}")
-    assert detail["inputs"]["version"] == "ast-progression-v3"
+    assert detail["inputs"]["version"] == "ast-progression-v4"
     assert detail["inputs"]["input_workout_ids"] == [history["last"]["id"], history["first"]["id"]]
     assert detail["inputs"]["rhythm"]["days"] == "7"
     assert [item["working_load_kg"] for item in detail["inputs"]["sessions"]] == ["80", "80"]
@@ -339,7 +339,7 @@ def test_a_target_saved_under_the_previous_rules_stays_readable(
     )
     save_targets(client, "2026-11-19")
     assert [item["version"] for item in get(client, SAVED)] == [
-        "ast-progression-v3",
+        "ast-progression-v4",
         "ast-progression-v1",
     ]
     assert get(client, f"{SAVED}/{old['id']}")["outcome"]["decision"] == "followed"
@@ -452,6 +452,13 @@ def test_rep_ranges_are_validated_and_a_changed_range_recalibrates(
     assert group["action"] == "recalibrate"
     assert "range_changed" in [item["code"] for item in group["reasons"]]
     assert group["saved"]["matches_live"] is False
+    # Saving alone changes nothing: the saved target is the one that was shown.
+    shown = group["action"], group["target"], group["reasons"]
+    for day in ("2026-11-12", "2026-11-12", "2026-11-13"):
+        save_targets(client, day)
+        [group] = get(client, NEXT, as_of=day)["groups"]
+        assert (group["action"], group["target"], group["reasons"]) == shown
+        assert group["saved"]["matches_live"] is True
 
     assert client.put(path, json={"rep_min": 6, "rep_max": 10}).status_code == 200
     [listed] = get(client, RANGES)

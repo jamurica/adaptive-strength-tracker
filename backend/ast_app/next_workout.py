@@ -118,8 +118,8 @@ from ast_app.progression import (
     WarmUpRead,
     model_version,
     owner_observations,
-    previous_ranges,
     reasons_read,
+    saved_ranges,
     target_rules,
     user_ranges,
 )
@@ -520,7 +520,7 @@ class Planner:
                 session, {item.key.equipment_id for item in self.observations}, user_id=user_id
             ),
             user_ranges=user_ranges(session, user_id=user_id),
-            previous_ranges=previous_ranges(session, user_id=user_id),
+            saved_ranges=saved_ranges(session, user_id=user_id),
             body_mass=load_body_mass(
                 session, self.settings.body_mass_max_age_days, user_id=user_id
             ),
@@ -553,7 +553,7 @@ class Planner:
             rejections=self.rejections(),
             devices=sources.devices,
             user_ranges=sources.user_ranges,
-            previous_ranges=sources.previous_ranges,
+            saved_ranges=sources.saved_ranges,
             body_mass=sources.body_mass,
             config=rules or self.rules,
             progression=sources.progression,
