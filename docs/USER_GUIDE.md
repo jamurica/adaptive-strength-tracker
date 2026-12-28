@@ -1,6 +1,6 @@
 # User guide
 
-This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a6, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
+This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a7, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
 
 *Every screenshot shows synthetic demo data.* No value comes from a real person ([how the demo history is made](../research/demo-data.md)).
 
@@ -503,7 +503,7 @@ The rules are double progression:
 - The load is held after exercise discomfort of 2 or more, after one weaker session, once when every set was at RIR 1 or less, and after a gap longer than usual for that exercise.
 - Two weaker sessions in a row at the same load lower it by about 5%.
 - After a long break, a change of range, or results far outside the range, the load is recalibrated from the estimated 1RM.
-- More repetitions than the range has never give less than its top: 12 kg × 13 with a range of 8–10 raises the load just as 12 kg × 10 does.
+- More repetitions than the range has never give less than its top: 12 kg × 13 with a range of 8–10 raises the load just as 12 kg × 10 does. With RIR 1 or less in every set it rises only when the estimated 1RM allows it.
 
 When the next load is at least 10% heavier, as often with dumbbells, **Why this target** says so: "This is 17% more at once, so you may manage fewer reps at first." That is expected. If two sessions in a row stay below the range, the load goes back.
 
@@ -513,7 +513,7 @@ Targets are suggestions, not medical or coaching advice. Change them as you see 
 
 Select **Why this target** under a target for every reason, your last session and how often you usually train the exercise ("Usually every 7 days; last session 3 days ago.").
 
-When an exercise has stalled, its target also shows one line such as "Stagnation: No new best in 8 sessions since Nov 3, 2026; estimated 1RM 102–104 kg." A lower estimate is shown as a fact: "Estimate 4.3% lower than four weeks ago; sessions usually differ by 2.5%." That does not mean that you are weaker. It also happens after a step to a heavier load, or when you stop at the target. The line states what your logs show and does not change the target. [Section 15](#15-set-goals-and-follow-their-forecasts) explains when an exercise counts as stalled.
+When an exercise has stalled, its target also shows one line such as "Stagnation: No new best in 8 sessions since Nov 3, 2026; estimated 1RM 102–104 kg." A lower estimate is shown as a fact: "Estimate 4.3% lower than four weeks ago; sessions usually differ by 2.5%." That does not mean that you are weaker. It also happens after a step to a heavier load, or when you stop at the target. On the page of a goal it stands under **Last four weeks**. The line states what your logs show and does not change the target. [Section 15](#15-set-goals-and-follow-their-forecasts) explains when an exercise counts as stalled.
 
 ### Repetition ranges
 

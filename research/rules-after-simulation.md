@@ -89,6 +89,8 @@ It worked the examples out by hand and compared the rules before and after once 
 
 **The simulation could not find the first one.** No artificial person has both a heavy and a light plan and a change of the plan, and the referee leaves out the lines of a plan right after a change of the rules. It was found by reading and by random histories. A silent check says only that the cases it covers are right.
 
+**The numbers of this report hold after the correction.** For the same reason no artificial person reaches the corrected case. As a check, the plan lines of 16 people, among them all 12 with a heavy and a light plan, were worked out by the code before and after it for the whole year: all 52,170 are the same.
+
 ## What stays as it was
 
 - **A target can still be a surprise on All targets** when a plan has another range than the exercise itself: that page does not know the plan (C5).
