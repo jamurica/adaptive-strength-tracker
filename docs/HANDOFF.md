@@ -50,13 +50,15 @@ A single maximum outside the plan stays as it is. New versions of the rules, MET
 
 ### State
 
-**Stage A, before the push,** VERIFIED on 2026-12-29:
+**Stage A is done,** VERIFIED on 2026-12-29. Merged by fast-forward and pushed as `7f819ed`, the branch `docs/portfolio` is deleted, CI run 57 succeeded in every job, with the iPhone.
 
 - **Licence:** MIT in [LICENSE](../LICENSE), one sentence in the README. Nothing in the repository has another licence: no code, drawing, data or font of others is copied into it ([SOURCES](SOURCES.md)). The packages that pip and npm install keep their own licences and are not part of the repository.
 - **Removed, as asked:** `train-mobile.png` with its line in `npm run screenshots`, `best_value`, `EquipmentOptionRead`, `shortName`, `csvRequired`, and one import that was left without a use. The rest of the list stays.
 - **Numbers of the README** agree with `main`: 1893 pytest, 292 Vitest, 88 browser tests for each of desktop and mobile and once more for the iPhone, 12 migrations, and the numbers of the five studies with their reports.
 - **Links:** 691 links in 48 documents, none broken; the external addresses of the README answer.
 - **Checked:** 1893 pytest, 292 Vitest, Ruff, ESLint, `tsc` and build.
+- **Trial from a clean clone of GitHub** in an empty folder, by "Try it" and nothing else: every command succeeded, 46 s up to the demo; 11 pages opened in Chrome without an error. The one difference: `start.ps1` ran with `-NoBrowser`, and the test opened the pages. The folder is deleted.
+- **On GitHub** the diagram of the README and all pictures are shown, 6 in the README and 38 in the tour, and the licence is recognized as MIT.
 
 ## Open issues
 
@@ -74,5 +76,5 @@ A single maximum outside the plan stays as it is. New versions of the rules, MET
 
 ## Next executable step
 
-1. Stage A: merge into `main`, push, CI, and the trial from a clean clone. Then stages B and C of the active request.
+1. Stage B of the active request on `fix/first-loads`, then stage C.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.
