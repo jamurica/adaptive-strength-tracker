@@ -92,7 +92,7 @@ User request, without supervision. English only in the repository, no private da
 
 - **Merge and push** of `docs/portfolio`.
 - **A licence.** Today there is none, so others may read the code and not use it. Recommended: MIT, short and known to every reader. Apache-2.0 adds a patent clause; AGPL-3.0 obliges whoever runs a changed version for others to publish it; no licence keeps everything open for later. A version that was published under MIT stays under MIT.
-- **Description for GitHub:** "Strength-training log that works out the next workout and says why. Python, FastAPI, SQLite, React. Rules are pure functions, tested against limits set in advance and on a simulated year."
+- **Description for GitHub:** "Strength-training log that works out the next workout and says why. Python, FastAPI, SQLite, React. Rules are pure functions, checked by tests and on a simulated year."
 - **Topics:** `python`, `fastapi`, `sqlalchemy`, `sqlite`, `react`, `typescript`, `playwright`, `data-analysis`, `forecasting`, `simulation`, `strength-training`, `workout-tracker`.
 
 ## Open issues
