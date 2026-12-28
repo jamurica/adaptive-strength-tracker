@@ -225,6 +225,21 @@ export function stagnationLabel(item: Stagnation): string | null {
   return goalLabels.stagnation[item.state]
 }
 
+/** The line of a goal in the list: the label, or the fact alone when there is none. */
+export function stagnationSummary(item: Stagnation): string {
+  const label = stagnationLabel(item)
+  return label === null ? stagnationText(item) : copy.stagnationText.line(label)
+}
+
+/** The same on the page of the goal, as a heading and its text. */
+export function stagnationFact(item: Stagnation): { heading: string; text: string } {
+  const label = stagnationLabel(item)
+  const text = stagnationText(item)
+  return label === null
+    ? { heading: copy.lowerEstimate, text }
+    : { heading: copy.stagnation, text: `${label}: ${text}` }
+}
+
 export function pastErrorText(error: PastError | null): string {
   if (!error) return copy.forecastTable.none
   return copy.forecastTable.errorValue(

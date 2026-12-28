@@ -1941,6 +1941,7 @@ export const messages = {
     noPace: 'No pace shown.',
     noDeadlinePace: 'Set a deadline to see the required pace.',
     stagnation: 'Stagnation',
+    lowerEstimate: 'Last four weeks',
     schedule: 'Schedule',
     scheduleLine: (days: number, rhythm: string, sessions: number, assumed: boolean) =>
       `${days} ${days === 1 ? 'day' : 'days'} left; ${assumed ? `assuming one session every ${rhythm} days (too few sessions to tell your rhythm)` : `at your usual rhythm of one session every ${rhythm} days`}, about ${sessions} ${sessions === 1 ? 'session' : 'sessions'}.`,

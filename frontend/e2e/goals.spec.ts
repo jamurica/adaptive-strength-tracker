@@ -6,7 +6,8 @@ const API = '/api/v1'
 
 /**
  * Goals (V0.4) on the shared test database. Each execution trains in its own year from 2700, on its
- * own bar and under its own workout titles, so its groups are its own. Test 1 uses March, test 2 July.
+ * own bar and under its own workout titles, so its groups are its own. Test 1 uses March, test 2 July
+ * and test 3 October.
  * The evidence gate pools every group of the owner, so the tests never assert whether it passes.
  */
 function weeks(testInfo: TestInfo, month: number, count: number) {
@@ -174,5 +175,44 @@ test('a stalled group says so under All targets and on its goal', async ({ page 
   await row.getByText('Why this target').focus()
   await page.keyboard.press('Enter')
   await expect(row.getByRole('listitem').filter({ hasText: line })).toBeVisible()
+  await expectNoHorizontalOverflow(page)
+})
+
+test('a lower estimate is a plain fact on every page', async ({ page }, testInfo) => {
+  const label = runLabel(testInfo)
+  const barName = `Synthetic lower bar (${label})`
+  const title = `Synthetic lower day (${label})`
+  const bar = await createBar(page.request, barName)
+  const bench = await exerciseId(page.request, 'Barbell Bench Press')
+  const loads = [100, 101, 102, 103, 104, 105, 104, 105, 98, 99, 98, 99]
+  const days = weeks(testInfo, 10, loads.length)
+  await trainWeekly(page.request, title, bench, bar, days, loads)
+  const reference = days.at(-1)!
+  const response = await page.request.post(`${API}/goals`, {
+    data: {
+      exercise_id: bench, equipment_id: bar, loading_convention: 'total', execution: 'bilateral',
+      goal_type: 'load_for_reps', target_load_kg: 120, target_repetitions: 8,
+    },
+  })
+  expect(response.status(), await response.text()).toBe(201)
+  const fact = /Estimate [\d.]+% lower than four weeks ago; sessions usually differ by [\d.]+%\./
+
+  await page.goto('/#/progression')
+  await page.getByLabel('Reference date', { exact: true }).fill(reference)
+  const target = page.getByRole('region', { name: `Targets from ${title}` }).getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: 'Barbell Bench Press' }) })
+  await expect(target.locator('.stagnation-line')).toHaveText(fact)
+
+  await page.goto('/#/goals')
+  await page.getByLabel('Reference date', { exact: true }).fill(reference)
+  const goal = page.getByRole('region', { name: 'Your goals' }).getByRole('listitem').filter({ hasText: barName })
+  await expect(goal).toContainText(fact)
+  await expect(goal).not.toContainText('Stagnation')
+  await goal.getByRole('link', { name: 'Open the goal for Barbell Bench Press' }).click()
+  await page.getByLabel('Reference date', { exact: true }).fill(reference)
+  const summary = page.getByRole('region', { name: 'Where it stands' })
+  await expect(summary).toContainText('Last four weeks')
+  await expect(summary).toContainText(fact)
+  await expect(summary).not.toContainText('Stagnation')
   await expectNoHorizontalOverflow(page)
 })

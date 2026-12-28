@@ -6,7 +6,7 @@ import { dateKey, formatDate } from './dates'
 import { byUse, libraryPath } from './exercise-list'
 import {
   deadlineText, goalInput, goalTarget, groupChoiceKey, measuredSetText, noteText, reasonText, remainingText,
-  stagnationLabel, valueText,
+  stagnationSummary, valueText,
 } from './goals-format'
 import type { GoalFormState, GroupChoice } from './goals-format'
 import { useAction, usePreview, useResource } from './hooks'
@@ -210,7 +210,7 @@ function GoalRow({ goal }: { goal: GoalSummary }) {
           {copy.level}: {copy.levelValue(valueText(goal.level, goal.unit), goal.unit === 'kg', goal.level_points)}{remaining && ` · ${copy.remaining}: ${remaining}`}
         </p>
       )}
-      <p className="muted">{copy.stagnation}: {stagnationLabel(goal.stagnation)}</p>
+      <p className="muted">{stagnationSummary(goal.stagnation)}</p>
     </li>
   )
 }

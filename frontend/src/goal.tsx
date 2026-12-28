@@ -15,7 +15,7 @@ import {
 import {
   chartSummary, deadlineText, forecastDateText, forecastReasonText, gateResult, goalChartData, goalTarget,
   measuredSetText, paceReasonText, paceText, pastErrorText, percentText, remainingText, signedPercent, signedValue,
-  stagnationLabel, stagnationText, valueText,
+  stagnationFact, valueText,
 } from './goals-format'
 import type { GoalChartPoint } from './goals-format'
 import { useAction, useResource } from './hooks'
@@ -236,6 +236,7 @@ function Facts({ data }: { data: GoalForecast }) {
   const remaining = remainingText(data)
   // A logged set reached the goal, so the pace and sessions still needed no longer apply.
   const reached = data.state === 'reached'
+  const trend = stagnationFact(data.stagnation)
   return (
     <dl className="goal-facts">
       <div>
@@ -294,8 +295,8 @@ function Facts({ data }: { data: GoalForecast }) {
         ) : <dd>{copy.noSchedule}</dd>}
       </div>}
       <div>
-        <dt>{copy.stagnation}</dt>
-        <dd>{[stagnationLabel(data.stagnation), stagnationText(data.stagnation)].filter(Boolean).join(': ')}</dd>
+        <dt>{trend.heading}</dt>
+        <dd>{trend.text}</dd>
       </div>
     </dl>
   )

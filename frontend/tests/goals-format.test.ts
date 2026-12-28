@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   forecastReasonText, gateResult, goalChartData, goalInput, goalTarget, noteText, paceText, percentText, reasonText,
-  remainingText, signedPercent, spreadText, stagnationLabel, stagnationLine, stagnationText, valueText,
+  remainingText, signedPercent, spreadText, stagnationFact, stagnationLabel, stagnationLine,
+  stagnationSummary, stagnationText, valueText,
 } from '../src/goals-format'
 import type { GroupChoice } from '../src/goals-format'
 import { goalLabels, messages } from '../src/messages'
@@ -154,6 +155,11 @@ describe('stagnation', () => {
     expect(stagnationLine(lower)).toBe(fact)
     expect(stagnationLabel(lower)).toBeNull()
     expect(stagnationLabel(stalled)).toBe('Stalled')
+    // Without a label the goals show the fact too, never an empty "Stagnation:".
+    expect(stagnationSummary(lower)).toBe(fact)
+    expect(stagnationFact(lower)).toEqual({ heading: 'Last four weeks', text: fact })
+    expect(stagnationSummary(stalled)).toBe('Stagnation: Stalled')
+    expect(stagnationFact(stalled)).toEqual({ heading: 'Stagnation', text: `Stalled: ${stagnationText(stalled)}` })
     expect(fact + JSON.stringify(goalLabels.stagnation)).not.toMatch(/declin|fell|fall|drop|weaker/i)
     // The band shown is the one that decided: never below the floor (review P3-8).
     expect(stagnationText({ ...lower, noise_band_pct: 0 })).toContain('sessions usually differ by 2%')
