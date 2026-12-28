@@ -203,12 +203,15 @@ test('a lower estimate is a plain fact on every page', async ({ page }, testInfo
     .filter({ has: page.getByRole('link', { name: 'Barbell Bench Press' }) })
   await expect(target.locator('.stagnation-line')).toHaveText(fact)
 
+  // Each page has a date field of its own, so the date waits for the heading of the new page.
   await page.goto('/#/goals')
+  await expect(page.getByRole('heading', { name: 'Goals', level: 1, exact: true })).toBeVisible()
   await page.getByLabel('Reference date', { exact: true }).fill(reference)
   const goal = page.getByRole('region', { name: 'Your goals' }).getByRole('listitem').filter({ hasText: barName })
   await expect(goal).toContainText(fact)
   await expect(goal).not.toContainText('Stagnation')
   await goal.getByRole('link', { name: 'Open the goal for Barbell Bench Press' }).click()
+  await expect(page.getByRole('heading', { name: 'Goal · Barbell Bench Press', level: 1 })).toBeVisible()
   await page.getByLabel('Reference date', { exact: true }).fill(reference)
   const summary = page.getByRole('region', { name: 'Where it stands' })
   await expect(summary).toContainText('Last four weeks')
