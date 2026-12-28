@@ -3643,3 +3643,31 @@ METHODOLOGY, USER_GUIDE, the local Polish guides, tests, full verification with 
 - **Standstills inside the range** (126 of the 186) are now the largest group. Nothing is planned for them.
 
 **Review and merge, on 2026-12-28:** the independent review by this checklist and the decisions of the user are in the stage A of the next request, below.
+
+## Review of the changed rules, release 0.6.0a7 · 2026-12-28
+
+**Decisions of the user before it** (DECISIONS 111): the missed aim of 25% fewer standstills is accepted, because those that the change was about fell from 34 to 1, and the report says so without a new limit; the protection of a heavy and a light line stays limited to an exercise in two modules; standstills inside the range get no rule and are a topic for real workouts in the ROADMAP.
+
+**Stage A · Independent review of `feat/rules-after-simulation`** by its checklist of 11 points, first without changing code, with examples worked out by hand: repetitions above the range (the largest possible step, small dumbbells and stacks with steps of 15–20%, low RIR, a gap, discomfort, a lighter week, body mass and assistance); two lines of one exercise (a changed plan, a plan switched off, a workout entered later, a line without a history of its own); saving targets before and after a workout and after a change of the profile; no word about a decline from the removed rule; whether each of the 6 changed targets of the user's data follows from the rule. Correct P1, P2 and clear P3 with tests. New screenshots, full verification, merge into `main`, push, delete the branch, CI with the iPhone, a new version and CHANGELOG, the local Polish guides.
+
+### State of A
+
+The review is done. Of the 11 points, two errors (P2) and some small ones (P3), all corrected on the branch:
+
+| Finding | Correction |
+| --- | --- |
+| **P2** · A workout outside the plan, followed by a new range of its line, was judged by the new range: 80 kg × 6 on a line of 5–8 that becomes 8–12 gave 75 kg for a wrong reason. A regression of this branch | `cc0d243`: the ranges of that day decide, 70 kg as before the branch. Two tests, one with 60 random plans, which fail without the correction |
+| **P2** · Goals showed "Stagnation:" with nothing after it for a lower estimate, and the page of a goal put the word before the fact | `6621c03`: "Last four weeks", with unit and browser tests |
+| **P3** · Two checks of the simulation (C4, C3) looked for the state that is now called `lower`. They count odd results, not errors | `5aea2d5` |
+| **P3** · The documents said that a low RIR always holds above the range. It holds the step, not a load that the estimate allows, as before the branch | Documents, and a test in `5aea2d5` |
+| **P3** · Smaller corrections in METHODOLOGY, DECISIONS 108 to 110 and the report | `4065b9e` |
+
+**Why the simulation missed the first error:** nobody in it has both a heavy and a light plan and a change of the plan, and the referee leaves out such lines right after a change ([report](../research/rules-after-simulation.md#the-independent-review)).
+
+**The numbers of the report hold:** no artificial person reaches the corrected case. For 16 people, all 12 with a heavy and a light plan among them, 52,170 plan lines of the whole year are the same with the code before and after the correction. So the long run was not repeated.
+
+**Full verification, VERIFIED on 2026-12-28** with the version 0.6.0a7: 1893 pytest in three parts beside each other, Ruff, `pip check`, `alembic upgrade head`, `check` and `downgrade base` on an empty database, ESLint, `tsc` and build, 292 Vitest, Playwright with Chrome: desktop 88 passed, mobile 83 passed and 5 skipped. New screenshots of the demo, looked at.
+
+**Confirmed:** 9,000 random histories with the rules before and after differ only for results above the range and never with a lighter load; 40 random sequences of training, late entries, deletions, changes of range and profile, and saves never changed a target; all 6 changed targets of the user's data follow from the rule (temporary copy; loads only in `.ast-local/`).
+
+**Merge, release and CI:** merged into `main` by fast-forward and pushed as `d79fea0` with the version 0.6.0a7, the branch `feat/rules-after-simulation` is deleted. CI run 53 succeeded in 6 min 28 s: `code`, three parts of pytest, desktop, mobile and `verify`, and the iPhone in 6 min 19 s. The temporary copy of the user's database is deleted; before that its 6 changed targets were the same with the final code. The local Polish guides agree with 0.6.0a7.

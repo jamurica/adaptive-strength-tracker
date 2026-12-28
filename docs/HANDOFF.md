@@ -4,11 +4,11 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Current state · 2026-12-28
 
-- **Release:** 0.6.0a7 ([CHANGELOG](../CHANGELOG.md)): the rules corrected after a simulated year (DECISIONS 107 to 112), without a migration.
+- **Release:** 0.6.0a7 on `main` ([CHANGELOG](../CHANGELOG.md)): the rules corrected after a simulated year (DECISIONS 107 to 112), without a migration.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Next:** the active request below. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" has six jobs beside each other since 2026-12-28: `code`, `python` in three parts, `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 50 for `f124031`, the release 0.6.0a6, was the last one with a single job of 20 min 41 s. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
+- **CI:** "Verify" has six jobs beside each other since 2026-12-28: `code`, `python` in three parts, `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, succeeded in 6 min 28 s, with the iPhone. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0012_lighter_weeks` since 2026-12-27, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan and no lighter week. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "The lighter week on `main`, release 0.6.0a6 and the working database at 0012"). Change it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
@@ -45,25 +45,15 @@ User request, without supervision. English only in the repository, no private da
 
 **Report at the end:** findings, hashes, tests, CI, what changed in the README, the whole text of the new README, decisions for the user.
 
-### State of A
+**Stage A is done** on 2026-12-28: two P2 and some P3 findings fixed, released as 0.6.0a7 on `main` (`d79fea0`), CI run 53 green with the iPhone ([archive](handoff-archive.md), "Review of the changed rules, release 0.6.0a7").
 
-The review is done. Of the 11 points, two errors (P2) and some small ones (P3), all corrected on the branch:
+**Stage B** is on the local branch `docs/portfolio`, whose version of this file has its state.
 
-| Finding | Correction |
-| --- | --- |
-| **P2** · A workout outside the plan, followed by a new range of its line, was judged by the new range: 80 kg × 6 on a line of 5–8 that becomes 8–12 gave 75 kg for a wrong reason. A regression of this branch | `cc0d243`: the ranges of that day decide, 70 kg as before the branch. Two tests, one with 60 random plans, which fail without the correction |
-| **P2** · Goals showed "Stagnation:" with nothing after it for a lower estimate, and the page of a goal put the word before the fact | `6621c03`: "Last four weeks", with unit and browser tests |
-| **P3** · Two checks of the simulation (C4, C3) looked for the state that is now called `lower`. They count odd results, not errors | `5aea2d5` |
-| **P3** · The documents said that a low RIR always holds above the range. It holds the step, not a load that the estimate allows, as before the branch | Documents, and a test in `5aea2d5` |
-| **P3** · Smaller corrections in METHODOLOGY, DECISIONS 108 to 110 and the report | `4065b9e` |
+### Decisions for the user, from stage A
 
-**Why the simulation missed the first error:** nobody in it has both a heavy and a light plan and a change of the plan, and the referee leaves out such lines right after a change ([report](../research/rules-after-simulation.md#the-independent-review)).
-
-**The numbers of the report hold:** no artificial person reaches the corrected case. For 16 people, all 12 with a heavy and a light plan among them, 52,170 plan lines of the whole year are the same with the code before and after the correction. So the long run was not repeated.
-
-**Full verification, VERIFIED on 2026-12-28** with the version 0.6.0a7: 1893 pytest in three parts beside each other, Ruff, `pip check`, `alembic upgrade head`, `check` and `downgrade base` on an empty database, ESLint, `tsc` and build, 292 Vitest, Playwright with Chrome: desktop 88 passed, mobile 83 passed and 5 skipped. New screenshots of the demo, looked at.
-
-**Confirmed:** 9,000 random histories with the rules before and after differ only for results above the range and never with a lighter load; 40 random sequences of training, late entries, deletions, changes of range and profile, and saves never changed a target; all 6 changed targets of the user's data follow from the rule (temporary copy; loads only in `.ast-local/`).
+- **A very large step to the next load.** Where the next load is a third heavier or more (a stack with 5 kg steps up to 15 kg, dumbbells up to 3 kg), AST's own estimate says that the target cannot be reached once. It was so at the top of the range before, and now also above it. Hold there and aim for more repetitions?
+- **A new plan with a heavy and a light line:** before the first session of each, both start from the last session of all, for example a light one. A `start` load in the plan counts only for an exercise without history.
+- **A single maximum outside the plan** (95 kg × 1) counts as a session of the heavy line and holds its load once.
 
 ## Open issues
 
@@ -80,5 +70,5 @@ The review is done. Of the 11 points, two errors (P2) and some small ones (P3), 
 
 ## Next executable step
 
-1. Finish stage A of the active request: full verification, merge, push, CI. Then stage B.
+1. Stage B of the active request on `docs/portfolio`; its merge and push only at the user's word.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.
