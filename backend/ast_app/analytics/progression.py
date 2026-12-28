@@ -9,9 +9,9 @@ are in METHODOLOGY "V0.3 adaptive progression". In short, the first match wins:
 3. a break longer than max(28, 2 × T) days, T being the group's rhythm: 90 % of the lower of the
    working load and the e1RM load, at least one minimum step below the working load;
 3a. a gap longer than max(14, 1.5 × T) days: the rules below without a load increase;
-4. a range other than that of the last session, which lies outside it, or history far outside the range: recalibrate
-   from the estimated one-repetition maximum, in some training profiles with a limited rise. A
-   result above the range gets at least what rules 5 and 8 give for the top of the range;
+4. a range other than that of the last session, which lies outside it, or history far outside the
+   range: recalibrate from the estimated one-repetition maximum, in some training profiles with a
+   limited rise. A result above the range gets at least what rules 5 to 8 give for it;
 5. every working set at the top of the range: more load (held once when each set had RIR <= 1);
 6. two sessions in a row below the range at the same load: about 5 % less load;
 7. one session below the range: hold;
