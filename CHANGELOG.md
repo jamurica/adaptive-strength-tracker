@@ -4,9 +4,9 @@
 
 Four user decisions after the [simulated year](research/year-simulation.md). New rules: `ast-progression-v4`, `ast-own-plan-v3`, `ast-forecast-v2`. No migration and no new dependency. Saved targets, proposals and forecasts stay as they are. Decisions 107 to 110.
 
-- **More repetitions than the range has never give less than its top.** 12 kg × 13 with a range of 8–10 raises the load as 12 kg × 10 does. Before, it often stayed. A low RIR, discomfort, a break and a lighter week hold it as they do at the top. When the next load is at least 10% heavier, the page says that you may manage fewer reps at first.
+- **More repetitions than the range has never give less than its top.** 12 kg × 13 with a range of 8–10 raises the load as 12 kg × 10 does. Before, it often stayed. Discomfort, a break and a lighter week hold it as they do at the top, and so does a low RIR, unless the estimated 1RM itself allows more. When the next load is at least 10% heavier, the page says that you may manage fewer reps at first.
 - **Save targets never changes a target.** After a change of the range the load is worked out again until you train the exercise, saved or not.
-- **A heavy and a light line of one exercise stay apart.** A light workout no longer takes the heavy load of your plan down, and a heavy one no longer moves the light one up, also when AST cannot tell which module it was.
+- **A heavy and a light line of one exercise stay apart.** A light workout no longer takes the heavy load of your plan down, and a heavy one no longer moves the light one up, also when AST cannot tell which module it was. After a change of the plan such a workout keeps the range of its day.
 - **"Declining" is gone.** AST says only what it knows: "Estimate 4.3% lower than four weeks ago". In the simulation the word was wrong in most cases. In the API the state `declining` of the stagnation is now `lower`.
 - **Compared before and after** on 96 artificial people that were not used for the design ([report](research/rules-after-simulation.md)): 71 large drops of a load become 14, standstills fall by 17%, and no load goes up and down more often.
 

@@ -41,6 +41,7 @@ Only completed workouts count, no drafts and no demo data. A **workout with RIR*
 | **Trend forecast for repetition goals** | One active goal of this type, and the evidence that load goals need: **20 replayed forecasts from 3 groups with 3 each, on 10 dates** | The same gate as in V0.4 (METHODOLOGY, "V0.4 goal forecasting") |
 | **Personal models** (V1.0) | **100 workouts over at least 12 months, 60 of them with RIR**, and 5 comparison groups with 20 sessions each | The last quarter is kept apart for the test. A model has to beat the simple forecasts there |
 | **The careful start of an exercise without history**, studied again (DECISIONS 093) | **10 new exercises with free weights**, each with a first session after 2026-12-26 and a similar exercise trained before it | The rule was found on the same data that it passed on. New first sessions are the only fair test |
+| **Standstills inside the range** (DECISIONS 111): does the load of an exercise stay too long while its repetitions never reach the top? | **5 standstills in the own workouts:** one load for at least 8 sessions and 8 weeks, outside breaks and lighter weeks, with RIR in the working sets | In the [simulation](../research/rules-after-simulation.md) they are the largest group, but when its people end a set is made up. In real workouts RIR tells a load that is too light from a real plateau. No rule is planned before that |
 | **The Epley convention at one repetition** (V1.0, DECISIONS 029) | **10 singles at RIR 0 or 1**, in 2 exercises, each with a set of 3–8 repetitions with RIR of the same group in the 14 days before | It compares an estimate with a lift that was measured |
 
 **What to record for it:** RIR in every working set (`r2` or `(!)` in the [notebook notation](NOTEBOOK_NOTATION.md)); sleep, energy and soreness as [one line in the notes](NOTEBOOK_NOTATION.md#sleep-energy-and-soreness) or under **Readiness and notes** of the workout form; the proposal accepted and the targets saved before the workout.
@@ -99,6 +100,6 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 ## Next step
 
-Every stage waits for its data ([What waits for data](#what-waits-for-data)). Release 0.6.0a6 has a lighter week by hand. It is no deload suggestion, which still waits for its data. AST is used meanwhile, and faults found in use are fixed.
+Every stage waits for its data ([What waits for data](#what-waits-for-data)). Release 0.6.0a7 has the rules that the simulated year changed. The lighter week by hand is no deload suggestion, which still waits for its data. AST is used meanwhile, and faults found in use are fixed.
 
 The remaining proposals C and G of the [audit](ux-audit.md#proposals-not-implemented) and the rest of V0.6 are [postponed by the user](#postponed-by-the-user) and start at the user's request. How earlier releases came about is in [handoff-archive.md](handoff-archive.md) and [CHANGELOG.md](../CHANGELOG.md).

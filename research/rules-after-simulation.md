@@ -4,7 +4,7 @@
 
 **The people are artificial.** A better number means that the program does what is intended, not that a person trains better.
 
-**In short:** all four changes stay. No limit for "must not get worse" was broken, and the referee found no wrong target in 173,204. Large drops are nearly gone, saving never changes a target, and a load circles a little less often than before. **One aim was missed:** the standstills fell by 17% and not by a quarter. The label "declining" does not come back.
+**In short:** all four changes stay. No limit for "must not get worse" was broken, and the referee found no wrong target in 173,204. Large drops are nearly gone, saving never changes a target, and a load circles a little less often than before. **One aim was missed:** the standstills fell by 17% and not by a quarter. The user accepted that, and the aim is not changed afterwards. The label "declining" does not come back.
 
 ## Before and after
 
@@ -35,7 +35,7 @@ The seeds 20270111 and 20270122 were not used while the rules were changed. 48 p
 | --- | --- | --- |
 | 1 | No target changes by saving | Met: 48 before, 0 of 11,402 after |
 | 2 | Another kind of session changes no line; nothing else changes | Met, with one intended exception, see below |
-| 3 | No lower target than for fewer repetitions | Met: 0 of 18,184; 31% in the first report |
+| 3 | No lower target than for the top of the range | Met: 0 of 18,184; 31% in the first report |
 | 3 | Standstills fall by at least a quarter | **Missed: 17%.** On the seed of the design it was 29% |
 | 3 | Sessions below the range rise by at most 3 percentage points | Met: 0.5 |
 | 3 | Large drops do not rise by more than a tenth | Met: they fall by 80% |
@@ -43,6 +43,8 @@ The seeds 20270111 and 20270122 were not used while the rules were changed. 48 p
 | 4 | At least 70% true weeks for the label | **Not met: 14%.** The label stays away |
 
 **Why the standstills fall less than hoped.** 34 of the 186 came from many repetitions at a load that did not rise. That was the error, and it is gone: one is left, where another training profile had made the range longer. 26 are at the heaviest dumbbell or without any assistance left, where nothing heavier exists. The other 126 stay inside the range without reaching its top, with 5% more strength in at least eight weeks. No decision was about them, and their number did not change (127). The aim of a quarter was too high for a cause that made up less than a fifth.
+
+**The missed aim stays missed.** It was a quarter before the runs, and it is still a quarter. The user accepted the result on 2026-12-28 (DECISIONS 111), because the standstills that the change was about fell from 34 to 1. For those inside the range there is no new rule. Whether they are a fault can only be seen in real workouts, so they are a [topic that waits for data](../docs/ROADMAP.md#what-waits-for-data).
 
 **Where the large drops came from.** 59 of the 71 were on a heavy or a light line of a plan with the same exercises in two modules: 2 are left. The other 12 are the same number before and after. So this is the effect of point 2, and point 3 adds no drop.
 
@@ -77,6 +79,15 @@ On the single seeds the new rule has 13% and 15%. It misses 93% of the true fall
 - **True** means that the hidden strength is more than 1% lower than four weeks before. That is rare: 5% of the assessed weeks. After a break, when strength is really lower, AST does not assess the trend at all.
 - **Why both rules fail:** an estimate comes from the repetitions that were done, not from those that were possible. It gets lower when a heavier load leaves fewer repetitions, when a set stops at the target, and after a tired day. That is not weakness, and a comparison of two estimates cannot tell it apart.
 - **So the label does not come back.** The neutral fact stays.
+
+## The independent review
+
+It worked the examples out by hand and compared the rules before and after once more, on 9,000 random histories. It found two errors, both corrected before the merge:
+
+- **A workout outside the plan, and then a new range of its line.** The workout was judged by the new range, as if it had been done in it. 80 kg × 6 on a heavy line of 5–8 that then becomes 8–12 gave 75 kg with the wrong reason that two sessions fell below the range. Now the load is worked out again, to 70 kg, as for a workout inside the plan and as before point 2.
+- **An empty word on the Goals page.** Without the label nothing stood after "Stagnation:".
+
+**The simulation could not find the first one.** No artificial person has both a heavy and a light plan and a change of the plan, and the referee leaves out the lines of a plan right after a change of the rules. It was found by reading and by random histories. A silent check says only that the cases it covers are right.
 
 ## What stays as it was
 

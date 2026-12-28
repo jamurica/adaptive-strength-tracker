@@ -505,7 +505,7 @@ The rules are double progression:
 - After a long break, a change of range, or results far outside the range, the load is recalibrated from the estimated 1RM.
 - More repetitions than the range has never give less than its top: 12 kg × 13 with a range of 8–10 raises the load just as 12 kg × 10 does.
 
-When the next load is at least 10% heavier, as often with dumbbells, **Why this target** says so: "You may manage fewer reps at first." That is expected. If two sessions in a row stay below the range, the load goes back.
+When the next load is at least 10% heavier, as often with dumbbells, **Why this target** says so: "This is 17% more at once, so you may manage fewer reps at first." That is expected. If two sessions in a row stay below the range, the load goes back.
 
 Targets are suggestions, not medical or coaching advice. Change them as you see fit when you train.
 
