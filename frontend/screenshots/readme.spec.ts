@@ -98,6 +98,12 @@ test('notebook import', async ({ page }, testInfo) => {
   await expect(page.locator('.notebook-workout').nth(1).getByRole('heading', { level: 3 })).toContainText('Synthetic demo gym')
   await expect(page.getByText('1 name to confirm.', { exact: true })).toBeVisible()
   await expect(page.locator('.notebook-workout')).toHaveCount(2)
+  if (testInfo.project.name === 'desktop') {
+    // For the README: the text and the names to confirm.
+    await resize(page, testInfo, 1240)
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await capture(page, testInfo, 'notebook-import-top')
+  }
   await resize(page, testInfo, Math.min(2400, await page.evaluate(() => document.documentElement.scrollHeight)))
   if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.notebook-workout').first())
   else await page.evaluate(() => window.scrollTo(0, 0))
@@ -125,6 +131,7 @@ test('strength chart', async ({ page }, testInfo) => {
   await expect(page.locator('.recharts-line')).toHaveCount(3)
   await scrollTo(page.locator(testInfo.project.name === 'mobile' ? '.records-group' : '.history-controls').first())
   await capture(page, testInfo, 'strength-chart')
+  if (testInfo.project.name === 'desktop') await capture(page, testInfo, 'strength-chart-only', page.getByRole('figure').first())
 })
 
 test('muscle volume', async ({ page }, testInfo) => {
@@ -170,6 +177,11 @@ async function openNextWorkout(page: Page) {
 
 test('next workout', async ({ page }, testInfo) => {
   await openNextWorkout(page)
+  if (testInfo.project.name === 'desktop') {
+    // The first picture of the README: the first three exercises, whole.
+    await resize(page, testInfo, 1010)
+    await capture(page, testInfo, 'next-workout-top')
+  }
   await resize(page, testInfo, Math.min(3000, await page.evaluate(() => document.documentElement.scrollHeight)))
   if (testInfo.project.name === 'mobile') await scrollTo(page.getByRole('region', { name: 'Proposed exercises' }))
   await capture(page, testInfo, 'next-workout')
@@ -383,6 +395,9 @@ test('goal', async ({ page }, testInfo) => {
     ? page.getByRole('figure', { name: 'Progress towards the goal for Barbell Bench Press' })
     : summary)
   await capture(page, testInfo, 'goal')
+  if (testInfo.project.name === 'desktop') {
+    await capture(page, testInfo, 'goal-chart', page.getByRole('figure', { name: 'Progress towards the goal for Barbell Bench Press' }))
+  }
 })
 
 // Pages of the user guide (docs/USER_GUIDE.md). Desktop only: their layout adds nothing on a phone.

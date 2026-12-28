@@ -25,4 +25,4 @@ Because loads are derived with Epley, the estimates of AST, which average Epley 
 
 ## Reproduce
 
-The same seed and end date give the same CSV exports, and `tests/test_seed_demo.py` checks this. Only creation times differ. Data is written through migrations and the validation and write functions of the application, never with raw SQL. Usage is described in the [README](../README.md#try-the-demo-data).
+The same seed and end date give the same CSV exports, and `tests/test_seed_demo.py` checks this. Only creation times differ. Data is written through migrations and the validation and write functions of the application, never with raw SQL. Usage is described in [Set up AST](../docs/SETUP.md#try-the-demo-data).

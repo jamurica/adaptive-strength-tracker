@@ -18,7 +18,7 @@ Four user decisions after the [simulated year](research/year-simulation.md). New
 
 Everything since 0.6.0a5. **Without a lighter week AST works as before**; only the windows changed, which start in their first field.
 
-**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0012_lighter_weeks`: the table `lighter_weeks` and two empty columns in `user_settings`, no existing row changes). The README has the [commands](README.md#upgrade-a-v05-or-v06-database). No new dependency, and no new exercises to seed. Decisions 105 and 106.
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0012_lighter_weeks`: the table `lighter_weeks` and two empty columns in `user_settings`, no existing row changes). [Upgrade](docs/UPGRADE.md#upgrade-a-v05-or-v06-database) has the commands. No new dependency, and no new exercises to seed. Decisions 105 and 106.
 
 **A lighter week** ([plan](docs/plans/lighter-week.md), [guide](docs/USER_GUIDE.md#a-lighter-week), DECISIONS 105):
 
@@ -41,7 +41,7 @@ Everything since 0.6.0a4. The main points:
 - **AST keeps to your exercises.** One that you never did stays a substitute, unless the gym has nothing else for that muscle or you reject your only one.
 - **Loads, sets and ranges of your exercises are worked out as before.**
 
-**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0011_plan_targets_and_hints`: two empty columns, no existing row changes). For the new exercises, run `python -m ast_app.seed` afterwards; it only adds. The README has the [commands](README.md#upgrade-a-v05-or-v06-database). No new dependency. Decisions 095–104.
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0011_plan_targets_and_hints`: two empty columns, no existing row changes). For the new exercises, run `python -m ast_app.seed` afterwards; it only adds. [Upgrade](docs/UPGRADE.md#upgrade-a-v05-or-v06-database) has the commands. No new dependency. Decisions 095–104.
 
 **A larger exercise catalog** ([why these](docs/plans/larger-catalog.md), [guide](docs/USER_GUIDE.md#7-the-exercise-library-aliases-and-administration)):
 
@@ -75,7 +75,7 @@ Everything since 0.6.0a3. The main points:
 - **After it:** AST says which module the workout was, and sleep, energy and soreness can stand in the notes as one line.
 - **Without a plan that is on, AST works as before.**
 
-**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0010_own_plans`: new tables and two empty columns, no existing row changes). The README has the [commands](README.md#upgrade-a-v05-or-v06-database). No new dependency, and no new exercises to seed. Decisions 092–095.
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migration `0010_own_plans`: new tables and two empty columns, no existing row changes). [Upgrade](docs/UPGRADE.md#upgrade-a-v05-or-v06-database) has the commands. No new dependency, and no new exercises to seed. Decisions 092–095.
 
 **Own training plan, stage 1** ([plan](docs/plans/own-plan.md), [guide](docs/USER_GUIDE.md#20-train-by-your-own-plan)):
 
@@ -106,7 +106,7 @@ Everything since 0.6.0a2. The main points:
 - **Settings:** your own values and repetition ranges, remembered names, and a training profile: Hybrid, Strength, Hypertrophy or Maintenance. Without a choice AST works as before.
 - **All your data in one file** for another computer, a muscle region for the obliques, and a shortcut on the desktop.
 
-**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migrations `0007_settings`, `0008_obliques` and `0009_profiles`) and `python -m ast_app.seed` (three new exercises). The README has the [commands](README.md#upgrade-a-v05-or-v06-database). No new dependency.
+**To upgrade:** stop AST, back up the database, then run `python -m alembic upgrade head` (migrations `0007_settings`, `0008_obliques` and `0009_profiles`) and `python -m ast_app.seed` (three new exercises). [Upgrade](docs/UPGRADE.md#upgrade-a-v05-or-v06-database) has the commands. No new dependency.
 
 ### V0.5b · Training profiles · 2026-12-26
 

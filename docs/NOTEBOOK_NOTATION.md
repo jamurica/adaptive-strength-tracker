@@ -840,7 +840,7 @@ Workout 2026-03-20
 
 ## In the import preview
 
-These steps happen after the text is read. They are described in [README.md](../README.md):
+These steps happen after the text is read. The [user guide](USER_GUIDE.md#5-import-pages-of-a-paper-notebook) shows them on the page:
 
 - **Names:** each name is matched to the catalog. A name is *recognized* when it equals an exercise name, a catalog alias or one of your remembered names. It is *uncertain* when it only resembles one, and *unrecognized* otherwise. Uncertain and unrecognized names need your choice: a suggested exercise, one found by searching the catalog, or a new provisional exercise. With **Remember**, ticked by default after a choice, the name is recognized in your next import (marked *Remembered*). Remembered names belong to you only and do not change the shared catalog.
 - **Equipment and convention:** check them for each exercise and gym. The gym is on the date line or chosen in the preview. If you always used the same equipment for the exercise there, AST suggests it, unless you did the exercise without equipment since. If you used several, it asks and the import waits. If your choice starts a separate comparison group, the preview says so. Without a gym it suggests nothing. It never converts loads with a mechanical ratio.

@@ -91,7 +91,7 @@ More about `start.ps1`:
 - `-ApiPort` and `-ClientPort` choose other ports (defaults 8000 and 5173), and `-NoBrowser` leaves the browser closed. `-Check` starts both servers, checks that the tracker answers, stops them and exits.
 - Before it starts, the script checks that the database exists and is at the newest migration. It never creates or migrates a database. If it reports a database that is not migrated, back it up ([section 17](#17-back-up-and-restore-the-database)) and run `.\.venv\Scripts\python.exe -m alembic upgrade head`.
 
-The [README](../README.md#run-on-windows) also shows how to run the two servers in separate terminals and how to upgrade a database from an earlier version.
+[Set up AST](SETUP.md#run-on-windows) also shows how to run the two servers in separate terminals, and [Upgrade an older version](UPGRADE.md) how to upgrade a database from an earlier version.
 
 ## 2. First run
 
@@ -221,7 +221,7 @@ A draft in **History** also has **Log set by set**.
 | Saved on this device, 18:22. No connection… or The server does not answer… | Carry on. AST sends it when the connection or the server is back |
 | Saved on this device only… The server refused it: … | The reason follows, for example equipment that was deleted meanwhile. Correct it here |
 | Saved on this device only… The server has another version: choose one. | See below |
-| Saved on this device… It belongs to another training log… | You started it with another database, for example the [demo](../README.md#try-the-demo-data). It waits here and is sent when AST runs with that database again. **Discard workout** removes it from this device |
+| Saved on this device… It belongs to another training log… | You started it with another database, for example the [demo](SETUP.md#try-the-demo-data). It waits here and is sent when AST runs with that database again. **Discard workout** removes it from this device |
 | Not saved yet… | The browser refuses to keep data, for example in some private windows. Leave the page open until the line says "server"; the browser asks before it closes |
 
 - **A reload or a closed tab loses nothing,** not even typed values. Open **Log set by set** and select **Continue**. A workout that is not sent yet is also mentioned at the top of the other pages.
@@ -253,7 +253,7 @@ The preview below the text shows what will be imported. A line at the bottom of 
 
 To see or correct the names you had remembered before, follow **See and change remembered names** beside the names, or open **Settings** ([section 19](#19-settings)). They open in a new tab, and your text stays.
 
-The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the-import-preview) explains the messages. If you used AST before version 0.3.1, the README shows how to [remember the names of the workouts you already logged](../README.md#upgrade-a-v03-database).
+The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the-import-preview) explains the messages. If you used AST before version 0.3.1, you can also [remember the names of the workouts you already logged](UPGRADE.md#upgrade-a-v03-database).
 
 ## 6. Review and edit your history
 
@@ -652,7 +652,7 @@ Your whole history, catalog edits, equipment, measurements, goals, settings and 
 
 ### Back up every week
 
-To back up every Sunday at 20:00 with Windows Task Scheduler, follow [Weekly backup with Windows Task Scheduler](../README.md#weekly-backup-with-windows-task-scheduler) in the README. It also shows how to check, run and remove the task.
+To back up every Sunday at 20:00 with Windows Task Scheduler, follow [Weekly backup with Windows Task Scheduler](BACKUP.md#weekly-backup-with-windows-task-scheduler). It also shows how to check, run and remove the task.
 
 ### Keep a copy in a second place
 

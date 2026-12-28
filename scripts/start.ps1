@@ -11,7 +11,7 @@ When AST runs already on these ports, the script only opens it, so a second clic
 shortcut (scripts\create_shortcut.ps1) does no harm.
 
 The script runs no migration and changes no data. It uses the database of your settings
-(AST_DATABASE_URL, .env or .ast-local\ast.sqlite3). Run the setup steps of the README first.
+(AST_DATABASE_URL, .env or .ast-local\ast.sqlite3). Run the setup steps of docs\SETUP.md first.
 
 .PARAMETER ApiPort
 Port of the API on 127.0.0.1. Default 8000.
@@ -102,7 +102,7 @@ if (-not $Check -and (Test-PortInUse $ClientPort) -and (Test-AlreadyRunning)) {
 
 $problems = @()
 if (-not (Test-Path $python)) {
-    $problems += "No virtual environment at .venv. Run the setup steps of the README first."
+    $problems += "No virtual environment at .venv. Run the setup steps of docs\SETUP.md first."
 }
 if (-not (Test-Path $vite)) {
     $problems += "No frontend packages. Run: npm.cmd --prefix frontend ci"
@@ -154,7 +154,7 @@ print((current or 'none') + ' ' + head)
         $problems += "The database could not be read. Check AST_DATABASE_URL or .env."
     } elseif ($revisions.StartsWith('missing ')) {
         $missing = $revisions.Substring(8)
-        $problems += "There is no database at $missing. Check AST_DATABASE_URL or .env, or create a new database with the setup steps of the README."
+        $problems += "There is no database at $missing. Check AST_DATABASE_URL or .env, or create a new database with the setup steps of docs\SETUP.md."
     } else {
         $current, $head = $revisions -split ' '
         if ($current -ne $head) {
