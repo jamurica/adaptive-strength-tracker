@@ -12,13 +12,13 @@ The demo history is synthetic and periodized (research/demo-data.md), and its lo
 | seed | 20261216 |
 | end date | 2026-12-16 |
 | strength model | ast-strength-v1 |
-| base commit (HEAD) | 958b0d3 |
+| base commit (HEAD) | edfa18e |
 
 ## Configuration
 
 | Parameter | Value |
 | --- | --- |
-| Forecast rules | ast-forecast-v1 (accepted 2026-12-23) |
+| Forecast rules | ast-forecast-v2 (accepted 2026-12-23, with the neutral state of 2026-12-28) |
 | Strength model | ast-strength-v1; normal confidence up to 10 repetitions, low up to 15 |
 | Horizons h (days) | 14, 28, 56, 84, 126, 182 |
 | Target | first point dated from t + h to t + h + 7 |
@@ -38,7 +38,7 @@ The demo history is synthetic and periodized (research/demo-data.md), and its lo
 | `ses_0.3` | flat | Simple exponential smoothing, α 0.3 |
 | `linear_56` | trend | Least squares, last 56 days, ≥ 3 points (draft) |
 | `linear_84` | trend | Least squares, last 84 days, ≥ 6 points |
-| `linear_84_range` | trend | Least squares, last 84 days, ≥ 6 points in the current repetition range spanning ≥ 42 days (`ast-forecast-v1`) |
+| `linear_84_range` | trend | Least squares, last 84 days, ≥ 6 points in the current repetition range spanning ≥ 42 days (`ast-forecast-v2`) |
 | `holt` | trend | Holt, α 0.3, β 0.1 per day (draft) |
 | `theil_sen_84` | trend | Theil–Sen, last 84 days, ≥ 6 points |
 
@@ -438,12 +438,12 @@ The gates the goal page uses on 2026-12-15 (`ast_app.forecasting.evaluate_gates`
 
 ## Stagnation
 
-The stagnation state of `ast-forecast-v1` (`ast_app.forecasting.assess_stagnation`, METHODOLOGY "V0.4 goal forecasting") of every active group, assessed every 7 days back from 2026-12-15 as Next session would show it on that day. A noise band above 10% gives "not assessed" (`inconsistent_history`), never "stalled" or "declining".
+The stagnation state of `ast-forecast-v2` (`ast_app.forecasting.assess_stagnation`, METHODOLOGY "V0.4 goal forecasting") of every active group, assessed every 7 days back from 2026-12-15 as Next session would show it on that day. A noise band above 10% gives "not assessed" (`inconsistent_history`), never "stalled" or "lower".
 
 | State | Reason | Group-dates | Of which in deload weeks |
 | --- | --- | --- | --- |
 | stalled | – | 31 | 2 |
-| declining | – | 6 | 0 |
+| lower | – | 6 | 0 |
 | not_stalled | – | 131 | 24 |
 | not_assessed | rep_range_changed | 1 | 1 |
 | not_assessed | few_sessions | 106 | 11 |
@@ -452,7 +452,7 @@ The stagnation state of `ast-forecast-v1` (`ast_app.forecasting.assess_stagnatio
 
 Per group (states on the 22 reference dates when it was active):
 
-| Group | Dates active | Stalled | Declining | Not stalled | Not assessed | On 2026-12-15 | Largest noise band (%) |
+| Group | Dates active | Stalled | Lower | Not stalled | Not assessed | On 2026-12-15 | Largest noise band (%) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Barbell Back Squat · Demo barbell · total · bilateral | 22 | 0 | 0 | 10 | 12 | not_stalled | 11.5 |
 | Barbell Bench Press · Demo barbell · total · bilateral | 22 | 0 | 0 | 13 | 9 | not_stalled | 11.5 |
