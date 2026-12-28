@@ -3544,3 +3544,47 @@ Full verification, merge into `main`, push, delete the merged branch, CI with th
 - **Second copy** on the other disk with `scripts/offsite_backup.py copy`, read back; `restore` into a temporary file: integrity ok, all 31 tables the same as the working database.
 - **AST started with the shortcut,** in 33 s while eight processes of the simulation used the processor: twelve pages open without an error and without a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
 - The temporary copies are deleted.
+
+## A simulated year of use · 2026-12-28
+
+The active request "The lighter week on `main`, the working database, a simulated year", with its stage C.
+
+User request, without supervision. English only in the repository, no private data or paths in it. The working database changes only in stage B; everything else uses the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every stage. When a limit comes near, write the whole content of the remaining stages here and stop. End on `main`.
+
+**Stages A and B are done** on 2026-12-27: the lighter week is on `main`, released as 0.6.0a6 with a green CI, and the working database is at 0012. Tasks and results are in the [archive](handoff-archive.md), "The lighter week on `main`, release 0.6.0a6 and the working database at 0012".
+
+**Stage C · A simulated year of use,** branch `research/year-simulation` from the new `main`. The aim is to find errors and odd behaviour, not to prove that the rules are good for a person; the report says so. First write down what counts as an error, only then run:
+
+- many artificial people for 52 weeks, 2 to 4 workouts a week, with a hidden true strength, fatigue and a random error. The person does what AST proposes, sometimes something else. A fixed seed, a repeatable result;
+- situations: a pause of 1, 3 and 8 weeks, an illness, a weaker month, a change of plan and profile, lighter weeks, swaps, no RIR, a mistyped load and its correction, workouts entered later, two gyms, the turn of the year and the change of the clock;
+- check: sudden jumps and drops of loads, a standstill while strength grows, loads that cannot be done several times in a row, the order of the modules, muscles left out for weeks, contradictory messages, server errors, export and import after a year;
+- the speed of the pages and the size of the database at about 200 workouts and after 5 years;
+- walk through some weeks at the end of such a year in the browser and look at the pages that are full by then.
+
+Fix errors that disagree with the described rules, with tests. When an odd result agrees with a rule, do not change the rule: describe an example, how often it happens and a proposal. Results in `research/`, a fast version of the simulation among the tests. No merge and no push; a checklist for the review in this file.
+
+**State of C, VERIFIED on 2026-12-28,** on the local branch `research/year-simulation`, not merged and not pushed. The criteria were committed before the first run (`6e571b0`, [plan](../research/year-simulation-plan.md)); results, examples and proposals are in the [report](../research/year-simulation.md).
+
+- **No error of the program was found,** so no code of it has changed: the branch adds `research/`, one test file and documents. 48 people did 7,398 workouts, and 103,181 targets worked out a second time are all the same, as are 2,683 loads of own plans in a further run.
+- **Nine odd results agree with the rules.** The four that matter most: many more repetitions than asked keep the same load (L12); one light session of an exercise, for example in another module of a plan, brings its heavy target down for months (L7); **Save targets** changes the targets after a change of the range (T3, also seen in the browser on the demo); "declining" is shown mostly without a fall of strength (C4).
+- **Speed and size:** every answer within 0.64 s after a year and 1.65 s after five; 6 and 10 MB.
+- **Browser** (Chrome): 20 full pages, wide and as on a phone, and six weeks of training at the end of a year, without a problem. In an earlier run the tab crashed once, while eight simulations used the whole processor; not seen again.
+- **Checks:** 1843 pytest in 69 files, and Ruff over `backend`, `scripts`, `tests` and `research`. Vitest, ESLint, the build and Playwright were not repeated, because nothing that they test differs from `main`.
+
+**Checklist for the review of C:**
+
+1. **The criteria came first.** `6e571b0` is older than the first run. Compare "Later changes" of the plan with the checks: no limit is wider, but 21 results of the first run of 48 people changed their kind from error to odd or to a mistake of the check. D3 with T3 is a matter of opinion: is it an error?
+2. **The light session (finding 2):** does it follow from DECISIONS 094, as the report says, or does it break "each line reads the sessions of its own module" in [own-plan.md](plans/own-plan.md)?
+3. **The referee is independent.** `year_referee.py` imports nothing from `ast_app`. Read it against METHODOLOGY, "V0.3 adaptive progression". It does not judge a target whose range has just changed, and the loads of a plan only where it is certain which sessions a line reads (`check_plan_load`).
+4. **What the checks leave out:** `described_rules`, `UNKNOWN`, and `continue` in `check_targets`, `after_lighter_week`, `saved_targets` and `look_back`. Is something hidden there?
+5. **The people:** `Body` and `make_person`. Do they do what the plan says, and does nothing of the hidden strength reach AST?
+6. **Repeatable:** the same seed gives the same result (a test, and `--people 2 --weeks 12` twice).
+7. **The clock:** `simulated_clock` replaces the date in every module of AST that asks for today. Is one left out?
+8. **The tests** take 17 s on an idle computer. `verify` in CI already takes 20 to 22 of its 25 minutes.
+9. **The databases are temporary,** and the scripts never open `.ast-local`.
+
+**Decisions for the user:** which proposals of the report become rules (each needs a new version of the rules), first findings 1 to 4; whether the limit of `verify` in CI rises or its tests are split.
+
+**Report at the end:** each stage apart, hashes, tests, CI, the state of the working database and its copies, the errors found by weight, proposals for changed rules with examples, decisions for the user.
+
+**Review and merge, on 2026-12-28:** the independent review is in [year-simulation-plan.md](../research/year-simulation-plan.md#independent-review-2026-12-28), and the branch is merged into `main`. The decisions of the user on the proposals are in the next active request.

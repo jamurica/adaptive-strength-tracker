@@ -6,9 +6,9 @@ The current state only. Finished stages, with their commands, findings and resul
 
 - **Release:** 0.6.0a6 on `main` ([CHANGELOG](../CHANGELOG.md)): [a lighter week by hand](plans/lighter-week.md) (DECISIONS 105 and 106) with migration `0012_lighter_weeks`, and windows that start in their first field.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
-- **Next:** the review of stage C of the active request below, on the local branch `research/year-simulation`. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
+- **Next:** the active request below. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" run 50 for `f124031`, the release 0.6.0a6: **both jobs succeeded**, `verify` in 20 min 41 s and `iphone` in 7 min 5 s. Run 49 for `a58bb0e`, the merged lighter week, succeeded too (21 min 32 s and 5 min 40 s), and so did run 48 for `6907511`, the release 0.6.0a5 (20 min 7 s and 5 min 41 s). The limit of `verify` is 25 minutes, and pytest takes 12 of them; its time varies by some minutes from run to run. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`). The commits after `f124031` change only documents and are not pushed.
+- **CI:** "Verify" has six jobs beside each other since 2026-12-28: `code`, `python` in three parts, `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 50 for `f124031`, the release 0.6.0a6, was the last one with a single job of 20 min 41 s. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0012_lighter_weeks` since 2026-12-27, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan and no lighter week. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "The lighter week on `main`, release 0.6.0a6 and the working database at 0012"). Change it only at the user's request, after a backup.
 - **Branches on origin:** `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
 
@@ -24,45 +24,24 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
-## Active request · The lighter week on `main`, the working database, a simulated year (from 2026-12-27)
+## Active request · CI in parts, the simulated year on `main`, changed rules (from 2026-12-28)
 
-User request, without supervision. English only in the repository, no private data or paths in it. The working database changes only in stage B; everything else uses the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every stage. When a limit comes near, write the whole content of the remaining stages here and stop. End on `main`.
+User request, without supervision. English only in the repository, no private data or paths in it. The working database is neither changed nor migrated; trials use the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every point. When a limit comes near, write the whole content of the remaining points here and stop. End on `main`.
 
-**Stages A and B are done** on 2026-12-27: the lighter week is on `main`, released as 0.6.0a6 with a green CI, and the working database is at 0012. Tasks and results are in the [archive](handoff-archive.md), "The lighter week on `main`, release 0.6.0a6 and the working database at 0012".
+**Stage A · Order, and the simulation on `main`.** Push `402f74b`. Split the job `verify` into parallel parts, each clearly below its limit, without removing or weakening a test. Independent review of `research/year-simulation` by its checklist, above all of the 21 "errors" that stopped being errors: is every reason right? One that is an error after all is corrected with a test in stage B. Then merge into `main`, push, delete the branch, CI with the iPhone.
 
-**Stage C · A simulated year of use,** branch `research/year-simulation` from the new `main`. The aim is to find errors and odd behaviour, not to prove that the rules are good for a person; the report says so. First write down what counts as an error, only then run:
+**Stage B · Changed rules,** branch `feat/rules-after-simulation` from the new `main`, a commit of its own for each and a new version of the rules where it is needed. Before every change, write down how to tell that it helped and what must not get worse. The decisions of the user:
 
-- many artificial people for 52 weeks, 2 to 4 workouts a week, with a hidden true strength, fatigue and a random error. The person does what AST proposes, sometimes something else. A fixed seed, a repeatable result;
-- situations: a pause of 1, 3 and 8 weeks, an illness, a weaker month, a change of plan and profile, lighter weeks, swaps, no RIR, a mistyped load and its correction, workouts entered later, two gyms, the turn of the year and the change of the clock;
-- check: sudden jumps and drops of loads, a standstill while strength grows, loads that cannot be done several times in a row, the order of the modules, muscles left out for weeks, contradictory messages, server errors, export and import after a year;
-- the speed of the pages and the size of the database at about 200 workouts and after 5 years;
-- walk through some weeks at the end of such a year in the browser and look at the pages that are full by then.
+1. **Saved targets after a change of the range** (proposal 3): correct it. **Save targets** alone must not change a target on the page.
+2. **The same exercise in two modules of a plan with different ranges** (proposal 2): correct it in both directions. A light workout of another module does not take the heavy line back, and a heavy one does not push the light line up. A real decline in the same module and a break work as before. With the exercise in one module, or with equal ranges, nothing changes.
+3. **Repetitions far above the range** (proposal 1): do it. Today 12 kg × 10 raises the load and 12 kg × 13 keeps it. A result above the range gives at least what the top of the range would give, with the same exceptions: low RIR, discomfort, a break, a lighter week. At a large step between dumbbells the page says that there can be fewer repetitions at first. Check whether the load then goes up and down every few workouts.
+4. **"Declining"** (proposal 4): a label that is usually wrong cannot stay. Replace it at once by a neutral fact, for example "estimate 4.3% lower than four weeks ago", without a word about a decline. Apart from that, try the comparison of the best results of two periods of 4 weeks in the simulation. Fix the limit before the run and use other seeds than for the design. The label comes back only if the limit is passed; also check how many real declines it misses.
 
-Fix errors that disagree with the described rules, with tests. When an odd result agrees with a rule, do not change the rule: describe an example, how often it happens and a proposal. Results in `research/`, a fast version of the simulation among the tests. No merge and no push; a checklist for the review in this file.
+After the changes repeat the whole simulation on new seeds, with a table before and after: standstills, workouts below the range, large drops, circling of the load, strength after a year. A change that breaks more than it mends is taken back, with the reason. On a copy of the user's database show how many targets and proposals change and why; the loads only in the report to the user and in `.ast-local/`, not in the repository.
 
-**State of C, VERIFIED on 2026-12-28,** on the local branch `research/year-simulation`, not merged and not pushed. The criteria were committed before the first run (`6e571b0`, [plan](../research/year-simulation-plan.md)); results, examples and proposals are in the [report](../research/year-simulation.md).
+METHODOLOGY, USER_GUIDE, the local Polish guides, tests, full verification with Playwright. Stage B without merge and push; a checklist for the independent review in this file. **Report at the end:** hashes, tests, CI, the table before and after, the effect on the user's targets, whether a migration is needed, decisions for the user.
 
-- **No error of the program was found,** so no code of it has changed: the branch adds `research/`, one test file and documents. 48 people did 7,398 workouts, and 103,181 targets worked out a second time are all the same, as are 2,683 loads of own plans in a further run.
-- **Nine odd results agree with the rules.** The four that matter most: many more repetitions than asked keep the same load (L12); one light session of an exercise, for example in another module of a plan, brings its heavy target down for months (L7); **Save targets** changes the targets after a change of the range (T3, also seen in the browser on the demo); "declining" is shown mostly without a fall of strength (C4).
-- **Speed and size:** every answer within 0.64 s after a year and 1.65 s after five; 6 and 10 MB.
-- **Browser** (Chrome): 20 full pages, wide and as on a phone, and six weeks of training at the end of a year, without a problem. In an earlier run the tab crashed once, while eight simulations used the whole processor; not seen again.
-- **Checks:** 1843 pytest in 69 files, and Ruff over `backend`, `scripts`, `tests` and `research`. Vitest, ESLint, the build and Playwright were not repeated, because nothing that they test differs from `main`.
-
-**Checklist for the review of C:**
-
-1. **The criteria came first.** `6e571b0` is older than the first run. Compare "Later changes" of the plan with the checks: no limit is wider, but 21 results of the first run of 48 people changed their kind from error to odd or to a mistake of the check. D3 with T3 is a matter of opinion: is it an error?
-2. **The light session (finding 2):** does it follow from DECISIONS 094, as the report says, or does it break "each line reads the sessions of its own module" in [own-plan.md](plans/own-plan.md)?
-3. **The referee is independent.** `year_referee.py` imports nothing from `ast_app`. Read it against METHODOLOGY, "V0.3 adaptive progression". It does not judge a target whose range has just changed, and the loads of a plan only where it is certain which sessions a line reads (`check_plan_load`).
-4. **What the checks leave out:** `described_rules`, `UNKNOWN`, and `continue` in `check_targets`, `after_lighter_week`, `saved_targets` and `look_back`. Is something hidden there?
-5. **The people:** `Body` and `make_person`. Do they do what the plan says, and does nothing of the hidden strength reach AST?
-6. **Repeatable:** the same seed gives the same result (a test, and `--people 2 --weeks 12` twice).
-7. **The clock:** `simulated_clock` replaces the date in every module of AST that asks for today. Is one left out?
-8. **The tests** take 17 s on an idle computer. `verify` in CI already takes 20 to 22 of its 25 minutes.
-9. **The databases are temporary,** and the scripts never open `.ast-local`.
-
-**Decisions for the user:** which proposals of the report become rules (each needs a new version of the rules), first findings 1 to 4; whether the limit of `verify` in CI rises or its tests are split.
-
-**Report at the end:** each stage apart, hashes, tests, CI, the state of the working database and its copies, the errors found by weight, proposals for changed rules with examples, decisions for the user.
+**State of A:** `402f74b` pushed. CI split into `code`, `python` in three parts, `browser` for desktop and for mobile, `verify` as their result, and `iphone` (`tests/parts.py`; 1839 pytest passed on one computer in one run). The review is done: 17 of the 21 reasons are right, the four targets after a lighter week (D3) are an error, corrected by decision 1.
 
 ## Open issues
 
@@ -79,5 +58,5 @@ Fix errors that disagree with the described rules, with tests. When an odd resul
 
 ## Next executable step
 
-1. Review of `research/year-simulation` by its checklist above and the decisions of the user on the proposals. Then merge the branch, or keep only what is wanted of it.
+1. The first point of the active request that has no state yet. Stage B is on the local branch `feat/rules-after-simulation`; its criteria are in `research/rules-after-simulation-plan.md` there.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.

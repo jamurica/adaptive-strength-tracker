@@ -37,6 +37,7 @@ SECONDS: Mapping[str, float] = {
     "test_muscles.py": 13,
     "test_seed_demo.py": 13,
     "test_user_settings.py": 11,
+    "test_year_simulation.py": 40,
     "test_planning_replay.py": 10,
 }
 QUICK = 3.0
