@@ -210,7 +210,7 @@ def decide(
         if load is None:
             return "recalibrate_break", None, low, sets
         base = load
-        if (far_above or far_below) and weigh:
+        if far_below and weigh:
             found = estimated()
             base = min(load, found) if found is not None else load
         value = (loads.cut(load, base * 0.9) or load) if weigh else UNKNOWN
@@ -226,6 +226,8 @@ def decide(
         if action == "increase_reps":
             return "hold_after_gap", load, aim, count
         if action == "recalibrate" and value is not UNKNOWN and value > load:
+            if far_above or min(done) >= low:
+                aim = max(aim, min(high, min(done) + 1))
             return action, load, aim, count
     return action, value, aim, count
 
@@ -235,17 +237,20 @@ def usual_rule(
     max_rise,
 ) -> tuple:  # fmt: skip
     last, before = read[0], read[1]
-    done, weigh = reps(last), convention != "added"
+    weigh = convention != "added"
     both = not (last.lighter or before.lighter)
-    same_load = load == working_load(before)
     if load is not None:
         earlier = statistics.median(reps(before)) <= low - 3
         if changed or far_above or (far_below and earlier and both):
             if not weigh:
                 return UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN
             wanted = estimated()
+            above = far_above or min(reps(last)) >= low
+            if above:
+                # What the same sets would give without anything above the top of the range.
+                top = double_progression(read, load, low, high, sets, loads, weigh, both)
             if wanted is None:
-                return "insufficient_data", None, None, None
+                return top if above else ("insufficient_data", None, None, None)
             found = [item for item in loads.grid(wanted + 10) if 0 < item <= wanted + SMALL]
             if not found:
                 return "recalibrate", UNKNOWN, low, sets
@@ -254,7 +259,16 @@ def usual_rule(
                 most = [item for item in found if item <= load * (1 + max_rise) + SMALL]
                 limit = most[-1] if most and most[-1] > load else loads.harder(load)
                 value = min(value, limit) if limit is not None else value
+            if above and (top[1], top[2]) > (value, low):
+                return top
             return "recalibrate", value, low, sets
+    return double_progression(read, load, low, high, sets, loads, weigh, both)
+
+
+def double_progression(read, load, low, high, sets, loads, weigh, both) -> tuple:
+    """Rules 5 to 8: from the repetitions of the last two sessions."""
+    last, before = read[0], read[1]
+    done, same_load = reps(last), load == working_load(before)
     if all(count >= high for count in done):
         cautious = all(careful(row) for row in judged(last))
         again = same_load and all(count >= high for count in reps(before))

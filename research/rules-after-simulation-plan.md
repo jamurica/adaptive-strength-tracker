@@ -63,4 +63,5 @@ A change that misses a limit under "Not worse" and cannot be corrected without a
 
 ## Later changes
 
-None yet.
+- **The heavy and light plan** (people 7, 15, 23 and so on) has a squat, a bench press and a row in both modules. One workout in five is done without accepting it, so that AST cannot tell the module. The plan of the first report already had one exercise in two modules, the bench press; the sentence under "Runs" is wrong there.
+- **Large drops are counted twice:** L7 as in the first report, for every proposed load, and in the table for the loads that a person followed. The second number also exists in the quick runs without the checks.

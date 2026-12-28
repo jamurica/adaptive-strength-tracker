@@ -1180,6 +1180,7 @@ export const messages = {
       bodyweight_top: 'Bodyweight only: a harder variant with added load is a separate exercise.',
       no_heavier_load: (load: string) => `No heavier load than ${load} is available on this equipment.`,
       next_load: (from: string, to: string, step: string) => `Next load ${to}, from ${from} (smallest step ${step}).`,
+      large_step: (share: string) => `This is ${share} more at once, so you may manage fewer reps at first.`,
       next_load_held: (from: string, to: string) => `The load would rise to ${to}; after the gap it stays at ${from} this time.`,
       sustained_decline: (low: number, share: string) =>
         `Two sessions in a row fell below ${low} reps at the same load, so the load drops by about ${share}.`,

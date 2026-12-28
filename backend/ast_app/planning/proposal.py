@@ -268,10 +268,19 @@ def load_reason(candidate: Candidate) -> Reason:
             action=recommendation.action.value,
             sessions=len(recommendation.sessions),
         )
+    step = {}
+    if candidate.load_kg == recommendation.target.load_kg:
+        # The share of a large step, when this workout takes it.
+        step = {
+            item.code: item.values["share"]
+            for item in recommendation.reasons
+            if item.code == "large_step"
+        }
     return reason(
         "v03_target",
         action=recommendation.action.value,
         days_since=recommendation.days_since_last,
+        **step,
     )
 
 

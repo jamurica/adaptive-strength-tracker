@@ -8,6 +8,7 @@ import type {
 
 const copy = messages.planning
 const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
+const percentFormat = new Intl.NumberFormat(locale, { style: 'percent' })
 
 export const formatSets = (value: number) => numberFormat.format(value)
 
@@ -180,8 +181,13 @@ export function planReasonText(reason: ProgressionReason, item?: PlanItem): stri
     case 'careful_start': return text.careful_start(numberOf(reason, 'sets'), sets('target_rir'))
     case 'below_target': return text.below_target(regionOf(reason), sets('weekly_sets'), sets('weekly_target'))
     case 'spread': return text.spread(regionOf(reason), sets('weekly_sets'), sets('weekly_target'))
-    case 'v03_target':
-      return text.v03_target(labels.progressionAction[reason.params.action as ProgressionAction] ?? String(reason.params.action))
+    case 'v03_target': {
+      const action = labels.progressionAction[reason.params.action as ProgressionAction] ?? String(reason.params.action)
+      const share = reason.params.large_step
+      // A lighter workout has a lower load, so the step is not taken.
+      const step = share === undefined || item?.ordinary ? '' : ` ${messages.progression.reasons.large_step(percentFormat.format(Number(share)))}`
+      return text.v03_target(action) + step
+    }
     case 'no_target_yet': return text.no_target_yet(numberOf(reason, 'sessions'))
     case 'no_history': return text.no_history
     case 'no_history_here': return text.no_history_here

@@ -76,6 +76,7 @@ export function reasonText(
       return action === 'hold_after_gap'
         ? text.next_load_held(load('from_kg'), load('to_kg'))
         : text.next_load(load('from_kg'), load('to_kg'), kg('min_step_kg'))
+    case 'large_step': return text.large_step(share('share'))
     case 'sustained_decline': return text.sustained_decline(n('low'), share('share'))
     case 'sets_reduced': return text.sets_reduced(n('sets'))
     case 'sets_typical': return text.sets_typical(n('sets'), n('sessions'))
@@ -136,7 +137,9 @@ export function mainReason(
   }
   const found = actionReasons[action].map(find).find((item) => item !== undefined)
     ?? reasons.find((item) => !supporting.has(item.code)) ?? reasons[0]
-  return found ? reasonText(found, convention, action) : null
+  if (!found) return null
+  const step = action === 'increase_load' ? find('large_step') : undefined
+  return [found, ...(step ? [step] : [])].map((item) => reasonText(item, convention, action)).join(' ')
 }
 
 export type ActionTone = 'increase' | 'hold' | 'decrease' | 'recalibrate' | 'none'

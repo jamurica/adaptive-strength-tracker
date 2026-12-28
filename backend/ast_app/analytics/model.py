@@ -254,6 +254,8 @@ class ProgressionConfig:
     # A recalibrated load is at most this share above the last working load, or one step above it when
     # the share is smaller than a step. None: no limit, as in ast-progression-v2.
     recalibration_max_rise: Decimal | None = None
+    # A next load at least this share above the last one: the page says that repetitions may drop.
+    large_step_share: Decimal = Decimal("0.10")
     set_count_sessions: int = 3
     # Load candidates without device settings: a grid step, or a ladder for these types.
     default_grid_step_kg: Decimal = Decimal("2.5")

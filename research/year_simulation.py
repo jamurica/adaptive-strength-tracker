@@ -37,13 +37,17 @@ import ast_app
 from alembic import command
 from alembic.config import Config
 from ast_app import data_file, models
-from ast_app.analytics import progression as rules
-from ast_app.analytics.loads import harder
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.database import make_engine
+from ast_app.forecasting.series import build_histories, e1rm_state
+from ast_app.forecasting.stagnation import assess_stagnation
 from ast_app.main import create_app
+from ast_app.observation_store import load_body_mass
+from ast_app.progression import owner_observations
 from ast_app.seed import seed_catalog
+from ast_app.strength import strength_model
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session as Database
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -116,36 +120,6 @@ def simulated_clock() -> Iterator[None]:
     finally:
         for module, name, value in changed:
             setattr(module, name, value)
-
-
-# A proposal for a changed rule, tried here and nowhere else.
-
-
-@contextmanager
-def next_load_after_far_above(on: bool) -> Iterator[None]:
-    """After a session far above the range the load rises by one step at least.
-
-    Today such a load is worked out again and rounded down, which often gives the same load. The
-    limits after a gap stay: they come later and hold every rise.
-    """
-    today = rules._from_estimate
-
-    def changed(ctx, typical):
-        action, load, aim, sets = today(ctx, typical)
-        if ctx.load is None or not ctx.far_above(ctx.last):
-            return action, load, aim, sets
-        step = harder(ctx.scale, ctx.load, ctx.step).load_kg
-        less = ctx.convention.value == "assistance"
-        if step is not None and (load is None or (load > step if less else load < step)):
-            return rules.Action.RECALIBRATE, step, aim, sets
-        return action, load, aim, sets
-
-    if on:
-        rules._from_estimate = changed
-    try:
-        yield
-    finally:
-        rules._from_estimate = today
 
 
 # What a person can lift. Invented numbers for a person of 80 kg, as one repetition in the way the
@@ -305,6 +279,8 @@ def make_person(number: int, seed: int = SEED) -> Person:
         found.add("plan")
         if number % 4 == 1:
             found.add("plan_change")
+        if number % 8 == 7:
+            found.add("heavy_light")
     for name, share in (
         ("illness", 0.35),
         ("weaker_month", 0.35),
@@ -514,6 +490,19 @@ CHANGED_PLAN = (
         ("*calves", 3, (10, 15)),
     ),
 )
+# The same exercises as a heavy and a light day, so AST cannot tell the modules by their names.
+HEAVY_LIGHT = (
+    (
+        ("Barbell Back Squat", 4, (4, 6)),
+        ("Barbell Bench Press", 4, (4, 6)),
+        ("Seated Cable Row", 3, (6, 8)),
+    ),
+    (
+        ("Barbell Back Squat", 3, (10, 12)),
+        ("Barbell Bench Press", 3, (10, 12)),
+        ("Seated Cable Row", 3, (12, 15)),
+    ),
+)
 
 
 class Year:
@@ -527,11 +516,8 @@ class Year:
         weeks: int = WEEKS,
         *,
         checks: bool = True,
-        described_rules: bool = True,
     ) -> None:
         self.person, self.weeks, self.checks = person, weeks, checks
-        # The referee knows the described rules only.
-        self.described_rules = described_rules
         self.rng = person.rng
         self.folder = folder
         self.report = Report(person.number)
@@ -723,7 +709,7 @@ class Year:
                     values["target_by"] = str(START + timedelta(days=7 * self.weeks))
             return values
 
-        count = 3 if self.person.number % 3 else 2
+        count = min(3 if self.person.number % 3 else 2, len(modules))
         labels = "ABC"[:count]
         order = list(labels) if self.person.number % 5 else [*"ABAC"][: 4 if count == 3 else 2]
         return {
@@ -738,7 +724,8 @@ class Year:
     def do_plan_on(self, day: date) -> None:
         self.enter_paper(day)
         self.rules_changed = day
-        body = self.plan_body(PLAN, targets=self.person.has("goals"))
+        modules = HEAVY_LIGHT if self.person.has("heavy_light") else PLAN
+        body = self.plan_body(modules, targets=self.person.has("goals"))
         self.plan = self.program.ask("POST", "/plans", json=body | {"activate": True})
         self.order, self.place, self.expected_module = body["order"], -1, body["order"][0]
         self.without_plan[-1] = (self.without_plan[-1][0], day)
@@ -851,6 +838,9 @@ class Year:
                     last=plan["last"], question=plan["question"],
                 )  # fmt: skip
         body: Json = {"accept": True, "module": module}
+        if self.person.has("heavy_light") and plan and self.rng.random() < 0.2:
+            # Trained without accepting it, so the workout fits both modules and AST has to ask.
+            body["accept"] = False
         if gym:
             body["gym_id"] = gym["id"]
         reference = shown["proposal"]["as_of"]
@@ -984,8 +974,8 @@ class Year:
             "performed_on": str(day),
             "status": "completed",
             "exercises": entries,
-            "module": module,
-            "proposal": proposal["id"],
+            "module": module if proposal["status"] == "accepted" else None,
+            "proposal": proposal["id"] if proposal["status"] == "accepted" else None,
             "planned": planned,
         }
 
@@ -1093,7 +1083,8 @@ class Year:
         if slipped is not None:
             entry = body["exercises"][slipped]
             self.wrong[identity] = (body, day, key_of(entry))
-        self.accepted[workout["proposal"]] = identity
+        if workout["proposal"] is not None:
+            self.accepted[workout["proposal"]] = identity
         if workout["module"] is not None:
             self.module_of[identity] = self.module_name(workout["module"])
         self.count_module(workout["module"])
@@ -1184,7 +1175,7 @@ class Year:
             target = item["target"] or {}
             got = (item["action"], target.get("load_kg"), target.get("target_reps"),
                    target.get("sets"))  # fmt: skip
-            if wanted is not None and self.described_rules:
+            if wanted is not None:
                 names = ("action", "load", "reps", "sets")
                 pairs = [(name, a, b) for name, a, b in zip(names, wanted, got, strict=True)
                          if a is not referee.UNKNOWN]  # fmt: skip
@@ -1315,7 +1306,7 @@ class Year:
             plain = [item for item in sessions if not item.lighter]
             if not plain or (last := referee.working_load(plain[0])) is None:
                 continue
-            if saved["plan"] is not None and self.described_rules:
+            if saved["plan"] is not None:
                 self.check_plan_load(saved["plan"]["module"], item, ordinary, sessions, day)
             if saved["plan"] is not None:
                 # Another module can have another range, so its load is no jump.
@@ -1907,23 +1898,27 @@ def records_again(year: Year) -> None:
 
 
 def simulate(
-    person: Person, folder: Path, base: Path, weeks: int = WEEKS, *, proposal: bool = False
+    person: Person, folder: Path, base: Path, weeks: int = WEEKS, *, checks: bool = True
 ) -> Json:
+    """With ``checks`` off the same year without the referee and the other pages, much faster."""
     started = time.perf_counter()
-    with simulated_clock(), next_load_after_far_above(proposal):
-        year = Year(person, folder, base, weeks, described_rules=not proposal)
+    with simulated_clock():
+        year = Year(person, folder, base, weeks, checks=checks)
         stopped = None
         try:
             year.run()
-            for look in (
-                *(look_back, muscles_left_out, outcomes, saved_targets),
-                *(records_again, enter_again),
-            ):
-                look(year)
-            data_file_round(year, base)
+            look_back(year)
+            if checks:
+                for look in (
+                    *(muscles_left_out, outcomes, saved_targets),
+                    *(records_again, enter_again),
+                ):
+                    look(year)
+                data_file_round(year, base)
         except Refused as error:
             # Already a finding. The rest of the year would only repeat it.
             stopped = str(error)
+        numbers, trends = numbers_of(year), trends_of(year)
     report = year.report
     return {
         "person": person.number,
@@ -1940,6 +1935,8 @@ def simulate(
         "messages": dict(report.messages),
         "findings": report.findings,
         "loads": progress_of(year),
+        "numbers": numbers,
+        "trends": trends,
         "times": {
             name: (len(values), round(statistics.median(values), 4), round(max(values), 4))
             for name, values in year.program.times.items()
@@ -1965,9 +1962,96 @@ def progress_of(year: Year) -> Json:
     }
 
 
+def circles(loads: Sequence[float]) -> int:
+    """How often a load rose, fell back to the earlier one or below, and rose again in 8 sessions."""
+    found, index = 0, 1
+    while index < len(loads):
+        if loads[index] > loads[index - 1]:
+            start = index - 1
+            end = min(len(loads), start + 8)
+            back = next((n for n in range(index + 1, end) if loads[n] <= loads[start]), end)
+            again = next((n for n in range(back + 1, end) if loads[n] > loads[n - 1]), None)
+            if again is not None:
+                found, index = found + 1, again
+                continue
+        index += 1
+    return found
+
+
+def numbers_of(year: Year) -> Json:
+    """The numbers that compare two versions of the rules (research/rules-after-simulation-plan.md)."""
+    groups: dict[tuple, list[Trained]] = defaultdict(list)
+    for item in year.trained:
+        if item.load is not None and item.key[2] != "bodyweight" and not item.lighter:
+            groups[item.key, item.module].append(item)
+    found: Counter = Counter()
+    for (key, _module), items in groups.items():
+        sign = -1 if key[2] == "assistance" else 1
+        loads = [sign * item.load for item in items]
+        found["sessions"] += len(items)
+        found["circles"] += circles(loads)
+        found["rises"] += sum(b > a for a, b in zip(loads, loads[1:], strict=False))
+        found["falls"] += sum(b < a for a, b in zip(loads, loads[1:], strict=False))
+        steps = year.loads(key[0], key[1])
+        for before, item in zip(items, items[1:], strict=False):
+            # L7 for the targets that were followed: more than 15% and two steps, without a break.
+            now, last = (year.body.lifted(key[0], value) for value in (item.load, before.load))
+            less = steps.cut(before.load, before.load) or before.load
+            less = steps.cut(less, less) or less
+            if item.followed and now < 0.85 * last and (item.day - before.day).days <= 28:
+                found["drops"] += sign * item.load < sign * less - 0.01 or sign < 0
+        for item in items:
+            if item.followed:
+                found["followed"] += 1
+                below = sum(reps < item.low for reps in item.repetitions)
+                found["below"] += below * 2 >= len(item.repetitions)
+    days = sorted(year.shares)
+    last = days[-1] - timedelta(days=28)
+    left = [
+        item.possible - statistics.median(item.repetitions)
+        for items in groups.values()
+        for item in items
+        if item.day > last
+    ]
+    return dict(found) | {"left": left, "strength": year.shares[days[-1]] / year.shares[days[0]]}
+
+
+def trends_of(year: Year) -> list[list]:
+    """Every Sunday: what a page says about the trend, two best results, and the hidden strength."""
+    settings = Settings(_env_file=None, database_url=f"sqlite:///{year.program.path.as_posix()}")  # type: ignore[call-arg]
+    engine = make_engine(settings)
+    with Database(engine) as session:
+        user = session.scalars(select(models.User.id)).one()
+        histories = build_histories(
+            owner_observations(session, user_id=user),
+            body_mass=load_body_mass(session, settings.body_mass_max_age_days, user_id=user),
+            strength=strength_model(settings),
+        )
+    engine.dispose()
+    month, found = timedelta(days=28), []
+    for day in sorted(year.shares):
+        if day.weekday() != 6 or day - month not in year.shares:
+            continue
+        change = year.shares[day] / year.shares[day - month] - 1
+        for number, history in enumerate(histories.values()):
+            shown = assess_stagnation(history, day)
+            points = e1rm_state(history.days, day).usable
+            now = [p.value for p in points if day - month < p.performed_on]
+            before = [p.value for p in points if day - 2 * month < p.performed_on <= day - month]
+            if now and before:
+                found.append(
+                    [
+                        *(number, str(day), shown.state.value, shown.change_pct),
+                        *(shown.noise_band_pct, len(now), len(before)),
+                        *(100 * (max(now) / max(before) - 1), round(100 * change, 3)),
+                    ]
+                )
+    return found
+
+
 def _one(task: tuple[int, int, str, str, int, bool]) -> Json:
-    number, seed, folder, base, weeks, proposal = task
-    return simulate(make_person(number, seed), Path(folder), Path(base), weeks, proposal=proposal)
+    number, seed, folder, base, weeks, checks = task
+    return simulate(make_person(number, seed), Path(folder), Path(base), weeks, checks=checks)
 
 
 def run_people(
@@ -1977,7 +2061,7 @@ def run_people(
     workers: int,
     weeks: int = WEEKS,
     keep: Path | None = None,
-    proposal: bool = False,
+    checks: bool = True,
 ) -> list[Json]:
     with tempfile.TemporaryDirectory(prefix="ast-year-", ignore_cleanup_errors=True) as name:
         folder = keep or Path(name)
@@ -1985,7 +2069,7 @@ def run_people(
         base = folder / "base.sqlite3"
         if not base.exists():
             make_database(base)
-        tasks = [(number, seed, str(folder), str(base), weeks, proposal) for number in numbers]
+        tasks = [(number, seed, str(folder), str(base), weeks, checks) for number in numbers]
         if workers == 1:
             return [_one(task) for task in tasks]
         with ProcessPoolExecutor(workers) as pool:
@@ -2076,9 +2160,7 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--json", type=Path, help="write every finding to this file")
     parser.add_argument("--keep", type=Path, help="keep the databases in this folder")
-    parser.add_argument(
-        "--proposal", action="store_true", help="try the changed rule after a session far above"
-    )
+    parser.add_argument("--quick", action="store_true", help="the year without the checks")
     options = parser.parse_args()
     numbers = range(options.first, options.first + options.people)
     results = run_people(
@@ -2087,7 +2169,7 @@ def main() -> None:
         workers=options.workers,
         weeks=options.weeks,
         keep=options.keep,
-        proposal=options.proposal,
+        checks=not options.quick,
     )
     if options.json:
         options.json.write_text(json.dumps(results, default=str), encoding="utf-8")

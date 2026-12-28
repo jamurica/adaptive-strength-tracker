@@ -10,7 +10,8 @@ are in METHODOLOGY "V0.3 adaptive progression". In short, the first match wins:
    working load and the e1RM load, at least one minimum step below the working load;
 3a. a gap longer than max(14, 1.5 × T) days: the rules below without a load increase;
 4. a range other than that of the last session, which lies outside it, or history far outside the range: recalibrate
-   from the estimated one-repetition maximum, in some training profiles with a limited rise;
+   from the estimated one-repetition maximum, in some training profiles with a limited rise. A
+   result above the range gets at least what rules 5 and 8 give for the top of the range;
 5. every working set at the top of the range: more load (held once when each set had RIR <= 1);
 6. two sessions in a row below the range at the same load: about 5 % less load;
 7. one session below the range: hold;
@@ -504,6 +505,10 @@ class _Context:
     def far_above(self, session: Session) -> bool:
         return session.median_repetitions >= self.rep_range.high + self.config.far_above_margin
 
+    def above(self, session: Session) -> bool:
+        """Whether a result outside the range is one above it: its top or more, or no set below it."""
+        return min(session.repetitions) >= self.rep_range.low or self.far_above(session)
+
     def far_below(self, session: Session) -> bool:
         return session.median_repetitions <= self.rep_range.low - self.config.far_below_margin
 
@@ -635,6 +640,22 @@ class _Context:
             return load
         self.reasons.append(reason("rise_limited", load_kg=most, share=share))
         return most
+
+    def note_large_step(self, load: Decimal) -> None:
+        """Say that a next load far above the last one may cost repetitions at first."""
+        mass = Decimal(0)
+        if self.convention in BODY_MASS_CONVENTIONS:
+            measurement = self.mass()
+            if measurement is None:
+                return
+            mass = measurement.body_mass_kg
+        assert self.load is not None
+        last = self.effective(self.load, mass)
+        if last <= 0:
+            return
+        share = self.effective(load, mass) / last - 1
+        if share >= self.config.large_step_share:
+            self.reasons.append(reason("large_step", share=share.quantize(Decimal("0.01"))))
 
     def note(self, choice: LoadChoice) -> None:
         if choice.note == "below_smallest_available":
@@ -834,6 +855,7 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
     if action in {Action.INCREASE_LOAD, Action.INCREASE_REPS}:
         # The aim of the normal rule: U after a top session, else one more repetition.
         held_aim = high if action == Action.INCREASE_LOAD else aim
+        ctx.reasons = [item for item in ctx.reasons if item.code != "large_step"]
         return Action.HOLD_AFTER_GAP, ctx.load, held_aim, sets
     if (
         action == Action.RECALIBRATE
@@ -844,6 +866,9 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
         # The gap allows no rise at all, so the limit of a rise says nothing here.
         ctx.reasons = [item for item in ctx.reasons if item.code != "rise_limited"]
         ctx.reasons.append(reason("capped_at_working_load", load_kg=ctx.load))
+        if ctx.above(last):
+            # The load that stays has been done with more repetitions than the lower bound.
+            aim = max(aim, min(high, lowest + 1))
         return action, ctx.load, aim, sets
     return action, load, aim, sets
 
@@ -851,8 +876,8 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
 def _after_break(ctx: _Context, typical: int) -> Decision:
     """Restart below the working load: 90 % of the lower of W and the e1RM load, a cut.
 
-    The e1RM load is a base only when the last session was far outside the range; it never
-    raises the base above W (review P2-1, user decision 2026-12-21).
+    The e1RM load is a base only when the last session was far below the range; it never raises the
+    base above W (review P2-1, user decision 2026-12-21). Far above the range W is the lower one.
     """
     config = ctx.config
     low = ctx.rep_range.low
@@ -860,7 +885,7 @@ def _after_break(ctx: _Context, typical: int) -> Decision:
         return Action.RECALIBRATE_BREAK, None, low, typical
     last = ctx.last
     base, source = ctx.load, "load"
-    if ctx.far_above(last) or ctx.far_below(last):
+    if ctx.far_below(last):
         estimated = ctx.estimated_load()
         if estimated is not None and is_harder(ctx.scale, ctx.load, estimated):
             base, source = estimated, "estimate"
@@ -911,16 +936,41 @@ def _from_estimate(ctx: _Context, typical: int) -> Decision:
 def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
     if len(ctx.sessions) == 1:
         return _from_first(ctx, typical, lowest)
+    recalibrate = None if ctx.load is None else _recalibration_reason(ctx)
+    if recalibrate is None:
+        return _usual(ctx, typical, lowest)
+    before = list(ctx.reasons)
+    ctx.reasons.append(recalibrate)
+    estimated = _from_estimate(ctx, typical)
+    if not ctx.above(ctx.last):
+        return estimated
+    # More repetitions than the range has never give less than its top would (DECISIONS 109).
+    found = ctx.reasons
+    ctx.reasons = before
+    usual = _usual(ctx, typical, lowest)
+    if _gives_more(ctx, usual, estimated):
+        ctx.estimate, ctx.used_mass = None, None
+        return usual
+    ctx.reasons = found
+    return estimated
+
+
+def _gives_more(ctx: _Context, usual: Decision, estimated: Decision) -> bool:
+    """Whether the usual rule asks for a harder load, or for more repetitions with the same one."""
+    _, load, aim, _ = usual
+    _, other, other_aim, _ = estimated
+    if other is None or load is None:
+        return other is None
+    return aim > other_aim if load == other else is_harder(ctx.scale, load, other)
+
+
+def _usual(ctx: _Context, typical: int, lowest: int) -> Decision:
+    """Double progression, from the last two sessions and their repetitions."""
     config = ctx.config
     last, previous = ctx.last, ctx.previous
     low, high = ctx.rep_range.bounds
     bodyweight = ctx.load is None
     same_load = previous.working_load == last.working_load
-    if not bodyweight:
-        recalibrate = _recalibration_reason(ctx)
-        if recalibrate is not None:
-            ctx.reasons.append(recalibrate)
-            return _from_estimate(ctx, typical)
     sets_reason = reason("sets_typical", sets=typical, sessions=min(len(ctx.sessions), 3))
     if ctx.top(last):
         ctx.reasons.append(reason("top_reached", high=high, sets=len(last.at_load)))
@@ -945,8 +995,9 @@ def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
             return Action.TOP_NO_LOAD, ctx.load, high, typical
         ctx.reasons += [
             reason("next_load", from_kg=ctx.load, to_kg=choice.load_kg, min_step_kg=ctx.step),
-            sets_reason,
         ]
+        ctx.note_large_step(choice.load_kg)
+        ctx.reasons.append(sets_reason)
         return Action.INCREASE_LOAD, choice.load_kg, low, typical
     if ctx.below(last) and ctx.below(previous) and same_load and ctx.two_ordinary:
         reduced_sets = min(typical, len(last.at_load))

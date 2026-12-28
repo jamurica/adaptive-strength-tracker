@@ -176,6 +176,8 @@ describe('explanations', () => {
     [reason('careful_start', { sets: 2, target_rir: 3 }), 'A careful start: 2 sets at RIR 3.'],
     [reason('below_target', { region: 'upper_back', weekly_sets: 2.25, weekly_target: 6.1 }), 'Upper back: 2.3 sets a week, below its share of 6.1.'],
     [reason('v03_target', { action: 'increase_load' }), 'Target from your last sessions: add load.'],
+    [reason('v03_target', { action: 'increase_load', large_step: 0.17 }),
+      'Target from your last sessions: add load. This is 17% more at once, so you may manage fewer reps at first.'],
     [reason('no_target_yet', { action: 'insufficient_data', sessions: 1 }), '1 session logged so far, so there is no load target yet.'],
     [reason('spread', { region: 'lats', weekly_sets: 9, weekly_target: 5 }), 'Lats: 9 sets a week, at or above its share of 5; it completes the workout.'],
     [reason('no_history'), 'You have not logged this exercise yet, so its target is only a range and RIR.'],

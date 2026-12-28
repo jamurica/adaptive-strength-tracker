@@ -114,7 +114,7 @@ After a session at least two repetitions above the range, the load is worked out
 - **Standstill (L10):** 74 times a load stayed for 8 weeks or more while the strength grew by 5%. 22 of them, with 10 people, have this cause, also the longest ones. 8 are at the heaviest dumbbell that AST knows without a device, 50 kg. In the other 44 the repetitions rose slowly inside the range, because every set has to reach its top.
 - **Rule:** row 4 of V0.3, "S1 far above", `recalibrate`. The estimate takes every set as done to failure, which errs low.
 - **Proposal:** after a session far above the range, at least the next available load. The limits after a gap and a break stay. After more than 15 repetitions, when no estimate is possible, the next load too, instead of no target.
-- **Tried in the simulation only** (`--proposal`), with the first 16 people: no such target is left (1,780 before), the standstills fall from 22 to 13, and those of the people who go on from 15 to 6. The price is 18% more single sessions below the range (1,535 to 1,808 targets that hold a load for this reason), and one more series of four sessions that were too heavy (3 to 4).
+- **Tried in the simulation only** (`--proposal`, removed since `ast-progression-v4` has a rule for it), with the first 16 people: no such target is left (1,780 before), the standstills fall from 22 to 13, and those of the people who go on from 15 to 6. The price is 18% more single sessions below the range (1,535 to 1,808 targets that hold a load for this reason), and one more series of four sessions that were too heavy (3 to 4).
 - **Related (L11):** repetitions in reserve do not make a load rise. 400 series of six or more sessions had six repetitions in reserve, and in 137 of them, with 26 people, RIR 5 or more was recorded for every set. That is as decided (every rule works on repetitions).
 
 ### 2. One light session restarts the heavy one (L7)
@@ -242,8 +242,8 @@ Chrome, on databases at the end of such a year.
 
 ```powershell
 .\.venv\Scripts\python.exe research\year_simulation.py --people 48 --workers 8
-.\.venv\Scripts\python.exe research\year_simulation.py --people 16 --workers 8 --proposal
+.\.venv\Scripts\python.exe research\year_simulation.py --people 16 --workers 8 --quick
 .\.venv\Scripts\python.exe research\year_speed.py --plan
 ```
 
-The first one took 45 minutes with 8 processes. The databases are temporary and are deleted at the end; `--keep` keeps them. It never opens your own database. The tables above are what it prints. A fast version, some weeks of two people, is among the tests (`tests/test_year_simulation.py`).
+The first one took 45 minutes with 8 processes. The databases are temporary and are deleted at the end; `--keep` keeps them. It never opens your own database. `--quick` leaves out the referee and the other pages, for comparing two versions of the rules. The tables above are what it prints. A fast version, some weeks of two people, is among the tests (`tests/test_year_simulation.py`).

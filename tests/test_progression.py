@@ -372,7 +372,8 @@ def test_a_break_restarts_below_the_working_load_after_high_repetitions() -> Non
         found = recommend(weekly(("60", [reps] * 3), ("60", [reps] * 3)), days=30)
         assert found.action == Action.RECALIBRATE_BREAK
         assert target_tuple(found) == (D("52.5"), 8, 3), reps
-        assert codes(found) == ["break_days", "e1rm_estimate", "break_reduction"]
+        # No estimate is named, because none decides (v4).
+        assert codes(found) == ["break_days", "break_reduction"]
         assert found.reasons[-1].values == {"share": D("0.10"), "base": "load"}
 
 
@@ -710,9 +711,118 @@ def test_the_range_of_a_session_comes_from_the_target_saved_before_it() -> None:
 
 def test_recalibration_without_an_estimate_is_insufficient_data() -> None:
     key = group(LoadingConvention.ADDED)
-    result = recommend(weekly(("10", [13, 13, 13]), ("10", [13, 13, 13]), key=key), key=key)
+    result = recommend(weekly(("10", [4, 4, 4]), ("10", [4, 4, 4]), key=key), key=key)
     assert result.action == Action.INSUFFICIENT_DATA
     assert result.reasons[-1].values == {"why": "no_body_mass"}
+
+
+# Above the range (DECISIONS 109)
+
+
+def dumbbell(*parts, **options):
+    return recommend(
+        weekly(*parts), exercise=ExerciseProfile(equipment_type=EquipmentType.DUMBBELL), **options
+    )
+
+
+@pytest.mark.parametrize("many", [10, 11, 12, 13, 14, 15, 16, 25])
+def test_more_repetitions_than_the_range_has_never_give_less(many: int) -> None:
+    # 12 kg x 13 was worked out again to 12.9 kg, so to 12. From 16 on there was no target at all.
+    found = dumbbell(("12", [9, 9, 9]), ("12", [many] * 3))
+    assert found.action in (Action.INCREASE_LOAD, Action.RECALIBRATE)
+    assert target_tuple(found) == (D(14), 8, 3)
+
+
+def test_an_estimate_that_gives_more_stays() -> None:
+    # e1RM 94.1; the load for 10 repetitions is 70.6.
+    found = recommend(weekly(("60", [10, 10, 10]), ("60", [15, 15, 15])))
+    assert (found.action, target_tuple(found)) == (Action.RECALIBRATE, (D(70), 8, 3))
+    assert found.estimate is not None and "top_reached" not in codes(found)
+
+
+def test_the_usual_rule_above_the_range_says_only_its_own_reasons() -> None:
+    found = dumbbell(("12", [9, 9, 9]), ("12", [13, 13, 13]))
+    assert codes(found) == ["top_reached", "next_load", "large_step", "sets_typical"]
+    assert found.estimate is None and found.body_mass is None
+    assert found.reasons[2].values == {"share": D("0.17")}
+
+
+def test_above_the_range_the_exceptions_of_the_top_apply() -> None:
+    def last(repetitions: list[int], *, days: int = 7, before: str = "12", **options):
+        sets = weekly((before, [9, 9, 9]))
+        sets += session(START + timedelta(weeks=1), "12", repetitions, **options)
+        found = recommend(
+            sets, days=days, exercise=ExerciseProfile(equipment_type=EquipmentType.DUMBBELL)
+        )
+        return found.action, target_tuple(found)
+
+    for many in ([10, 10, 10], [13, 13, 13], [18, 18, 18]):
+        # A low RIR holds once, discomfort holds, a gap allows no rise, a break starts lower.
+        assert last(many, rir=["1"] * 3) == (Action.HOLD_EFFORT, (D(12), 10, 3))
+        assert last(many, rir=["2"] * 3) == (Action.INCREASE_LOAD, (D(14), 8, 3))
+        assert last(many, discomfort=2) == (Action.HOLD_DISCOMFORT, (D(12), many[0], 3))
+        assert last(many, days=20) == (Action.HOLD_AFTER_GAP, (D(12), 10, 3))
+        assert last(many, days=40) == (Action.RECALIBRATE_BREAK, (D(10), 8, 3))
+
+
+def test_a_rise_that_a_gap_holds_keeps_the_repetitions_of_the_top() -> None:
+    sets = weekly(("60", [10, 10, 10]), ("60", [15, 15, 15]))
+    found = recommend(sets, days=20)
+    assert (found.action, target_tuple(found)) == (Action.RECALIBRATE, (D(60), 10, 3))
+    assert "large_step" not in codes(dumbbell(("12", [9, 9, 9]), ("12", [10, 10, 10]), days=20))
+
+
+def test_one_weak_set_among_many_repetitions_adds_repetitions() -> None:
+    # Capped at the top these are 10, 10 and 9, which would aim for 10.
+    found = dumbbell(("12", [9, 9, 9]), ("12", [13, 13, 9]))
+    assert (found.action, target_tuple(found)) == (Action.INCREASE_REPS, (D(12), 10, 3))
+
+
+def test_a_large_step_is_named_from_a_tenth_on() -> None:
+    top = [10, 10, 10]
+    # 10 to 12 kg is a fifth, 30 to 32 kg is less than a tenth.
+    assert "large_step" in codes(dumbbell(("10", top), ("10", top)))
+    assert "large_step" not in codes(dumbbell(("30", top), ("30", top)))
+
+
+def test_a_result_above_the_range_gives_at_least_what_its_top_gives() -> None:
+    """Random histories, with everything above the top cut off and without."""
+    rng = random.Random(109)
+    rises = 0
+    for _ in range(3000):
+        low = rng.randint(3, 12)
+        high = low + rng.randint(0, 5)
+        load = rng.choice(["6", "12", "22", "40"])
+        before = [rng.randint(max(1, low - 3), high + 4) for _ in range(3)]
+        last = [rng.randint(max(1, low - 2), high + 8) for _ in range(3)]
+        if min(last) < low:
+            # A set of more than 15 has no estimate, so beside a weak one it is left out.
+            last = [min(count, 15) for count in last]
+        options = {
+            "days": rng.choice([3, 7, 7, 20, 40]),
+            "rep_range": RepRange(low, high, RangeSource.USER),
+            "exercise": ExerciseProfile(equipment_type=rng.choice([EquipmentType.DUMBBELL, None])),
+            "previous_range": rng.choice([None, None, (low + 2, high + 2), (low - 1, high - 1)]),
+            "config": rng.choice([CONFIG, LIMITED]),
+        }
+        rir = rng.choice([None, None, ["0"] * 3, ["2"] * 3])
+
+        def found(counts: list[int], *, rir=rir, load=load, before=before, options=options):
+            sets = weekly((load, before))
+            sets += session(START + timedelta(weeks=1), load, counts, rir=rir)
+            return recommend(sets, **options)
+
+        full, cut = found(last), found([min(count, high) for count in last])
+        case = (low, high, load, before, last, rir, options)
+        if cut.target is None:
+            continue
+        assert full.target is not None, case
+        more, less = full.target, cut.target
+        assert more.load_kg >= less.load_kg, case
+        if more.load_kg == less.load_kg:
+            assert more.target_reps >= less.target_reps, case
+        rises += more.load_kg > less.load_kg
+    assert rises > 100
 
 
 LIMITED = replace(CONFIG, version="ast-progression-test", recalibration_max_rise=D("0.05"))

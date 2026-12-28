@@ -101,10 +101,10 @@ def test_hybrid_is_the_rules_of_ast_and_nothing_else() -> None:
     ("name", "plan", "targets"),
     [
         # Hybrid and Maintenance: the hashes of the rules of AST.
-        ("hybrid", "7d48dbf413b5e4c0", "962a591f5480ae47"),
-        ("strength", "ce9dfaba461efacf", "d1ff45713e771116"),
-        ("hypertrophy", "ae0935f66b449740", "4a9005a206832763"),
-        ("maintenance", "7d48dbf413b5e4c0", "962a591f5480ae47"),
+        ("hybrid", "7d48dbf413b5e4c0", "2f2343a4aff34807"),
+        ("strength", "ce9dfaba461efacf", "c7b0f33e36942828"),
+        ("hypertrophy", "ae0935f66b449740", "0cd7a52030061630"),
+        ("maintenance", "7d48dbf413b5e4c0", "2f2343a4aff34807"),
     ],
 )
 def test_one_version_has_one_content(name: str, plan: str, targets: str) -> None:

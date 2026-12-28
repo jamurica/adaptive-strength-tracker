@@ -122,7 +122,7 @@ describe('explanations', () => {
       'history_above_range', 'history_below_range', 'e1rm_estimate', 'no_estimate', 'top_reached', 'effort_caution',
       'effort_caution_repeated', 'bodyweight_top', 'no_heavier_load', 'next_load', 'sustained_decline', 'sets_reduced',
       'sets_typical', 'single_weaker_session', 'add_reps', 'capped_at_working_load', 'no_body_mass_step',
-      'no_lighter_load', 'below_smallest_available', 'rir_ignored', 'rise_limited',
+      'no_lighter_load', 'below_smallest_available', 'rir_ignored', 'rise_limited', 'large_step', 'lighter_sessions',
     ]
     for (const code of codes) expect(reasonText(reason(code), 'total')).not.toMatch(/^Rule /)
   })
@@ -133,6 +133,9 @@ describe('explanations', () => {
       reason('next_load', { from_kg: 80, to_kg: 82.5, min_step_kg: 2.5 }), reason('sets_typical', { sets: 3, sessions: 3 }),
     ]
     expect(mainReason(top, 'total', 'increase_load')).toBe('All 3 working sets reached 8 reps, the top of the range.')
+    // A large step is named beside it, because the repetitions will drop at first.
+    expect(mainReason([...top, reason('large_step', { share: 0.17 })], 'per_hand', 'increase_load'))
+      .toBe('All 3 working sets reached 8 reps, the top of the range. This is 17% more at once, so you may manage fewer reps at first.')
     const gap = reason('break_days', { days: 31, rhythm_days: 7, gap_after: 14, break_after: 28 })
     // A break names the restart, not the rhythm.
     expect(mainReason([gap, reason('e1rm_estimate', { e1rm_kg: 85 }), reason('break_reduction', { share: 0.1, base: 'load' })], 'total', 'recalibrate_break'))

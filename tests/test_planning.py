@@ -62,6 +62,7 @@ from ast_app.planning import (
     typical_size,
     workout_outcome,
 )
+from ast_app.planning.proposal import load_reason
 from ast_app.planning.regions import counted_sets
 from ast_app.planning.substitutes import find_substitutes
 
@@ -856,6 +857,19 @@ def test_the_target_is_the_v03_target_of_the_group() -> None:
             assert item.candidate.target_reps == target.target_reps
             assert item.candidate.target_rir == target.target_rir
     assert checked >= 2
+
+
+def test_the_reason_of_a_target_names_a_large_step() -> None:
+    # 10 repetitions are the top of the range, and after 12 kg come 14 kg.
+    history = upper_history()
+    proposal = propose_workout(history, CATALOG, as_of=DAY, config=NO_VARIETY)
+    curl = item_of(proposal, "dumbbell-biceps-curl")
+    assert curl.candidate.load_kg == D(14)
+    (said,) = (found for found in curl.reasons if found.code == "v03_target")
+    assert said.values["large_step"] == D("0.17")
+    # A careful start has a load of its own, so nothing is said about the step.
+    other = replace(curl.candidate, load_kg=D(8))
+    assert "large_step" not in load_reason(other).values
 
 
 def test_a_lower_number_of_sets_from_v03_is_kept() -> None:

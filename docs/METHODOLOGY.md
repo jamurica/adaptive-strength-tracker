@@ -239,7 +239,7 @@ Next to the value, the map splits a region's counted sets by recorded RIR: 4 or 
 
 `ast-progression-v3` (DECISIONS 102) differs from v2 only in the default ranges of exercises that version 2 of the starter catalog added. No exercise of the first catalog changes.
 
-`ast-progression-v4` (DECISIONS 107) changes rule 4 after the [simulated year](../research/year-simulation.md): which saved target tells the range of the last session.
+`ast-progression-v4` (DECISIONS 107, 109) changes rule 4 after the [simulated year](../research/year-simulation.md): which saved target tells the range of the last session, and that a result above the range never gives less than the top of the range would.
 
 For every comparison group trained recently, AST proposes the next session's target: load, sets, repetition range and aim, target RIR and, for heavy barbell lifts, warm-ups. Each target comes with reason codes, so the rule that produced it can always be read back. No language model is involved. This is Mode A: there is no training plan, and AST never chooses or swaps exercises. The rules are in the pure package (`loads.py`, `progression.py`, `outcomes.py`), and their parameters in `ProgressionConfig` (`model.py`). Strength estimates follow `ast-strength-v1` unchanged.
 
@@ -267,9 +267,9 @@ The first rule that applies decides.
 | --- | --- | --- | --- |
 | 1 | Fewer than 2 sessions | `insufficient_data` | None |
 | 2 | Exercise discomfort ≥ 2 in S1 | `hold_discomfort` | S1's load, sets and lowest repetitions |
-| 3 | More than max(28, 2 × T) days since S1 | `recalibrate_break` | 90 % of the lower of W and the e1RM load (the latter only when S1 was far outside the range), at least one minimum step below W, aim L |
+| 3 | More than max(28, 2 × T) days since S1 | `recalibrate_break` | 90 % of the lower of W and the e1RM load (the latter only when S1 was far below the range), at least one minimum step below W, aim L |
 | 3a | More than max(14, 1.5 × T) days since S1 | Rules 4–8 without a load increase | See "Gaps" below |
-| 4 | S1 was done in another range and is not inside the present one (see "A changed range"); S1 far above; or S1 and S2 far below | `recalibrate` | e1RM load, aim L |
+| 4 | S1 was done in another range and is not inside the present one (see "A changed range"); S1 far above; or S1 and S2 far below | `recalibrate` | e1RM load, aim L; above the range at least what rules 5 and 8 give (see "Above the range") |
 | 5 | S1 top | `increase_load`, `hold_effort` or `top_no_load` | The next load, aim L; see "Effort" |
 | 6 | S1 and S2 below at the same W | `decrease_load` | About 5 % less, aim L |
 | 7 | S1 below | `hold_single_weaker` | W, aim L |
@@ -280,16 +280,21 @@ The first rule that applies decides.
 - **Effort:** RIR is optional. Every rule works on repetitions, and a missing RIR is never 0. When every judged set of a top session has a recorded RIR ≤ 1 or a failure flag, the load is held once (`hold_effort`, user decision). It rises when the next session reaches the top again, whatever its RIR. A set without RIR turns the caution off. A RIR outside 0–10 or off the 0.5 grid, or a RIR above 0 on a set flagged as failure, is ignored and reported (`rir_ignored`). The failure flag itself counts as low reserve.
 - **Gaps and breaks** (user decision): thresholds follow the group's rhythm, so an exercise trained every 3–4 weeks is not held or cut every time.
   - A *gap* is more than max(14, 1.5 × T) days. In a gap the normal rules apply, but a load or repetition increase becomes `hold_after_gap`: same load, aim U after a top session, else one more repetition. Cuts still apply, and a recalibration is capped at W.
-  - A *break* is more than max(28, 2 × T) days. The restart takes 90 % of a base and is a cut: at least one minimum step below W. The base is W, or the e1RM load when S1 was far outside the range and that load is lighter than W. History far above the range therefore never lifts a restart to W or above: 60 kg × 15 for 8–10 restarts at 52.5 kg (review P2-1, user decision).
+  - A *break* is more than max(28, 2 × T) days. The restart takes 90 % of a base and is a cut: at least one minimum step below W. The base is W, or the e1RM load when S1 was far below the range and that load is lighter than W. History far above the range therefore never lifts a restart to W or above: 60 kg × 15 for 8–10 restarts at 52.5 kg (review P2-1, user decision).
   - The reason `break_days` gives the days, T and both thresholds.
   - Weekly group: 15 days is a gap, 29 a break. Group with gaps of 28, 11 and 29 days (T = 28): 43 days is a gap, 57 a break.
 - **A changed range** (v4, DECISIONS 107). AST does not store the range of a session. It takes the one of the last target that was saved before S1, or of the first one saved after S1 when there is none before. "Before" means that S1 could be the outcome of that target.
   - A later saved target decides nothing. **Save targets** therefore never changes a target: the load stays worked out again until the exercise is trained. In v3 the newest saved target counted, so saving took the change as done, and the page then showed another load than the saved one.
   - Example: 80 kg × 9, 9, 9 for 8–10, then the range 10–12. The target is 72.5 kg before and after saving.
+- **Above the range** (v4, DECISIONS 109). When rule 4 applies and S1 is far above the range, or no set of it is below L, the target is the better one of two: the e1RM load, or what rules 5 to 8 give for S1. The better one has the heavier load, or at the same load the higher aim.
+  - So more repetitions never give less than the top of the range. In v3, 12 kg × 10 for 8–10 gave 14 kg, but 12 kg × 13 stayed at 12 kg, because the e1RM load of 12.9 kg was rounded down. Above 15 repetitions there was no target at all.
+  - The exceptions are those of the top: discomfort holds, a RIR of 1 or less in every set holds once, a gap allows no rise, a break starts lower, and a session of a lighter week is left out. In a gap an e1RM load above W is capped at W, with the aim that rules 5 and 8 would have.
+  - A next load at least 10% heavier has the reason `large_step`: the page says that fewer repetitions are possible at first. With dumbbells of 12 and 14 kg that is usual. The share counts the body mass for added weight and assistance.
+  - After such a step the ordinary rules go on. Two sessions below the range at the new load take it back. The [simulation](../research/rules-after-simulation.md) counts how often a load goes up, back and up again.
 - **Recalibration:** used after a range change, for history far outside the range, and as a break base when it is lighter than W.
   - AST takes the median raw ensemble e1RM of S1's judged sets. Low confidence (up to 15 repetitions) is accepted and stated. The raw estimate treats RIR as 0, which errs low.
   - The load is the one that gives L + 2 repetitions under the inverse of the ensemble, rounded down to an available load. Example: 60 kg × 12 gives an e1RM of 85.2 kg and 62.5 kg for 8–10.
-  - Without an estimate (more than 15 repetitions, or no body mass for a body-mass convention), the result is `insufficient_data`.
+  - Without an estimate (more than 15 repetitions, or no body mass for a body-mass convention), the result is `insufficient_data`, except above the range, where the ordinary rules decide (v4).
 - **Discomfort** of 2 or more in S1 holds the group with a neutral note. It is a self-report and AST gives no medical advice.
 - **Body-mass conventions:**
   - Bodyweight sets progress in repetitions only. At the top, the note says that an added-load variant is a separate exercise; AST does not switch exercises.
