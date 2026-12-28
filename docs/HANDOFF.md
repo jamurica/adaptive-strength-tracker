@@ -41,14 +41,26 @@ After the changes repeat the whole simulation on new seeds, with a table before 
 
 METHODOLOGY, USER_GUIDE, the local Polish guides, tests, full verification with Playwright. Stage B without merge and push; a checklist for the independent review in this file. **Report at the end:** hashes, tests, CI, the table before and after, the effect on the user's targets, whether a migration is needed, decisions for the user.
 
-**State of A:** `402f74b` pushed. CI split into `code`, `python` in three parts, `browser` for desktop and for mobile, `verify` as their result, and `iphone` (`tests/parts.py`; 1839 pytest passed on one computer in one run). The review is done: 17 of the 21 reasons are right, the four targets after a lighter week (D3) are an error, corrected by decision 1.
+**State of A: done.** `402f74b` pushed, CI run 51 succeeded. CI split into `code`, `python` in three parts, `browser` for desktop and for mobile, `verify` as their result, and `iphone` (`tests/parts.py`). 1853 pytest passed in three parts. The review is done: 17 of the 21 reasons are right, the four targets after a lighter week (D3) are an error, corrected by decision 1. Merged and pushed as `cdf1e5e`, branch deleted. CI run 52 succeeded in 5 min 42 s, with the iPhone (5 min 28 s, its longest job).
+
+**State of B** on the local branch `feat/rules-after-simulation`, not merged and not pushed. Criteria before every change: [rules-after-simulation-plan.md](../research/rules-after-simulation-plan.md).
+
+| Point | State |
+| --- | --- |
+| 1 · Saved targets | Done, `969ede9`, `ast-progression-v4`, DECISIONS 107 |
+| 2 · Heavy and light line | Done, `82e12df`, `ast-own-plan-v3`, DECISIONS 108 |
+| 3 · Above the range | Done, `1449bca`, `ast-progression-v4`, DECISIONS 109. Kept only if the simulation on new seeds stays within the limits |
+| 4 · "Declining" | The neutral fact is done, `9034e0e`, `ast-forecast-v2`, DECISIONS 110. The other rule for the label is being tried |
+| Simulation before and after | Open: seeds 20270111 and 20270122, 48 people, 52 weeks; report `research/rules-after-simulation.md` |
+| Copy of the user's database | Done 2026-12-28 on a temporary copy, deleted. 6 of 23 targets of that day change, all by point 3 and none downwards; over 37 dates 286 of 639 (195 heavier loads, 91 with more repetitions at the same load). The choice of exercises does not change. The loads are in `.ast-local/rules-after-simulation-effect.md` |
+| Full verification, checklist for the review | Open |
 
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a6 (2026-12-27). They are not tested by CI and can become stale with the next change of a page.
+- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a6; the user guide also has the changed rules of `feat/rules-after-simulation` (2026-12-28). They are not tested by CI and can become stale with the next change of a page.
 
 ## Open decisions
 
