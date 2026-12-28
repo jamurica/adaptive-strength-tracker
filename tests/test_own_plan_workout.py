@@ -3,6 +3,7 @@
 Pure rules on a synthetic history (``ast-own-plan-v3``, docs/plans/own-plan.md, section 4).
 """
 
+import random
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from datetime import date, timedelta
@@ -542,23 +543,82 @@ def test_a_real_decline_and_a_break_of_a_line_work_as_before() -> None:
     )
 
 
-def test_heavy_and_light_that_change_places_keep_their_loads() -> None:
-    old = plan(HEAVY_LIGHT, known_on=DAY - timedelta(days=40))
-    swapped = HEAVY_LIGHT | {
-        "A": [line(BENCH, 3, "10-12"), line(ROW, 3)],
-        "B": [line(BENCH, 3, "5-8"), line("leg-press", 3)],
-    }
-    new = replace(plan(swapped, known_on=DAY - timedelta(days=1)), number=2)
-    history = heavy_and_light()
+def bench_after_a_change(
+    before: Mapping[str, list[PlanLine]],
+    after: Mapping[str, list[PlanLine]],
+    history: Iterable[SetObservation],
+) -> dict[str, tuple[Action, D | None, int | None]]:
+    """The bench press of each module when the plan was changed after the last workout."""
+    history = list(history)
+    old = plan(before, known_on=DAY - timedelta(days=40))
+    new = replace(plan(after, known_on=DAY - timedelta(days=1)), number=2)
     progress = follow([old, new], done(history), likeness())
     inputs = prepare(
         history, CATALOG, as_of=DAY, size=SIZE, config=RULES, named=named_exercises(progress, {})
     )
-    found = {
-        label: line_targets(inputs, TargetSources(), progress, label, config=RULES)[0].load_kg
-        for label in ("A", "B")
+    found = {}
+    for label in ("A", "B"):
+        item = line_targets(inputs, TargetSources(), progress, label, config=RULES)[0]
+        found[label] = (item.recommendation.action, item.load_kg, item.target_reps)
+    return found
+
+
+def heavy_light(heavy: str, light: str) -> dict[str, list[PlanLine]]:
+    return HEAVY_LIGHT | {
+        "A": [line(BENCH, 3, heavy), line(ROW, 3)],
+        "B": [line(BENCH, 3, light), line("leg-press", 3)],
     }
-    assert found == {"A": 75, "B": 100}
+
+
+def test_heavy_and_light_that_change_places_keep_their_loads() -> None:
+    found = bench_after_a_change(HEAVY_LIGHT, heavy_light("10-12", "5-8"), heavy_and_light())
+    assert {label: load for label, (_action, load, _aim) in found.items()} == {"A": 75, "B": 100}
+
+
+@pytest.mark.parametrize(
+    ("ranges", "entry", "label", "expected"),
+    [
+        # e1RM of 100 x 6: 118.1; of that the load for 10 repetitions.
+        (("8-10", "12-15"), ("100", 6), "A", (Action.RECALIBRATE, D("87.5"), 8)),
+        # e1RM of 75 x 11: 103.2; the load for 17 repetitions.
+        (("5-8", "15-20"), ("75", 11), "B", (Action.RECALIBRATE, D("60"), 15)),
+        # Heavy and light change places, so the light module goes on from the heavy session.
+        (("10-12", "5-8"), ("100", 8), "B", (Action.INCREASE_LOAD, D("102.5"), 5)),
+    ],
+)
+def test_a_workout_outside_the_plan_has_the_range_of_its_day(
+    ranges: tuple[str, str], entry: tuple[str, int], label: str, expected: tuple
+) -> None:
+    """Its line got another range later. The session was still done in the old one."""
+    load, reps = entry
+    more = workout(DAY - timedelta(days=2), {BENCH: (load, [reps] * 3)}, label="-more")
+    found = bench_after_a_change(HEAVY_LIGHT, heavy_light(*ranges), [*heavy_and_light(), *more])
+    assert found[label] == expected
+
+
+def test_after_a_change_of_the_plan_it_does_not_matter_whether_a_workout_was_counted() -> None:
+    """The same bench press in its module and alone, where it fits both modules."""
+    rng = random.Random(108)
+    seen = set()
+    for _ in range(60):
+        heavy = rng.choice(["5-8", "3-5", "6-9", "8-10"])
+        light = rng.choice(["12-15", "10-12", "15-20"])
+        ranges = (light, heavy) if rng.random() < 0.3 else (heavy, light)
+        label = rng.choice("AB")
+        load, reps = ("100", rng.randint(4, 9)) if label == "A" else ("75", rng.randint(9, 15))
+        beside = {ROW: ("70", [9] * 3)} if label == "A" else {"leg-press": ("150", [9] * 3)}
+        entry = {BENCH: (load, [reps] * 3)}
+        found = [
+            bench_after_a_change(
+                HEAVY_LIGHT,
+                heavy_light(*ranges),
+                [*heavy_and_light(), *workout(DAY - timedelta(days=2), what, label="-more")],
+            )
+            for what in (entry | beside, entry)
+        ]
+        assert found[0] == found[1], (ranges, label, entry)
+        seen.add(found[0][label][0])
+    assert Action.RECALIBRATE in seen and len(seen) >= 3
 
 
 @pytest.mark.parametrize("same", ["one module", "equal ranges"])

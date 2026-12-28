@@ -56,6 +56,7 @@ from ast_app.planning.config import DEFAULT_PLAN_CONFIG, FREE, Area, Place, Plan
 from ast_app.planning.own_plan import (
     VERSION,
     PlanLine,
+    PlanRevision,
     Progress,
     kept_exercises,
     trained_as,
@@ -82,6 +83,8 @@ SIMILAR_RESULTS = 2
 RECENT_DAYS = 1
 # A load this close to the last one of a heavy or a light line is a load of that line.
 SAME_LOAD_SHARE = Decimal("0.10")
+# The lowest and the highest number of repetitions of a line.
+Bounds = tuple[int, int]
 
 
 @lru_cache
@@ -149,11 +152,32 @@ class ModuleWorkout:
     proposal: WorkoutProposal
 
 
+@dataclass(frozen=True, slots=True)
+class Belongs:
+    """Where a session belongs when the plan has its exercise as a heavy and a light one."""
+
+    # The range of the line that goes on from it. None: no line does.
+    line: Bounds | None
+    # The range that it was done in, by the plan of that day. None: the plan did not say.
+    done_in: Bounds | None
+
+
+def goes_on(
+    bounds: Bounds, modules: Collection[str], ranges: Mapping[Bounds, Collection[str]]
+) -> Bounds | None:
+    """The range of ``ranges`` that goes on from ``bounds``, which these modules had before.
+
+    That is the same range, in whatever module it is now, else the new one of the modules.
+    """
+    if bounds in ranges:
+        return bounds
+    found = [item for item, labels in ranges.items() if not set(modules).isdisjoint(labels)]
+    return found[0] if len(found) == 1 else None
+
+
 def closest_range(
-    session: Session,
-    ranges: Collection[tuple[int, int]],
-    last: Mapping[tuple[int, int], Decimal | None],
-) -> tuple[int, int] | None:
+    session: Session, ranges: Collection[Bounds], last: Mapping[Bounds, Decimal | None]
+) -> Bounds | None:
     """Which of the ranges of a heavy and a light line a session belongs to, or None.
 
     ``last`` holds the last working load of each. A load close to that of one line only decides.
@@ -161,7 +185,7 @@ def closest_range(
     yet, the repetitions decide, but never for a line with a load that is far from this one.
     """
 
-    def nearest(distance: Mapping[tuple[int, int], Decimal]) -> tuple[int, int] | None:
+    def nearest(distance: Mapping[Bounds, Decimal]) -> Bounds | None:
         least = min(distance.values())
         found = [bounds for bounds, value in distance.items() if value == least]
         return found[0] if len(found) == 1 else None
@@ -372,38 +396,62 @@ class _Maker:
 
     # The same exercise as a heavy and a light one.
 
-    def ranges_of(self, exercise_id: str) -> dict[tuple[int, int], set[str]]:
-        """The ranges that the plan has for an exercise it names, each with its modules."""
-        found: dict[tuple[int, int], set[str]] = defaultdict(set)
-        for module in self.progress.revision.modules:
+    def ranges_of(self, exercise_id: str, revision: PlanRevision) -> dict[Bounds, set[str]]:
+        """The ranges that a plan has for an exercise it names, each with its modules."""
+        found: dict[Bounds, set[str]] = defaultdict(set)
+        for module in revision.modules:
             for line in module.lines:
                 if line.exercise_id == exercise_id:
                     found[self.rep_range(exercise_id, line).bounds].add(module.label)
-        return found
+        return dict(found)
 
-    def placed(self, key: ComparisonKey) -> dict[str, tuple[int, int] | None]:
-        """The range that each workout without a line for the exercise belongs to (DECISIONS 108).
+    def placed(self, key: ComparisonKey) -> dict[str, Belongs]:
+        """Where each workout since the plan was saved belongs (DECISIONS 108).
 
-        Only for an exercise that the plan names with different ranges, and only since the plan was
-        saved: a workout outside the plan, one that fits two modules, or the exercise as something
-        more in a third module. Without a clear answer the range is None, and no line reads it.
+        Only for an exercise that the plan names with different ranges. A workout that counted for a
+        line belongs to it. For any other one its result decides: a workout outside the plan, one that
+        fits two modules, or the exercise as something more in a third module.
+
+        The plan of that day decides, and a line goes on from its sessions after a change of its
+        range. If the plan had no two ranges that day, the lines of now decide.
         """
-        ranges = self.ranges_of(key.exercise_id)
-        if len(ranges) < 2:
+        present = self.ranges_of(key.exercise_id, self.progress.revision)
+        if len(present) < 2:
             return {}
-        since = {item.workout.workout_id for item in self.progress.workouts}
-        last: dict[tuple[int, int], Decimal | None] = {}
-        found: dict[str, tuple[int, int] | None] = {}
+        revisions = {item.workout.workout_id: item.revision for item in self.progress.workouts}
+        found: dict[str, Belongs] = {}
+        # Range, modules and working load of the sessions so far, oldest first.
+        earlier: list[tuple[Bounds, Collection[str], Decimal | None]] = []
+
+        def closest(session: Session, ranges: Mapping[Bounds, Collection[str]]) -> Bounds | None:
+            last = {
+                now: load
+                for bounds, modules, load in earlier
+                if (now := goes_on(bounds, modules, ranges)) is not None
+            }
+            return closest_range(session, tuple(ranges), last)
+
         for session in reversed(build_sessions(self.sets_of.get(key, []), self.inputs.as_of)):
+            revision = revisions.get(session.workout_id)
+            if revision is None:
+                continue
             line = self.trained_as.get((session.workout_id, key.exercise_id))
+            then = self.ranges_of(key.exercise_id, revision)
             if line is not None:
                 bounds = self.rep_range(key.exercise_id, line.line).bounds
-            elif session.workout_id in since:
-                bounds = found[session.workout_id] = closest_range(session, tuple(ranges), last)
+                modules: Collection[str] = {line.label}
+                place = Belongs(goes_on(bounds, modules, present), bounds)
+            elif len(then) > 1:
+                bounds = closest(session, then)
+                modules = then.get(bounds, ())
+                place = Belongs(goes_on(bounds, modules, present) if bounds else None, bounds)
             else:
-                continue
-            if bounds in ranges and not session.lighter:
-                last[bounds] = session.working_load
+                bounds = closest(session, present)
+                modules = present.get(bounds, ())
+                place = Belongs(bounds, next(iter(then), None))
+            found[session.workout_id] = place
+            if bounds is not None and not session.lighter:
+                earlier.append((bounds, modules, session.working_load))
         return found
 
     # Targets.
@@ -421,19 +469,17 @@ class _Maker:
         is no result to go on from while there is an ordinary one (DECISIONS 105).
         """
         own = self.sets_of.get(key, [])
-        placed, ranges = self.placed(key), self.ranges_of(key.exercise_id)
+        placed = self.placed(key)
 
         def of_other_range(item: SetObservation) -> bool:
             if item.workout_id in placed:
-                return placed[item.workout_id] != wanted.bounds
+                return placed[item.workout_id].line != wanted.bounds
             found = self.trained_as.get((item.workout_id, key.exercise_id))
-            if found is None:
-                return False
-            bounds = self.rep_range(key.exercise_id, found.line).bounds
-            if bounds == wanted.bounds:
-                return False
-            # Of this module, but from before its line and another one changed places.
-            return found.label != self.label or bool(ranges.get(bounds, set()) - {self.label})
+            return (
+                found is not None
+                and found.label != self.label
+                and self.rep_range(key.exercise_id, found.line).bounds != wanted.bounds
+            )
 
         left = [item for item in own if not of_other_range(item)]
         for sets in (left, own):
@@ -441,14 +487,14 @@ class _Maker:
                 return sets
         return left if build_sessions(left, self.inputs.as_of) else own
 
-    def range_before(self, key: ComparisonKey, last: Session) -> tuple[int, int]:
+    def range_before(self, key: ComparisonKey, last: Session) -> Bounds:
         """The range that applied in a session, so that another one counts as a change."""
         found = self.trained_as.get((last.workout_id, key.exercise_id))
         if found is not None:
             return self.rep_range(key.exercise_id, found.line).bounds
-        placed = self.placed(key).get(last.workout_id)
-        if placed is not None:
-            return placed
+        place = self.placed(key).get(last.workout_id)
+        if place is not None and place.done_in is not None:
+            return place.done_in
         saved = range_at(self.sources.saved_ranges.get(key, ()), last)
         if saved is not None:
             return saved
