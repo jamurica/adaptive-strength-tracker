@@ -8,6 +8,7 @@ Four user decisions after the [simulated year](research/year-simulation.md). New
 - **Save targets never changes a target.** After a change of the range the load is worked out again until you train the exercise, saved or not.
 - **A heavy and a light line of one exercise stay apart.** A light workout no longer takes the heavy load of your plan down, and a heavy one no longer moves the light one up, also when AST cannot tell which module it was.
 - **"Declining" is gone.** AST says only what it knows: "Estimate 4.3% lower than four weeks ago". In the simulation the word was wrong in most cases. In the API the state `declining` of the stagnation is now `lower`.
+- **Compared before and after** on 96 artificial people that were not used for the design ([report](research/rules-after-simulation.md)): 71 large drops of a load become 14, standstills fall by 17%, and no load goes up and down more often.
 
 ## 0.6.0a6 · A lighter week, when you want one · 2026-12-27
 

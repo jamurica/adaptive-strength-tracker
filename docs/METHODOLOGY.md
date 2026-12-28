@@ -290,7 +290,7 @@ The first rule that applies decides.
   - So more repetitions never give less than the top of the range. In v3, 12 kg × 10 for 8–10 gave 14 kg, but 12 kg × 13 stayed at 12 kg, because the e1RM load of 12.9 kg was rounded down. Above 15 repetitions there was no target at all.
   - The exceptions are those of the top: discomfort holds, a RIR of 1 or less in every set holds once, a gap allows no rise, a break starts lower, and a session of a lighter week is left out. In a gap an e1RM load above W is capped at W, with the aim that rules 5 and 8 would have.
   - A next load at least 10% heavier has the reason `large_step`: the page says that fewer repetitions are possible at first. With dumbbells of 12 and 14 kg that is usual. The share counts the body mass for added weight and assistance.
-  - After such a step the ordinary rules go on. Two sessions below the range at the new load take it back. The [simulation](../research/rules-after-simulation.md) counts how often a load goes up, back and up again.
+  - After such a step the ordinary rules go on. Two sessions below the range at the new load take it back. In the [simulation](../research/rules-after-simulation.md) a load goes up, back and up again within 8 sessions no more often than in v3.
 - **Recalibration:** used after a range change, for history far outside the range, and as a break base when it is lighter than W.
   - AST takes the median raw ensemble e1RM of S1's judged sets. Low confidence (up to 15 repetitions) is accepted and stated. The raw estimate treats RIR as 0, which errs low.
   - The load is the one that gives L + 2 repetitions under the inverse of the ensemble, rounded down to an available load. Example: 60 kg × 12 gives an e1RM of 85.2 kg and 62.5 kg for 8–10.
@@ -463,6 +463,7 @@ Descriptive, per comparison group, on the current-range points of the e1RM serie
 3. The **level change** compares the level now with the level of the points of the last 56 days dated at least 28 days before the reference date.
 4. **Lower:** the level is lower than before by more than the decisive band. The page says only that, "Estimate 4.3% lower than four weeks ago", and draws no conclusion.
    - Until v1 this was called "declining". In the [simulated year](../research/year-simulation.md) that word was wrong in most cases: the estimate also gets lower when a heavier load leaves fewer repetitions, or when a set stops at the target.
+   - Another rule was tried for the word: the best estimate of the last four weeks against the best one of the four weeks before. It was true in 14% of its weeks, and 70% was the limit ([comparison](../research/rules-after-simulation.md)). So the word does not come back.
 5. **Stalled:** none of the last 6 points set a new best of the current range, and the level changed by no more than the decisive band either way. A new best is higher than every earlier point in the range, and the first point of the range counts as its first best, so "stalled" needs at least 7 points.
 6. Otherwise **not stalled**, with the condition that holds: `recent_best` (a new best within the last 6 points) or `level_rise` (no new best, but the level rose by more than the decisive band).
 
