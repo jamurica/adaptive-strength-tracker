@@ -16,6 +16,7 @@ from ast_app.main import create_app
 from ast_app.models import User
 from ast_app.seed import seed_catalog
 from fastapi.testclient import TestClient
+from parts import part_of, split
 from sqlalchemy.orm import Session
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +25,23 @@ API = "/api/v1"
 LOCAL_URL = "http://127.0.0.1"
 LOCAL_CLIENT = ("127.0.0.1", 50000)
 OTHER_USER_ID = "00000000-0000-4000-8000-000000000002"
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        "--part", type=part_of, metavar="NUMBER/PARTS", help="run one part of the suite: 1/3"
+    )
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    if (part := config.getoption("--part")) is None:
+        return
+    number, parts = part
+    # From the files of the folder, so that a run of some files has the same parts.
+    mine = split((path.name for path in Path(__file__).parent.glob("test_*.py")), parts)[number - 1]
+    others = [item for item in items if item.path.name not in mine]
+    items[:] = [item for item in items if item.path.name in mine]
+    config.hook.pytest_deselected(items=others)
 
 
 @pytest.fixture
