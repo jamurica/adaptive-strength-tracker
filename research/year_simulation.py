@@ -991,8 +991,8 @@ class Year:
 
     def why_held(self, item: Json, key: Key, load: float | None) -> str | None:
         """What keeps a load that was too heavy twice: described rules, or AST does not know."""
-        if self.paper:
-            return "the last workouts are still on paper"
+        if any(key_of(entry) == key for workout in self.paper for entry in workout["exercises"]):
+            return "a workout with it is still on paper"
         if action_of(item) == "hold_discomfort":
             return "discomfort"
         if not load or self.loads(key[0], key[1]).cut(load, load) is None:
@@ -1437,7 +1437,7 @@ class Year:
             sessions = self.sessions(key, day)
             read = [s for s in referee.ordinary_sessions(sessions) if s.day >= first]
             codes = {e["code"] for e in old["reasons"]}
-            if new is None or read or "break_days" in codes:
+            if read or "break_days" in codes:
                 continue
             if "range_changed" in codes and self.saved_on >= first:
                 # Saving changes such a target, with a lighter week and without one (T3).
@@ -1446,8 +1446,9 @@ class Year:
             if hurt:
                 continue
             self.report.check(
-                "D3", old["target"] == new["target"], exercise=old["group"]["exercise_name"],
-                before=(old["action"], old["target"]), after=(new["action"], new["target"]),
+                "D3", new is not None and old["target"] == new["target"],
+                exercise=old["group"]["exercise_name"], before=(old["action"], old["target"]),
+                after=new and (new["action"], new["target"]),
             )  # fmt: skip
 
     def save_targets(self, day: date) -> None:
@@ -1608,6 +1609,8 @@ def look_back(year: Year) -> None:
                 report.find("L8", **show(found))
             elif held:
                 report.find("L8 with a reason", why=held[0], **show(found))
+            else:
+                report.find("L8 with an own load", **show(found))
         for found in runs(items, lambda item, now: below(item)):
             if len(found) >= 4:
                 own = "" if all(item.followed for item in found) else " with an own load"
@@ -2020,6 +2023,7 @@ ODD_CHECKS = {
     "L6": "Jump of more than 10% and two steps",
     "L7": "Drop of more than 15%",
     "L8 with a reason": "Below the range three times at one load: late entry, discomfort, no lighter load",
+    "L8 with an own load": "The same, with a load of the person's own",
     "L9": "Too heavy in four sessions in a row, done as proposed",
     "L9 with an own load": "The same, with a load of the person's own",
     "L10": "The same load for 8 weeks while the strength grew by 5%",

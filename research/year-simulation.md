@@ -15,7 +15,7 @@ What counts as an error was written down before the first run ([year-simulation-
 
 ## Result in short
 
-- **No error of the program was found.** 48 people did 7,398 workouts. 103,181 targets of **All targets** and, in a further run, 2,683 loads of an own plan were worked out a second time by code that shares nothing with AST, and all are the same.
+- **No error of the program was found in the first evaluation. The review counts one:** in 4 of 987 cases the target after a lighter week was not the one from before it (D3, finding 3). 48 people did 7,398 workouts. 103,181 targets of **All targets** and, in a further run, 2,683 loads of an own plan were worked out a second time by code that shares nothing with AST, and all are the same.
 - **Nine odd results and some small things agree with the described rules.** No rule was changed. Each has an example, how often it happened and a proposal below. The first four matter most:
   1. **Whoever does many more repetitions than asked stays at the same load,** for ten months in the worst case.
   2. **One light session of an exercise brings its heavy target down,** and the way back can take months.
@@ -66,14 +66,14 @@ What counts as an error was written down before the first run ([year-simulation-
 
 The one result of L5 is explained: a plan repeats the first session after discomfort, as described, and names another reason for it than the check knew. The check is corrected and was repeated for this person: nothing left.
 
-- **L2** is the strongest check. The referee reads only the entered sets and the description of the rules, and gives the action, the load, the repetitions and the sets. It covers why a load falls (L3) and the limits after a gap, a break and discomfort (L4). It does not judge a target whose range has just changed, which needs the history of the saved targets.
+- **L2** is the strongest check. The referee reads only the entered sets and the description of the rules, and gives the action, the load, the repetitions and the sets. It covers why a load falls (L3) and the limits after a gap, a break and discomfort (L4). It does not judge a target whose range has just changed, which needs the history of the saved targets, and no load of assistance or added weight, whose share counts with the body mass.
 - **L2 in a plan** was added after this run, because L2 reads only All targets, and a line of an own plan can have a range of its own. The 24 people with a plan trained another half-year for it: 2,683 loads of lines worked out a second time, all the same, and nothing in any other check for errors (1,635 workouts). The other lines are not compared, because the exercise had fewer than five days in its module or stood in for something else.
 - **D2** enters the whole year again, without the mistyped loads and in another order, into an empty database. It covers the correction of a mistake (D1).
 - **D4** exports the data of the year, imports them into an empty database, imports them again and exports the copy.
 - **Repeatable:** two long runs gave the same workouts, loads and findings of L12 for 45 of the 48 people. The other three are those whose behaviour was corrected between the runs (S1).
 - That the checks can find something is a test: a wrong rule is put into the program, and L2 must report it.
 
-**The first run of 48 people showed 21 results in checks for errors.** All are explained, and none is an error of the program: the person pressed a button that the page switches off (3), repetitions outside the range after discomfort (2), a load that stayed because the last workouts were not entered yet, after discomfort, or because no lighter one exists (11), a trend that goes too far (1, finding 9), and saved targets (4). The changes of the checks are in the plan. **One of them is a matter of opinion:** in 4 of 987 cases the target after a lighter week was not the one from before it. The cause is **Save targets** during the week, finding 3 below, and not the week.
+**The first run of 48 people showed 21 results in checks for errors.** All are explained: the person pressed a button that the page switches off (3), repetitions outside the range after discomfort (2), a load that stayed because the last workouts were not entered yet, after discomfort, or because no lighter one exists (11), a trend that goes too far (1, finding 9), and saved targets (4). The changes of the checks are in the plan. **The saved targets are an error after all,** as the independent review decided: in 4 of 987 cases the target after a lighter week was not the one from before it, although that is promised without an exception. The cause is **Save targets** during the week, finding 3 below. The other 17 reasons are right ([review](year-simulation-plan.md#independent-review-2026-12-28)).
 
 ## Odd results
 

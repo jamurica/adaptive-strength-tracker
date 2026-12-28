@@ -71,7 +71,7 @@ An odd result is counted per person and per 100 workouts, so that a single case 
 
 ## Later changes
 
-All after the first eight people (seed 20261227). No limit was raised and no finding of the kind "error" was turned into another kind.
+All after the first eight people (seed 20261227). No limit was raised. The independent review is at the end; it took back one change.
 
 - **The clock moves by a second with every request.** Before, three goals had the same time of creation, and the export and the copy listed them in another order. Nobody saves two things in one second.
 - **D3 leaves out weeks in which the profile or the plan changed,** because the ranges are other ones after them.
@@ -96,3 +96,27 @@ After the first run of 48 people, which gave 21 results in checks for errors. Al
 - **New: T3.** Saving the targets changes them.
 - **D3 found something, and it is now odd, not an error.** This one is a matter of opinion. In 4 of 987 targets the one after a lighter week was another one than before it. The cause is not the week: the repetition range had changed shortly before, and the person saved the targets during the week. Saving alone does the same without a lighter week (T3), and rule 4 of V0.3 says so word for word ("range changed since the last saved target"). D3 therefore leaves out an exercise whose load was being worked out again for a new range, when targets were saved during the week. Whoever reads "the target after the week is the one from before it" more strictly will call it an error.
 - **New, after the last long run: L2 in a plan.** L2 worked out only the targets of All targets, so the loads of the lines of an own plan, which can have another range, were not worked out a second time. They are now, where it is certain which sessions a line reads: at least five days with the exercise in the module, none of them in place of something else, and no change of the plan or the profile since. A program that was broken on purpose (every line reads the sessions of all modules) passes L2 and is reported by this check.
+
+## Independent review, 2026-12-28
+
+Each of the 21 results that changed their kind was looked at again, with the question whether the reason is a described rule or only a convenient one.
+
+| Results | Reason given | Verdict of the review |
+| --- | --- | --- |
+| 3 × S1 | The page switches **Save targets** off when there is no target | Right. The button needs at least one target (`savable` in `next-session.tsx`), and the refusal of the server is the second lock |
+| 2 × L5 | After discomfort the last ordinary session is repeated as it was | Right. Row 2 of the rules says "S1's load, sets and lowest repetitions", without a range |
+| 11 × L8 | Still on paper, discomfort, no lighter load | Right for each of them, but **the check was too generous:** any workout on paper was an excuse, also one without the exercise. Now the paper has to hold the exercise. The 22 people with workouts from paper were run again: still no L8 without a reason, and 7 with one |
+| 1 × C3 | A trend is a straight line | Right. The two numbers do not exclude each other, one is only useless. Finding 9 stays a proposal |
+| 4 × D3 | Not the week, but **Save targets** during it | **Not accepted. It is an error.** The limit written before the run was "always", and METHODOLOGY says about a lighter week "the target after the week is the one from before it". That a second described rule (row 4 of V0.3) breaks this promise makes the two rules contradict each other; it does not make the result right. The user has decided to correct the rule (finding 3); the exception goes with that change |
+
+Three more places where a check was silent:
+
+- **D3** left out a target that was gone after the week. It is reported now; there was none.
+- **L8** counted neither an error nor a reason when a person had chosen the load. It is counted apart now; there was none.
+- **L2** does not compare the loads of assistance and of added weight, because their share counts with the body mass. The report did not say so.
+
+**What the review found besides.** The report says that a light session outside its module follows from DECISIONS 094, and for an exercise of one module that is right. For an exercise that two modules have with different ranges the [design of the plan](../docs/plans/own-plan.md) promises more: "each line reads the sessions of its own module". That holds only when AST knows the module. A workout outside the plan, one that fits two modules, or the exercise as something more in a third one is read by both lines. On random histories one more light session of that kind moved the heavy line in 149 of 154 cases, and a heavy one the light line in 140 of 146. The simulated people follow their plan, so the report could not see it. The user has decided to correct this too (finding 2).
+
+**Checked and right:** the referee imports nothing of `ast_app`; nothing of the hidden strength reaches AST except through the sets, the careful first loads and the choice of the person; the simulated clock replaces the date in every module that asks for today; the databases are temporary and `.ast-local` is never opened; the same seed gives the same result.
+
+**To know when reading it:** the hidden strength grows with the days of training and not with the loads. The simulation can therefore show that a load stands still, but never that a rule makes anybody stronger.
