@@ -16,7 +16,6 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
 
 from ast_app.analytics.estimation import E1RMEstimate, set_strength
 from ast_app.analytics.model import DEFAULT_MODEL, Confidence, ModelConfig
@@ -166,7 +165,3 @@ def session_bests(
             group_sessions(key, ordered, body_mass, config) for key, ordered in grouped.items()
         ),
     )
-
-
-def best_value(entry: RecordEvidence | None) -> Decimal | None:
-    return entry.value if entry is not None else None

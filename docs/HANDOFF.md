@@ -6,6 +6,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 - **Release:** 0.6.0a7 on `main` ([CHANGELOG](../CHANGELOG.md)): the rules corrected after a simulated year (DECISIONS 107 to 112), without a migration.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
+- **Licence:** MIT since 2026-12-29 (user decision).
 - **Next:** the active request below. The other stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" has six jobs beside each other since 2026-12-28: `code`, `python` in three parts, `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 54 for `462ccd3` failed in one new test, which was wrong and is corrected in `3e02e40` (below). A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
@@ -24,76 +25,38 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
-## Active request · Review of the changed rules, then the repository as a portfolio (from 2026-12-28)
+## Active request · README to the public, two small corrections of the rules, closing (from 2026-12-29)
 
 User request, without supervision. English only in the repository, no private data or paths in it. The working database is not changed; trials use the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every stage. When a limit comes near, write the whole content of the remaining stages here and stop. End on `main`.
 
-**Decisions of the user before it** (DECISIONS 111): the missed aim of 25% fewer standstills is accepted, because those that the change was about fell from 34 to 1, and the report says so without a new limit; the protection of a heavy and a light line stays limited to an exercise in two modules; standstills inside the range get no rule and are a topic for real workouts in the ROADMAP.
+**Stage A · Publish the README of `docs/portfolio`.**
 
-**Stage A · Independent review of `feat/rules-after-simulation`** by its checklist of 11 points, first without changing code, with examples worked out by hand: repetitions above the range (the largest possible step, small dumbbells and stacks with steps of 15–20%, low RIR, a gap, discomfort, a lighter week, body mass and assistance); two lines of one exercise (a changed plan, a plan switched off, a workout entered later, a line without a history of its own); saving targets before and after a workout and after a change of the profile; no word about a decline from the removed rule; whether each of the 6 changed targets of the user's data follows from the rule. Correct P1, P2 and clear P3 with tests. New screenshots, full verification, merge into `main`, push, delete the branch, CI with the iPhone, a new version and CHANGELOG, the local Polish guides.
+- MIT licence, owner Jakub Mirowski, year 2026: a file LICENSE and one sentence in the README. First check that nothing in the repository has another licence, and say so where it has.
+- "How it was made" becomes: "The code was written with Claude Code, and the rules were worked out with Claude. The author set the scope, made the decisions and answers for them."
+- Remove only these unused things: `train-mobile.png`, `best_value`, `EquipmentOptionRead`, `shortName`, `csvRequired`. The rest stays.
+- Check the numbers of the README against the current `main`, and all links. Merge into `main`, push, delete the branch, CI.
+- Clone the repository from GitHub into an empty folder and follow "Try it" step by step. Check that the diagram and the pictures are shown on GitHub. Then delete the folder.
 
-**Stage B · The repository as a portfolio,** branch `docs/portfolio` from the new `main`, **without merge and push**. The reader is a recruiter or a data engineer who has 2 minutes and does not know the project. First write down what they do not understand today, then correct it:
+**Stage B · Two small corrections of the rules,** branch `fix/first-loads` from the new `main`. Before the change write down what has to get better and what must not get worse.
 
-- README of about 700–900 words: what it is and for whom in two sentences, one good screenshot at the top, the technologies, a simple diagram of the architecture, 4–6 screenshots instead of the whole table, the demo in a few commands, the status of CI, links to the rest. The instructions for updates from old versions, the backups and the whole gallery go to `docs/`; nothing is lost and no link is broken.
-- A section about the method, with real numbers of this repository: aim and limit set before a study, forecasts without a probability, the rejected careful start, the simulated year that changed the rules, and the rejected label "Declining". Also what did not work out. Say plainly that a simulation does not prove that the rules are good for a person.
-- Honest limits: one user, artificial demo data, heuristics without a source.
-- One sentence on how the project was made: the code was written with Claude Code; scope, decisions and methodology are the author's. No exaggeration either way.
-- `docs/README.md` as a table of contents: what to read in 5, 15 and 60 minutes. The working documents (HANDOFF, archive) stay, but not in the foreground.
-- Try the installation and the demo step by step in an empty folder, exactly by the README.
-- Unused files and dependencies are only listed, nothing is removed. The history of git is not rewritten.
-- No licence is added: options with a recommendation go to the user. Suggest a description and topics for GitHub, which the user enters.
+1. **A very large next step:** when the next available load is a third heavier or more, and AST's own estimate says that the lower end of the range is out of reach, hold the load and add repetitions. The page says at how many repetitions the load will rise. There has to be an end: name the upper limit after which AST proposes the attempt anyway. Smaller steps work as today.
+2. **A new plan with a heavy and a light line of the same exercise:** a line without a history of its own starts from the last session of the last 90 days that fits its range, and only when there is none from the last session. A break and discomfort work as before. An exercise in one module does not change.
 
-**Report at the end:** findings, hashes, tests, CI, what changed in the README, the whole text of the new README, decisions for the user.
+A single maximum outside the plan stays as it is. New versions of the rules, METHODOLOGY, USER_GUIDE, tests, a comparison before and after on the demo, in a quick simulation and on a copy of the user's database. Then a review by a separate agent that knows nothing of the work and works the examples out itself. Correct P1, P2 and clear P3. If the review finds a P1, or results outside these two cases change, do not merge and describe it. Otherwise full verification, merge into `main`, push, delete the branch, CI with the iPhone, a new version number and CHANGELOG.
 
-**Stage A is done** on 2026-12-28: two P2 and some P3 findings fixed, released as 0.6.0a7 on `main` (`d79fea0`), CI run 53 green with the iPhone ([archive](handoff-archive.md), "Review of the changed rules, release 0.6.0a7").
+**Stage C · Closing.** HANDOFF, PROJECT_STATUS and ROADMAP: the planned work is finished, the further stages wait for data, and corrections will come from use. The local Polish guides agree with the program. Delete own temporary files and trial servers, stay on `main`.
 
-**After it, CI run 54** for `462ccd3`, a commit with documents only, failed in one browser test on the size of a phone: `goals.spec.ts`, "a lower estimate is a plain fact on every page". The test was new in stage A and wrong, not the program: every page has a reference date of its own, and the test could fill the field of the page before it. With the change of the page delayed by 400 ms the old test fails and the corrected one passes, on desktop and mobile. CI run 55 for the correction, `3e02e40`: all jobs succeeded, with the iPhone.
+**Report at the end:** hashes, tests, CI, the result of the trial from a clean clone, how many of the user's targets change, decisions for the user.
 
-### State of B, on the local branch `docs/portfolio`
+### State
 
-**What a reader with 2 minutes does not understand today,** written before any change:
+**Stage A, before the push,** VERIFIED on 2026-12-29:
 
-1. The first paragraph is one block of nearly 250 words with the names of pages (Quick entry, Log set by set, Hybrid). It does not say what is special, or why the project exists.
-2. Words of the project stand without an explanation: RIR, e1RM, module, comparison group, V0.6c, "explainable adaptive progression".
-3. No technologies, no architecture, no tests and no state of CI. A data engineer has to open the code to see that the rules are pure functions.
-4. **The strongest part is hidden:** limits set before a study, rejected features and the simulated year are in `research/` and DECISIONS, and the README does not mention them.
-5. 24 screenshots in a table and 14 more of a phone. Nothing says which one matters.
-6. Half of the text is for one person who upgrades an old database: six upgrade sections, backups, the task scheduler.
-7. The demo comes after the setup of an own database and needs two terminals.
-8. No limits are named: one user, artificial demo data, numbers without a source.
-9. Nothing says who made it and how.
-10. `docs/` has 15 documents without an index. HANDOFF and an archive of 3,600 lines look as important as ARCHITECTURE.
-
-**Done,** not merged and not pushed:
-
-- **README** of about 900 words, code and tables included, before 4,100. Two sentences, one picture, technologies, a diagram, the method with its numbers, limits, the demo in eight commands, four more pictures, how it was made.
-- **Moved word for word,** checked line by line: [TOUR](TOUR.md) (features and all pictures), [SETUP](SETUP.md), [UPGRADE](UPGRADE.md), [BACKUP](BACKUP.md), [DATA_TRANSFER](DATA_TRANSFER.md). [docs/README.md](README.md) is the index for 5, 15 and 60 minutes.
-- **Corrected before the end:** the first text said that every limit was committed before its study. That holds for the simulated year (`3e6ed7d`) and the changed rules (`9ff3881`). The limit of the first weight was set before the results and committed with them, and the one for forecasts was chosen on the demo. The README now says so.
-- **Links:** every link in 48 documents is checked, none is broken. `start.ps1` names SETUP instead of the README in its messages.
-- **Four new pictures** of the demo, cut for the README: `next-workout-top`, `goal-chart`, `strength-chart-only`, `notebook-import-top` (`npm run screenshots`).
-- **Tried in an empty folder,** VERIFIED on 2026-12-28 from a clone of this branch: every command of the README (28 s up to the demo), five pages opened in Chrome without an error; then SETUP for an own database with `start.ps1 -Check`, `pip check` and `alembic check`. The address of the clone was the local repository, because the branch is not pushed, and the browser was opened by the test (`-NoBrowser`).
-- **Checked:** 122 pytest that read documents or scripts, Ruff, ESLint, `tsc`, and the README with its diagram rendered locally.
-
-**Unused, only listed.** Nothing was removed:
-
-- `docs/images/train-mobile.png`: no document shows it; `npm run screenshots` takes it.
-- `best_value` in `analytics/sessions.py`, `EquipmentOptionRead` in `notebook.py`, the texts `shortName` and `csvRequired` in `messages.ts`: no use found.
-- About 80 `export` words in `frontend/src` for names that only their own file uses. Harmless.
-- `scripts/backfill_personal_aliases.py` is only for databases from before 0.3.1.
-- Dependencies: every one is used. `httpx` is not imported, but the test client of FastAPI needs it.
-
-### Decisions for the user, from stage A
-
-- **A very large step to the next load.** Where the next load is a third heavier or more (a stack with 5 kg steps up to 15 kg, dumbbells up to 3 kg), AST's own estimate says that the target cannot be reached once. It was so at the top of the range before, and now also above it. Hold there and aim for more repetitions?
-- **A new plan with a heavy and a light line:** before the first session of each, both start from the last session of all, for example a light one. A `start` load in the plan counts only for an exercise without history.
-- **A single maximum outside the plan** (95 kg × 1) counts as a session of the heavy line and holds its load once.
-
-### Decisions for the user, from stage B
-
-- **Merge and push** of `docs/portfolio`.
-- **A licence.** Today there is none, so others may read the code and not use it. Recommended: MIT, short and known to every reader. Apache-2.0 adds a patent clause; AGPL-3.0 obliges whoever runs a changed version for others to publish it; no licence keeps everything open for later. A version that was published under MIT stays under MIT.
-- **Description for GitHub:** "Strength-training log that works out the next workout and says why. Python, FastAPI, SQLite, React. Rules are pure functions, checked by tests and on a simulated year."
-- **Topics:** `python`, `fastapi`, `sqlalchemy`, `sqlite`, `react`, `typescript`, `playwright`, `data-analysis`, `forecasting`, `simulation`, `strength-training`, `workout-tracker`.
+- **Licence:** MIT in [LICENSE](../LICENSE), one sentence in the README. Nothing in the repository has another licence: no code, drawing, data or font of others is copied into it ([SOURCES](SOURCES.md)). The packages that pip and npm install keep their own licences and are not part of the repository.
+- **Removed, as asked:** `train-mobile.png` with its line in `npm run screenshots`, `best_value`, `EquipmentOptionRead`, `shortName`, `csvRequired`, and one import that was left without a use. The rest of the list stays.
+- **Numbers of the README** agree with `main`: 1893 pytest, 292 Vitest, 88 browser tests for each of desktop and mobile and once more for the iPhone, 12 migrations, and the numbers of the five studies with their reports.
+- **Links:** 691 links in 48 documents, none broken; the external addresses of the README answer.
+- **Checked:** 1893 pytest, 292 Vitest, Ruff, ESLint, `tsc` and build.
 
 ## Open issues
 
@@ -111,5 +74,5 @@ User request, without supervision. English only in the repository, no private da
 
 ## Next executable step
 
-1. At the user's word: merge `docs/portfolio` into `main` by fast-forward, push, CI. Then the links of the local Polish guides and, if chosen, the licence.
+1. Stage A: merge into `main`, push, CI, and the trial from a clean clone. Then stages B and C of the active request.
 2. The study of the careful start is repeated when 10 new exercises with free weights have a history.

@@ -86,7 +86,9 @@ The last command opens the tracker with five months of synthetic training. Ctrl+
 
 ## How it was made
 
-The code was written with Claude Code; the scope, the decisions and the methodology are the author's.
+The code was written with Claude Code, and the rules were worked out with Claude. The author set the scope, made the decisions and answers for them.
+
+AST is open source under the [MIT License](LICENSE).
 
 ## Read more
 

@@ -234,8 +234,7 @@ test('workout screen', async ({ page }, testInfo) => {
     await page.goto('/#/train')
     const start = page.getByRole('button', { name: 'Start the proposed workout' })
     await expect(start).toBeVisible()
-    if (testInfo.project.name === 'mobile') await scrollTo(page.getByRole('heading', { name: 'Start a workout' }))
-    await capture(page, testInfo, 'train')
+    if (testInfo.project.name === 'desktop') await capture(page, testInfo, 'train')
     await start.click()
     await expect(page.getByRole('button', { name: 'Save set 1', exact: true })).toBeVisible()
     workout = page.url().split('/').at(-1)!

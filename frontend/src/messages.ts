@@ -187,7 +187,6 @@ export const planMuscleWords = {
 
 export const messages = {
   application: 'Adaptive Strength Tracker',
-  shortName: 'AST',
   skipToContent: 'Skip to main content',
   mainNavigation: 'Main navigation',
   dashboard: 'Dashboard',
@@ -673,7 +672,6 @@ export const messages = {
     csvHelp: 'Select an Adaptive Strength Tracker CSV export, format v1 or v2.',
     discomfort: (exercise: string, value: number) => `${exercise}: discomfort ${value}/5`,
     csvFile: 'Workout CSV file',
-    csvRequired: 'Choose a CSV file first.',
     imported: (created: number, skipped: number) =>
       `${created} workouts imported. ${skipped} existing workouts skipped.`,
     exerciseCount: (value: number) => `${value} ${value === 1 ? 'exercise' : 'exercises'}`,

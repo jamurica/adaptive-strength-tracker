@@ -3671,3 +3671,74 @@ The review is done. Of the 11 points, two errors (P2) and some small ones (P3), 
 **Confirmed:** 9,000 random histories with the rules before and after differ only for results above the range and never with a lighter load; 40 random sequences of training, late entries, deletions, changes of range and profile, and saves never changed a target; all 6 changed targets of the user's data follow from the rule (temporary copy; loads only in `.ast-local/`).
 
 **Merge, release and CI:** merged into `main` by fast-forward and pushed as `d79fea0` with the version 0.6.0a7, the branch `feat/rules-after-simulation` is deleted. CI run 53 succeeded in 6 min 28 s: `code`, three parts of pytest, desktop, mobile and `verify`, and the iPhone in 6 min 19 s. The temporary copy of the user's database is deleted; before that its 6 changed targets were the same with the final code. The local Polish guides agree with 0.6.0a7.
+
+## Request, as it stood in the handoff · Review of the changed rules, then the repository as a portfolio (from 2026-12-28)
+
+User request, without supervision. English only in the repository, no private data or paths in it. The working database is not changed; trials use the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every stage. When a limit comes near, write the whole content of the remaining stages here and stop. End on `main`.
+
+**Decisions of the user before it** (DECISIONS 111): the missed aim of 25% fewer standstills is accepted, because those that the change was about fell from 34 to 1, and the report says so without a new limit; the protection of a heavy and a light line stays limited to an exercise in two modules; standstills inside the range get no rule and are a topic for real workouts in the ROADMAP.
+
+**Stage A · Independent review of `feat/rules-after-simulation`** by its checklist of 11 points, first without changing code, with examples worked out by hand: repetitions above the range (the largest possible step, small dumbbells and stacks with steps of 15–20%, low RIR, a gap, discomfort, a lighter week, body mass and assistance); two lines of one exercise (a changed plan, a plan switched off, a workout entered later, a line without a history of its own); saving targets before and after a workout and after a change of the profile; no word about a decline from the removed rule; whether each of the 6 changed targets of the user's data follows from the rule. Correct P1, P2 and clear P3 with tests. New screenshots, full verification, merge into `main`, push, delete the branch, CI with the iPhone, a new version and CHANGELOG, the local Polish guides.
+
+**Stage B · The repository as a portfolio,** branch `docs/portfolio` from the new `main`, **without merge and push**. The reader is a recruiter or a data engineer who has 2 minutes and does not know the project. First write down what they do not understand today, then correct it:
+
+- README of about 700–900 words: what it is and for whom in two sentences, one good screenshot at the top, the technologies, a simple diagram of the architecture, 4–6 screenshots instead of the whole table, the demo in a few commands, the status of CI, links to the rest. The instructions for updates from old versions, the backups and the whole gallery go to `docs/`; nothing is lost and no link is broken.
+- A section about the method, with real numbers of this repository: aim and limit set before a study, forecasts without a probability, the rejected careful start, the simulated year that changed the rules, and the rejected label "Declining". Also what did not work out. Say plainly that a simulation does not prove that the rules are good for a person.
+- Honest limits: one user, artificial demo data, heuristics without a source.
+- One sentence on how the project was made: the code was written with Claude Code; scope, decisions and methodology are the author's. No exaggeration either way.
+- `docs/README.md` as a table of contents: what to read in 5, 15 and 60 minutes. The working documents (HANDOFF, archive) stay, but not in the foreground.
+- Try the installation and the demo step by step in an empty folder, exactly by the README.
+- Unused files and dependencies are only listed, nothing is removed. The history of git is not rewritten.
+- No licence is added: options with a recommendation go to the user. Suggest a description and topics for GitHub, which the user enters.
+
+**Report at the end:** findings, hashes, tests, CI, what changed in the README, the whole text of the new README, decisions for the user.
+
+**Stage A is done** on 2026-12-28: two P2 and some P3 findings fixed, released as 0.6.0a7 on `main` (`d79fea0`), CI run 53 green with the iPhone ([archive](handoff-archive.md), "Review of the changed rules, release 0.6.0a7").
+
+**After it, CI run 54** for `462ccd3`, a commit with documents only, failed in one browser test on the size of a phone: `goals.spec.ts`, "a lower estimate is a plain fact on every page". The test was new in stage A and wrong, not the program: every page has a reference date of its own, and the test could fill the field of the page before it. With the change of the page delayed by 400 ms the old test fails and the corrected one passes, on desktop and mobile. CI run 55 for the correction, `3e02e40`: all jobs succeeded, with the iPhone.
+
+### State of B, on the local branch `docs/portfolio`
+
+**What a reader with 2 minutes does not understand today,** written before any change:
+
+1. The first paragraph is one block of nearly 250 words with the names of pages (Quick entry, Log set by set, Hybrid). It does not say what is special, or why the project exists.
+2. Words of the project stand without an explanation: RIR, e1RM, module, comparison group, V0.6c, "explainable adaptive progression".
+3. No technologies, no architecture, no tests and no state of CI. A data engineer has to open the code to see that the rules are pure functions.
+4. **The strongest part is hidden:** limits set before a study, rejected features and the simulated year are in `research/` and DECISIONS, and the README does not mention them.
+5. 24 screenshots in a table and 14 more of a phone. Nothing says which one matters.
+6. Half of the text is for one person who upgrades an old database: six upgrade sections, backups, the task scheduler.
+7. The demo comes after the setup of an own database and needs two terminals.
+8. No limits are named: one user, artificial demo data, numbers without a source.
+9. Nothing says who made it and how.
+10. `docs/` has 15 documents without an index. HANDOFF and an archive of 3,600 lines look as important as ARCHITECTURE.
+
+**Done,** not merged and not pushed:
+
+- **README** of about 900 words, code and tables included, before 4,100. Two sentences, one picture, technologies, a diagram, the method with its numbers, limits, the demo in eight commands, four more pictures, how it was made.
+- **Moved word for word,** checked line by line: [TOUR](TOUR.md) (features and all pictures), [SETUP](SETUP.md), [UPGRADE](UPGRADE.md), [BACKUP](BACKUP.md), [DATA_TRANSFER](DATA_TRANSFER.md). [docs/README.md](README.md) is the index for 5, 15 and 60 minutes.
+- **Corrected before the end:** the first text said that every limit was committed before its study. That holds for the simulated year (`3e6ed7d`) and the changed rules (`9ff3881`). The limit of the first weight was set before the results and committed with them, and the one for forecasts was chosen on the demo. The README now says so.
+- **Links:** every link in 48 documents is checked, none is broken. `start.ps1` names SETUP instead of the README in its messages.
+- **Four new pictures** of the demo, cut for the README: `next-workout-top`, `goal-chart`, `strength-chart-only`, `notebook-import-top` (`npm run screenshots`).
+- **Tried in an empty folder,** VERIFIED on 2026-12-28 from a clone of this branch: every command of the README (28 s up to the demo), five pages opened in Chrome without an error; then SETUP for an own database with `start.ps1 -Check`, `pip check` and `alembic check`. The address of the clone was the local repository, because the branch is not pushed, and the browser was opened by the test (`-NoBrowser`).
+- **Checked:** 122 pytest that read documents or scripts, Ruff, ESLint, `tsc`, and the README with its diagram rendered locally.
+
+**Unused, only listed.** Nothing was removed:
+
+- `docs/images/train-mobile.png`: no document shows it; `npm run screenshots` takes it.
+- `best_value` in `analytics/sessions.py`, `EquipmentOptionRead` in `notebook.py`, the texts `shortName` and `csvRequired` in `messages.ts`: no use found.
+- About 80 `export` words in `frontend/src` for names that only their own file uses. Harmless.
+- `scripts/backfill_personal_aliases.py` is only for databases from before 0.3.1.
+- Dependencies: every one is used. `httpx` is not imported, but the test client of FastAPI needs it.
+
+### Decisions for the user, from stage A
+
+- **A very large step to the next load.** Where the next load is a third heavier or more (a stack with 5 kg steps up to 15 kg, dumbbells up to 3 kg), AST's own estimate says that the target cannot be reached once. It was so at the top of the range before, and now also above it. Hold there and aim for more repetitions?
+- **A new plan with a heavy and a light line:** before the first session of each, both start from the last session of all, for example a light one. A `start` load in the plan counts only for an exercise without history.
+- **A single maximum outside the plan** (95 kg × 1) counts as a session of the heavy line and holds its load once.
+
+### Decisions for the user, from stage B
+
+- **Merge and push** of `docs/portfolio`.
+- **A licence.** Today there is none, so others may read the code and not use it. Recommended: MIT, short and known to every reader. Apache-2.0 adds a patent clause; AGPL-3.0 obliges whoever runs a changed version for others to publish it; no licence keeps everything open for later. A version that was published under MIT stays under MIT.
+- **Description for GitHub:** "Strength-training log that works out the next workout and says why. Python, FastAPI, SQLite, React. Rules are pure functions, checked by tests and on a simulated year."
+- **Topics:** `python`, `fastapi`, `sqlalchemy`, `sqlite`, `react`, `typescript`, `playwright`, `data-analysis`, `forecasting`, `simulation`, `strength-training`, `workout-tracker`.

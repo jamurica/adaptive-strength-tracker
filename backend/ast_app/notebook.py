@@ -174,14 +174,6 @@ class NameRead(APIModel):
     exercises: int
 
 
-class EquipmentOptionRead(APIModel):
-    id: UUID
-    name: str
-    gym_name: str | None
-    loading_convention: LoadingConvention
-    execution: Execution
-
-
 class UsedEquipmentRead(APIModel):
     id: UUID
     name: str
