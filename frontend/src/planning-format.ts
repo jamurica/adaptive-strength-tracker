@@ -167,6 +167,13 @@ function farText(reason: ProgressionReason, item?: PlanItem): string {
   return ` ${reasonText({ code: 'next_load_far', params }, item?.group.loading_convention ?? 'total')}`
 }
 
+/** After sessions of nothing but zeros. A lighter workout has another load, so it does not name this one. */
+function zerosText(reason: ProgressionReason, item?: PlanItem): string {
+  if (reason.params.zeros_from_kg === undefined || item?.ordinary) return ''
+  const params = { from_kg: reason.params.zeros_from_kg, to_kg: reason.params.zeros_to_kg ?? null }
+  return ` ${reasonText({ code: 'only_zeros', params }, item?.group.loading_convention ?? 'total')}`
+}
+
 /** Why an exercise is in the workout. `item` names the exercises that a reason of an own plan is about. */
 export function planReasonText(reason: ProgressionReason, item?: PlanItem): string {
   const text = copy.reasons
@@ -196,7 +203,7 @@ export function planReasonText(reason: ProgressionReason, item?: PlanItem): stri
       const share = reason.params.large_step
       // A lighter workout has a lower load, so the step is not taken.
       const step = share === undefined || item?.ordinary ? '' : ` ${messages.progression.reasons.large_step(percentFormat.format(Number(share)))}`
-      return text.v03_target(action) + step + farText(reason, item)
+      return text.v03_target(action) + step + zerosText(reason, item) + farText(reason, item)
     }
     case 'no_target_yet': return text.no_target_yet(numberOf(reason, 'sessions'), reason.params.why === 'no_repetitions')
     case 'no_history': return text.no_history

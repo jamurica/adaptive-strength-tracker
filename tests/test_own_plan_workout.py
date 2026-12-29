@@ -830,11 +830,12 @@ def test_a_lighter_week_hides_no_break_of_a_plan_with_a_heavy_and_a_light_line(o
     assert loads == ({"A": 100, "B": 75} if off <= 28 else {"A": 90, "B": D("67.5")})
 
 
-def test_the_workout_says_that_zeros_leave_no_target() -> None:
+def test_the_workout_is_lighter_after_two_sessions_of_zeros_and_says_why() -> None:
     history = bench_days((7, ("100", [0, 0, 0])), (3, ("100", [0, 0])))
     item = only(propose({"A": [line(BENCH, 3, "5-8")]}, history))
-    assert item.item.candidate.load_kg is None
-    assert values(item, "no_target_yet")["why"] == "no_repetitions"
+    assert item.item.candidate.load_kg == D("97.5")
+    found = values(item, "v03_target")
+    assert (found["zeros_from_kg"], found["zeros_to_kg"]) == (100, D("97.5"))
 
 
 def test_the_rhythm_of_a_line_that_begins_is_that_of_the_exercise() -> None:

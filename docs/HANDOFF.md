@@ -31,7 +31,7 @@ User request, without supervision, by the standing rules of AGENTS.md. Everythin
 
 **Stage A, tidying up. Done.** `7e949cf` is pushed. The 18 folders `ast-year-*` and the four worktrees of the interrupted session are deleted, after checking that no process used them, that the worktrees had no changes, and that every commit in their reflogs is on `main`.
 
-**Stage B, two rare cases of the rules.** Its own commit, tests, a new version of the rules. Outside the two cases no result may change.
+**Stage B, two rare cases of the rules. Done**, `ast-progression-v6` (DECISIONS 117). VERIFIED: 1989 pytest in eight parts, 298 Vitest, lint, types, build, Ruff. Before and after (`7e949cf`): 24,000 random histories with 2,017 differences, all in the two cases; 1,067 past targets of a temporary copy of the user's database and 536 of the demo without a difference; the sample results of the demo differ only in the name of the rules. Its own commit, tests, a new version of the rules. Outside the two cases no result may change.
 - The lightest load of an equipment list always counts as the next one when a lighter one is used: after 9 kg with a list from 10 kg on, 10 kg and not 15.
 - After two sessions of nothing but zeros the target is one available step lighter, with a clear reason. When there is no lighter one, the page says so.
 
@@ -62,8 +62,6 @@ User request, without supervision, by the standing rules of AGENTS.md. Everythin
 
 ## Open decisions
 
-- **The lightest load of a list** (review 5 of the first loads): with a list from 10 kg on and a used load of 9 kg the next load is 15 kg, because 10 kg is less than one smallest step away. Should the lightest load of a list always count as the next one? Very rare, older than 0.6.0a8.
-- **After two sessions of nothing but zeros there is no target** (review 4). Should AST propose a lighter load there?
 - **From the V0.4 final control, for the user:** the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording. The path of the backup folder is replaced by `<backup folder>` since 2026-12-25; it stays in the older public commits.
 - **V0.6, from the multi-user audit**, with accepted proposals in section 5 of the plan, postponed with V0.6c–d (archive, "Multi-user readiness audit"): same-owner references in the database (gap 3), the 409 for imported foreign identities (gap 6), a shared or private catalog and roles (gap 7), requesters and creators (gap 8), the body-mass window in a profile (gap 9).
 - **V1.0:** compare a change of the Epley convention at one repetition on the user's data (DECISIONS 029).

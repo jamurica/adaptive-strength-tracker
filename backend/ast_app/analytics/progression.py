@@ -1,4 +1,4 @@
-"""Next-session targets by double progression with conservative rules (``ast-progression-v5``).
+"""Next-session targets by double progression with conservative rules (``ast-progression-v6``).
 
 For one comparison group, the rules read the group's sessions up to a reference date and return a
 target (load, sets, repetition range and aim, target RIR, warm-ups) with reason codes. The rules
@@ -9,6 +9,7 @@ are in METHODOLOGY "V0.3 adaptive progression". In short, the first match wins:
 3. a break longer than max(28, 2 × T) days, T being the group's rhythm: 90 % of the lower of the
    working load and the e1RM load, at least one minimum step below the working load;
 3a. a gap longer than max(14, 1.5 × T) days: the rules below without a load increase;
+3b. two sessions in a row in which no working set had a repetition: one available step less load;
 4. a range other than that of the last session, which lies outside it, or history far outside the
    range: recalibrate from the estimated one-repetition maximum, in some training profiles with a
    limited rise. A result above the range gets at least what rules 5 to 8 give for it;
@@ -45,6 +46,7 @@ from ast_app.analytics.loads import (
     is_harder,
     load_scale,
     min_step,
+    one_step_easier,
 )
 from ast_app.analytics.model import (
     DEFAULT_MODEL,
@@ -568,6 +570,15 @@ class _Context:
     def inside(self, session: Session) -> bool:
         low, high = self.rep_range.bounds
         return all(low <= value <= high for value in session.repetitions)
+
+    @property
+    def nothing_but_zeros(self) -> bool:
+        """Whether no working set of the last two sessions had a repetition, whatever its load."""
+        return (
+            len(self.sessions) > 1
+            and self.two_ordinary
+            and all(item.repetitions == 0 for s in self.sessions[:2] for item in s.working)
+        )
 
     @property
     def two_ordinary(self) -> bool:
@@ -1173,6 +1184,8 @@ def _from_estimate(ctx: _Context, typical: int) -> Decision:
 def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
     if len(ctx.sessions) == 1:
         return _from_first(ctx, typical, lowest)
+    if ctx.nothing_but_zeros:
+        return _after_zeros(ctx, typical)
     recalibrate = None if ctx.load is None else _recalibration_reason(ctx)
     if recalibrate is None:
         return _usual(ctx, typical, lowest)
@@ -1193,6 +1206,23 @@ def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
         return usual
     ctx.reasons = found
     return estimated
+
+
+def _after_zeros(ctx: _Context, typical: int) -> Decision:
+    """One available step less after two sessions without a repetition, where nothing is estimated."""
+    sets = min(typical, len(ctx.last.at_load))
+    choice = (
+        LoadChoice(None) if ctx.load is None else one_step_easier(ctx.scale, ctx.load, ctx.step)
+    )
+    ctx.reasons += [
+        reason("only_zeros", from_kg=ctx.load, to_kg=choice.load_kg),
+        reason("sets_reduced", sets=sets)
+        if sets < typical
+        else reason("sets_typical", sets=typical, sessions=min(len(ctx.sessions), 3)),
+    ]
+    if choice.load_kg is None:
+        return Action.HOLD_DECLINE, ctx.load, ctx.rep_range.low, sets
+    return Action.DECREASE_LOAD, choice.load_kg, ctx.rep_range.low, sets
 
 
 def _gives_more(ctx: _Context, usual: Decision, estimated: Decision) -> bool:
@@ -1243,9 +1273,12 @@ def _usual(ctx: _Context, typical: int, lowest: int) -> Decision:
         if choice.load_kg is None:
             ctx.reasons += [reason("no_heavier_load", load_kg=ctx.load), sets_reason]
             return Action.TOP_NO_LOAD, ctx.load, high, typical
-        ctx.reasons += [
-            reason("next_load", from_kg=ctx.load, to_kg=choice.load_kg, min_step_kg=ctx.step),
-        ]
+        step: dict[str, ParamValue] = {"min_step_kg": ctx.step}
+        close = abs(choice.load_kg - ctx.load) < ctx.step
+        if close and choice.load_kg == ctx.scale.easiest_of_device():
+            # The lightest load of a device's list, closer than a step (v6).
+            step["lightest"] = True
+        ctx.reasons.append(reason("next_load", from_kg=ctx.load, to_kg=choice.load_kg, **step))
         ctx.note_large_step(choice.load_kg)
         ctx.reasons.append(sets_reason)
         return Action.INCREASE_LOAD, choice.load_kg, low, typical

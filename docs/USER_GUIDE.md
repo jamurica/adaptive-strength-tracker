@@ -501,7 +501,7 @@ The rules are double progression:
 
 - Add repetitions until every working set reaches the top of the range, then add the smallest available load step of the equipment.
 - The load is held after exercise discomfort of 2 or more, after one weaker session, once when every set was at RIR 1 or less, and after a gap longer than usual for that exercise.
-- Two weaker sessions in a row at the same load lower it by about 5%.
+- Two weaker sessions in a row at the same load lower it by about 5%. After two sessions without a single repetition the load goes one available step down; when the equipment has nothing lighter, the page says so.
 - After a long break, a change of range, or results far outside the range, the load is recalibrated from the estimated 1RM.
 - More repetitions than the range has never give less than its top: 12 kg × 13 with a range of 8–10 raises the load just as 12 kg × 10 does. With RIR 1 or less in every set it rises only when the estimated 1RM allows it.
 

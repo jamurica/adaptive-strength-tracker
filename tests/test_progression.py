@@ -1,4 +1,4 @@
-"""Pure progression rules ast-progression-v5: deterministic scenarios on synthetic sets."""
+"""Pure progression rules ast-progression-v6: deterministic scenarios on synthetic sets."""
 
 import json
 import random
@@ -1311,7 +1311,9 @@ def test_after_nothing_but_zeros_the_reason_says_so() -> None:
         found = recommend(weekly(*(("80", reps) for reps in sessions_of_reps)), **options)
         return next(item.values["why"] for item in found.reasons if item.code == "no_estimate")
 
-    assert why([0, 0, 0], [0, 0]) == "no_repetitions"
+    # One session, or a second one with a repetition somewhere before it. Two of zeros: see below.
+    changed = {"previous_range": (5, 7)}
+    assert why([8, 8, 8], [0, 0], **changed) == "no_repetitions"
     assert why([0, 0, 0], from_first=True) == "no_repetitions"
     assert why([0, 0, 0], [0, 0], days=40) == "no_repetitions"
     # One set with too many is a reason of its own, also beside a zero.
@@ -1430,7 +1432,7 @@ def test_same_inputs_in_any_order_give_the_same_snapshot() -> None:
         "target_rir": "2",
         "warm_ups": [{"load_kg": "40", "repetitions": 5}, {"load_kg": "57.5", "repetitions": 3}],
     }
-    assert expected["version"] == "ast-progression-v5"
+    assert expected["version"] == "ast-progression-v6"
     assert len(expected["sessions"]) == 2
     assert expected["loads"]["source"] == "default_grid"
 
@@ -1439,3 +1441,132 @@ def test_config_payload_hash_is_stable_and_changes_with_a_parameter() -> None:
     assert ProgressionConfig().payload_hash() == CONFIG.payload_hash()
     assert ProgressionConfig(target_rir=D(1)).payload_hash() != CONFIG.payload_hash()
     json.dumps(CONFIG.payload())
+
+
+# v6: the lightest load of a list, and two sessions of nothing but zeros (DECISIONS 117).
+
+
+@pytest.mark.parametrize(
+    ("load", "loads", "following"),
+    [
+        ("9", ("10", "15", "20"), "10"),
+        ("9.5", ("10", "15", "20"), "10"),
+        # Far below the list, on its lightest load and above it: as before.
+        ("7.5", ("10", "15", "20"), "10"),
+        ("10", ("10", "15", "20"), "15"),
+        ("11", ("10", "12", "15"), "15"),
+        ("14", ("10", "15", "20"), "20"),
+    ],
+)
+def test_the_lightest_load_of_a_list_is_the_next_one_however_close(
+    load: str, loads: tuple[str, ...], following: str
+) -> None:
+    options = {"device": stack(*loads), "exercise": ExerciseProfile()}
+    found = recommend(weekly(*[(load, [20] * 3)] * 2), **options)
+    assert (found.action, found.target.load_kg) == (Action.INCREASE_LOAD, D(following))
+    step = next((i.values for i in found.reasons if i.code == "next_load"), None)
+    # The page names the lightest load only where the smallest step would contradict it.
+    close = D(following) - D(load) < 2
+    assert step is None or step.get("lightest") == (True if close else None)
+
+
+def test_the_step_to_the_lightest_load_of_a_list_does_not_wait_any_more() -> None:
+    # 9 to 10 kg are 11%. In v5 the next load was 15 kg, two thirds more, and waited for 18.
+    options = {"device": stack("10", "15", "20"), "exercise": ExerciseProfile()}
+    found = recommend(weekly(*[("9", [10] * 3)] * 2), **options)
+    assert (found.action, target_tuple(found)) == (Action.INCREASE_LOAD, (D(10), 8, 3))
+    assert codes(found) == ["top_reached", "next_load", "large_step", "sets_typical"]
+    # Below the top of the range nothing rises, and the estimate still raises nothing.
+    assert target_tuple(recommend(weekly(*[("9", [9] * 3)] * 2), **options)) == (D(9), 10, 3)
+
+
+def test_only_a_list_has_a_lightest_load_that_comes_closer_than_a_step() -> None:
+    config = CONFIG
+    grid = DeviceProfile(equipment_type=EquipmentType.CABLE, load_increment_kg=D(10))
+    for device, kind in ((grid, EquipmentType.CABLE), (None, EquipmentType.KETTLEBELL)):
+        scale = load_scale(
+            convention=TOTAL, exercise_type=kind, device=device, history_kg=(), config=config
+        )
+        lightest = scale.smallest()
+        assert harder(scale, lightest - 1, D(2)).load_kg > lightest
+    # Less assistance is harder, so its easiest load is the largest one.
+    scale = load_scale(
+        convention=LoadingConvention.ASSISTANCE,
+        exercise_type=EquipmentType.MACHINE,
+        device=stack("10", "20", "30"),
+        history_kg=(),
+        config=config,
+    )
+    assert [harder(scale, D(load), D(2)).load_kg for load in (31, 30, 11)] == [30, 20, None]
+
+
+@pytest.mark.parametrize("low", [1, 2, 5, 8])
+def test_two_sessions_of_nothing_but_zeros_take_one_step_off(low: int) -> None:
+    options = {"rep_range": RepRange(low, low + 3)}
+    found = recommend(weekly(("80", [0, 0, 0]), ("80", [0, 0, 0])), **options)
+    assert (found.action, target_tuple(found)) == (Action.DECREASE_LOAD, (D("77.5"), low, 3))
+    assert codes(found) == ["only_zeros", "sets_typical"]
+    assert found.reasons[0].values == {"from_kg": D(80), "to_kg": D("77.5")}
+    # Also after another load, with another range before, in a plan, and after a gap.
+    zeros = weekly(("82.5", [0, 0, 0]), ("80", [0, 0, 0]))
+    for more in ({}, {"previous_range": (12, 15)}, {"from_first": True}, {"days": 20}):
+        assert recommend(zeros, **options, **more).target.load_kg == D("77.5")
+    assert codes(recommend(zeros, days=20, **options))[:2] == ["break_days", "only_zeros"]
+
+
+def test_zeros_take_nothing_off_in_every_other_case() -> None:
+    def action(*specs: tuple[str, list[int]], **options) -> Action:
+        found = recommend(weekly(*specs, **options))
+        assert "only_zeros" not in codes(found)
+        return found.action
+
+    zeros = ("80", [0, 0, 0])
+    assert action(zeros) == Action.INSUFFICIENT_DATA
+    assert action(("80", [8, 8, 8]), zeros) == Action.HOLD_SINGLE_WEAKER
+    assert action(zeros, ("80", [1, 0, 0])) == Action.RECALIBRATE
+    assert action(zeros, zeros, discomfort=3) == Action.HOLD_DISCOMFORT
+    # A lighter set with repetitions: the session was not nothing but zeros.
+    back_off = ((SetType.WORKING, SetStatus.COMPLETED, "60", 8),)
+    assert action(zeros, zeros, extra=back_off) == Action.INSUFFICIENT_DATA
+    # Sets that nobody judges, such as warm-ups, say nothing.
+    warm_up = ((SetType.WARM_UP, SetStatus.COMPLETED, "40", 8),)
+    found = recommend(weekly(zeros, zeros, extra=warm_up))
+    assert found.action == Action.DECREASE_LOAD
+    assert recommend(weekly(zeros, zeros), days=40).action == Action.RECALIBRATE_BREAK
+
+
+@pytest.mark.parametrize(
+    ("load", "loads", "expected"),
+    [
+        ("15", ("5", "10", "15"), "10"),
+        # 10 kg are there, although 11 kg are less than one smallest step above them.
+        ("11", ("10", "15"), "10"),
+        ("10", ("10", "15"), None),
+        ("9", ("10", "15"), None),
+    ],
+)
+def test_after_zeros_the_page_says_when_nothing_lighter_is_there(
+    load: str, loads: tuple[str, ...], expected: str | None
+) -> None:
+    sets = weekly(*[(load, [0, 0])] * 2)
+    found = recommend(sets, device=stack(*loads), exercise=ExerciseProfile())
+    lighter = D(expected) if expected else None
+    assert found.action == (Action.DECREASE_LOAD if lighter else Action.HOLD_DECLINE)
+    assert found.target.load_kg == (lighter or D(load))
+    assert found.reasons[0].values == {"from_kg": D(load), "to_kg": lighter}
+
+
+def test_zeros_with_added_weight_assistance_and_body_weight() -> None:
+    def after(convention: LoadingConvention, load: str | None) -> tuple:
+        key = group(convention)
+        found = recommend(
+            weekly(*[(load, [0, 0, 0])] * 2, key=key), key=key, exercise=ExerciseProfile()
+        )
+        assert codes(found)[0] == "only_zeros"
+        return found.action, found.target.load_kg
+
+    # No body mass is needed for one step, and added weight ends at none.
+    assert after(LoadingConvention.ADDED, "1") == (Action.DECREASE_LOAD, D(0))
+    assert after(LoadingConvention.ADDED, "0") == (Action.HOLD_DECLINE, D(0))
+    assert after(LoadingConvention.ASSISTANCE, "20") == (Action.DECREASE_LOAD, D("22.5"))
+    assert after(LoadingConvention.BODYWEIGHT, None) == (Action.HOLD_DECLINE, None)

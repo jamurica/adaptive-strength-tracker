@@ -1,4 +1,4 @@
-"""Walk-forward replay of the progression rules (``ast-progression-v5``) on a training history.
+"""Walk-forward replay of the progression rules (``ast-progression-v6``) on a training history.
 
 For every session of every comparison group, the rules see only the sets dated before that session
 and recommend a target for its date. The session that really followed is then compared with that

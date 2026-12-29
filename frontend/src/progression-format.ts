@@ -101,7 +101,12 @@ export function reasonText(
     case 'next_load':
       return action === 'hold_after_gap'
         ? text.next_load_held(load('from_kg'), load('to_kg'))
-        : text.next_load(load('from_kg'), load('to_kg'), kg('min_step_kg'))
+        : reason.params.lightest === true
+          ? text.next_load_lightest(load('from_kg'), load('to_kg'))
+          : text.next_load(load('from_kg'), load('to_kg'), kg('min_step_kg'))
+    case 'only_zeros':
+      if (reason.params.from_kg === null) return text.only_zeros_bodyweight
+      return text.only_zeros(load('from_kg'), reason.params.to_kg === null ? null : load('to_kg'))
     case 'large_step': return text.large_step(share('share'))
     case 'next_load_far':
       return text.next_load_far(load('load_kg'), share('share'), n('low'), n('repetitions'), reason.params.estimated !== false)
@@ -134,8 +139,8 @@ const actionReasons: Record<ProgressionAction, string[]> = {
   hold_effort: ['effort_caution'],
   increase_load: ['top_reached'],
   top_no_load: ['no_heavier_load', 'bodyweight_top'],
-  decrease_load: ['sustained_decline'],
-  hold_decline: ['sustained_decline'],
+  decrease_load: ['only_zeros', 'sustained_decline'],
+  hold_decline: ['only_zeros', 'sustained_decline'],
   hold_single_weaker: ['single_weaker_session'],
   increase_reps: ['next_load_far', 'add_reps'],
   hold_after_gap: ['break_days'],

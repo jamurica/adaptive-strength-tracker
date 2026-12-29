@@ -190,6 +190,8 @@ describe('explanations', () => {
       'Your plan has this exercise in more than one rep range. This one starts from your last session for its range, on Dec 3, 2026, and not from the newest one.'],
     [reason('no_target_yet', { action: 'insufficient_data', sessions: 1 }), '1 session logged so far, so there is no load target yet.'],
     [reason('no_target_yet', { action: 'insufficient_data', sessions: 2, why: 'no_repetitions' }), 'No set at your last working load had a repetition, so there is no load target.'],
+    [reason('v03_target', { action: 'decrease_load', zeros_from_kg: 100, zeros_to_kg: 97.5 }),
+      'Target from your last sessions: lower load. No set of the last two sessions had a repetition, so the load is one step easier: 97.5 kg instead of 100 kg.'],
     [reason('spread', { region: 'lats', weekly_sets: 9, weekly_target: 5 }), 'Lats: 9 sets a week, at or above its share of 5; it completes the workout.'],
     [reason('no_history'), 'You have not logged this exercise yet, so its target is only a range and RIR.'],
     [reason('no_history_here'), 'You logged this exercise only on equipment of another gym, so its target here is only a range and RIR.'],

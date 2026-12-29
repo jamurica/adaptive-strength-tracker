@@ -308,6 +308,8 @@ def load_reason(candidate: Candidate) -> Reason:
             if item.code == "large_step":
                 # The share of a large step, when this workout takes it.
                 step[item.code] = item.values["share"]
+            if item.code == "only_zeros":
+                step |= {f"zeros_{name}": value for name, value in item.params}
     return reason(
         "v03_target",
         action=recommendation.action.value,

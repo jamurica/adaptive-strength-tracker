@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**Two rare cases of the rules,** `ast-progression-v6` (DECISIONS 117). Every other target stays as it is.
+
+- **The lightest load of an equipment list is always the next one** after a lighter load. After 9 kg with a list from 10 kg on AST proposed 15 kg.
+- **After two sessions without a single repetition** the load is one available step lighter, and the page says why. Before, there was no target. Without a lighter load the page says so.
+
 ## 0.6.0a8 · The first loads and very large steps · 2026-12-29
 
 Everything since 0.6.0a7.

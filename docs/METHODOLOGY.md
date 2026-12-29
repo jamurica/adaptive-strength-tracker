@@ -233,7 +233,7 @@ The level is decided on the value as it is shown: weighted sets per week rounded
 
 Next to the value, the map splits a region's counted sets by recorded RIR: 4 or less, over 4 and not recorded. The three parts are whole sets and add up to the region's counted sets. A missing RIR is its own part and never counts as 0, also for a failed set. The split does not change the value or the color: a set far from failure counts as much as a hard one. A mode that counts only hard sets is planned (ROADMAP).
 
-## V0.3 adaptive progression (rules `ast-progression-v5`)
+## V0.3 adaptive progression (rules `ast-progression-v6`)
 
 `ast-progression-v2` (V0.5a, DECISIONS 069) differs from `ast-progression-v1` only in two default ranges: 12–20 repetitions for Captain's Chair Leg Raise and Hanging Knee Raise, which were 8–10. Targets saved under v1 keep their version, range and inputs and are still evaluated.
 
@@ -242,6 +242,8 @@ Next to the value, the map splits a region's counted sets by recorded RIR: 4 or 
 `ast-progression-v4` (DECISIONS 107, 109) changes rule 4 after the [simulated year](../research/year-simulation.md): which saved target tells the range of the last session, and that a result above the range never gives less than the top of the range would.
 
 `ast-progression-v5` (DECISIONS 113) changes rule 5 where the next load is a third heavier or more. It waits until the estimate allows the range there, at the latest until every set has 20 repetitions. Every smaller step is as in v4.
+
+`ast-progression-v6` (DECISIONS 117) changes two rare cases: the lightest load of an equipment list is the next one after every lighter load, and two sessions of nothing but zeros take one step off. Every other target is that of v5.
 
 For every comparison group trained recently, AST proposes the next session's target: load, sets, repetition range and aim, target RIR and, for heavy barbell lifts, warm-ups. Each target comes with reason codes, so the rule that produced it can always be read back. No language model is involved. This is Mode A: there is no training plan, and AST never chooses or swaps exercises. The rules are in the pure package (`loads.py`, `progression.py`, `outcomes.py`), and their parameters in `ProgressionConfig` (`model.py`). Strength estimates follow `ast-strength-v1` unchanged.
 
@@ -271,6 +273,7 @@ The first rule that applies decides.
 | 2 | Exercise discomfort ≥ 2 in S1 | `hold_discomfort` | S1's load, sets and lowest repetitions |
 | 3 | More than max(28, 2 × T) days since S1 | `recalibrate_break` | 90 % of the lower of W and the e1RM load (the latter only when S1 was far below the range), at least one minimum step below W, aim L |
 | 3a | More than max(14, 1.5 × T) days since S1 | Rules 4–8 without a load increase | See "Gaps" below |
+| 3b | No working set of S1 and S2 had a repetition (v6) | `decrease_load`; `hold_decline` without a lighter load | One available step less, aim L; see "Nothing but zeros" |
 | 4 | S1 was done in another range and is not inside the present one (see "A changed range"); S1 far above; or S1 and S2 far below | `recalibrate` | e1RM load, aim L; above the range at least what rules 5 and 8 give (see "Above the range") |
 | 5 | S1 top | `increase_load`, `hold_effort` or `top_no_load`; `increase_reps` while a very large step waits | The next load, aim L; see "Effort" and "A very large step" |
 | 6 | S1 and S2 below at the same W | `decrease_load` | About 5 % less, aim L |
@@ -278,6 +281,7 @@ The first rule that applies decides.
 | 8 | Otherwise | `increase_reps` | W, aim lowest repetitions + 1, within [L, U] |
 
 - **Decline:** one weaker session changes nothing. Two weak sessions in a row at the same load cut it by about 5 %, rounded down. Because both sessions must share W, a cut is followed by two more weak sessions at the new load before the next cut. On such a decline the set count follows S1 downward when S1 had fewer sets. It never rises.
+- **Nothing but zeros** (v6, DECISIONS 117). There is no e1RM without a repetition, so up to v5 most of these cases had no target. When no working set of S1 and S2 had one, at whatever loads and in whatever range, the target is one available step below W: 80 kg × 0, 0 twice gives 77.5 kg. "One step" is the next load at least one minimum step lighter, or any lighter one when there is none: 11 kg beside a list of 10 and 15 kg gives 10 kg. The reason `only_zeros` names both loads, or says that nothing lighter is there. The sets follow S1 downward as on a decline. Discomfort, a break and a session of a lighter week go first, and one session of zeros changes nothing. A set with repetitions at another load means that the session was not nothing but zeros; the rules are then those of v5.
 - **Stagnation:** sessions inside the range without a new top keep the load and ask for one more repetition. The reason counts the sessions at this load.
 - **Effort:** RIR is optional. Every rule works on repetitions, and a missing RIR is never 0. When every judged set of a top session has a recorded RIR ≤ 1 or a failure flag, the load is held once (`hold_effort`, user decision). It rises when the next session reaches the top again, whatever its RIR. A set without RIR turns the caution off. A RIR outside 0–10 or off the 0.5 grid, or a RIR above 0 on a set flagged as failure, is ignored and reported (`rir_ignored`). The failure flag itself counts as low reserve.
 - **Gaps and breaks** (user decision): thresholds follow the group's rhythm, so an exercise trained every 3–4 weeks is not held or cut every time.
@@ -340,7 +344,7 @@ A change of load is at least the **minimum step** of the equipment type (user de
 - 1 kg for dumbbells up to 10 kg and 2 kg above;
 - 2 kg for everything else.
 
-An increase takes the smallest candidate ≥ W + step, so a recorded 30 kg cannot follow 29.5 kg on a cable: the target is 32.5 kg. A cut takes the largest candidate ≤ min(wanted, W − step). Without a candidate in that direction the load is held with a note.
+An increase takes the smallest candidate ≥ W + step, so a recorded 30 kg cannot follow 29.5 kg on a cable: the target is 32.5 kg. The one exception (v6): from a load lighter than the whole list of a device, the next one is the lightest load of the list, however close. After 9 kg with a list of 10, 15 and 20 kg it is 10 kg; in v5 it was 15 kg. For assistance that is the largest assistance of the list. A cut takes the largest candidate ≤ min(wanted, W − step). Without a candidate in that direction the load is held with a note.
 
 ### Warm-ups
 

@@ -276,6 +276,20 @@ def usual_rule(
     last, before = read[0], read[1]
     weigh = convention != "added"
     both = not (last.lighter or before.lighter)
+    if both and not any(row["repetitions"] for item in (last, before) for row in item.rows):
+        # Two sessions of nothing but zeros: one step less, whatever the last ranges were (v6).
+        fewer = min(sets, len(reps(last)))
+        if load is None:
+            return "hold_decline", None, low, fewer
+        value = loads.cut(load, load)
+        if value is None:
+            lighter = [item for item in loads.grid(load) if 0 < item < load - SMALL]
+            value = lighter[-1] if lighter else None
+        if value is None and not weigh:
+            return UNKNOWN, UNKNOWN, low, fewer
+        if value is None:
+            return "hold_decline", load, low, fewer
+        return "decrease_load", value, low, fewer
     if load is not None:
         earlier = statistics.median(reps(before)) <= low - 3
         if changed or far_above or (far_below and earlier and both):

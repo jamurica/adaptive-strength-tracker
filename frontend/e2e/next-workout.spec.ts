@@ -392,7 +392,7 @@ test('a saved proposal stays after a change of the training profile, and a new o
 
     await page.getByRole('navigation', { name: 'Next workout views' }).getByRole('link', { name: 'All targets' }).click()
     await page.getByLabel('Reference date').fill(day(14))
-    await expect(page.getByText('Profile Strength, rules ast-progression-v5-strength-v2;')).toBeVisible()
+    await expect(page.getByText('Profile Strength, rules ast-progression-v6-strength-v2;')).toBeVisible()
     const bench = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Barbell Bench Press' }) })
     await bench.locator('summary').click()
     await expect(bench).toContainText('3–6 reps (Profile Strength)')

@@ -209,7 +209,7 @@ class ProgressionConfig:
     version with its hash, so a changed payload under an old version is refused.
     """
 
-    version: str = "ast-progression-v5"
+    version: str = "ast-progression-v6"
     # Repetition ranges: the user's setting, else a default per exercise, else the general default.
     default_rep_range: tuple[int, int] = (8, 10)
     # Heavy barbell lifts default to 5–8 (user decisions, 2026-12-21).

@@ -110,6 +110,15 @@ describe('explanations', () => {
       .toBe('Next load 22 kg per hand, from 20 kg per hand (smallest step 2 kg).')
     expect(reasonText(reason('next_load', { from_kg: 42.5, to_kg: 45, min_step_kg: 2 }), 'total', 'hold_after_gap'))
       .toBe('The load would rise to 45 kg; after the gap it stays at 42.5 kg this time.')
+    // The lightest load of a list can be closer than the smallest step, so the step is not named.
+    expect(reasonText(reason('next_load', { from_kg: 9, to_kg: 10, min_step_kg: 2, lightest: true }), 'total'))
+      .toBe('Next load 10 kg, from 9 kg: the lightest load on this equipment.')
+    expect(reasonText(reason('only_zeros', { from_kg: 80, to_kg: 77.5 }), 'total'))
+      .toBe('No set of the last two sessions had a repetition, so the load is one step easier: 77.5 kg instead of 80 kg.')
+    expect(reasonText(reason('only_zeros', { from_kg: 10, to_kg: null }), 'total')).toContain('has no lighter load than 10 kg')
+    expect(reasonText(reason('only_zeros', { from_kg: null, to_kg: null }), 'bodyweight')).toContain('body weight has no lighter load')
+    expect(mainReason([reason('only_zeros', { from_kg: 80, to_kg: 77.5 }), reason('sets_typical', { sets: 3, sessions: 2 })], 'total', 'decrease_load'))
+      .toContain('one step easier: 77.5 kg')
     expect(reasonText(reason('break_days', { days: 15, rhythm_days: 7, gap_after: 14, break_after: 28 }), 'total'))
       .toBe('15 days without a session; this group is usually trained every 7 days (a gap after 14 days, a break after 28).')
     expect(reasonText(reason('break_reduction', { share: 0.1, base: 'load' }), 'total'))
@@ -139,6 +148,7 @@ describe('explanations', () => {
       'effort_caution_repeated', 'bodyweight_top', 'no_heavier_load', 'next_load', 'sustained_decline', 'sets_reduced',
       'sets_typical', 'single_weaker_session', 'add_reps', 'capped_at_working_load', 'no_body_mass_step',
       'no_lighter_load', 'below_smallest_available', 'rir_ignored', 'rise_limited', 'large_step', 'next_load_far', 'lighter_sessions',
+      'only_zeros',
     ]
     for (const code of codes) expect(reasonText(reason(code), 'total')).not.toMatch(/^Rule /)
   })

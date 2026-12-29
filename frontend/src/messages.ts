@@ -1181,6 +1181,11 @@ export const messages = {
       bodyweight_top: 'Bodyweight only: a harder variant with added load is a separate exercise.',
       no_heavier_load: (load: string) => `No heavier load than ${load} is available on this equipment.`,
       next_load: (from: string, to: string, step: string) => `Next load ${to}, from ${from} (smallest step ${step}).`,
+      next_load_lightest: (from: string, to: string) => `Next load ${to}, from ${from}: the lightest load on this equipment.`,
+      only_zeros: (from: string, to: string | null) => to === null
+        ? `No set of the last two sessions had a repetition, and this equipment has no lighter load than ${from}. Choose an easier exercise or other equipment.`
+        : `No set of the last two sessions had a repetition, so the load is one step easier: ${to} instead of ${from}.`,
+      only_zeros_bodyweight: 'No set of the last two sessions had a repetition, and body weight has no lighter load. An easier variant is a separate exercise.',
       above_range: 'More reps than your range, because the next load is far heavier.',
       large_step: (share: string) => `This is ${share} more at once, so you may manage fewer reps at first.`,
       next_load_far: (load: string, share: string, low: number, reps: number, estimated: boolean) =>

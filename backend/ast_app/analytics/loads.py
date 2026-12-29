@@ -1,4 +1,4 @@
-"""Available loads, the minimum step and rounding for progression targets (``ast-progression-v5``).
+"""Available loads, the minimum step and rounding for progression targets (``ast-progression-v6``).
 
 Loads are values in the recorded convention: total, per hand, per side, added kg or assistance kg.
 Candidates come from the device's explicit list, else its increment (a grid of multiples), else
@@ -9,6 +9,9 @@ A change of load is always at least the minimum step of the equipment type, so a
 above the working load cannot give a smaller increase (user decision, 2026-12-21). For assistance,
 less is harder: every direction is mirrored. Added load and assistance end at 0: a step that would
 pass 0 stops there, so +1 kg can be cut to 0 and 1 kg of assistance can progress to none.
+
+One step may be smaller (v6, DECISIONS 117): a load easier than the whole list of a device goes to the
+easiest load of the list, also when that is less than one minimum step away.
 """
 
 from collections.abc import Iterable
@@ -18,6 +21,9 @@ from enum import StrEnum
 
 from ast_app.analytics.model import ProgressionConfig
 from ast_app.domain import EquipmentType, LoadingConvention
+
+# Loads are recorded with at most three decimals, so two that differ do so by at least this much.
+SMALLEST_DIFFERENCE = Decimal("0.001")
 
 
 class LoadSource(StrEnum):
@@ -92,6 +98,12 @@ class LoadScale:
         if self.step_kg is not None:
             found.append(Decimal(0) if self.allow_zero else self.step_kg)
         return min(found)
+
+    def easiest_of_device(self) -> Decimal | None:
+        """The easiest load of an explicit device list, None for a grid or a ladder."""
+        if self.source != LoadSource.DEVICE_LIST:
+            return None
+        return self.loads_kg[-1] if self.inverted else self.loads_kg[0]
 
     def candidates_payload(self) -> dict[str, object]:
         return {
@@ -173,7 +185,13 @@ class LoadChoice:
 
 
 def harder(scale: LoadScale, load_kg: Decimal, step: Decimal) -> LoadChoice:
-    """The easiest candidate at least one minimum step harder than the load."""
+    """The easiest candidate at least one minimum step harder than the load.
+
+    From a load easier than the whole list of a device it is the easiest one there, however close.
+    """
+    easiest = scale.easiest_of_device()
+    if easiest is not None and is_harder(scale, easiest, load_kg):
+        return LoadChoice(easiest)
     if scale.inverted:
         found = scale.at_most(max(load_kg - step, Decimal(0))) if load_kg > 0 else None
     else:
@@ -192,6 +210,18 @@ def easier(scale: LoadScale, load_kg: Decimal, wanted_kg: Decimal, step: Decimal
             limit = Decimal(0)
         found = scale.at_most(limit)
     return LoadChoice(found, None if found is not None else "no_lighter_load")
+
+
+def one_step_easier(scale: LoadScale, load_kg: Decimal, step: Decimal) -> LoadChoice:
+    """The hardest candidate at least one minimum step easier, else any easier one there is."""
+    choice = easier(scale, load_kg, load_kg, step)
+    if choice.load_kg is not None:
+        return choice
+    if scale.inverted:
+        found = scale.at_least(load_kg + SMALLEST_DIFFERENCE)
+    else:
+        found = scale.at_most(load_kg - SMALLEST_DIFFERENCE)
+    return choice if found is None else LoadChoice(found)
 
 
 def at_or_easier(scale: LoadScale, wanted_kg: Decimal) -> LoadChoice:
