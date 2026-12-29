@@ -56,9 +56,9 @@ User request, without supervision. English only in the repository, no private da
 - **Review 2** of `a187ff4` by a new agent: no P1, 3 P2, 4 P3, about documents and one consequence of the rule for new lines that was not written down. Corrected.
 - **The simulated year found what both reviews missed:** after about two months off, one light day ended the break of the heavy line too. Corrected: the longest time without the exercise since the last session of the line counts. Because the rules changed after review 2, a third agent reviewed `804ecac`: 1 P1 (a time off counted for ever), 4 P2 (three broken promises of the page before a very large step, one consequence not written down), 5 P3. Corrected in `c06bcfa`.
 - **Review 4** of `c06bcfa` by a new agent: no P1, 4 P2, 6 P3. Two P2 are corrected (an estimate below the whole list of a device; a time off in a plan whose round has the exercise more than three times), one is an older limit that is now described and tested (two modules with the same exercises on a coarse stack), one is older and outside the four points (no target after two sessions of zeros): a decision for the user. The clear P3 are corrected.
-- **The comparisons are repeated** on the corrected rules (`e828ad2`; `80909de` changes only the referee) and stand in `research/first-loads.md`. Nothing lies outside the points written down, and the simulated year has the same numbers as before.
-- **Review 5** of `80909de` by a new agent is running: the whole branch, with the corrections after review 4, which nobody else has checked.
-- **Next:** correct what review 5 finds (a P1 needs another new agent). Then the rest of stage B, and stage C. A new session starts from here with `git log` and this list.
+- **Review 5** of `80909de` by a new agent: no P1, one P2 (a load lighter than the whole list of a device still jumped to the lightest one when the result was not at the top of the range), 3 P3. All corrected in `be871a6`, with point 12 of `research/first-loads.md` written before it. The same reviewer checked the corrections: **no open P1 or P2**, one P3 that is an older limit, described there and under the open decisions.
+- **The comparisons are repeated** on `be871a6` and stand in `research/first-loads.md`. Nothing lies outside the points written down. 1971 pytest and Ruff passed.
+- **Next:** the simulated year on `be871a6`, then the release 0.6.0a8 with the full verification, the merge, the push and CI. AGENTS.md (stage C) is done in `e63733f`.
 
 ## Open issues
 
@@ -70,6 +70,8 @@ User request, without supervision. English only in the repository, no private da
 
 ## Open decisions
 
+- **The lightest load of a list** (review 5 of the first loads): with a list from 10 kg on and a used load of 9 kg the next load is 15 kg, because 10 kg is less than one smallest step away. Should the lightest load of a list always count as the next one? Very rare, older than 0.6.0a8.
+- **After two sessions of nothing but zeros there is no target** (review 4). Should AST propose a lighter load there?
 - **From the V0.4 final control, for the user:** the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording. The path of the backup folder is replaced by `<backup folder>` since 2026-12-25; it stays in the older public commits.
 - **V0.6, from the multi-user audit**, with accepted proposals in section 5 of the plan, postponed with V0.6c–d (archive, "Multi-user readiness audit"): same-owner references in the database (gap 3), the 409 for imported foreign identities (gap 6), a shared or private catalog and roles (gap 7), requesters and creators (gap 8), the body-mass window in a profile (gap 9).
 - **V1.0:** compare a change of the Epley convention at one repetition on the user's data (DECISIONS 029).

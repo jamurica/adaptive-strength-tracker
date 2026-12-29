@@ -150,7 +150,7 @@ Decided on 2026-12-29, after the results above. This part too was **written and 
 
 ## Added after the review
 
-Three independent reviews of the branch and the simulated year found cases that these four points did not cover. They were written down here after the changes above and **after the criteria**, so they are exceptions to them and no predictions.
+Five independent reviews of the branch and the simulated year found cases that these four points did not cover. They were written down here after the changes above and **after the criteria**, so they are exceptions to them and no predictions.
 
 5. **A real time off stays a break.** Point 1 taken at its word lets one day in the other line end every break. The first review found it for lighter weeks, and the simulated year for everybody: three of 48 people came back after about two months, did a light day and got the heavy load of before the pause two days later, 72.5 kg for 1, 0 and 0 repetitions. Now the longest time without the exercise since the last session of the line counts, and the days of every line, ordinary or lighter, divide it. *Changes:* such lines are a break again, with the lighter start that they had before point 1. *Different from before:* 40 days with one day of the other line in the middle are a gap of 20 and no break. *Over after three days* (third review): a time off counts until the exercise was done on three ordinary days since. Without this end, 29 days off ten weeks ago took a new line back to 90 kg after nine sessions with 105 kg. *A plan whose round has the exercise more often* (fourth review) needs as many days as that: with three, the light line of A, B, A, C came back with its old load after 60 days.
 6. **The rhythm of a line that begins** is that of all sessions of the exercise, because its days are counted from all of them too. *Changes:* a gap or a break of such a line can appear or disappear.
@@ -168,6 +168,8 @@ Three independent reviews of the branch and the simulated year found cases that 
 
 **Two modules with the same exercises on a coarse stack** can stop (fourth review). Where AST's question which module it was stays open, only the result tells the lines apart (DECISIONS 108). The wait brings both to the same load, and a result between their repetitions then belongs to neither. This limit is older, but the wait makes it more frequent. It is described in the guide, and a test shows it.
 
+**The lightest load of a list can be passed over** (fifth review). With a list of 10, 15 and 20 kg and a used load of 9 kg, 10 kg is less than one smallest step away, so the next load is 15 kg and waits for 20 repetitions. The smallest step is an older rule. Before, an estimate below the list lifted such a load to 10 kg by accident; since point 12 it stays more often. Entering 9 kg under the equipment changes nothing here; doing 10 kg once does.
+
 **After two sessions of nothing but zeros there is no target** (fourth review), also at a load that AST proposed after 20 repetitions. This is the older rule for zeros and is not changed here.
 
 One finding was not followed. Discomfort on a day of the other line holds a line that has no session of its own yet, and stops to hold it after its first one. That is the program of `0de824d`, and the user decided that discomfort works as before.
@@ -181,7 +183,7 @@ One finding was not followed. Discomfort on a day of the other line holds a line
 
 ## Results
 
-**Compared target by target,** `0de824d` against the branch after the fourth review (`e828ad2`):
+**Compared target by target,** `0de824d` against the branch after the fifth review (`be871a6`):
 
 | | Compared | Changed | Of them outside the points above |
 | --- | ---: | ---: | ---: |
@@ -190,12 +192,12 @@ One finding was not followed. Discomfort on a day of the other line holds a line
 | Copy of the user's database: All targets | 891 | 0 | 0 |
 | The same: proposals | 54 | 0 | 0 |
 | The same: lines of trial plans (there is no plan) | 378 | 57 | 0 |
-| Random histories of one exercise | 15,000 | 988 | 0 |
+| Random histories of one exercise | 15,000 | 1,009 | 0 |
 | Lines of random plans | 3,376 | 1,226 | 0 |
 
 - Of the 57 lines of trial plans, 42 have the same load and a higher aim (point 7), 34 of them only in a substitute. 9 have a load that no longer falls after a first result, and 6 are no longer a break or a gap.
-- In the random comparison a script judged every difference by the points above, and worked out for every line whether it is a gap or a break. It could not place three differences, which were read one by one: two have the same target and name another rhythm in the reason (point 6), and one is a load below the smallest of its list (point 9).
-- **One criterion does not hold after the review:** 20 of the 15,000 histories have a lighter load than before, all by the points 8 and 9 (7 of them beside a list that begins above the load). There the load no longer rises early to one that the page had put off. No line of a plan got lighter.
+- In the random comparison a script judged every difference by the points above, and worked out for every line whether it is a gap or a break. It could not place 23 differences, which were read one by one: two have the same target and name another rhythm in the reason (point 6), and 21 have a load below the smallest of its list (points 9 and 12).
+- **One criterion does not hold after the review:** 30 of the 15,000 histories have a lighter load than before, all by the points 8, 9 and 12 (17 of them beside a list that begins above the load). There the load no longer rises early to one that the page had put off. No line of a plan got lighter.
 - Three of the 3,376 lines are a gap that were none before, all by point 6, and none is a new break.
 
 **The simulated year,** 96 people (seeds 20270201 and 20270202), the same before and after:
