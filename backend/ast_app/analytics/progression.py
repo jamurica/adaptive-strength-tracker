@@ -245,6 +245,12 @@ class Recommendation:
         return self.sessions[0] if self.sessions else None
 
     @property
+    def session_of_discomfort(self) -> Session | None:
+        """The session whose discomfort the rules read, not always the one they go on from."""
+        newest = (*self.passed_over, *self.sessions)[:1]
+        return session_of_discomfort(newest[0], self.aside) if newest else None
+
+    @property
     def zero_margin_kg(self) -> Decimal | None:
         """For a target of 0 kg (no added load or assistance), the band an outcome may differ by.
 
@@ -380,6 +386,15 @@ def build_sessions(observations: Iterable[SetObservation], as_of: date) -> tuple
         )
     sessions.sort(key=lambda item: item.order, reverse=True)
     return tuple(sessions)
+
+
+def session_of_discomfort(newest: Session, aside: Sequence[Session]) -> Session:
+    """The session whose discomfort counts: the newest one, or a later lighter one with more of it.
+
+    ``aside`` holds sessions of lighter weeks, newest first. A warning is never set aside.
+    """
+    later = [item for item in aside[:1] if item.order > newest.order]
+    return max((newest, *later), key=lambda item: (item.discomfort or 0, item.order))
 
 
 def set_lighter_aside(
@@ -561,11 +576,9 @@ class _Context:
 
     @property
     def discomfort(self) -> int | None:
-        """Of the newest session, and of a later lighter one: a warning is never set aside."""
+        """Of the newest session, and of a later lighter one."""
         newest = self.passed_over[0] if self.passed_over else self.last
-        lighter = (item for item in self.aside[:1] if item.order > newest.order)
-        found = [item.discomfort for item in (newest, *lighter)]
-        return max((item for item in found if item is not None), default=None)
+        return session_of_discomfort(newest, self.aside).discomfort
 
     @property
     def days_without(self) -> int:

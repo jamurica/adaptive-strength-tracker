@@ -840,8 +840,12 @@ class _Maker:
         recommendation = chosen.recommendation
         last = recommendation.last_session if recommendation is not None else None
         held = recommendation is not None and recommendation.action == Action.HOLD_DISCOMFORT
-        if chosen.blocked == Blocked.DISCOMFORT or held:
+        if chosen.blocked == Blocked.DISCOMFORT:
             found.append(self.discomfort(chosen))
+        elif held:
+            # Of the line, which is not always the last workout with the exercise.
+            session = recommendation.session_of_discomfort
+            found.append(self.recorded(chosen, session.discomfort or 0, session.performed_on))
         if why == "gym" and chosen.exercise_id == planned:
             found.append(reason("plan_not_here"))
         elif why is not None:
@@ -910,11 +914,14 @@ class _Maker:
         level = max(
             item.discomfort or 0 for item in own if (item.performed_on, item.workout_id) == last
         )
+        return self.recorded(candidate, level, last[0])
+
+    def recorded(self, candidate: Candidate, level: int, day: date) -> Reason:
         return reason(
             "plan_discomfort",
             exercise_id=candidate.exercise_id,
             discomfort=level,
-            days_since=(self.inputs.as_of - last[0]).days,
+            days_since=(self.inputs.as_of - day).days,
         )
 
     def similar(self, candidate: Candidate) -> tuple[SimilarResult, ...]:

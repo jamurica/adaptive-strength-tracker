@@ -748,6 +748,36 @@ def test_a_break_counts_from_the_last_day_with_the_exercise() -> None:
     assert begins(history, "B")[:2] == (Action.RECALIBRATE_BREAK, D("67.5"))
 
 
+def test_the_page_names_the_day_of_the_discomfort_that_holds_a_line() -> None:
+    """Not the last workout with the exercise, where nothing was recorded."""
+    hurt = DAY - timedelta(days=9)
+    history = heavy_and_light(last=9)
+    more = {BENCH: ("100", [7, 7, 7]), ROW: ("70", [9, 9, 9])}
+    history += workout(hurt, more, discomfort={BENCH: 4}, label="-hurt")
+    after = {BENCH: ("75", [11, 11, 11]), "leg-press": ("150", [10, 9, 9])}
+    history += workout(DAY - timedelta(days=2), after, discomfort={BENCH: 1}, label="-after")
+
+    def shown(entries: list[SetObservation], label: str, **modules) -> list[tuple]:
+        item = propose(
+            modules or HEAVY_LIGHT, entries, label, known_on=DAY - timedelta(days=40)
+        ).items[0]
+        held = item.item.candidate.recommendation.action == Action.HOLD_DISCOMFORT
+        reasons = [entry.values for entry in item.item.reasons if entry.code == "plan_discomfort"]
+        return [held, *((entry["discomfort"], entry["days_since"]) for entry in reasons)]
+
+    assert shown(history, "A") == [True, (4, 9)]
+    assert shown(history, "B") == [False]
+    # Discomfort in the last workout of all is named in both, whatever holds the load.
+    last = {BENCH: ("75", [12, 12, 12]), "leg-press": ("150", [10, 9, 9])}
+    history += workout(DAY - timedelta(days=1), last, discomfort={BENCH: 2}, label="-last")
+    assert shown(history, "A") == [True, (2, 1)]
+    assert shown(history, "B") == [True, (2, 1)]
+    # In one module too, when a lighter session without discomfort came later.
+    alone = bench_days((12, HEAVY_DAY)) + bench_days((5, HEAVY_DAY), discomfort={BENCH: 3})
+    alone += light(DAY - timedelta(days=2), {BENCH: ("90", [6, 6])})
+    assert shown(alone, "A", A=[line(BENCH, 3, "5-8")]) == [True, (3, 5)]
+
+
 def test_a_line_with_a_session_of_its_own_goes_on_from_it() -> None:
     # A light day with too few repetitions was the module of the light line, so it is its history.
     history = bench_days((30, HEAVY_DAY), (20, LIGHT_DAY))
