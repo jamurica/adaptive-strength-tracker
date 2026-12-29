@@ -964,6 +964,7 @@ export interface PreviewExercise {
   rep_low: number
   rep_high: number
   target_reps: number | null
+  above_range?: boolean
   target_rir: number
   loading_convention: LoadingConvention
   load_kg: number | null
@@ -1310,6 +1311,8 @@ export interface PlannedExercise {
   rep_low: number
   rep_high: number
   target_reps: number | null
+  /** The aim is above the range until the next load is in reach. */
+  above_range?: boolean
   target_rir: number
   load_kg: number | null
   needs_own_load: boolean

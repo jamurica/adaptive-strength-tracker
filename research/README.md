@@ -44,6 +44,8 @@ The replay assumes no saved targets, so a changed repetition range never trigger
 
 [rules-after-simulation.md](rules-after-simulation.md) compares the rules before and after the four changes that followed from it, on two seeds that were not used for the design ([criteria, written first](rules-after-simulation-plan.md)).
 
+[first-loads.md](first-loads.md) does the same for two smaller corrections, a next load that is a third heavier or more and the first workouts of a heavy and a light line in a new plan. The criteria stand in the first part and were committed before the change.
+
 Keep experiments here as self-contained scripts or notebooks with dataset provenance and a reproducible manifest. Use an ignored local directory for private observations, large downloads and derived datasets. Publish a schema, revision or release identifier, sample construction rules, units, exclusions and license metadata with each experiment.
 
 Each run records a label for synthetic or empirical inputs, generator seed where applicable, time cutoff, model version, configuration, selected outcome and metrics. Use expanding chronological windows and fit feature transforms on each training window. Benchmark against a naive or deterministic baseline. Report errors with sample counts and assess sensitivities by rep count, RIR availability, equipment and logging quality.

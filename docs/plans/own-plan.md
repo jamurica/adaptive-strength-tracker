@@ -104,7 +104,7 @@ There is no second engine. A new function `propose_module` in `ast_app.planning`
 
 **A changed range must be passed on as a change.** The prototype showed why: with a plan range of 6–10, the substitute Barbell Deadlift first came out at 155 kg, after sets of 155 kg × 4, 4, 3. With the earlier range passed as `previous_ranges`, V0.3 works it out again and gives 135 kg.
 
-**The same exercise in two modules with different ranges** (heavy and light): each line reads the sessions of its own module, otherwise the range would seem to change every time. Since `ast-own-plan-v3` this also holds for a workout that counted for no line: its load and repetitions say which line it belongs to (DECISIONS 108). Since `ast-own-plan-v4` a line without a session of its own begins from the last session of 90 days that fits its range (DECISIONS 114).
+**The same exercise in two modules with different ranges** (heavy and light): each line reads the sessions of its own module, otherwise the range would seem to change every time. Since `ast-own-plan-v3` this also holds for a workout that counted for no line: its load and repetitions say which line it belongs to (DECISIONS 108). Since `ast-own-plan-v4` a line without a session of its own begins from the last session of 90 days that fits its range, else from the last one of the exercise (DECISIONS 114).
 
 ### Substitutes and "Busy"
 

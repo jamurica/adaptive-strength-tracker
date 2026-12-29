@@ -298,7 +298,7 @@ The first rule that applies decides.
   - After such a step the ordinary rules go on. Two sessions below the range at the new load take it back. In the [simulation](../research/rules-after-simulation.md) a load goes up, back and up again within 8 sessions no more often than in v3.
 - **A very large step** (v5, DECISIONS 113). On a stack of 5, 10 and 15 kg the load after 10 kg is 50% heavier. After 10 kg × 10, 10, 10 for 8–10 the e1RM is 13.3 kg, so 15 kg would not go up once. In v4 AST proposed it anyway, and two failed sessions took it back.
   - *When it waits.* S1 is at the top, the next available load is at least a third heavier, and the e1RM of the weakest set is below what L repetitions there need. The load stays, and the aim is one repetition more than the weakest set, also above the range. The action is `increase_reps`.
-  - *When it ends.* The reason `next_load_far` names N, the number of repetitions that every set needs. N is the lowest number whose e1RM at W allows L repetitions at the next load. **N is never more than 20:** with 20 in every set AST proposes the next load whatever the estimate says. 20 is also the highest repetition that a range can have.
+  - *When it ends.* The reason `next_load_far` names N, the number of repetitions that every set needs. N is the lowest number whose e1RM at W allows L repetitions at the next load. For added weight and assistance it is worked out with the body mass of the last session, so another body mass can move it by one. **N is never more than 20:** with 20 in every set AST proposes the next load whatever the estimate says. 20 is also the highest repetition that a range can have.
 
     | Range | A third heavier (15 → 20 kg) | 40% (5 → 7 kg) | 50% (10 → 15 kg) | Twice as heavy (5 → 10 kg) |
     | --- | --- | --- | --- | --- |
@@ -624,11 +624,12 @@ So a light workout does not take the heavy line down, and a heavy one does not m
 
 **Where a line begins** (`ast-own-plan-v4`, DECISIONS 114). Workouts from before the plan was saved belong to no line. In v3 a heavy and a light line of a new plan therefore both began from the last one. Now a line without a session of its own goes on from the last session that fits it:
 
-- *Fits* means that the median repetitions of the working sets are in the range of the line, in the last 90 days, the 90th included. A session of a lighter week never counts.
+- *Fits* means that the median repetitions of the working sets are in the range of the line, in the last 90 days, the 90th included. A session of a lighter week counts only when it was done as an ordinary one ("A lighter week by hand").
+- *A very large step.* Where the next load is a third heavier or more, AST itself asks for more repetitions than the range has. Later sessions that did so with the same load therefore go on from the one that fits: after 3 kg × 10, 11, 12, 13 and 14 with 4 kg next, a line of 8–10 begins with 3 kg, aim 15.
 - The target is then the one that V0.3 gives when this session is the last one, done in the range of the line: 100 kg × 9, 9, 8 begins a line of 9–12 with 100 kg, although one set is below. The later sessions of the other kind are passed over. The reason `plan_line_start` names the day when it is not the newest one.
-- *A break* counts from that session. A light day 40 days ago gives a careful restart, however often the exercise was heavy since then. *Discomfort* in the newest session of the exercise still holds the load.
+- *A break* counts from that session. A light day 40 days ago gives a careful restart, however often the exercise was heavy since then. *Discomfort* in the newest session of the exercise still holds the load. An older one does not, also when the line begins from that day.
 - A workout that counted as the other module can begin a line too, but only when its repetitions are outside the range of that module and inside this one: 95 kg × 10, 10, 10 on a day of 5–8 begins a line of 10–12.
-- When nothing fits, the last session decides as before, worked out for the range of the line.
+- When nothing fits, the last session of the exercise decides, worked out for the range of the line. That can be one of the other module: in v3 the last one from before the plan decided then, and an exercise trained every week could restart as after a break.
 - Example: 100 kg × 6 ten days ago, 75 kg × 11 seven days ago and 100 kg × 6 three days ago. In a new plan 5–8 begins with 100 kg, aim 7, and 10–12 with 75 kg, aim 12. In v3 the light line began with 82.5 kg, worked out from the heavy day.
 - An exercise in one module, and equal ranges, begin from the last session as before.
 

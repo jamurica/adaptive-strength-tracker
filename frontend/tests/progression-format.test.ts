@@ -82,10 +82,12 @@ describe('loads and targets', () => {
   })
 
   it('writes the target, aim and warm-ups', () => {
-    expect(targetLine(target, 'total')).toBe('3 sets × 5–8 reps · 82.5 kg')
-    expect(targetLine({ ...target, sets: 1, load_kg: null }, 'bodyweight')).toBe('1 set × 5–8 reps · bodyweight')
+    expect(targetLine(target, 'total', 'increase_load')).toBe('3 sets × 5–8 reps · 82.5 kg')
+    expect(targetLine({ ...target, sets: 1, load_kg: null }, 'bodyweight', 'increase_reps')).toBe('1 set × 5–8 reps · bodyweight')
     // Above the range while the next load is too far away: 8–10 beside an aim of 12 would contradict it.
-    expect(targetLine({ ...target, target_reps: 9 }, 'total')).toBe('3 sets × 9 reps · 82.5 kg')
+    expect(targetLine({ ...target, target_reps: 9 }, 'total', 'increase_reps')).toBe('3 sets × 9 reps · 82.5 kg')
+    // After discomfort the aim repeats what was done, and the range stays in sight.
+    expect(targetLine({ ...target, target_reps: 9 }, 'total', 'hold_discomfort')).toBe('3 sets × 5–8 reps · 82.5 kg')
     expect(aimLine(target)).toBe('Aim 5 reps per set · RIR 2')
     expect(aimLine({ ...target, target_reps: 1, target_rir: 1.5 })).toBe('Aim 1 rep per set · RIR 1.5')
     expect(warmUpText(target.warm_ups)).toBe('40 kg × 5 · 57.5 kg × 3')

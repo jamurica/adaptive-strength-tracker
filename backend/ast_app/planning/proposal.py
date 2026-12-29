@@ -258,6 +258,27 @@ def _reasons(
     return tuple(found)
 
 
+def far_step(candidate: Candidate) -> dict[str, ParamValue]:
+    """A step that waits, and the repetitions that end the wait. Empty when none does."""
+    found = candidate.recommendation
+    if found is None or found.target is None or candidate.load_kg != found.target.load_kg:
+        return {}
+    return {
+        f"far_{name}": value
+        for item in found.reasons
+        if item.code == "next_load_far"
+        for name, value in item.params
+    }
+
+
+def aims_above_range(ordinary: Candidate, candidate: Candidate | None = None) -> bool:
+    """Whether a step that waits asks for more repetitions than the range has, so that a page shows
+    them instead of the range. ``candidate`` is the same exercise in a lighter week.
+    """
+    aim = (candidate or ordinary).target_reps
+    return aim is not None and aim > ordinary.rep_high and bool(far_step(ordinary))
+
+
 def load_reason(candidate: Candidate) -> Reason:
     recommendation = candidate.recommendation
     if recommendation is None or not recommendation.sessions:
@@ -268,15 +289,12 @@ def load_reason(candidate: Candidate) -> Reason:
             action=recommendation.action.value,
             sessions=len(recommendation.sessions),
         )
-    step: dict[str, ParamValue] = {}
+    step = far_step(candidate)
     if candidate.load_kg == recommendation.target.load_kg:
         for item in recommendation.reasons:
             if item.code == "large_step":
                 # The share of a large step, when this workout takes it.
                 step[item.code] = item.values["share"]
-            elif item.code == "next_load_far":
-                # A step that waits, and the repetitions that end the wait.
-                step |= {f"far_{name}": value for name, value in item.params}
     return reason(
         "v03_target",
         action=recommendation.action.value,

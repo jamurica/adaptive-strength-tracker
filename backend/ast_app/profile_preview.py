@@ -32,7 +32,7 @@ from ast_app.next_workout import (
 )
 from ast_app.observation_store import exercise_names
 from ast_app.own_plan_progress import follow_plan
-from ast_app.planning import needs_own_load
+from ast_app.planning import aims_above_range, needs_own_load
 from ast_app.progression import (
     awaiting_targets,
     observations_by_key,
@@ -81,6 +81,7 @@ class PreviewItemRead(APIModel):
     rep_low: int
     rep_high: int
     target_reps: int | None
+    above_range: bool
     target_rir: float
     loading_convention: LoadingConvention
     load_kg: float | None
@@ -146,6 +147,7 @@ def items_read(
     live: Live | ModuleDraft, names: dict[str, str], lightener: Lightener | None
 ) -> list[PreviewItemRead]:
     ordinary = [item.candidate for item in live.proposal.items]
+    shown = [lightener.target(item).candidate if lightener else item for item in ordinary]
     return [
         PreviewItemRead(
             exercise_name=names[item.exercise_id],
@@ -153,12 +155,13 @@ def items_read(
             rep_low=item.rep_low,
             rep_high=item.rep_high,
             target_reps=item.target_reps,
+            above_range=aims_above_range(usual, item),
             target_rir=float(item.target_rir),
             loading_convention=item.key.loading_convention,
             load_kg=optional_kg(item.load_kg),
             needs_own_load=needs_own_load(item),
         )
-        for item in (lightener.target(x).candidate if lightener else x for x in ordinary)
+        for usual, item in zip(ordinary, shown, strict=True)
     ]
 
 

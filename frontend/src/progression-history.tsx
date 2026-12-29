@@ -86,7 +86,7 @@ export function ProgressionHistoryPage() {
                       <td>{history.generated(formatDate(item.generated_on))}</td>
                       <td>
                         <ActionBadge group={item} />
-                        <span>{targetLine(item.target, convention)}</span>
+                        <span>{targetLine(item.target, convention, item.action)}</span>
                         <span className="muted">{aimLine(item.target)}</span>
                       </td>
                       <td>

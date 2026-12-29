@@ -11,6 +11,7 @@ from decimal import Decimal as D
 
 import pytest
 from ast_app.analytics import SetObservation
+from ast_app.analytics.loads import DeviceProfile
 from ast_app.analytics.progression import Action, RangeSource, RepRange, recommend_next
 from ast_app.domain import EquipmentType, LoadingConvention, PlanMuscle
 from ast_app.planning import CatalogExercise, Gym, RegionMap, WorkoutSize, prepare
@@ -706,6 +707,10 @@ def test_discomfort_on_a_later_day_still_holds_a_line_that_begins() -> None:
     # Only of the last one, as everywhere.
     history += bench_days((1, HEAVY_DAY))
     assert begins(history, "B") == (Action.INCREASE_REPS, 75, 12, 7)
+    # Also when the line begins from the day with the discomfort. After so long it is a break.
+    weeks = [(back, HEAVY_DAY) for back in range(53, 0, -7)]
+    old = bench_days((60, LIGHT_DAY), discomfort={BENCH: 3}) + bench_days(*weeks)
+    assert begins(old, "B") == (Action.RECALIBRATE_BREAK, D("67.5"), 10, 60)
 
 
 def test_a_line_with_a_session_of_its_own_goes_on_from_it() -> None:
@@ -738,6 +743,71 @@ def test_a_lighter_week_begins_no_line_while_there_is_an_ordinary_day() -> None:
     # Also when it is the first one of all.
     first = light(DAY - timedelta(days=40), {BENCH: ("60", [11, 11])})
     assert begins([*first, *bench_days((9, HEAVY_DAY), (5, HEAVY_DAY))], "B")[3] == 5
+
+
+def test_without_a_day_that_fits_the_last_one_decides_also_one_of_the_other_line() -> None:
+    # The heavy line was trained every week since the plan was made. That is no break of the exercise.
+    history = bench_days((50, HEAVY_DAY))
+    for back in (18, 11, 4):
+        entry = {BENCH: ("105", [5, 5, 5]), ROW: ("70", [9, 9, 9])}
+        history += workout(DAY - timedelta(days=back), entry, label="-plan")
+    assert begins(history, "B", known=40) == (Action.RECALIBRATE, D("82.5"), 10, 4)
+    # The line that was trained goes on from its own last day.
+    assert begins(history, "A", known=40) == (Action.INCREASE_REPS, 105, 6, 4)
+
+
+def test_one_set_below_the_range_is_no_reason_to_work_the_load_out_again() -> None:
+    modules = HEAVY_LIGHT | {"B": [line(BENCH, 3, "9-12"), line("leg-press", 3)]}
+    history = bench_days((14, LIGHT_DAY), (7, ("100", [9, 9, 8])), (3, HEAVY_DAY))
+    assert begins(history, "B", modules) == (Action.INCREASE_REPS, 100, 9, 7)
+
+
+RAISE = "dumbbell-lateral-raise"
+PAIRS = DeviceProfile(
+    equipment_type=EquipmentType.DUMBBELL, available_loads_kg=(D(2), D(3), D(4), D(5))
+)
+
+
+def raises(ranges: Iterable[str], *days: tuple[int, str, int]) -> PlannedItem:
+    """The first module of a new plan with a lateral raise, after days with these small dumbbells."""
+    history = [
+        replace(item, key=replace(item.key, equipment_id="pairs"))
+        for back, load, reps in days
+        for item in workout(DAY - timedelta(days=back), {RAISE: (load, [reps] * 3)})
+    ]
+    modules = {
+        label: [line(RAISE, 3, bounds)] for label, bounds in zip("ABC", ranges, strict=False)
+    }
+    return propose(modules, history, "A", devices={"pairs": PAIRS}).items[0]
+
+
+def test_repetitions_that_ast_asked_for_above_the_range_go_on_in_a_new_plan() -> None:
+    """While a very large step waits, the last days are above every range of the plan."""
+    asked = [(35, "3", 10), (28, "3", 11), (21, "3", 12), (14, "3", 13), (7, "3", 14)]
+    # 3 kg x 14, seven days ago, whether the plan has the exercise once or twice.
+    for ranges in (["8-10"], ["8-10", "5-8"]):
+        found = raises(ranges, *asked)
+        assert (found.item.candidate.load_kg, found.item.candidate.target_reps) == (3, 15)
+        assert codes(found) == ["v03_target"]
+    # Another load is a day of the other kind. The line goes on from before it, and says so.
+    found = raises(["8-10", "3-5"], *asked, (3, "5", 4))
+    assert (found.item.candidate.load_kg, found.item.candidate.target_reps) == (3, 15)
+    assert values(found, "plan_line_start") == {
+        "performed_on": (DAY - timedelta(days=7)).isoformat()
+    }
+    # More repetitions with a small step ahead belong to the other line.
+    found = raises(["3-5", "8-10"], (10, "5", 4), (3, "5", 9))
+    assert values(found, "plan_line_start") == {
+        "performed_on": (DAY - timedelta(days=10)).isoformat()
+    }
+
+
+def test_the_second_session_says_when_a_far_step_comes() -> None:
+    for reps, load, needed in ((16, 3, 17), (17, 4, None)):
+        found = raises(["8-10"], (4, "3", reps))
+        assert found.item.candidate.load_kg == load
+        said = values(found, "plan_second_session")
+        assert (said["days_since"], said.get("far_repetitions")) == (4, needed)
 
 
 def test_a_new_plan_with_the_exercise_once_begins_from_the_last_day() -> None:

@@ -111,7 +111,7 @@ export function saveInput(proposal: WorkoutProposal, accept: boolean) {
 /** "3 sets × 5–8 reps · 82.5 kg". A missing load is said, never shown as body weight; `short` says it briefly. */
 export function plannedLine(
   item: Pick<PlannedExercise, 'sets' | 'rep_low' | 'rep_high' | 'load_kg' | 'needs_own_load' | 'target_rir'>
-    & { group: Pick<PlannedExercise['group'], 'loading_convention'>; target_reps?: number | null },
+    & { group: Pick<PlannedExercise['group'], 'loading_convention'>; target_reps?: number | null; above_range?: boolean },
   short = false,
 ): string {
   const load = item.needs_own_load
@@ -184,7 +184,7 @@ export function planReasonText(reason: ProgressionReason, item?: PlanItem): stri
     case 'plan_muscle_chosen': return text.plan_muscle_chosen(muscleOf(reason))
     case 'plan_start_load': return text.plan_start_load
     case 'plan_line_start': return text.plan_line_start(formatDate(String(reason.params.performed_on)))
-    case 'plan_second_session': return text.plan_second_session(daysOf(reason))
+    case 'plan_second_session': return text.plan_second_session(daysOf(reason)) + farText(reason, item)
     case 'direct_rotation': return text.direct_rotation(regionOf(reason).toLowerCase(), daysOf(reason))
     case 'region_untrained': return text.region_untrained(regionOf(reason), daysOf(reason))
     case 'careful_start': return text.careful_start(numberOf(reason, 'sets'), sets('target_rir'))

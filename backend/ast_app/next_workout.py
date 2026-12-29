@@ -92,6 +92,7 @@ from ast_app.planning import (
     WorkoutOutcome,
     WorkoutProposal,
     WorkoutSize,
+    aims_above_range,
     build_proposal,
     compare_proposals,
     counted_sets,
@@ -143,6 +144,7 @@ ASSUMED_TYPES = (EquipmentType.BARBELL, EquipmentType.DUMBBELL, EquipmentType.BO
 LIGHTER = "lighter"
 LIGHTER_WORKOUTS = "lighter_workouts"
 ORDINARY = "ordinary"
+ABOVE_RANGE = "above_range"
 # Statuses of a proposal that is still a plan, trained or not.
 LIVE = (ProposalStatus.PROPOSED, ProposalStatus.ACCEPTED, ProposalStatus.MODIFIED)
 ExerciseCount = Annotated[int, Field(strict=True, ge=1, le=10)]
@@ -173,6 +175,8 @@ class PlannedRead(APIModel):
     rep_low: int
     rep_high: int
     target_reps: int | None
+    # The aim is above the range until the next load is in reach, so it stands in place of the range.
+    above_range: bool = False
     target_rir: float
     # The recorded value of the convention. Null: bodyweight, or the owner chooses it.
     load_kg: float | None
@@ -741,16 +745,21 @@ def planned_payload(candidate: Candidate, lightener: Lightener | None = None) ->
     target = found.target if found is not None else None
     # Warm-ups belong to the V0.3 load, which a careful start can lower.
     warm_ups = target.warm_ups if target and target.load_kg == candidate.load_kg else ()
-    ordinary: dict[str, Any] = {}
+    more: dict[str, Any] = {}
     if lightener is not None:
         lighter = lightener.target(candidate)
-        ordinary[ORDINARY] = {
+        more[ORDINARY] = {
             "sets": candidate.sets,
             "target_reps": candidate.target_reps,
             "target_rir": rounded(candidate.target_rir),
             "load_kg": optional_kg(candidate.load_kg),
         }
+        above = aims_above_range(candidate, lighter.candidate)
         candidate, warm_ups = lighter.candidate, lighter.warm_ups
+    else:
+        above = aims_above_range(candidate)
+    if above:
+        more[ABOVE_RANGE] = True
     return {
         "exercise_id": key.exercise_id,
         "equipment_id": key.equipment_id,
@@ -770,7 +779,7 @@ def planned_payload(candidate: Candidate, lightener: Lightener | None = None) ->
             ],
             "credits": dict(candidate.credits),
         }
-        | ordinary,
+        | more,
     }
 
 
@@ -872,6 +881,7 @@ class Names:
             "rep_low": values["rep_min"],
             "rep_high": values["rep_max"],
             "target_reps": values["target_reps"],
+            "above_range": values["details"].get(ABOVE_RANGE, False),
             "target_rir": values["target_rir"],
             "load_kg": values["load_kg"],
             "needs_own_load": values["details"]["needs_own_load"],

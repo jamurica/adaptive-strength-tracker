@@ -5,6 +5,13 @@
 - **A README for new readers,** with the method and its results, the limits and a short way to the demo. Setup, upgrades, backups, data transfer and all pictures moved to [docs/](docs/README.md), word for word.
 - **A licence:** AST is open source under the [MIT License](LICENSE).
 
+**Two corrected rules,** `ast-progression-v5` and `ast-own-plan-v4` (DECISIONS 113 and 114). No migration. Saved targets and proposals stay as they are, and every other target is the one of before ([before and after](research/first-loads.md)).
+
+- **A very large next step waits.** When the next load is a third heavier or more, for example 15 kg after 10 kg on a stack, and AST's own estimate says that you cannot do the lower end of your range there, the load stays and you add repetitions. The page says at how many the load rises. After 20 in every set AST proposes the next load in any case. Smaller steps work as before.
+- **A heavy and a light line of a new plan each begin from their own day.** Before the first workout of a line AST takes your last session of the last 90 days whose repetitions fit its range, and only without one your last session. If that day is so long ago that it counts as a break, the line starts lighter. Discomfort in the last session holds the load as before.
+- **Artificial people** with light exercises and large steps have 7% instead of 34% of their sessions below the range. The price: the load rises later there.
+- In the API the exercises of a proposal have a new field, `above_range`: the repetitions to aim for stand above the range while a step waits.
+
 ## 0.6.0a7 · Rules corrected after a simulated year · 2026-12-28
 
 Everything since 0.6.0a6.

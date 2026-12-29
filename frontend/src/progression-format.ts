@@ -21,15 +21,25 @@ export function loadText(load: number | null, convention: LoadingConvention): st
   return copy.load.total(kg)
 }
 
-/** "5–8", or "12" while the next load is so far away that the repetitions rise above the range. */
-export function repsText(target: { rep_low: number; rep_high: number; target_reps?: number | null }): string {
-  const { rep_low: low, rep_high: high, target_reps: aim } = target
-  return aim && aim > high ? String(aim) : copy.repRange(low, high)
+/** "5–8", or "12" when the repetitions rise above the range, because the next load is very far away. */
+export function repsText(
+  target: { rep_low: number; rep_high: number; target_reps?: number | null; above_range?: boolean },
+): string {
+  const { rep_low: low, rep_high: high, target_reps: aim, above_range: above } = target
+  return above && aim ? String(aim) : copy.repRange(low, high)
 }
 
-/** "3 sets × 5–8 reps · 82.5 kg" */
-export function targetLine(target: ProgressionTarget, convention: LoadingConvention): string {
-  return copy.targetLine(copy.sets(target.sets), repsText(target), loadText(target.load_kg, convention))
+/**
+ * "3 sets × 5–8 reps · 82.5 kg". Only a step that waits asks for more repetitions than the range has.
+ * After discomfort the aim is what was done last, whatever the range is.
+ */
+export function targetLine(
+  target: ProgressionTarget, convention: LoadingConvention, action: ProgressionAction,
+): string {
+  const above = action === 'increase_reps' && target.target_reps > target.rep_high
+  return copy.targetLine(
+    copy.sets(target.sets), repsText({ ...target, above_range: above }), loadText(target.load_kg, convention),
+  )
 }
 
 /** "Aim 5 reps per set · RIR 2" */

@@ -114,6 +114,8 @@ describe('a module of an own plan', () => {
     [reason('plan_muscle_chosen', { muscle: 'back' }), 'Your plan asks for back. AST chose this exercise and will keep it.'],
     [reason('plan_start_load', { load_kg: 14 }), 'The start load from your plan. You have not logged this exercise yet.'],
     [reason('plan_second_session', { days_since: 3 }), 'Worked out from the first session, 3 days ago. The usual rules begin with the next one.'],
+    [reason('plan_second_session', { days_since: 3, far_load_kg: 4, far_share: 0.33, far_low: 8, far_repetitions: 17, far_estimated: true }),
+      'Worked out from the first session, 3 days ago. The usual rules begin with the next one. The next load, 4 kg, is 33% heavier, and AST estimates fewer than 8 reps with it. The load rises once every set has 17 reps.'],
   ])('explains %o', (value, expected) => {
     expect(planReasonText(value, inPlan)).toBe(expected)
   })
@@ -164,8 +166,9 @@ describe('targets', () => {
     expect(plannedLine(started, true)).toBe('3 sets × 5–8 reps · your own load, RIR 3')
     expect(plannedAim(started)).toBeNull()
     // The repetitions go on above the range while the next load is too far away.
-    expect(plannedLine({ ...item, target_reps: 9 })).toBe('3 sets × 9 reps · 82.5 kg')
-    expect(plannedLine({ ...item, target_reps: 8 })).toBe('3 sets × 5–8 reps · 82.5 kg')
+    expect(plannedLine({ ...item, target_reps: 9, above_range: true })).toBe('3 sets × 9 reps · 82.5 kg')
+    // After discomfort the aim repeats what was done, and the range stays in sight.
+    expect(plannedLine({ ...item, target_reps: 9, above_range: false })).toBe('3 sets × 5–8 reps · 82.5 kg')
     const bodyweight = { ...item, load_kg: null, group: { ...item.group, loading_convention: 'bodyweight' as const } }
     expect(plannedLine(bodyweight)).toBe('3 sets × 5–8 reps · bodyweight')
   })

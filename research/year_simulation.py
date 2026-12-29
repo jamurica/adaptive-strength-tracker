@@ -1314,7 +1314,7 @@ class Year:
                 continue
             if saved["plan"] is not None:
                 self.check_plan_load(saved["plan"]["module"], item, ordinary, sessions, day)
-                self.check_line_start(item, plain, day)
+                self.check_line_start(saved["plan"]["module"], item, sessions, day)
             if saved["plan"] is not None:
                 # Another module can have another range, so its load is no jump.
                 own = self.module_name(saved["plan"]["module"])
@@ -1400,21 +1400,46 @@ class Year:
                   for r in s.rows]) for s in read[:3]],
         )  # fmt: skip
 
-    def check_line_start(self, item: Json, plain: Sequence, day: date) -> None:
+    def check_line_start(self, label: str, item: Json, sessions: Sequence, day: date) -> None:
         """Where a line of a new plan with a heavy and a light one begins, before its first workout."""
-        exercise, own = key_of(item["group"])[0], (item["rep_low"], item["rep_high"])
-        lines = [line for module in self.plan["modules"] for line in module["items"]]
-        ranges = {(x["rep_min"], x["rep_max"]) for x in lines if x["exercise_id"] == exercise}
-        if len(ranges) < 2 or own not in ranges or plain[0].day >= self.plan_began:
+        key, own = key_of(item["group"]), (item["rep_low"], item["rep_high"])
+        ranges = {
+            self.module_name(module["label"]): (line["rep_min"], line["rep_max"])
+            for module in self.plan["modules"]
+            for line in module["items"]
+            if line["exercise_id"] == key[0]
+        }
+        if len(set(ranges.values())) < 2 or ranges.get(self.module_name(label)) != own:
             return
-        low, high = own
-        fits = (
-            session
-            for session in plain
-            if (day - session.day).days <= 90
-            and low <= statistics.median(referee.reps(session)) <= high
-        )
-        start = next(fits, plain[0])
+
+        def inside(session: referee.Session, bounds: tuple[int, int]) -> bool:
+            return bounds[0] <= statistics.median(referee.reps(session)) <= bounds[1]
+
+        free = []
+        for session in sessions:
+            theirs = ranges.get(self.module_of.get(session.identity))
+            if session.day >= self.plan_began:
+                if session.lighter or theirs in (None, own):
+                    return  # A session of its own, or one that nobody can place for certain.
+                if inside(session, theirs):
+                    continue
+            if not session.lighter:
+                free.append(session)
+        plain = [session for session in sessions if not session.lighter]
+        start = next((session for session in free if inside(session, own)), None)
+        if start is not None:
+            load = referee.working_load(start)
+            loads = self.loads(key[0], key[1]).with_history(sessions)
+            following = loads.harder(load) if key[2] in ("total", "per_hand") else None
+            if following is not None and (following - load) * 3 >= load - referee.SMALL:
+                # AST asks for more repetitions than the range has until the next load is in reach.
+                for session in free[: free.index(start)]:
+                    more = statistics.median(referee.reps(session)) > own[1]
+                    if more and referee.same(referee.working_load(session), load):
+                        start = session
+                        break
+        if start is None or (day - start.day).days > 90:
+            start = plain[0]
         said = [
             entry["params"]["performed_on"]
             for entry in item["reasons"]

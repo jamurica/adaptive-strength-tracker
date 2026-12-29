@@ -72,6 +72,8 @@ from ast_app.domain import EquipmentType, LoadingConvention, Mechanics, SetStatu
 WORKING_TYPES = frozenset({SetType.WORKING, SetType.AMRAP})
 JUDGED_STATUSES = frozenset({SetStatus.COMPLETED, SetStatus.FAILED})
 ParamValue = int | str | bool | Decimal | None
+# Two loads that differ by less, in kg, are the same: a third of 6 kg has no end as a decimal.
+ROUNDING_ERROR = Decimal("1e-9")
 
 
 class Action(StrEnum):
@@ -461,6 +463,30 @@ def _ensemble_factor(repetitions: Decimal) -> Decimal:
     return (epley(one, repetitions) + brzycki(one, repetitions)) / 2
 
 
+def _both_lifted(
+    convention: LoadingConvention,
+    last: Decimal,
+    following: Decimal,
+    measurement: BodyMassMeasurement | None,
+) -> tuple[Decimal, Decimal] | None:
+    """What two recorded loads weigh. None without a body mass where it counts."""
+    mass = Decimal(0)
+    if convention in BODY_MASS_CONVENTIONS:
+        if measurement is None:
+            return None
+        mass = measurement.body_mass_kg
+    now = lifted_load(convention, last, mass)
+    return None if now <= 0 else (now, lifted_load(convention, following, mass))
+
+
+def _is_far(
+    convention: LoadingConvention, last: Decimal, following: Decimal, config: ProgressionConfig
+) -> bool:
+    """Whether a next load is a very large step. With a load per side nobody knows the share."""
+    part, whole = config.far_step_share
+    return convention != LoadingConvention.PER_SIDE and (following - last) * whole >= last * part
+
+
 # Action, load, repetitions to aim for and sets.
 Decision = tuple[Action, Decimal | None, int, int]
 
@@ -533,9 +559,10 @@ class _Context:
 
     @property
     def discomfort(self) -> int | None:
-        """Of the last session, and of a later one that is not read: a warning is never set aside."""
-        later = (*self.aside[:1], *self.passed_over[:1])
-        found = [item.discomfort for item in (self.last, *later)]
+        """Of the newest session, and of a later lighter one: a warning is never set aside."""
+        newest = self.passed_over[0] if self.passed_over else self.last
+        lighter = (item for item in self.aside[:1] if item.order > newest.order)
+        found = [item.discomfort for item in (newest, *lighter)]
         return max((item for item in found if item is not None), default=None)
 
     @property
@@ -654,15 +681,8 @@ class _Context:
 
     def lifted(self, load: Decimal) -> tuple[Decimal, Decimal] | None:
         """What the last load and another one weigh, with the body mass where it counts."""
-        mass = Decimal(0)
-        if self.convention in BODY_MASS_CONVENTIONS:
-            measurement = self.mass()
-            if measurement is None:
-                return None
-            mass = measurement.body_mass_kg
         assert self.load is not None
-        last = self.effective(self.load, mass)
-        return None if last <= 0 else (last, self.effective(load, mass))
+        return _both_lifted(self.convention, self.load, load, self.mass())
 
     def note_large_step(self, load: Decimal) -> None:
         """Say that a next load far above the last one may cost repetitions at first."""
@@ -683,14 +703,12 @@ class _Context:
         out, so nobody knows how much heavier the next one is.
         """
         found = self.lifted(load)
-        if found is None or self.convention == LoadingConvention.PER_SIDE:
+        if found is None or not _is_far(self.convention, *found, self.config):
             return None
         last, following = found
-        part, whole = self.config.far_step_share
-        if (following - last) * whole < last * part:
-            return None
         low, end = self.rep_range.low, self.config.far_step_max_reps
-        wanted = following * _ensemble_factor(Decimal(low))
+        # 6 kg x 10 are 8 kg for one repetition, and not a rounding error less.
+        wanted = following * _ensemble_factor(Decimal(low)) - ROUNDING_ERROR
         enough = (n for n in range(1, end + 1) if last * _ensemble_factor(Decimal(n)) >= wanted)
         needed = next(enough, None)
         if min(self.last.repetitions) >= (end if needed is None else needed):
@@ -761,6 +779,37 @@ def warm_ups_for(
     return tuple(sets)
 
 
+def next_load_is_far(
+    session: Session,
+    sessions: Iterable[Session],
+    *,
+    exercise: ExerciseProfile = UNKNOWN_EXERCISE,
+    device: DeviceProfile | None = None,
+    body_mass: BodyMassSeries = NO_BODY_MASS,
+    config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
+) -> bool:
+    """Whether AST asks for repetitions above the range at the load of this session.
+
+    ``sessions`` are all of the group, because a load that was used is there.
+    """
+    load, convention = session.working_load, session.sets[0].key.loading_convention
+    if load is None or convention == LoadingConvention.UNKNOWN:
+        return False
+    used = (item.weight_kg for found in sessions for item in found.working)
+    scale = load_scale(
+        convention=convention,
+        exercise_type=exercise.equipment_type,
+        device=device,
+        history_kg=(item for item in used if item is not None),
+        config=config,
+    )
+    following = harder(scale, load, min_step(scale.equipment_type, load, config)).load_kg
+    if following is None:
+        return False
+    found = _both_lifted(convention, load, following, body_mass.on(session.performed_on))
+    return found is not None and _is_far(convention, *found, config)
+
+
 def recommend_next(
     key: ComparisonKey,
     observations: Iterable[SetObservation],
@@ -787,7 +836,7 @@ def recommend_next(
     nothing.
 
     ``start_from`` is the workout to go on from, one that the rules read, when the later ones belong
-    to another range (own plans, DECISIONS 114). They then only tell a discomfort.
+    to another range (own plans, DECISIONS 114). Of them the newest one still tells a discomfort.
     """
     own = [item for item in observations if item.key == key]
     if len({item.set_id for item in own}) != len(own):

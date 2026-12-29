@@ -993,6 +993,8 @@ def light(*parts, loads: tuple[str, ...] = ("5", "10", "15", "20"), **options):
         (("10", "15"), (3, 5), 16, True),
         # Twice as much: no number of repetitions up to 20 is enough, so 20 end the wait.
         (("10", "20"), (8, 10), 20, False),
+        # 6 kg x 10 are exactly 8 kg for one repetition, and not a rounding error less.
+        (("6", "8"), (1, 9), 10, True),
     ],
 )
 def test_a_far_step_waits_for_the_repetitions_that_the_estimate_needs(
@@ -1004,6 +1006,10 @@ def test_a_far_step_waits_for_the_repetitions_that_the_estimate_needs(
         # The weakest set decides, however many the others have.
         found = light((loads[0], [high] * 3), (loads[0], [20, 20, weakest]), **options)
         if found.action == Action.RECALIBRATE:
+            # Only far above the range, where the middle set allows the next load for two
+            # repetitions more than the lower end needs.
+            assert found.target.load_kg == D(loads[1])
+            assert found.estimate.load_kg >= D(loads[1]) and needed < 20
             continue
         assert (found.action, target_tuple(found)) == (
             Action.INCREASE_REPS,
@@ -1135,8 +1141,12 @@ def test_later_sessions_of_another_range_only_tell_a_discomfort() -> None:
     assert sets[-1].workout_id not in {item.workout_id for item in found.sessions}
     # A break counts from the session that the target goes on from: 9 days here, then 37.
     assert recommend(sets, days=30, **options).action == Action.RECALIBRATE_BREAK
-    sets = sets[:-3] + session(day, *heavy, discomfort=3)
-    assert recommend(sets, **options).action == Action.HOLD_DISCOMFORT
+    hurt = sets[:-3] + session(day, *heavy, discomfort=3)
+    assert recommend(hurt, **options).action == Action.HOLD_DISCOMFORT
+    # Only the newest one: an old discomfort says nothing after a session without one.
+    old = [replace(item, discomfort=3) for item in sets[3:6]]
+    assert recommend(sets[:3] + old, **options).action == Action.HOLD_DISCOMFORT
+    assert recommend(sets[:3] + old + sets[6:], **options).action == Action.INCREASE_REPS
 
 
 # Determinism and the snapshot

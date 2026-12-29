@@ -37,6 +37,7 @@ from ast_app.analytics.progression import (
     SavedRange,
     Session,
     build_sessions,
+    next_load_is_far,
     range_at,
     reason,
     recommend_next,
@@ -65,6 +66,7 @@ from ast_app.planning.proposal import (
     PlanInputs,
     ProposalItem,
     WorkoutProposal,
+    far_step,
     load_reason,
     selection_problem,
 )
@@ -477,9 +479,9 @@ class _Maker:
     ) -> tuple[list[SetObservation], Session | None]:
         """The sets of the group without those that belong to another range of the plan.
 
-        A heavy and a light day of one exercise then each go on from their own last session. Without
-        any session left, the other module's result is the only one there is. One of a lighter week
-        is no result to go on from while there is an ordinary one (DECISIONS 105).
+        A heavy and a light day of one exercise then each go on from their own last session. A line
+        without one reads them all (DECISIONS 114). One of a lighter week is no result to go on from
+        while there is an ordinary one (DECISIONS 105).
 
         The second value is the session to go on from when it is not simply the last one.
         """
@@ -497,56 +499,80 @@ class _Maker:
             )
 
         left = [item for item in own if not of_other_range(item)]
-        fitting = self.fitting_session(key, wanted.bounds, left, own)
-        if fitting is not None:
-            return fitting
+        if self.begins(key, wanted.bounds, left):
+            return own, self.fitting_session(key, wanted.bounds, own)
         for sets in (left, own):
             if any(not item.lighter for item in build_sessions(sets, self.inputs.as_of)):
                 return sets, None
         return (left if build_sessions(left, self.inputs.as_of) else own), None
 
-    def fitting_session(
-        self,
-        key: ComparisonKey,
-        wanted: Bounds,
-        left: list[SetObservation],
-        own: list[SetObservation],
-    ) -> tuple[list[SetObservation], Session] | None:
-        """Where a heavy or a light line without a session of its own begins (DECISIONS 114).
+    def begins(self, key: ComparisonKey, wanted: Bounds, left: list[SetObservation]) -> bool:
+        """Whether this is a heavy or a light line without a session of its own.
 
-        The last session of ``FITTING_DAYS`` days with its number of repetitions, so that it does not
-        begin from the last day of the other kind. ``left`` has no session of another line. One that
-        counted for another line is taken only when its repetitions are not those of that line. None
-        when the line has a session of its own, or when nothing fits.
+        ``left`` has no session of another line, so one since the plan was saved is of this line.
         """
         ranges = self.ranges_of(key.exercise_id, self.progress.revision)
         if len(ranges) < 2 or wanted not in ranges:
-            return None
+            return False
+        sessions = self.read_sessions(left)
+        if all(item.lighter for item in sessions):
+            return True
         placed = self.placed(key)
-        first_day = self.inputs.as_of - timedelta(days=FITTING_DAYS)
+        return not any(item.workout_id in placed for item in sessions)
+
+    def fitting_session(
+        self, key: ComparisonKey, wanted: Bounds, own: list[SetObservation]
+    ) -> Session | None:
+        """Where a heavy or a light line without a session of its own begins (DECISIONS 114).
+
+        The last session of ``FITTING_DAYS`` days with its number of repetitions, so that it does not
+        begin from the last day of the other kind. One that counted for another line is taken only
+        when its repetitions are not those of that line. None when nothing fits: then the last
+        session of all decides.
+
+        Where the next load is very far away, AST itself asks for more repetitions than the range has
+        (DECISIONS 113). Later sessions that did so with the same load therefore go on from it.
+        """
+        sessions = self.read_sessions(own)
+        # The first session of all is read also when it is a lighter one. It is no beginning here.
+        if sessions and sessions[-1].lighter:
+            sessions = sessions[:-1]
+        placed = self.placed(key)
 
         def of_another_line(session: Session) -> bool:
             place = placed.get(session.workout_id)
             line = place.line if place is not None else None
             return line is not None and line != wanted and fits(session, line)
 
-        found: list[tuple[list[SetObservation], Session]] = []
-        for sets in (left, own):
-            sessions = self.read_sessions(sets)
-            if all(item.lighter for item in sessions):
-                continue
-            if sets is left and any(item.workout_id in placed for item in sessions):
-                return None
-            # The first session of all is read also when it is a lighter one. It is no beginning here.
-            if sessions[-1].lighter:
-                sessions = sessions[:-1]
-            session = next(
-                (item for item in sessions if fits(item, wanted) and not of_another_line(item)),
-                None,
-            )
-            if session is not None and session.performed_on >= first_day:
-                found.append((sets, session))
-        return max(found, key=lambda item: item[1].order, default=None)
+        free = [item for item in sessions if not of_another_line(item)]
+        found = next((item for item in free if fits(item, wanted)), None)
+        if found is None:
+            return None
+        more = (
+            item
+            for item in free[: free.index(found)]
+            if item.working_load == found.working_load and item.median_repetitions > wanted[1]
+        )
+        later = next(more, None)
+        if later is not None and self.next_load_is_far(key, later, sessions):
+            found = later
+        first_day = self.inputs.as_of - timedelta(days=FITTING_DAYS)
+        return found if found.performed_on >= first_day else None
+
+    def next_load_is_far(
+        self, key: ComparisonKey, session: Session, sessions: Collection[Session]
+    ) -> bool:
+        exercise = self.by_id[key.exercise_id].exercise
+        return next_load_is_far(
+            session,
+            sessions,
+            exercise=ExerciseProfile(
+                equipment_type=exercise.equipment_type, mechanics=exercise.mechanics
+            ),
+            device=self.sources.devices.get(key.equipment_id) if key.equipment_id else None,
+            body_mass=self.sources.body_mass,
+            config=self.sources.progression,
+        )
 
     def range_before(self, key: ComparisonKey, last: Session) -> Bounds:
         """The range that applied in a session, so that another one counts as a change."""
@@ -862,6 +888,7 @@ class _Maker:
                 reason(
                     "plan_second_session",
                     days_since=(self.inputs.as_of - last.performed_on).days,
+                    **far_step(chosen),
                 )
             )
         else:

@@ -100,7 +100,7 @@ function TargetRow({ group, profile, notify, onChange }: {
           {warmUps && <div><dt>{copy.warmUp}</dt><dd>{warmUps}</dd></div>}
           <div>
             <dt>{copy.target}</dt>
-            <dd><strong>{targetLine(group.target, convention)}</strong></dd>
+            <dd><strong>{targetLine(group.target, convention, group.action)}</strong></dd>
             <dd>{aimLine(group.target)}</dd>
           </div>
         </dl>
@@ -158,7 +158,7 @@ function PrintSheet({ data }: { data: NextSessionData }) {
                 <td>
                   {group.target ? (
                     <>
-                      <strong>{targetLine(group.target, group.group.loading_convention)}</strong>
+                      <strong>{targetLine(group.target, group.group.loading_convention, group.action)}</strong>
                       <span>{aimLine(group.target)}</span>
                     </>
                   ) : actionLabel(group.action)}

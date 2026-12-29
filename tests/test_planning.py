@@ -30,6 +30,7 @@ from ast_app.domain import (
     SetStatus,
     SetType,
 )
+from ast_app.next_workout import planned_payload
 from ast_app.planning import (
     DEFAULT_PLAN_CONFIG,
     Blocked,
@@ -895,6 +896,14 @@ def test_the_reason_of_a_target_says_when_a_far_step_comes() -> None:
         "far_estimated": True,
     }
     assert "far_load_kg" not in load_reason(replace(candidate, load_kg=D(8))).values
+    # Only then the page shows the aim in place of the range. After discomfort it repeats 14 too.
+    candidate = replace(candidate, target_reps=11)
+    assert planned_payload(candidate)["details"]["above_range"] is True
+    hurt = [replace(item, repetitions=14, discomfort=3) for item in own]
+    held = recommend_next(curl.key, hurt, as_of=DAY, rep_range=RepRange(8, 10), device=pairs)
+    assert held.target is not None and held.target.target_reps == 14
+    candidate = replace(candidate, recommendation=held, target_reps=14)
+    assert "above_range" not in planned_payload(candidate)["details"]
 
 
 def test_a_lower_number_of_sets_from_v03_is_kept() -> None:

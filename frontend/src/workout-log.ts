@@ -374,8 +374,8 @@ export function takeSubstitute(
 
 /** The target alone, without what a proposal says around it. */
 export function targetOf(item: PlannedExercise): PlannedExercise {
-  const { group, sets, rep_low, rep_high, target_reps, target_rir, load_kg, needs_own_load, warm_ups } = item
-  return { group, sets, rep_low, rep_high, target_reps, target_rir, load_kg, needs_own_load, warm_ups }
+  const { group, sets, rep_low, rep_high, target_reps, above_range, target_rir, load_kg, needs_own_load, warm_ups } = item
+  return { group, sets, rep_low, rep_high, target_reps, above_range, target_rir, load_kg, needs_own_load, warm_ups }
 }
 
 export function exerciseFromGroup({ group }: PlannedExercise): NewExercise {
