@@ -203,11 +203,8 @@ def decide(
     days = sorted({item.day for item in sessions if item not in since and item.day < today})
     gaps = [(b - a).days for a, b in zip(days, days[1:], strict=False)][-3:]
     rhythm = statistics.median(gaps) if len(gaps) >= 2 else 7
-    # Of another line only a session outside a lighter week ends a break.
-    mine = {item.identity for item in sessions}
-    newest = max([last.day, *(s.day for s in trained if s.identity not in mine and not s.lighter)])
-    light = [item.day for item in (*since, *trained) if item.lighter and item.day > newest]
-    marks = sorted({newest, today, *light})
+    # Days of another line divide the time as well: they make no break and hide none.
+    marks = sorted({last.day, today, *(s.day for s in (*since, *trained) if s.day > last.day)})
     without = max(((b - a).days for a, b in zip(marks, marks[1:], strict=False)), default=0)
 
     hurt = [item.discomfort or 0 for item in (last, *since[:1])]

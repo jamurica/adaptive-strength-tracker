@@ -556,6 +556,9 @@ def test_a_real_decline_works_as_before_and_the_other_line_ends_a_break() -> Non
         (Action.INCREASE_REPS, D(100), 8),
         (Action.INCREASE_REPS, D(75), 12),
     )
+    # After two months off, one light day does not bring back the heavy load of before.
+    heavy = lines_of_bench([*heavy_and_light(last=60), *later[-2:]])[0]
+    assert heavy[:2] == (Action.RECALIBRATE_BREAK, D(90))
     # When both stopped, both restart.
     assert [item[0] for item in lines_of_bench(heavy_and_light(last=33))] == [
         Action.RECALIBRATE_BREAK,
@@ -730,7 +733,7 @@ def test_discomfort_on_a_later_day_still_holds_a_line_that_begins() -> None:
     assert begins(old, "B") == (Action.INCREASE_REPS, 75, 12, 60)
 
 
-def test_a_break_counts_from_the_last_day_with_the_exercise() -> None:
+def test_a_break_is_time_without_the_exercise_in_any_range() -> None:
     """In whatever range that was, also before a line has a session of its own (DECISIONS 115)."""
     for newest, action, load in (
         (14, Action.INCREASE_REPS, 75),
@@ -740,7 +743,14 @@ def test_a_break_counts_from_the_last_day_with_the_exercise() -> None:
     ):
         history = bench_days(*((newest + back, LIGHT_DAY) for back in (14, 7)), (newest, HEAVY_DAY))
         assert begins(history, "B")[:2] == (action, load)
-    # A lighter week divides the time and hides no break, as with one range.
+    # A lighter day divides the time, also in the middle: 40 days are then twice 20.
+    for back, action in ((20, Action.HOLD_AFTER_GAP), (11, Action.RECALIBRATE_BREAK)):
+        history = bench_days((54, LIGHT_DAY), (47, LIGHT_DAY), (40, HEAVY_DAY))
+        history += light(DAY - timedelta(days=back), {BENCH: ("90", [6, 6])})
+        assert begins(history, "B")[0] == action
+    # It hides no break, as with one range, and neither does an ordinary day in the other range.
+    history = bench_days(*((back, LIGHT_DAY) for back in (69, 62, 55)), (2, HEAVY_DAY))
+    assert begins(history, "B")[:2] == (Action.RECALIBRATE_BREAK, D("67.5"))
     history = bench_days((62, LIGHT_DAY), (55, LIGHT_DAY), (40, HEAVY_DAY))
     history += light(DAY - timedelta(days=2), {BENCH: ("90", [6, 6])})
     assert begins(history, "B")[:2] == (Action.RECALIBRATE_BREAK, D("67.5"))
@@ -824,10 +834,10 @@ def test_the_workout_says_that_zeros_leave_no_target() -> None:
 
 
 def test_the_rhythm_of_a_line_that_begins_is_that_of_the_exercise() -> None:
-    # A week and then more than six between the days: 29 days are no long time here.
+    # A week and then more than six between the days: 45 days are no break here, only a gap.
     history = bench_days((81, LIGHT_DAY), (74, LIGHT_DAY), (29, HEAVY_DAY))
-    assert begins(history, "B") == (Action.INCREASE_REPS, 75, 12, 74)
-    # Every week, and the same 29 days are a break.
+    assert begins(history, "B") == (Action.HOLD_AFTER_GAP, 75, 12, 74)
+    # Every week, and 29 days are a break.
     history = bench_days((43, LIGHT_DAY), (36, LIGHT_DAY), (29, HEAVY_DAY))
     assert begins(history, "B")[0] == Action.RECALIBRATE_BREAK
 
@@ -879,6 +889,9 @@ def test_one_set_below_the_range_is_no_reason_to_work_the_load_out_again() -> No
     modules = HEAVY_LIGHT | {"B": [line(BENCH, 3, "9-12"), line("leg-press", 3)]}
     history = bench_days((14, LIGHT_DAY), (7, ("100", [9, 9, 8])), (3, HEAVY_DAY))
     assert begins(history, "B", modules) == (Action.INCREASE_REPS, 100, 9, 7)
+    # As the only session it is worked out again, like every single one with a set below.
+    history = bench_days((7, ("100", [9, 9, 8])), (3, ("120", [5, 5, 5])))
+    assert begins(history, "B", modules)[1:] == (D("92.5"), 9, 7)
 
 
 RAISE = "dumbbell-lateral-raise"

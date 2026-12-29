@@ -1254,7 +1254,7 @@ def test_later_sessions_of_another_range_only_tell_a_discomfort() -> None:
     assert recommend(sets[:3] + old + sets[6:], **options).action == Action.INCREASE_REPS
 
 
-def test_the_days_of_another_line_end_a_break_and_nothing_else() -> None:
+def test_the_days_of_another_line_divide_a_break_and_nothing_else() -> None:
     sets = weekly(("60", [9, 9, 9]), ("60", [10, 9, 9]))
     last = last_day(sets)
     light = {"as_of": last + timedelta(days=40), "rep_range": RANGE, "exercise": BARBELL}
@@ -1269,28 +1269,31 @@ def test_the_days_of_another_line_end_a_break_and_nothing_else() -> None:
     alone = found()
     assert (alone.action, days(alone)) == (Action.RECALIBRATE_BREAK, 40)
     heavy = ("80", [3, 3, 3])
-    recent = found(session(last + timedelta(days=37), *heavy))
-    assert (recent.action, target_tuple(recent)) == (Action.INCREASE_REPS, (D(60), 10, 3))
-    # Nothing else is read from it, also no discomfort.
-    assert recent == found(session(last + timedelta(days=37), *heavy, discomfort=4))
-    assert recent.sessions == alone.sessions and recent.rhythm == alone.rhythm
-    # The last day counts, however long the time before it was.
-    late = [found(session(last + timedelta(days=40 - back), *heavy)) for back in (14, 15, 28, 29)]
-    assert [item.action for item in late] == [
-        Action.INCREASE_REPS,
-        Action.HOLD_AFTER_GAP,
-        Action.HOLD_AFTER_GAP,
-        Action.RECALIBRATE_BREAK,
-    ]
-    # A lighter session divides the time and hides no break, as in one line.
+
+    def trained(*after: int, **more):
+        return found(*(session(last + timedelta(days=day), *heavy, **more) for day in after))
+
+    regular = trained(10, 20, 30, 37)
+    assert (regular.action, target_tuple(regular)) == (Action.INCREASE_REPS, (D(60), 10, 3))
+    # Nothing else is read from them, also no discomfort.
+    assert regular == trained(10, 20, 30, 37, discomfort=4)
+    assert regular.sessions == alone.sessions and regular.rhythm == alone.rhythm
+    # The longest time without the exercise counts, wherever it lies.
+    for after, off, action in (
+        ((13, 26), 0, Action.INCREASE_REPS),
+        ((14, 25), 15, Action.HOLD_AFTER_GAP),
+        ((12,), 28, Action.HOLD_AFTER_GAP),
+        ((11,), 29, Action.RECALIBRATE_BREAK),
+        # Five weeks off, and then one day in the other range: this line still starts lighter.
+        ((35, 38), 35, Action.RECALIBRATE_BREAK),
+    ):
+        assert (days(trained(*after)), trained(*after).action) == (off, action)
+    # A lighter session divides the time as well, as in one line.
     lighter = [
         replace(item, lighter=True) for item in session(last + timedelta(days=38), "50", [9, 9])
     ]
     assert days(found(lighter)) == 38
-    assert days(found(session(last + timedelta(days=20), *heavy), lighter)) == 18
-    # Whatever its load is: beside another line it says nothing about an ordinary workout.
-    hard = [replace(item, weight_kg=D(90)) for item in (*lighter, replace(lighter[0], set_id="x"))]
-    assert days(found(session(last + timedelta(days=5), "50", [9, 9]), hard)) == 33
+    assert days(found(session(last + timedelta(days=20), *heavy), lighter)) == 20
     # Another group is another exercise here.
     dumbbells = session(last + timedelta(days=37), *heavy, key=group(LoadingConvention.PER_HAND))
     assert found(dumbbells) == alone

@@ -891,7 +891,7 @@ The hints are there while you still fill in the form, as soon as every module of
 
 - The heading names the module, the plan and the module after it. **Module** shows another one; if you train it, the order goes on from there. **Without the plan this time** gives a workout that AST chooses, and the plan waits.
 - Sets and repetitions come from the plan, loads from your log by the same rules as in **All targets**. **Exercises** and **Sets per exercise** are therefore not asked.
-- An exercise that you have not logged gets no invented load. You see your start load, or **Your last results in similar exercises**, at most two, as they were logged. The load for the second session is worked out from the first one. It is never lower when every set was in the range of the plan.
+- An exercise that you have not logged gets no invented load. You see your start load, or **Your last results in similar exercises**, at most two, as they were logged. The load for the second session is worked out from the first one. Without a long break it is never lower when every set was in the range of the plan.
 - An exercise that AST chose for a muscle stays the same from one round to the next, until you swap it.
 - **Recorded discomfort** stays visible as a warning beside the exercise you named. You decide. For a muscle, AST chooses another exercise.
 - If the gym lacks an exercise, the first substitute takes its place in this workout, and the plan stays as it is.
@@ -918,6 +918,6 @@ You need not mark anything. After you save or import a workout, AST says **Count
 
 **The same exercise in two modules,** for example a squat of 4-6 in A and 10-12 in B, has two loads that go on separately. A light squat does not take the heavy one down, and a heavy one does not move the light one up, also when you squat outside the plan. AST then sees from the load and the repetitions which of the two it was. If that is not clear, neither changes.
 
-**In a new plan** each of the two begins from your last session that fits its range, from the last 90 days: the squat of 4-6 from the last heavy day, the squat of 10-12 from the last light one. The page names the day when it is not the newest one. Without such a session a line begins from the last one, worked out for its range. A [break](#how-targets-are-made) counts from the last day with the exercise, whichever kind it was: if you did the heavy squat last week, the light one starts with its old load, also when its own last day was long ago.
+**In a new plan** each of the two begins from your last session that fits its range, from the last 90 days: the squat of 4-6 from the last heavy day, the squat of 10-12 from the last light one. The page names the day when it is not the newest one. Without such a session a line begins from the last one, worked out for its range. A [break](#how-targets-are-made) is time without the exercise, whichever kind it was: if you did the heavy squat every week, the light one starts with its old load, also when its own last day was long ago. After weeks without any squat both start lighter, each on its own first day.
 
 **Change** corrects the answer: another module, **Outside the plan**, or later **As AST counts it** to take the correction back. A workout from before the plan was saved does not count in it.

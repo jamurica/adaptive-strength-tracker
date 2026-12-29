@@ -53,7 +53,9 @@ User request, without supervision. English only in the repository, no private da
 - The expected changes and the criteria are written in `research/first-loads.md`, "The user's decisions, and three older errors", before the change.
 - **Stage A is committed:** `b72fda6` (break), `bffd556` (first result, rounding), `6611258` (text after zeros), `bc6e5b6` (day of the discomfort), `970b91e` (documents, referee of the simulated year).
 - **Review 1** of `970b91e` by an independent agent: 1 P1 (a lighter week hid a break of a plan with a heavy and a light line), 5 P2, 5 P3. Corrected in `84404b3` and the commit after it, each with a test that fails on `970b91e`. One P2 is not followed, because the user's decision 1 says that discomfort works as before; the documents now say what differs from v3. The added cases are points 5 to 10 in `research/first-loads.md`.
-- **Next:** compare `0de824d` with the corrected branch again (demo, copy of the user's database, random histories, quick simulation on the seeds 20270201 and 20270202), then a second review by a new agent, because the first one found a P1. Then the rest of stage B, and stage C. The folders in `%TEMP%` of stage C are deleted already (21, synthetic data only).
+- **Review 2** of `a187ff4` by a new agent: no P1, 3 P2, 4 P3, about documents and one consequence of the rule for new lines that was not written down. Corrected.
+- **The simulated year found what both reviews missed:** after about two months off, one light day ended the break of the heavy line too. Corrected: the longest time without the exercise since the last session of the line counts. Because the rules changed after review 2, a third agent reviews the final code.
+- **Next:** compare `0de824d` with the branch again (demo, copy of the user's database, random histories, quick simulation on the seeds 20270201 and 20270202), put the results into `research/first-loads.md`, review 3. Then the rest of stage B, and stage C. The folders in `%TEMP%` of stage C are deleted already (21, synthetic data only).
 
 ## Open issues
 

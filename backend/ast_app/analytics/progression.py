@@ -578,16 +578,14 @@ class _Context:
 
     @property
     def days_without(self) -> int:
-        """The longest time without the exercise since its last ordinary session, in any line.
+        """The longest time without the exercise since the last session that the rules go on from.
 
-        Lighter sessions are training, so they make no break. They also do not hide one. In another
-        line one never counts as an ordinary session: its load says nothing beside that of this line.
+        Lighter sessions and those of another line are training, so they make no break. They also do
+        not hide one: after two months off, a light day does not bring back the old heavy load.
         """
-        ordinary = (item.performed_on for item in self.others if not item.lighter)
-        newest = max([self.last.performed_on, *ordinary])
-        lighter = (item for item in (*self.aside, *self.others) if item.lighter)
-        since = (item.performed_on for item in lighter if item.performed_on > newest)
-        ordered = sorted({newest, self.as_of, *since})
+        newest = self.last.performed_on
+        since = (item.performed_on for item in (*self.aside, *self.others))
+        ordered = sorted({newest, self.as_of, *(day for day in since if day > newest)})
         gaps = [(b - a).days for a, b in zip(ordered, ordered[1:], strict=False)]
         return max(gaps, default=0)
 
@@ -872,7 +870,7 @@ def recommend_next(
     to another range (own plans, DECISIONS 114). Of them the newest one still tells a discomfort.
 
     ``elsewhere`` holds the sets of the group that belong to other lines of an own plan. The rules read
-    only their days: who did the exercise in another range had no break (DECISIONS 115).
+    only their days: who did the exercise in another range in that time had no break (DECISIONS 115).
     """
     own = [item for item in observations if item.key == key]
     if len({item.set_id for item in own}) != len(own):

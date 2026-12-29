@@ -1405,12 +1405,15 @@ class Year:
     def check_no_reason_for_less(
         self, item: Json, ordinary: Json, sessions: Sequence, day: date
     ) -> None:
-        """No break after a recent day in any range, and no less after a first result in the range."""
+        """No break without four weeks off, and no less after a first result in the range."""
         last, name = sessions[0], item["group"]["exercise_name"]
         if last.lighter or (day - last.day).days > 28:
             return
+        days = [day, *(entry.day for entry in sessions)]
+        off = max((b - a).days for b, a in zip(days, days[1:], strict=False))
         self.report.check(
-            "L15", action_of(item) != "recalibrate_break", exercise=name, last=str(last.day),
+            "L15", action_of(item) != "recalibrate_break" or off > 28,
+            exercise=name, last=str(last.day), off=off,
         )  # fmt: skip
         codes = {entry["code"] for entry in item["reasons"]}
         if "plan_second_session" not in codes or len(sessions) > 1 or (last.discomfort or 0) >= 2:
@@ -2166,7 +2169,7 @@ ERROR_CHECKS = {
     "L2": "Target other than the described rules give (with L3 and L4)",
     "L2 in a plan": "The same for the lines of an own plan",
     "L14": "Heavy or light line of a new plan that begins from another session",
-    "L15": "Break in a plan although the exercise was done in the last 28 days",
+    "L15": "Break in a plan although the exercise was never left out for more than 28 days",
     "L16": "Lower load in a plan after a first result in its range",
     "L5": "Repetitions outside the range",
     "L8": "Three sessions in a row below the range at one load",
