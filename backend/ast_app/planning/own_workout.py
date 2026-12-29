@@ -599,6 +599,7 @@ class _Maker:
             # The last session that the rules read. One of a lighter week already has the new range, and
             # it would hide that the ordinary one before it has another (DECISIONS 105).
             sessions = self.read_sessions(own)
+            read = {item.set_id for item in own}
             if start is not None:
                 # It was done in the range of the line, whatever the range was called that day.
                 previous_range: Bounds | None = wanted.bounds
@@ -619,6 +620,7 @@ class _Maker:
                 strength=self.sources.strength,
                 from_first=True,
                 start_from=start.workout_id if start is not None else None,
+                elsewhere=[item for item in self.sets_of.get(key, []) if item.set_id not in read],
             )
         size = self.inputs.size
         found = make_candidate(

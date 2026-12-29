@@ -517,7 +517,7 @@ def test_a_light_session_does_not_count_for_the_heavy_line_before_the_light_one_
         assert lines_of_bench([*heavy, *more])[0] == before
 
 
-def test_a_real_decline_and_a_break_of_a_line_work_as_before() -> None:
+def test_a_real_decline_works_as_before_and_the_other_line_ends_a_break() -> None:
     weaker = [
         item
         for back in (10, 3)
@@ -529,7 +529,7 @@ def test_a_real_decline_and_a_break_of_a_line_work_as_before() -> None:
     ]
     heavy, light = lines_of_bench([*heavy_and_light(last=14), *weaker])
     assert (heavy, light[1]) == ((Action.DECREASE_LOAD, D(95), 5), D(75))
-    # Only the light day went on: the heavy line restarts after its own break.
+    # Only the light day went on. The exercise was done, so the heavy line had no break either.
     later = [
         item
         for back in (30, 23, 16, 9, 2)
@@ -541,9 +541,14 @@ def test_a_real_decline_and_a_break_of_a_line_work_as_before() -> None:
     ]
     heavy, light = lines_of_bench([*heavy_and_light(last=33), *later])
     assert (heavy, light) == (
-        (Action.RECALIBRATE_BREAK, D(90), 5),
+        (Action.INCREASE_REPS, D(100), 8),
         (Action.INCREASE_REPS, D(75), 12),
     )
+    # When both stopped, both restart.
+    assert [item[0] for item in lines_of_bench(heavy_and_light(last=33))] == [
+        Action.RECALIBRATE_BREAK,
+        Action.RECALIBRATE_BREAK,
+    ]
 
 
 def bench_after_a_change(
@@ -693,10 +698,10 @@ def test_a_day_that_fits_counts_for_90_days_and_then_the_last_one_decides() -> N
         history += bench_days(*(day for day in heavy if day[0] < back))
         action, load, _, day = begins(history, "B")
         assert day == (back if fits else 5)
-        # So long ago is a break: the load starts lower. Without a day that fits, the estimate from
-        # 6 repetitions with 100 kg gives the load for the range of the light line.
+        # The exercise was done every week, so there was no break (DECISIONS 115). Without a day that
+        # fits, the estimate from 6 repetitions with 100 kg gives the load for the light range.
         assert (action, load) == (
-            (Action.RECALIBRATE_BREAK, D("67.5")) if fits else (Action.RECALIBRATE, D("82.5"))
+            (Action.INCREASE_REPS, D(75)) if fits else (Action.RECALIBRATE, D("82.5"))
         )
 
 
@@ -707,10 +712,28 @@ def test_discomfort_on_a_later_day_still_holds_a_line_that_begins() -> None:
     # Only of the last one, as everywhere.
     history += bench_days((1, HEAVY_DAY))
     assert begins(history, "B") == (Action.INCREASE_REPS, 75, 12, 7)
-    # Also when the line begins from the day with the discomfort. After so long it is a break.
+    # Also when the line begins from the day with the discomfort.
     weeks = [(back, HEAVY_DAY) for back in range(53, 0, -7)]
-    old = bench_days((60, LIGHT_DAY), discomfort={BENCH: 3}) + bench_days(*weeks)
-    assert begins(old, "B") == (Action.RECALIBRATE_BREAK, D("67.5"), 10, 60)
+    old = bench_days((67, LIGHT_DAY), (60, LIGHT_DAY), discomfort={BENCH: 3}) + bench_days(*weeks)
+    assert begins(old, "B") == (Action.INCREASE_REPS, 75, 12, 60)
+
+
+def test_a_break_counts_from_the_last_day_with_the_exercise() -> None:
+    """In whatever range that was, also before a line has a session of its own (DECISIONS 115)."""
+    for newest, action, load in (
+        (14, Action.INCREASE_REPS, 75),
+        (15, Action.HOLD_AFTER_GAP, 75),
+        (28, Action.HOLD_AFTER_GAP, 75),
+        (29, Action.RECALIBRATE_BREAK, D("67.5")),
+    ):
+        history = bench_days(
+            *((newest + back, LIGHT_DAY) for back in (28, 21)), (newest, HEAVY_DAY)
+        )
+        assert begins(history, "B")[:2] == (action, load)
+    # A lighter week divides the time and hides no break, as with one range.
+    history = bench_days((62, LIGHT_DAY), (55, LIGHT_DAY), (40, HEAVY_DAY))
+    history += light(DAY - timedelta(days=2), {BENCH: ("90", [6, 6])})
+    assert begins(history, "B")[:2] == (Action.RECALIBRATE_BREAK, D("67.5"))
 
 
 def test_a_line_with_a_session_of_its_own_goes_on_from_it() -> None:

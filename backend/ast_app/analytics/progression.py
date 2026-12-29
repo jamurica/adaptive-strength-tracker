@@ -507,6 +507,8 @@ class _Context:
     aside: tuple[Session, ...] = ()
     # Later sessions that belong to another range, newest first.
     passed_over: tuple[Session, ...] = ()
+    # Every ordinary session of the group and every lighter one, those of other lines too.
+    trained: tuple[tuple[Session, ...], tuple[Session, ...]] = ((), ())
     previous_range: tuple[int, int] | None = None
     estimate: Estimate | None = None
     used_mass: BodyMassMeasurement | None = None
@@ -567,12 +569,14 @@ class _Context:
 
     @property
     def days_without(self) -> int:
-        """The longest time without the exercise since the last session that the rules read.
+        """The longest time without the exercise since its last ordinary session, in any line.
 
         Lighter sessions are training, so they make no break. They also do not hide one.
         """
-        days = {self.last.performed_on, self.as_of, *(item.performed_on for item in self.aside)}
-        ordered = sorted(days)
+        ordinary, lighter = self.trained
+        newest = max(item.performed_on for item in (self.last, *ordinary[:1]))
+        since = (item.performed_on for item in (*self.aside, *lighter))
+        ordered = sorted({newest, self.as_of, *(day for day in since if day > newest)})
         gaps = [(b - a).days for a, b in zip(ordered, ordered[1:], strict=False)]
         return max(gaps, default=0)
 
@@ -825,6 +829,7 @@ def recommend_next(
     strength: ModelConfig = DEFAULT_MODEL,
     from_first: bool = False,
     start_from: str | None = None,
+    elsewhere: Iterable[SetObservation] = (),
 ) -> Recommendation:
     """The next-session target of one group from its observations up to as_of.
 
@@ -837,12 +842,18 @@ def recommend_next(
 
     ``start_from`` is the workout to go on from, one that the rules read, when the later ones belong
     to another range (own plans, DECISIONS 114). Of them the newest one still tells a discomfort.
+
+    ``elsewhere`` holds the sets of the group that belong to other lines of an own plan. The rules read
+    only their days: who did the exercise in another range had no break (DECISIONS 115).
     """
     own = [item for item in observations if item.key == key]
     if len({item.set_id for item in own}) != len(own):
         raise ValueError("Each set observation must appear once.")
     every = build_sessions(own, as_of)
     sessions, aside = set_lighter_aside(every, config)
+    others = [item for item in elsewhere if item.key == key]
+    whole = build_sessions([*own, *others], as_of) if others else every
+    trained = set_lighter_aside(whole, config)
     passed_over: tuple[Session, ...] = ()
     if start_from is not None:
         first = [item.workout_id for item in sessions].index(start_from)
@@ -906,6 +917,7 @@ def recommend_next(
         reasons=[],
         aside=since,
         passed_over=passed_over,
+        trained=trained,
         previous_range=previous_range,
     )
     if ignored:

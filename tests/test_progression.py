@@ -1139,14 +1139,54 @@ def test_later_sessions_of_another_range_only_tell_a_discomfort() -> None:
     assert (found.action, target_tuple(found)) == (Action.INCREASE_REPS, (D(60), 10, 3))
     assert [item.workout_id for item in found.passed_over] == [sets[-1].workout_id]
     assert sets[-1].workout_id not in {item.workout_id for item in found.sessions}
-    # A break counts from the session that the target goes on from: 9 days here, then 37.
-    assert recommend(sets, days=30, **options).action == Action.RECALIBRATE_BREAK
+    # A break counts from the last day with the exercise, in whatever range: 28 days, then 29.
+    assert recommend(sets, days=28, **options).action == Action.HOLD_AFTER_GAP
+    assert recommend(sets, days=29, **options).action == Action.RECALIBRATE_BREAK
     hurt = sets[:-3] + session(day, *heavy, discomfort=3)
     assert recommend(hurt, **options).action == Action.HOLD_DISCOMFORT
     # Only the newest one: an old discomfort says nothing after a session without one.
     old = [replace(item, discomfort=3) for item in sets[3:6]]
     assert recommend(sets[:3] + old, **options).action == Action.HOLD_DISCOMFORT
     assert recommend(sets[:3] + old + sets[6:], **options).action == Action.INCREASE_REPS
+
+
+def test_the_days_of_another_line_end_a_break_and_nothing_else() -> None:
+    sets = weekly(("60", [9, 9, 9]), ("60", [10, 9, 9]))
+    last = last_day(sets)
+    light = {"as_of": last + timedelta(days=40), "rep_range": RANGE, "exercise": BARBELL}
+
+    def found(*others: list[SetObservation]):
+        sets_of_others = [item for entry in others for item in entry]
+        return recommend_next(group(), sets, elsewhere=sets_of_others, **light)
+
+    def days(recommendation) -> object:
+        return next((i.values["days"] for i in recommendation.reasons if i.code == "break_days"), 0)
+
+    alone = found()
+    assert (alone.action, days(alone)) == (Action.RECALIBRATE_BREAK, 40)
+    heavy = ("80", [3, 3, 3])
+    recent = found(session(last + timedelta(days=37), *heavy))
+    assert (recent.action, target_tuple(recent)) == (Action.INCREASE_REPS, (D(60), 10, 3))
+    # Nothing else is read from it, also no discomfort.
+    assert recent == found(session(last + timedelta(days=37), *heavy, discomfort=4))
+    assert recent.sessions == alone.sessions and recent.rhythm == alone.rhythm
+    # The last day counts, however long the time before it was.
+    late = [found(session(last + timedelta(days=40 - back), *heavy)) for back in (14, 15, 28, 29)]
+    assert [item.action for item in late] == [
+        Action.INCREASE_REPS,
+        Action.HOLD_AFTER_GAP,
+        Action.HOLD_AFTER_GAP,
+        Action.RECALIBRATE_BREAK,
+    ]
+    # A lighter session divides the time and hides no break, as in one line.
+    lighter = [
+        replace(item, lighter=True) for item in session(last + timedelta(days=38), "50", [9, 9])
+    ]
+    assert days(found(lighter)) == 38
+    assert days(found(session(last + timedelta(days=20), *heavy), lighter)) == 18
+    # Another group is another exercise here.
+    dumbbells = session(last + timedelta(days=37), *heavy, key=group(LoadingConvention.PER_HAND))
+    assert found(dumbbells) == alone
 
 
 # Determinism and the snapshot
