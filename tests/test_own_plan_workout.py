@@ -776,18 +776,21 @@ def test_the_page_names_the_day_of_the_discomfort_that_holds_a_line() -> None:
     assert shown(alone, "A", A=[line(BENCH, 3, "5-8")]) == [True, (3, 5)]
 
 
-def test_a_discomfort_in_a_workout_of_the_other_module_does_not_hold_a_line() -> None:
-    """Before its first own session as after it, and as before v4. The page still warns."""
+def test_a_discomfort_in_the_other_module_holds_a_line_that_has_no_session_yet() -> None:
+    """The newest day of the exercise counts until the line has a day of its own (DECISIONS 115)."""
     entry = {BENCH: ("75", [11, 11, 11]), "leg-press": ("150", [9, 9, 9])}
     light_day = workout(DAY - timedelta(days=5), entry, discomfort={BENCH: 3}, label="-plan")
     before = bench_days((19, HEAVY_DAY), (12, HEAVY_DAY))
     own = workout(
         DAY - timedelta(days=8), {BENCH: ("100", [6, 6, 6]), ROW: ("70", [9, 9, 9])}, label="-own"
     )
-    for history in ([*before, *light_day], [*before, *own, *light_day]):
+    for history, action in (
+        ([*before, *light_day], Action.HOLD_DISCOMFORT),
+        ([*before, *own, *light_day], Action.INCREASE_REPS),
+    ):
         item = propose(HEAVY_LIGHT, history, "A", known_on=DAY - timedelta(days=10)).items[0]
         found = item.item.candidate
-        assert (found.recommendation.action, found.load_kg) == (Action.INCREASE_REPS, 100)
+        assert (found.recommendation.action, found.load_kg) == (action, 100)
         assert values(item, "plan_discomfort")["days_since"] == 5
 
 
@@ -821,9 +824,11 @@ def test_the_workout_says_that_zeros_leave_no_target() -> None:
 
 
 def test_the_rhythm_of_a_line_that_begins_is_that_of_the_exercise() -> None:
-    # Every 5 to 6 weeks for a time, then often. The days since the newest one are compared with it.
-    days = [(back, HEAVY_DAY) for back in (39, 36, 33)]
-    history = bench_days((84, LIGHT_DAY), (77, LIGHT_DAY), *days)
+    # A week and then more than six between the days: 29 days are no long time here.
+    history = bench_days((81, LIGHT_DAY), (74, LIGHT_DAY), (29, HEAVY_DAY))
+    assert begins(history, "B") == (Action.INCREASE_REPS, 75, 12, 74)
+    # Every week, and the same 29 days are a break.
+    history = bench_days((43, LIGHT_DAY), (36, LIGHT_DAY), (29, HEAVY_DAY))
     assert begins(history, "B")[0] == Action.RECALIBRATE_BREAK
 
 

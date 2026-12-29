@@ -51,7 +51,9 @@ User request, without supervision. English only in the repository, no private da
 ### State
 
 - The expected changes and the criteria are written in `research/first-loads.md`, "The user's decisions, and three older errors", before the change.
-- **Next:** the changes of stage A in `backend/ast_app/analytics/progression.py` and `backend/ast_app/planning/own_workout.py`.
+- **Stage A is committed:** `b72fda6` (break), `bffd556` (first result, rounding), `6611258` (text after zeros), `bc6e5b6` (day of the discomfort), `970b91e` (documents, referee of the simulated year).
+- **Review 1** of `970b91e` by an independent agent: 1 P1 (a lighter week hid a break of a plan with a heavy and a light line), 5 P2, 5 P3. Corrected in `84404b3` and the commit after it, each with a test that fails on `970b91e`. One P2 is not followed, because the user's decision 1 says that discomfort works as before; the documents now say what differs from v3. The added cases are points 5 to 10 in `research/first-loads.md`.
+- **Next:** compare `0de824d` with the corrected branch again (demo, copy of the user's database, random histories, quick simulation on the seeds 20270201 and 20270202), then a second review by a new agent, because the first one found a P1. Then the rest of stage B, and stage C. The folders in `%TEMP%` of stage C are deleted already (21, synthetic data only).
 
 ## Open issues
 

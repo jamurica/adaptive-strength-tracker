@@ -28,7 +28,7 @@ days without the exercise and a recorded discomfort are read from every session.
 
 import statistics
 from collections import Counter
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_FLOOR, Decimal
@@ -858,7 +858,6 @@ def recommend_next(
     from_first: bool = False,
     start_from: str | None = None,
     elsewhere: Iterable[SetObservation] = (),
-    of_other_lines: Collection[str] = (),
 ) -> Recommendation:
     """The next-session target of one group from its observations up to as_of.
 
@@ -870,8 +869,7 @@ def recommend_next(
     nothing.
 
     ``start_from`` is the workout to go on from, one that the rules read, when the later ones belong
-    to another range (own plans, DECISIONS 114). Of them the newest one still tells a discomfort, but
-    not a workout of ``of_other_lines``, which counted for another line of the plan.
+    to another range (own plans, DECISIONS 114). Of them the newest one still tells a discomfort.
 
     ``elsewhere`` holds the sets of the group that belong to other lines of an own plan. The rules read
     only their days: who did the exercise in another range had no break (DECISIONS 115).
@@ -895,9 +893,7 @@ def recommend_next(
         previous_range = range_at(saved_ranges, sessions[0])
     hurt = None
     if sessions:
-        warns = [item for item in passed_over if item.workout_id not in of_other_lines]
-        lighter = [item for item in aside if item.workout_id not in of_other_lines]
-        hurt = session_of_discomfort((*warns, *sessions)[0], lighter)
+        hurt = session_of_discomfort((*passed_over, *sessions)[0], aside)
     days = (as_of - every[0].performed_on).days if every else None
     ignored = tuple(
         item.set_id for session in sessions for item in session.working if rir_ignored(item)

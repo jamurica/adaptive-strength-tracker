@@ -476,15 +476,14 @@ class _Maker:
 
     def own_sets(
         self, key: ComparisonKey, wanted: RepRange
-    ) -> tuple[list[SetObservation], Session | None, frozenset[str]]:
+    ) -> tuple[list[SetObservation], Session | None]:
         """The sets of the group without those that belong to another range of the plan.
 
         A heavy and a light day of one exercise then each go on from their own last session. A line
         without one reads them all (DECISIONS 114). One of a lighter week is no result to go on from
         while there is an ordinary one (DECISIONS 105).
 
-        The second value is the session to go on from when it is not simply the last one, and the third
-        one the workouts of the group that belong to another range.
+        The second value is the session to go on from when it is not simply the last one.
         """
         own = self.sets_of.get(key, [])
         placed = self.placed(key)
@@ -500,13 +499,12 @@ class _Maker:
             )
 
         left = [item for item in own if not of_other_range(item)]
-        others = frozenset(item.workout_id for item in own if of_other_range(item))
         if self.begins(key, wanted.bounds, left):
-            return own, self.fitting_session(key, wanted.bounds, own), others
+            return own, self.fitting_session(key, wanted.bounds, own)
         for sets in (left, own):
             if any(not item.lighter for item in build_sessions(sets, self.inputs.as_of)):
-                return sets, None, others
-        return (left if build_sessions(left, self.inputs.as_of) else own), None, others
+                return sets, None
+        return (left if build_sessions(left, self.inputs.as_of) else own), None
 
     def begins(self, key: ComparisonKey, wanted: Bounds, left: list[SetObservation]) -> bool:
         """Whether this is a heavy or a light line without a session of its own.
@@ -597,7 +595,7 @@ class _Maker:
         wanted = self.rep_range(candidate.exercise_id, line)
         recommendation = None
         if candidate.recommendation is not None:
-            own, start, others = self.own_sets(key, wanted)
+            own, start = self.own_sets(key, wanted)
             # The last session that the rules read. One of a lighter week already has the new range, and
             # it would hide that the ordinary one before it has another (DECISIONS 105).
             sessions = self.read_sessions(own)
@@ -623,7 +621,6 @@ class _Maker:
                 from_first=True,
                 start_from=start.workout_id if start is not None else None,
                 elsewhere=[item for item in self.sets_of.get(key, []) if item.set_id not in read],
-                of_other_lines=others,
             )
         size = self.inputs.size
         found = make_candidate(

@@ -148,6 +148,19 @@ Decided on 2026-12-29, after the results above. This part too was **written and 
 3. **The text after nothing but zeros.** When no judged set of the last session has a repetition, the reason says that, and no longer "Too many repetitions for an estimate". No target changes.
 4. **The day of a discomfort.** When the load of a line is held for a discomfort, the workout names the session that it was recorded in, with its value. Before it named the last workout with the exercise, also when nothing was recorded there. No target changes. A discomfort in the last workout of all is named as before.
 
+## Added after the review
+
+The first independent review of the branch found cases that these four points did not cover. They were written down here after the changes above and **after the criteria**, so they are exceptions to them and no predictions.
+
+5. **A lighter week hides no break of a plan with a heavy and a light line.** The first version of point 1 counted a lighter session of another line as training that ends a break. It only divides the time now. *Changes:* such lines are a break again, with the lighter start that they had before point 1.
+6. **The rhythm of a line that begins** is that of all sessions of the exercise, because its days are counted from all of them too. *Changes:* a gap or a break of such a line can appear or disappear.
+7. **The same aim for the same load.** Where the estimate gives the load of the first result itself, the aim is one repetition more, as in point 2. Before, 80 kg × 10 asked for fewer repetitions than 80 kg × 9. *Changes:* only the aim.
+8. **A first result at the top waits for a far load** as every later session does. *Changes:* the second session of an exercise in a plan, where the next load is at least a third heavier. Some of these loads are **lighter than before**, because the load no longer rises at once.
+9. **No load closer than one smallest step while a far load waits.** After 7 kg × 13 beside a grid of 2.5 kg the estimate allowed 7.5 kg, although the page had said that the load rises at 19. *Changes:* these targets keep the load.
+10. **Texts.** A held line names the discomfort that holds it first and one of the last workout after it. The workout of a plan has the text after zeros too. More repetitions than the range are explained beside a substitute and in a lighter week.
+
+One finding was not followed. Discomfort on a day of the other line holds a line that has no session of its own yet, and stops to hold it after its first one. That is the program of `0de824d`, and the user decided that discomfort works as before.
+
 ## Criteria
 
 - Every changed target, reason and text on the demo, on a copy of the user's database and on random histories and plans belongs to one of the four points. One that does not is an error.
