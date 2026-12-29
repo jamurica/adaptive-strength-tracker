@@ -1117,6 +1117,14 @@ def test_a_first_result_above_15_repetitions_waits_too() -> None:
     assert recommend(weekly(("10", [20, 20])), **options).target.load_kg == D(15)
 
 
+def test_without_a_heavier_load_a_gap_says_what_it_said_before() -> None:
+    # The heaviest plate, and no estimate above 15 repetitions: nothing waits for a next load.
+    options = {"device": stack("5", "10"), "exercise": ExerciseProfile(), "from_first": True}
+    found = recommend(weekly(("10", [18, 18, 17])), days=20, **options)
+    assert (found.action, target_tuple(found)) == (Action.HOLD_AFTER_GAP, (D(10), 10, 3))
+    assert codes(found) == ["break_days", "first_result", "no_estimate", "add_reps"]
+
+
 def test_later_sessions_of_another_range_only_tell_a_discomfort() -> None:
     heavy, day = ("80", [5, 5, 5]), START + timedelta(weeks=2)
     sets = weekly(("60", [9, 9, 9]), ("60", [10, 9, 9])) + session(day, *heavy)

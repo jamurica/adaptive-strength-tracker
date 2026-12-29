@@ -931,10 +931,11 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
         return action, load, aim, sets
     ctx.reasons.insert(0, rhythm_reason)
     if action in {Action.INCREASE_LOAD, Action.INCREASE_REPS}:
-        # U after a top session, also while a far step waits, else one more repetition.
-        at_top = ctx.top(last)
-        held_aim = high if at_top else aim
-        not_now = {"large_step", "add_reps"} if at_top else set()
+        # The aim of the normal rule: U after a top session, else one more repetition. While a far
+        # step waits, the repetitions above the range wait too.
+        waits = any(item.code == "next_load_far" for item in ctx.reasons)
+        held_aim = high if waits or action == Action.INCREASE_LOAD else aim
+        not_now = {"large_step", "add_reps"} if waits else {"large_step"}
         ctx.reasons = [item for item in ctx.reasons if item.code not in not_now]
         return Action.HOLD_AFTER_GAP, ctx.load, held_aim, sets
     if (

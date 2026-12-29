@@ -552,6 +552,7 @@ class Year:
         self.module_of: dict[str, str] = {}
         self.shares: dict[date, float] = {}
         self.rules_changed = START
+        self.plan_began = START
         self.saved: dict[Key, list[referee.Saved]] = defaultdict(list)
         self.goal_ids: list[str] = []
         self.workouts = 0
@@ -723,7 +724,7 @@ class Year:
 
     def do_plan_on(self, day: date) -> None:
         self.enter_paper(day)
-        self.rules_changed = day
+        self.rules_changed = self.plan_began = day
         modules = HEAVY_LIGHT if self.person.has("heavy_light") else PLAN
         body = self.plan_body(modules, targets=self.person.has("goals"))
         self.plan = self.program.ask("POST", "/plans", json=body | {"activate": True})
@@ -1404,7 +1405,7 @@ class Year:
         exercise, own = key_of(item["group"])[0], (item["rep_low"], item["rep_high"])
         lines = [line for module in self.plan["modules"] for line in module["items"]]
         ranges = {(x["rep_min"], x["rep_max"]) for x in lines if x["exercise_id"] == exercise}
-        if len(ranges) < 2 or own not in ranges or plain[0].day >= self.rules_changed:
+        if len(ranges) < 2 or own not in ranges or plain[0].day >= self.plan_began:
             return
         low, high = own
         fits = (
