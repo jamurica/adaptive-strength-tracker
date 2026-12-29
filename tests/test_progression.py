@@ -1182,6 +1182,29 @@ def test_a_load_that_is_exactly_the_estimate_is_not_rounded_down_by_a_step() -> 
     assert (changed.action, target_tuple(changed)) == (Action.RECALIBRATE, (D(80), 8, 3))
 
 
+def test_after_nothing_but_zeros_the_reason_says_so() -> None:
+    def why(*sessions_of_reps: list[int], **options) -> object:
+        found = recommend(weekly(*(("80", reps) for reps in sessions_of_reps)), **options)
+        return next(item.values["why"] for item in found.reasons if item.code == "no_estimate")
+
+    assert why([0, 0, 0], [0, 0]) == "no_repetitions"
+    assert why([0, 0, 0], from_first=True) == "no_repetitions"
+    assert why([0, 0, 0], [0, 0], days=40) == "no_repetitions"
+    # One set with too many is a reason of its own, also beside a zero.
+    assert why([16, 16, 16], from_first=True) == "above_estimation_range"
+    assert why([0, 0, 16], from_first=True) == "above_estimation_range"
+    # Added weight without a body mass: with zeros the repetitions are what is missing.
+    added = group(LoadingConvention.ADDED)
+    for reps, expected in ((0, "no_repetitions"), (9, "no_body_mass")):
+        found = recommend(
+            weekly(("10", [reps] * 3), key=added),
+            key=added,
+            exercise=ExerciseProfile(),
+            from_first=True,
+        )
+        assert found.reasons[1].values["why"] == expected
+
+
 def test_later_sessions_of_another_range_only_tell_a_discomfort() -> None:
     heavy, day = ("80", [5, 5, 5]), START + timedelta(weeks=2)
     sets = weekly(("60", [9, 9, 9]), ("60", [10, 9, 9])) + session(day, *heavy)

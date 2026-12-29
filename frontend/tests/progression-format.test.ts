@@ -110,6 +110,9 @@ describe('explanations', () => {
     expect(reasonText(reason('rise_limited', { load_kg: 105, share: 0.05 }), 'total'))
       .toBe('The load rises by at most 5% or one step at a time, so it is 105 kg for now.')
     expect(reasonText(reason('no_estimate', { why: 'no_body_mass' }), 'added')).toContain('Record your body mass')
+    expect(reasonText(reason('no_estimate', { why: 'above_estimation_range' }), 'total')).toContain('Too many repetitions')
+    expect(reasonText(reason('no_estimate', { why: 'no_repetitions' }), 'total'))
+      .toBe('No set at your last working load had a repetition, so no load can be estimated.')
     expect(reasonText(reason('sustained_decline', { low: 8, share: 0.05 }), 'total')).toContain('about 5%')
     expect(reasonText(reason('no_heavier_load', { load_kg: 0 }), 'assistance')).toBe(
       'No heavier load than no assistance is available on this equipment.',

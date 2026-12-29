@@ -635,6 +635,8 @@ class _Context:
                 estimates.append((found, load.body_mass))
         if not estimates:
             why = "no_body_mass" if missing_mass else "above_estimation_range"
+            if max(self.last.repetitions) < 1:
+                why = "no_repetitions"
             self.reasons.append(reason("no_estimate", why=why))
             return None
         e1rm = statistics.median(item.ensemble_kg for item, _ in estimates)

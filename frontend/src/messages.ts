@@ -1170,9 +1170,11 @@ export const messages = {
         `The last two sessions were well below the range (median ${median} reps, lowest target ${low}).`,
       e1rm_estimate: (e1rm: string, reps: number, low: boolean) =>
         `Estimated 1RM ${e1rm}${low ? ' (low confidence)' : ''}; the new load should allow about ${reps} reps.`,
-      no_estimate: (noBodyMass: boolean) => noBodyMass
+      no_estimate: (why: string) => why === 'no_body_mass'
         ? 'No recent body mass, so no load can be estimated. Record your body mass.'
-        : 'Too many repetitions for an estimate, so no load can be computed.',
+        : why === 'no_repetitions'
+          ? 'No set at your last working load had a repetition, so no load can be estimated.'
+          : 'Too many repetitions for an estimate, so no load can be computed.',
       top_reached: (high: number, sets: number) => `All ${sets} working ${sets === 1 ? 'set' : 'sets'} reached ${high} reps, the top of the range.`,
       effort_caution: (rir: string) => `Every set was at RIR ${rir} or less, so the load is held once before it rises.`,
       effort_caution_repeated: 'The top was reached again at the same load, so the load rises despite the high effort.',

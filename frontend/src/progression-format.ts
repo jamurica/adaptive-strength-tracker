@@ -82,7 +82,7 @@ export function reasonText(
     case 'history_above_range': return text.history_above_range(days('median'), n('high'))
     case 'history_below_range': return text.history_below_range(days('median'), n('low'))
     case 'e1rm_estimate': return text.e1rm_estimate(kg('e1rm_kg'), n('repetitions'), reason.params.confidence === 'low')
-    case 'no_estimate': return text.no_estimate(reason.params.why === 'no_body_mass')
+    case 'no_estimate': return text.no_estimate(String(reason.params.why))
     case 'top_reached': return text.top_reached(n('high'), n('sets'))
     case 'effort_caution': return text.effort_caution(numberFormat.format(n('rir_limit')))
     case 'effort_caution_repeated': return text.effort_caution_repeated
