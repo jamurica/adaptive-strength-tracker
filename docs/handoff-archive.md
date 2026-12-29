@@ -3742,3 +3742,63 @@ User request, without supervision. English only in the repository, no private da
 - **A licence.** Today there is none, so others may read the code and not use it. Recommended: MIT, short and known to every reader. Apache-2.0 adds a patent clause; AGPL-3.0 obliges whoever runs a changed version for others to publish it; no licence keeps everything open for later. A version that was published under MIT stays under MIT.
 - **Description for GitHub:** "Strength-training log that works out the next workout and says why. Python, FastAPI, SQLite, React. Rules are pure functions, checked by tests and on a simulated year."
 - **Topics:** `python`, `fastapi`, `sqlalchemy`, `sqlite`, `react`, `typescript`, `playwright`, `data-analysis`, `forecasting`, `simulation`, `strength-training`, `workout-tracker`.
+
+## Request, as it stood in the handoff · README to the public, two small corrections of the rules, closing (from 2026-12-29)
+
+User request, without supervision. English only in the repository, no private data or paths in it. The working database is not changed; trials use the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every stage. When a limit comes near, write the whole content of the remaining stages here and stop. End on `main`.
+
+**Stage A · Publish the README of `docs/portfolio`.**
+
+- MIT licence, owner Jakub Mirowski, year 2026: a file LICENSE and one sentence in the README. First check that nothing in the repository has another licence, and say so where it has.
+- "How it was made" becomes: "The code was written with Claude Code, and the rules were worked out with Claude. The author set the scope, made the decisions and answers for them."
+- Remove only these unused things: `train-mobile.png`, `best_value`, `EquipmentOptionRead`, `shortName`, `csvRequired`. The rest stays.
+- Check the numbers of the README against the current `main`, and all links. Merge into `main`, push, delete the branch, CI.
+- Clone the repository from GitHub into an empty folder and follow "Try it" step by step. Check that the diagram and the pictures are shown on GitHub. Then delete the folder.
+
+**Stage B · Two small corrections of the rules,** branch `fix/first-loads` from the new `main`. Before the change write down what has to get better and what must not get worse.
+
+1. **A very large next step:** when the next available load is a third heavier or more, and AST's own estimate says that the lower end of the range is out of reach, hold the load and add repetitions. The page says at how many repetitions the load will rise. There has to be an end: name the upper limit after which AST proposes the attempt anyway. Smaller steps work as today.
+2. **A new plan with a heavy and a light line of the same exercise:** a line without a history of its own starts from the last session of the last 90 days that fits its range, and only when there is none from the last session. A break and discomfort work as before. An exercise in one module does not change.
+
+A single maximum outside the plan stays as it is. New versions of the rules, METHODOLOGY, USER_GUIDE, tests, a comparison before and after on the demo, in a quick simulation and on a copy of the user's database. Then a review by a separate agent that knows nothing of the work and works the examples out itself. Correct P1, P2 and clear P3. If the review finds a P1, or results outside these two cases change, do not merge and describe it. Otherwise full verification, merge into `main`, push, delete the branch, CI with the iPhone, a new version number and CHANGELOG.
+
+**Stage C · Closing.** HANDOFF, PROJECT_STATUS and ROADMAP: the planned work is finished, the further stages wait for data, and corrections will come from use. The local Polish guides agree with the program. Delete own temporary files and trial servers, stay on `main`.
+
+**Report at the end:** hashes, tests, CI, the result of the trial from a clean clone, how many of the user's targets change, decisions for the user.
+
+### State
+
+**Stage A is done,** VERIFIED on 2026-12-29. Merged by fast-forward and pushed as `7f819ed`, the branch `docs/portfolio` is deleted, CI run 57 succeeded in every job, with the iPhone.
+
+- **Licence:** MIT in [LICENSE](../LICENSE), one sentence in the README. Nothing in the repository has another licence: no code, drawing, data or font of others is copied into it ([SOURCES](SOURCES.md)). The packages that pip and npm install keep their own licences and are not part of the repository.
+- **Removed, as asked:** `train-mobile.png` with its line in `npm run screenshots`, `best_value`, `EquipmentOptionRead`, `shortName`, `csvRequired`, and one import that was left without a use. The rest of the list stays.
+- **Numbers of the README** agree with `main`: 1893 pytest, 292 Vitest, 88 browser tests for each of desktop and mobile and once more for the iPhone, 12 migrations, and the numbers of the five studies with their reports.
+- **Links:** 691 links in 48 documents, none broken; the external addresses of the README answer.
+- **Checked:** 1893 pytest, 292 Vitest, Ruff, ESLint, `tsc` and build.
+- **Trial from a clean clone of GitHub** in an empty folder, by "Try it" and nothing else: every command succeeded, 46 s up to the demo; 11 pages opened in Chrome without an error. The one difference: `start.ps1` ran with `-NoBrowser`, and the test opened the pages. The folder is deleted.
+- **On GitHub** the diagram of the README and all pictures are shown, 6 in the README and 38 in the tour, and the licence is recognized as MIT.
+
+### Stage B, as it ended · 2026-12-29
+
+**Finished on the local branch `fix/first-loads`, not merged and not pushed.** The user's condition was "if the review finds a P1, do not merge and describe it", and it found one. So there was no CI for it and no new version number.
+
+- **Before the change** the criteria were written and committed (`research/first-loads.md` on the branch).
+- **The review** by a separate agent that knew nothing of the work and worked about 50 examples out itself: one P1, four P2 and three P3 that remained, all corrected, each correction of the program with a test that fails without it.
+
+| | Finding | Correction |
+| --- | --- | --- |
+| P1 | **A text outside the two cases changed.** After discomfort, 10 kg × 14 with a range of 8–10 was shown as "3 sets × 14 reps" and no longer as "3 sets × 8–10 reps". The target itself was the same | The repetitions stand in place of the range only while a step waits (`above_range` in the API) |
+| P1, already corrected | In a gap one reason was missing on some targets that wait for nothing. The own comparison had found it too | Before the review ended |
+| P2 | The second session of an exercise in a plan did not say at how many repetitions the load rises | It says so |
+| P2 | An old discomfort held a line that began from that day, and the page named another day | Only the newest session counts, as before |
+| P2 | Where nothing fits, a line began from the last session before the plan, as in v3, and not from the last one of all, as the user had asked | From the last one of all |
+| P2 | Repetitions above the range that AST itself had asked for did not "fit", so a new plan could start lighter | Later sessions with the same load go on |
+| P3 | A rounding error of one repetition in one of 24,000 cases, two wrong sentences in the documents, two gaps in the tests; another body mass can move the number by one | Corrected; the last one is described |
+
+- **Outside the two cases nothing changes,** compared again after the corrections, also with the reviewer's own scripts: no target of the demo, none of a temporary copy of the user's database (1,019 targets of the past, 27 of today, 12 proposed workouts), and in random histories and plans no target without a next load a third heavier and no line with one range or with a session of its own.
+- **The simulated year:** 96 new people, before and after. Sessions below the range 7.01% and 6.95%, circling 1.296 and 1.279 for 100 sessions, large drops 21 and 21. **One limit written before the change is broken to the letter:** 154 standstills instead of 151. 13 more are waits before a far step and counted apart, as planned. One of the 154 is such a wait that the count did not recognize. For the rest no cause in the rules was found, and the spread by chance is about seven. Six people with every check: no error.
+- **Tests on the branch:** 1920 pytest, 296 Vitest, Playwright desktop (88) and mobile (83, and 5 that are only for a computer), Ruff, ESLint, `tsc`, build and 700 links. The copies of the database are deleted; the original was only read.
+
+### Stage C, as it ended · 2026-12-29
+
+HANDOFF, PROJECT_STATUS and ROADMAP say that the planned work is finished. The local Polish guides agree with `main`, and the passages for the two rules lie beside them for the day of the merge. Own temporary files and trial servers are gone.
