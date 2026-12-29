@@ -13,6 +13,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from ast_app import (
     __version__,
     body,
+    cardio,
     catalog,
     data_file,
     data_progress,
@@ -134,6 +135,7 @@ def create_app(settings: Settings | None = None, *, identify: Identify | None = 
         equipment.router,
         workouts.router,
         body.router,
+        cardio.router,
         strength.router,
         training.router,
         progression.router,

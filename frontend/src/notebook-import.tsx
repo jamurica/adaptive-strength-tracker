@@ -10,6 +10,7 @@ import { NARROW, useAction, useMediaQuery, usePreview, useResource, useUnsavedEn
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
 import { issueText } from './notation-format'
+import { CardioCard } from './notebook-cardio'
 import {
   NEW_EXERCISE, chooseEquipment, chooseGym, chooseName, chooseWorkout, chooseWorkoutGym, exerciseText, groupKey, groupValues, inputStatus,
   nameValue, noChoices, readinessText, rememberName, requestBody, setText, statusLines, withoutTicks,
@@ -329,9 +330,11 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
         const shown = imported.workout_ids.slice(-SHOWN_RESULTS)
         const rest = imported.workouts > shown.length ? ` ${copy.lastShown(shown.length)}` : ''
         const missing = imported.working_sets_without_rir
-        notify(copy.imported(imported.workouts, imported.sets, imported.skipped) + rest
-          + (missing ? `\n${copy.withoutRir(missing)}` : ''))
-        navigate(links.historySaved(shown))
+        notify([
+          (imported.workouts > 0 || !imported.cardio) && copy.imported(imported.workouts, imported.sets, imported.skipped) + rest,
+          imported.cardio > 0 && copy.cardio.imported(imported.cardio, imported.cardio_skipped),
+        ].filter(Boolean).join(' ') + (missing ? `\n${copy.withoutRir(missing)}` : ''))
+        navigate(imported.workouts ? links.historySaved(shown) : links.cardio)
       },
     )
   }
@@ -347,8 +350,8 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
             aria-describedby={textHintId}
             onChange={(event) => {
               setText(event.currentTarget.value)
-              // Workouts are numbered by position, which a change of the text can shift.
-              setChoices((current) => ({ ...current, workouts: {} }))
+              // Workouts and cardio are numbered by position, which a change of the text can shift.
+              setChoices((current) => ({ ...current, workouts: {}, cardio: {} }))
             }} />
         </label>
         <p id={textHintId} className="hint">{copy.hint}</p>
@@ -423,6 +426,16 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
               ))}
             </section>
           )}
+          {result.cardio.length > 0 && (
+            <section className="notebook-workouts">
+              <h2>{copy.cardio.title}</h2>
+              <p className="hint">{copy.cardio.hint}</p>
+              {result.cardio.map((entry) => (
+                // Another line at this place, after the text changed, has other values in its fields.
+                <CardioCard key={`${entry.index}-${entry.text}`} entry={entry} choices={choices} onChange={setChoices} />
+              ))}
+            </section>
+          )}
         </>
       )}
 
@@ -431,7 +444,7 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
       <div className="notebook-actions">
         {!narrow && statusText}
         <button type="button" className="button primary" disabled={!ready} onClick={importNotebook}>
-          <Upload size={17} aria-hidden="true" />{action.pending ? copy.importing : copy.import(result?.summary.included ?? 0)}
+          <Upload size={17} aria-hidden="true" />{action.pending ? copy.importing : copy.import(result?.summary.included ?? 0, result?.summary.cardio_included ?? 0)}
         </button>
       </div>
     </>

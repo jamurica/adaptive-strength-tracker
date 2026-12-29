@@ -31,18 +31,14 @@ User request, without supervision, by the standing rules of AGENTS.md. Everythin
 
 **Stage A, tidying up. Done.** `7e949cf` is pushed. The 18 folders `ast-year-*` and the four worktrees of the interrupted session are deleted, after checking that no process used them, that the worktrees had no changes, and that every commit in their reflogs is on `main`.
 
-**Stage B, two rare cases of the rules. Done**, `ast-progression-v6` (DECISIONS 117). VERIFIED: 1989 pytest in eight parts, 298 Vitest, lint, types, build, Ruff. Before and after (`7e949cf`): 24,000 random histories with 2,017 differences, all in the two cases; 1,067 past targets of a temporary copy of the user's database and 536 of the demo without a difference; the sample results of the demo differ only in the name of the rules. Its own commit, tests, a new version of the rules. Outside the two cases no result may change.
+**Stage B, two rare cases of the rules. Done**, `ast-progression-v6` (DECISIONS 117). VERIFIED: 1989 pytest in eight parts, 298 Vitest, lint, types, build, Ruff. Before and after (`7e949cf`): 24,000 random histories with 2,017 differences, all in the two cases; 1,067 past targets of a temporary copy of the user's database and 536 of the demo without a difference; the sample results of the demo differ only in the name of the rules. The two cases:
 - The lightest load of an equipment list always counts as the next one when a lighter one is used: after 9 kg with a list from 10 kg on, 10 kg and not 15.
 - After two sessions of nothing but zeros the target is one available step lighter, with a clear reason. When there is no lighter one, the page says so.
 
-**Stage C, cardio.** First a short plan in `docs/plans/`.
-- An entry: date, kind (pool, run, treadmill, bike, elliptical, other), time, distance, note. Time or distance is enough. AST works out the pace: min/100 m in the pool, min/km for a run, km/h on a bike.
-- A day with only cardio is valid, and cardio can be on the day of a strength workout.
-- The import reads lines that it skips today, such as "Basen 600m x25 min", "Basen 200m 10 min" and "Bieżnia 1.2 km 5:20 min", in Polish and English. The preview shows the time, distance and pace that were read. "5:20 min" is the whole time; a pace only with "/km" or "/100m". What cannot be read without doubt is asked. The strength entries of the same notes do not change at all.
-- Importing the same notes again doubles no cardio, and for days that are already in the database it can add only the cardio without touching the strength workout.
-- A page Cardio: list, weekly time and distance in a chart, the longest and the fastest entry of each kind. The dashboard shows them in the activity.
-- Cardio has no effect on loads, proposals, breaks, the plan, the muscle map, strength records and the data conditions. Prove it by comparing the results before and after adding cardio.
-- A migration in both directions, the full export and import, copies, owner scoping.
+**Stage C, cardio. Done** (DECISIONS 118, [plan](plans/cardio.md), migration `0013_cardio`): entries with their pace, the page Cardio, the dashboard, the import from notes with questions for unclear lines, the full export and import. VERIFIED: 2092 pytest in eight parts (one test of the dashboard did not know the new fields; corrected and passed), 304 Vitest, lint, types, build, Ruff; Playwright for cardio and the notebook, desktop and mobile; 41 pictures of the demo.
+- Cardio changes nothing else: 199 answers of a temporary copy of the user's database (1,067 targets, proposals, plan, muscle map, records, data conditions and more) before and after 67 added entries, and 190 of the demo before and after 88: no difference. Against `7e949cf` only the name of the rules differs. The strength part of the preview of the user's own notes is the same byte for byte.
+- The three examples: `Basen 600m x25 min` is pool, 25 min, 600 m, 4:10 min/100 m; `Basen 200m 10 min` is pool, 10 min, 200 m, 5:00 min/100 m; `Bieżnia 1.2 km 5:20 min` is treadmill, 5 min 20 s, 1.2 km, 4:27 min/km. None of them asks anything.
+- The user's database stays at `0012` and needs `0013_cardio` when the branch is merged, only at an explicit request.
 
 **Stage D, ready plans to start from.**
 - On My plan five simple templates that fill the form and save nothing: full body 2x (A, B), full body 3x (A, B, C), upper/lower 4x, push/pull/legs 3x, a short workout of 30 to 40 minutes.

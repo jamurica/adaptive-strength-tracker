@@ -13,6 +13,9 @@ The gym of a workout is chosen for it, or named on its date line, or chosen for 
 only helps to find the equipment and is not stored. Equipment is suggested by the rule of
 ``ast_app.equipment``: the only device used for the exercise at that gym, when that goes on with a
 comparison group. Several devices are a question that blocks the import until it is answered.
+
+Cardio stands beside the workouts, with ticks and values of its own (DECISIONS 118). So a day whose
+workout is stored already can get only its cardio, and the workouts keep their indexes.
 """
 
 from __future__ import annotations
@@ -28,10 +31,11 @@ from pydantic import Field, StringConstraints, ValidationError, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from ast_app import catalog, workouts
+from ast_app import cardio, catalog, workouts
 from ast_app.analytics.progression import WORKING_TYPES
 from ast_app.database import get_session
 from ast_app.domain import (
+    CardioKind,
     Execution,
     ExerciseStatus,
     LoadingConvention,
@@ -47,12 +51,14 @@ from ast_app.equipment import (
     usual_loading,
 )
 from ast_app.identity import CurrentUserId
-from ast_app.models import Equipment, Exercise, Gym, UserExerciseAlias, Workout
+from ast_app.models import CardioEntry, Equipment, Exercise, Gym, UserExerciseAlias, Workout
 from ast_app.notation import (
     CONVENTION_DEPENDENT,
     DEFAULT_TITLE,
+    CardioQuestion,
     Issue,
     IssueCode,
+    NotebookCardio,
     NotebookExercise,
     NotebookWorkout,
     ParsedSet,
@@ -60,6 +66,7 @@ from ast_app.notation import (
     Severity,
     date_line,
     exercise_sets,
+    likely,
     parse_notebook,
     superset_notes,
 )
@@ -89,7 +96,7 @@ LATER_CANDIDATES = 2
 FUZZY_CANDIDATE_SCORE = 80
 DATE_ISSUES = frozenset({IssueCode.FUTURE_DATE, IssueCode.INVALID_DATE})
 NOT_IMPORTABLE = "Resolve the errors, names and equipment in the preview before importing."
-NOTHING_INCLUDED = "No workout is included: tick at least one workout to import it."
+NOTHING_INCLUDED = "Nothing is included: tick at least one workout or cardio entry to import it."
 IMPORT_NOTE = "Imported from a notebook."
 
 NotebookText = Annotated[str, StringConstraints(max_length=TEXT_MAX_LENGTH)]
@@ -139,6 +146,20 @@ class WorkoutChoice(APIModel):
     gym_id: UUID | None = None
 
 
+class CardioChoice(APIModel):
+    """The values of one cardio line. Omitted fields keep what was read.
+
+    A time or a distance given here, also as null, answers the question of the line.
+    """
+
+    index: Annotated[int, Field(strict=True, ge=0)]
+    include: bool | None = None
+    performed_on: CalendarDate | None = None
+    kind: CardioKind | None = None
+    duration_s: cardio.DurationS | None = None
+    distance_m: cardio.DistanceM | None = None
+
+
 class NotebookInput(APIModel):
     text: NotebookText
     year: Annotated[int, Field(strict=True, ge=1900, le=2100)]
@@ -148,6 +169,7 @@ class NotebookInput(APIModel):
     names: list[NameChoice] = Field(default_factory=list)
     equipment: list[EquipmentChoice] = Field(default_factory=list)
     workouts: list[WorkoutChoice] = Field(default_factory=list)
+    cardio: list[CardioChoice] = Field(default_factory=list)
 
 
 # Response --------------------------------------------------------------------------------------
@@ -235,6 +257,30 @@ class WorkoutPreview(APIModel):
     issues: list[IssueRead]
 
 
+class CardioReading(APIModel):
+    duration_s: int | None
+    distance_m: int | None
+    pace: cardio.PaceRead | None
+
+
+class CardioPreview(APIModel):
+    index: int
+    line: int
+    text: str
+    performed_on: date | None
+    kind: CardioKind | None
+    duration_s: int | None
+    distance_m: int | None
+    pace: cardio.PaceRead | None
+    note: str | None
+    include: bool
+    duplicate: Duplicate | None
+    # What has to be decided before the entry can be imported, with the readings where there are two.
+    question: CardioQuestion | None
+    readings: list[CardioReading]
+    issues: list[IssueRead]
+
+
 class SummaryRead(APIModel):
     workouts: int
     included: int
@@ -246,10 +292,14 @@ class SummaryRead(APIModel):
     equipment_questions: int
     # Included workouts on a date that already has another workout.
     same_date: int
+    cardio: int
+    cardio_included: int
+    cardio_questions: int
 
 
 class NotebookPreview(APIModel):
     workouts: list[WorkoutPreview]
+    cardio: list[CardioPreview]
     names: list[NameRead]
     equipment: list[EquipmentGroupRead]
     issues: list[IssueRead]
@@ -267,6 +317,8 @@ class NotebookImportResult(APIModel):
     # Imported working sets without an RIR, for a remark that blocks nothing.
     working_sets_without_rir: int
     workout_ids: list[UUID]
+    cardio: int
+    cardio_skipped: int
 
 
 # Plan ------------------------------------------------------------------------------------------
@@ -360,8 +412,37 @@ class WorkoutPlan:
 
 
 @dataclass
+class CardioPlan:
+    index: int
+    source: NotebookCardio
+    text: str
+    performed_on: date | None
+    kind: CardioKind | None
+    duration_s: int | None
+    distance_m: int | None
+    question: CardioQuestion | None
+    issues: list[Issue]
+    include: bool = True
+    duplicate: Duplicate | None = None
+
+    @property
+    def content(self) -> cardio.CardioContent | None:
+        if self.performed_on is None:
+            return None
+        settled = self.question is None
+        return cardio.CardioContent(
+            self.performed_on,
+            self.text,
+            self.kind,
+            self.duration_s if settled else None,
+            self.distance_m if settled else None,
+        )
+
+
+@dataclass
 class Plan:
     workouts: list[WorkoutPlan]
+    cardio: list[CardioPlan]
     names: dict[str, NamePlan]
     groups: dict[tuple[str, str], GroupPlan]
     issues: list[Issue]
@@ -370,12 +451,21 @@ class Plan:
     def included(self) -> list[WorkoutPlan]:
         return [workout for workout in self.workouts if workout.include]
 
+    @property
+    def included_cardio(self) -> list[CardioPlan]:
+        return [entry for entry in self.cardio if entry.include]
+
+    def cardio_questions(self) -> int:
+        return sum(entry.question is not None for entry in self.included_cardio)
+
     def blocking(self) -> list[Issue]:
         found = [issue for issue in self.issues if issue.severity == Severity.ERROR]
         for workout in self.included:
             found += workout.errors
             if workout.performed_on is None and not workout.errors:
                 found.append(Issue(IssueCode.INVALID_DATE, 0, 0, "", line=workout.source.line))
+        for entry in self.included_cardio:
+            found += entry.issues
         return found
 
     def unresolved(self) -> list[NamePlan]:
@@ -393,8 +483,9 @@ class Plan:
     @property
     def can_import(self) -> bool:
         return (
-            bool(self.included)
+            bool(self.included or self.included_cardio)
             and not self.blocking()
+            and not self.cardio_questions()
             and not self.unresolved()
             and not self.questions()
         )
@@ -739,6 +830,94 @@ def mark_duplicates(
             plan.include = plan.duplicate is None
 
 
+def cardio_question(
+    source: NotebookCardio,
+    choice: CardioChoice | None,
+    kind: CardioKind | None,
+    duration_s: int | None,
+    distance_m: int | None,
+) -> CardioQuestion | None:
+    """What is still open after the choice for the line."""
+    question = source.read.question
+    answered = choice is not None and {"duration_s", "distance_m"} & choice.model_fields_set
+    if question == CardioQuestion.UNLIKELY_SPEED and kind is not None and kind != source.read.kind:
+        # The speed can be an ordinary one of the kind that was chosen.
+        question = None if likely(kind, duration_s, distance_m) else question
+    if question not in (None, CardioQuestion.KIND_UNCLEAR) and not answered:
+        return question
+    if kind is None:
+        return CardioQuestion.KIND_UNCLEAR
+    if duration_s is None and distance_m is None:
+        return CardioQuestion.NO_VALUES
+    return None
+
+
+def plan_cardio(
+    session: Session,
+    sources: list[NotebookCardio],
+    choices: list[CardioChoice],
+    workout_days: dict[int, date | None],
+    *,
+    today: date,
+    user_id: str,
+) -> list[CardioPlan]:
+    """The cardio of the text. ``workout_days`` has the date of each workout by its date line."""
+    by_index = {choice.index: choice for choice in choices}
+    plans = []
+    for index, source in enumerate(sources):
+        choice = by_index.get(index)
+        given = choice.model_fields_set if choice is not None else set()
+        # A date corrected for the workout holds for the cardio of the same day.
+        day = workout_days.get(source.day_line, source.performed_on)
+        kind, duration, distance = (
+            source.read.kind,
+            source.read.duration_s,
+            source.read.distance_m,
+        )
+        if choice is not None:
+            day = choice.performed_on or day
+            kind = choice.kind or kind
+            duration = choice.duration_s if "duration_s" in given else duration
+            distance = choice.distance_m if "distance_m" in given else distance
+        issues = []
+        if day is None:
+            issues.append(date_issue(IssueCode.INVALID_DATE, source.day_line, ""))
+        elif day > today:
+            issues.append(date_issue(IssueCode.FUTURE_DATE, source.day_line, day.isoformat()))
+        plans.append(
+            CardioPlan(
+                index=index,
+                source=source,
+                text=source.text[:NOTE_MAX_LENGTH],
+                performed_on=day,
+                kind=kind,
+                duration_s=duration,
+                distance_m=distance,
+                question=cardio_question(source, choice, kind, duration, distance),
+                issues=issues,
+            )
+        )
+    contents = [plan.content for plan in plans]
+    days = {content.performed_on for content in contents if content is not None}
+    stored = cardio.stored_cardio(session, days, user_id=user_id)
+    seen: dict[tuple[date, str | None], int] = {}
+    for plan, same in zip(plans, cardio.find_same(contents, stored), strict=True):
+        if same is not None:
+            plan.duplicate = "existing"
+        if plan.performed_on is not None:
+            # Two equal lines below one date are two entries. A day pasted twice is not.
+            key = plan.performed_on, cardio.text_key(plan.text)
+            first = seen.setdefault(key, plan.source.day_line)
+            if first != plan.source.day_line and plan.duplicate is None:
+                plan.duplicate = "paste"
+        choice = by_index.get(plan.index)
+        if choice is not None and choice.include is not None:
+            plan.include = choice.include
+        else:
+            plan.include = plan.duplicate is None
+    return plans
+
+
 def date_issue(code: IssueCode, line: int, token: str) -> Issue:
     return Issue(code, 0, len(token), token, line=line, column=1)
 
@@ -762,10 +941,14 @@ def build_plan(session: Session, payload: NotebookInput, *, user_id: str) -> Pla
         for index, choice in choices.items()
         if index < len(document.workouts) and choice.performed_on is not None
     }
+    # The date of a day with only cardio is a question of its entries.
+    cardio_days = {entry.day_line for entry in document.cardio} - {
+        workout.line for workout in document.workouts
+    }
     document_issues = [
         issue
         for issue in document.issues
-        if not (issue.code in DATE_ISSUES and issue.line in overridden)
+        if not (issue.code in DATE_ISSUES and issue.line in overridden | cardio_days)
     ]
     plans: list[WorkoutPlan] = []
     for index, (source, gym) in enumerate(zip(document.workouts, gyms, strict=True)):
@@ -804,7 +987,15 @@ def build_plan(session: Session, payload: NotebookInput, *, user_id: str) -> Pla
         )
         (owner.issues if owner is not None else outside).append(issue)
     mark_duplicates(session, plans, choices, user_id=user_id)
-    return Plan(plans, names, groups, outside)
+    entries = plan_cardio(
+        session,
+        document.cardio,
+        payload.cardio,
+        {plan.source.line: plan.performed_on for plan in plans},
+        today=today,
+        user_id=user_id,
+    )
+    return Plan(plans, entries, names, groups, outside)
 
 
 def default_title(source: NotebookWorkout, gym: WorkoutGym) -> str:
@@ -907,6 +1098,35 @@ def workout_preview(plan: WorkoutPlan) -> WorkoutPreview:
     )
 
 
+def cardio_preview(plan: CardioPlan) -> CardioPreview:
+    # The pace of the kind, or of another one while it is not known, only to compare readings.
+    kind = plan.kind or CardioKind.OTHER
+    settled = plan.question is None or plan.question == CardioQuestion.UNLIKELY_SPEED
+    return CardioPreview(
+        index=plan.index,
+        line=plan.source.line,
+        text=plan.text,
+        performed_on=plan.performed_on,
+        kind=plan.kind,
+        duration_s=plan.duration_s,
+        distance_m=plan.distance_m,
+        pace=cardio.pace_read(kind, plan.duration_s, plan.distance_m) if settled else None,
+        note=plan.source.read.note,
+        include=plan.include,
+        duplicate=plan.duplicate,
+        question=plan.question,
+        readings=[
+            CardioReading(
+                duration_s=item.duration_s,
+                distance_m=item.distance_m,
+                pace=cardio.pace_read(kind, item.duration_s, item.distance_m),
+            )
+            for item in (plan.source.read.readings if plan.question else ())
+        ],
+        issues=[issue_read(issue) for issue in plan.issues],
+    )
+
+
 def preview_response(plan: Plan) -> NotebookPreview:
     every_issue = [
         *plan.issues,
@@ -921,6 +1141,7 @@ def preview_response(plan: Plan) -> NotebookPreview:
     included = plan.included
     return NotebookPreview(
         workouts=[workout_preview(workout) for workout in plan.workouts],
+        cardio=[cardio_preview(entry) for entry in plan.cardio],
         names=[name_read(name) for name in plan.names.values()],
         equipment=[group_read(group) for group in plan.groups.values()],
         issues=[issue_read(issue) for issue in plan.issues],
@@ -934,6 +1155,9 @@ def preview_response(plan: Plan) -> NotebookPreview:
             unresolved_names=len(plan.unresolved()),
             equipment_questions=len(plan.questions()),
             same_date=sum(workout.same_date > 0 for workout in included),
+            cardio=len(plan.cardio),
+            cardio_included=len(plan.included_cardio),
+            cardio_questions=plan.cardio_questions(),
         ),
         can_import=plan.can_import,
     )
@@ -980,6 +1204,18 @@ def workout_input(plan: WorkoutPlan, new_ids: dict[str, str]) -> WorkoutInput:
         readiness=readiness_input(plan.source.readiness),
         exercises=exercises,
     )
+
+
+def cardio_entry(plan: CardioPlan, *, user_id: str) -> CardioEntry:
+    note = plan.source.read.note
+    content = cardio.CardioInput(
+        performed_on=plan.performed_on,
+        kind=plan.kind,
+        duration_s=plan.duration_s,
+        distance_m=plan.distance_m,
+        notes=note[:NOTE_MAX_LENGTH] if note else None,
+    )
+    return CardioEntry(user_id=user_id, original_text=plan.text, **content.model_dump())
 
 
 def invalid_workout(plan: WorkoutPlan, error: ValidationError) -> str:
@@ -1031,10 +1267,10 @@ def preview(
 def import_notebook(
     payload: NotebookInput, session: DatabaseSession, user_id: CurrentUserId
 ) -> NotebookImportResult:
-    """Import the included workouts in one transaction, or nothing."""
+    """Import the included workouts and cardio in one transaction, or nothing."""
     with session.begin():
         plan = build_plan(session, payload, user_id=user_id)
-        if not plan.included:
+        if not plan.included and not plan.included_cardio:
             raise HTTPException(422, NOTHING_INCLUDED)
         if not plan.can_import:
             raise HTTPException(422, NOT_IMPORTABLE)
@@ -1052,6 +1288,7 @@ def import_notebook(
             except ValidationError as error:
                 raise HTTPException(422, invalid_workout(workout, error)) from error
             created.append(workouts.create_workout(session, payload_input, user_id=user_id).id)
+        session.add_all(cardio_entry(entry, user_id=user_id) for entry in plan.included_cardio)
         remembered = remember_names(session, plan, user_id=user_id)
         result = NotebookImportResult(
             workouts=len(created),
@@ -1067,5 +1304,7 @@ def import_notebook(
                 for parsed in item.sets
             ),
             workout_ids=[UUID(item) for item in created],
+            cardio=len(plan.included_cardio),
+            cardio_skipped=len(plan.cardio) - len(plan.included_cardio),
         )
     return result

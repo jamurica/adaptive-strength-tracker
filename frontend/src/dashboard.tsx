@@ -1,5 +1,6 @@
 import { Activity, CalendarDays, ChartColumn, ClipboardList, Dumbbell, NotebookPen, Plus, Timer } from 'lucide-react'
 import { differenceText, formatNumber as formatAmount, optionalKg } from './analytics-format'
+import { distanceText, durationText } from './cardio-format'
 import { dateKey, formatDate } from './dates'
 import { NARROW, useMediaQuery, useResource } from './hooks'
 import { labels, locale, messages } from './messages'
@@ -20,32 +21,51 @@ const metricDefinitions = [
 ] as const
 
 function TrainingActivity({ weeks }: { weeks: DashboardData['weekly_activity'] }) {
-  const maximum = Math.max(1, ...weeks.map((week) => week.workouts))
-  const hasActivity = weeks.some((week) => week.workouts > 0)
+  const maximum = Math.max(1, ...weeks.flatMap((week) => [week.workouts, week.cardio]))
+  const hasCardio = weeks.some((week) => week.cardio > 0)
+  const hasActivity = hasCardio || weeks.some((week) => week.workouts > 0)
+  const current = weeks[weeks.length - 1]
+  const bar = (value: number, kind = '') => value > 0 && (
+    <div className={`activity-bar${value / maximum < .2 ? ' small-bar' : ''}${kind}`} style={{ height: `${value / maximum * 100}%` }}>
+      <span>{formatNumber.format(value)}</span>
+    </div>
+  )
   return (
     <section className="panel activity-panel">
       <header className="panel-heading">
         <h2><Activity size={20} aria-hidden="true" />{copy.activity}</h2>
         <span className="muted">{copy.activityPeriod}</span>
       </header>
+      {hasCardio && (
+        <ul className="activity-legend">
+          <li><span className="activity-key" aria-hidden="true" />{copy.activityWorkouts}</li>
+          <li><span className="activity-key cardio" aria-hidden="true" />{messages.cardio.title}</li>
+        </ul>
+      )}
       <ul className="activity-chart">
         {weeks.map((week) => {
           const date = formatDate(week.week_start, { month: 'short', day: 'numeric' })
           return (
-            <li key={week.week_start} title={copy.weekCount(date, week.workouts)}>
-              <span className="sr-only">{copy.weekCount(date, week.workouts)}</span>
+            <li key={week.week_start} title={copy.weekCount(date, week.workouts, week.cardio)}>
+              <span className="sr-only">{copy.weekCount(date, week.workouts, week.cardio)}</span>
               <div className="activity-column" aria-hidden="true">
-                {week.workouts > 0 && (
-                  <div className={`activity-bar${week.workouts / maximum < .2 ? ' small-bar' : ''}`} style={{ height: `${week.workouts / maximum * 100}%` }}>
-                    <span>{formatNumber.format(week.workouts)}</span>
-                  </div>
-                )}
+                {bar(week.workouts)}
+                {bar(week.cardio, ' cardio')}
               </div>
               <span className="activity-label" aria-hidden="true">{date}</span>
             </li>
           )
         })}
       </ul>
+      {hasCardio && (
+        <p className="activity-cardio">
+          {copy.cardioWeek(current.cardio, [
+            current.cardio_duration_s > 0 && durationText(current.cardio_duration_s),
+            current.cardio_distance_m > 0 && distanceText(current.cardio_distance_m, null),
+          ].filter(Boolean).join(' · '))}{' '}
+          <a className="text-link" href={links.cardio}>{copy.openCardio}</a>
+        </p>
+      )}
       {!hasActivity && <p className="muted activity-empty">{copy.noActivity}</p>}
     </section>
   )

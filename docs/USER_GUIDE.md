@@ -28,6 +28,7 @@ This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a8, f
 18. [Try AST with demo data](#18-try-ast-with-demo-data)
 19. [Settings](#19-settings)
 20. [Train by your own plan](#20-train-by-your-own-plan)
+21. [Record your cardio](#21-record-your-cardio)
 
 ## The usual way: before and after a workout
 
@@ -236,7 +237,7 @@ Limits: the screen works only in the browser of the computer that runs AST. Usin
 If you keep a paper notebook, you can type or paste many workouts at once.
 
 1. Select **Import notebook** on the dashboard or in **History**.
-2. Paste the text into **Notebook text**. A date line such as `12.03` or `12.03 Gym name` starts each workout, followed by one exercise per line with its sets in the [notebook notation](NOTEBOOK_NOTATION.md#a-notebook-with-many-workouts). Lines without sets, such as `Bike 10 min`, are skipped with a warning. A line such as `sleep 7, energy 3, soreness 2` (or `sen 7, energia 3, zakwasy 2`) below the date records [how you felt](NOTEBOOK_NOTATION.md#sleep-energy-and-soreness); every part is optional.
+2. Paste the text into **Notebook text**. A date line such as `12.03` or `12.03 Gym name` starts each workout, followed by one exercise per line with its sets in the [notebook notation](NOTEBOOK_NOTATION.md#a-notebook-with-many-workouts). A line such as `Pool 600m 25 min` or `Bieg 5 km 5:20/km` is [cardio](#from-your-notes). Other lines without sets are skipped with a warning. A line such as `sleep 7, energy 3, soreness 2` (or `sen 7, energia 3, zakwasy 2`) below the date records [how you felt](NOTEBOOK_NOTATION.md#sleep-energy-and-soreness); every part is optional.
 3. Choose the **Gym** if the date lines do not name it. It counts for every workout without a gym on its date line, works as if its name were written there, and is optional.
 4. Check the **Year**. Dates are written without one, so this year is used, and a date earlier in the calendar than the one before it moves to the next year. A date after today is reported.
 
@@ -610,7 +611,7 @@ One file holds everything you entered, for example for a new computer. The CSV f
 
 ### Everything in one file
 
-1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names, your own training plans with every version, your lighter weeks, and your settings with the training profile, with the exercises they use.
+1. **Settings** → **All your data in one file** → **Export everything** downloads the file `ast-data.json`. In it are workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, repetition ranges, remembered names, your own training plans with every version, your lighter weeks, your cardio, and your settings with the training profile, with the exercises they use.
 2. In the other AST, open the same place, select **Import a file** and choose the file. A table shows what it holds, how much of it would be added, how much is here already and how much is here with other values. Nothing is stored yet.
 3. Select **Import**. Everything is added, or nothing if something in the file is wrong.
 
@@ -618,11 +619,11 @@ Good to know:
 
 - An import only adds. What is there already stays as it is, also when the file has other values. The column **Different here** counts such rows: they stay out. The same file a second time adds nothing.
 - Exercises, gyms and equipment are recognized by their names, so your history joins the ones that are there. When an exercise joins one with another name, the table says which.
-- A workout with the same date and the same sets is the same workout, also when you entered or imported it on both computers. It is not added again.
+- A workout with the same date and the same sets is the same workout, also when you entered or imported it on both computers. It is not added again. The same holds for cardio with the same day, kind, time and distance, or from the same line of a notebook.
 - An exercise that is there keeps its muscles. If they differ from the file, the table names the exercise, because its muscle volume can differ.
 - A workout that you log set by set and have not saved yet is only on that device, so it is not in the file. Exercises you never used are not in it either.
 - A plan comes in switched off when another one is on here.
-- A file from before the own plans, the target dates, the lighter weeks or the training profiles is accepted. Without a choice of your own the profile is then Hybrid.
+- A file from before the own plans, the target dates, the lighter weeks, the cardio or the training profiles is accepted. Without a choice of your own the profile is then Hybrid.
 - Install the same or a newer version of AST on the other computer first.
 
 ### Workouts as CSV
@@ -750,7 +751,7 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 .\scripts\start.ps1
 ```
 
-The demo also has five synthetic goals: active goals for the bench press (a single, outside the demo's sets of 3–7 repetitions), the back squat and pull-ups, a reached incline press goal and an abandoned deadlift goal. The demo database never touches your own. Close the window, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Every demo workout title starts with "Synthetic", and the devices are named "Demo …".
+The demo also has five synthetic goals: active goals for the bench press (a single, outside the demo's sets of 3–7 repetitions), the back squat and pull-ups, a reached incline press goal and an abandoned deadlift goal, and some swimming, running and cycling. The demo database never touches your own. Close the window, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. Every demo workout title starts with "Synthetic", and the devices are named "Demo …".
 
 ## 19. Settings
 
@@ -921,3 +922,36 @@ You need not mark anything. After you save or import a workout, AST says **Count
 **In a new plan** each of the two begins from your last session for its range, from the last 90 days: the squat of 4-6 from the last heavy day, the squat of 10-12 from the last light one. The page names the day when it is not the newest one. Without such a session a line begins from the last one, worked out for its range. A [break](#how-targets-are-made) is time without the exercise, whichever kind it was: if you did the heavy squat every week, the light one starts with its old load, also when its own last day was long ago. After weeks without any squat both start lighter, each on its own first day, until you have done squats on three days, or on as many as one round of your plan has.
 
 **Change** corrects the answer: another module, **Outside the plan**, or later **As AST counts it** to take the correction back. A workout from before the plan was saved does not count in it.
+
+## 21. Record your cardio
+
+Swimming, running, the treadmill, the bike, the elliptical and anything else have a page of their own. **Cardio changes nothing in your strength training:** no load, proposal, break, plan, muscle map, record or data condition. A day with only cardio is fine, and it can stand on the day of a workout.
+
+1. Open **Cardio** and select **Add cardio**.
+2. Choose the date and the kind, and enter the time or the distance. One of them is enough. The pool has metres, every other kind kilometres.
+3. Select **Save cardio**. With a time and a distance AST works out the pace: min/100 m in the pool, min/km for a run and the treadmill, km/h for the rest.
+
+[![Cardio, synthetic demo data](images/cardio-desktop.png)](images/cardio-desktop.png)
+
+- **Time per week** and **Distance per week** show the last 12 weeks. The dashed bar is the present week. An entry without a time or a distance is missing in that chart, and the text above it says how many there are.
+- **Longest and fastest** has one card for each kind. The longest entry is the one with the largest distance; the time decides only while no entry of the kind has a distance. The fastest one needs both values.
+- **Kind** above the charts shows one kind alone.
+- The **Dashboard** counts cardio beside the workouts of each week under **Training activity**, with the time and distance of the present week.
+
+### From your notes
+
+**Import notebook** reads cardio lines too, in Polish and English ([notation](NOTEBOOK_NOTATION.md#cardio)):
+
+| Line | Read as |
+| --- | --- |
+| `Basen 800m x30 min` | Pool, 800 m in 30 min, 3:45 min/100 m |
+| `Treadmill 1.5 km 8:15 min` | Treadmill, 1.5 km in 8 min 15 s, 5:30 min/km. `8:15 min` is the whole time |
+| `Bieg 5 km 5:20/km` | Run, 5 km at 5:20 min/km, so 26 min 40 s. Only `/km` or `/100m` makes it a pace |
+
+[![Cardio in the import preview, synthetic text](images/notebook-cardio-desktop.png)](images/notebook-cardio-desktop.png)
+
+- **Check** the time, distance and pace of each entry and correct them there if you like. The date can be changed too.
+- **A line that can be read in two ways is a question,** for example `Rower 20 km 1:20`. Select the right reading, enter the values, or untick **Import this entry**. The import waits for it.
+- **The same notes again add nothing twice.** An entry that is stored already is not ticked, also when you corrected its values in AST. When you gave an entry another date, it is not recognized.
+- **A day that you imported before can get only its cardio:** paste its notes again. The workout is left out as a duplicate, the cardio is ticked, and the import adds only the cardio.
+- An error in the rest of the text can still hold the import back. Then paste only the days you want.

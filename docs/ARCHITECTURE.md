@@ -47,6 +47,12 @@ A lighter week (DECISIONS 105, [plans/lighter-week.md](plans/lighter-week.md)) h
 - `planning/lighter.py` is pure and lowers a finished exercise. `Planner.lighter_on(day)` in `next_workout.py` gives it for a day, and every place that writes or shows an exercise of a proposal goes through `planned_payload`. A proposal stores the shares and the lighter workouts among its inputs, so it notices when a week was switched on, moved or undone.
 - In the browser `lighter-week.tsx` has the control on Next workout and the note beside ordinary targets, and `lighter-week-format.ts` the texts.
 
+Cardio (DECISIONS 118, [plans/cardio.md](plans/cardio.md)) stands beside the workouts and is no kind of workout, so no rule, record or map can read it by accident:
+- `cardio.py` has the entries, the weeks, the best ones and `find_same`, which recognizes an entry again for the notebook import and the import of all data. `cardio_pace.py` works out the pace; it is never stored.
+- `notation/cardio.py` reads one line. `notation/document.py` gives it only lines that have no sets, or a unit that no line of sets has, and puts the result in `NotebookDocument.cardio`. The workouts, their indexes and their issues stay as without cardio.
+- `notebook.py` keeps cardio in a list of its own with its own choices, duplicates and questions. The dashboard is the only other reader.
+- In the browser: `cardio.tsx` (page, with the charts), `cardio-fields.tsx` (the fields of the form and of the preview), `notebook-cardio.tsx` and `cardio-format.ts`.
+
 The own training plan (stage 1, rules `ast-own-plan-v4`, [plans/own-plan.md](plans/own-plan.md), DECISIONS 093) has no second engine. It puts the parts above together:
 - `planning/own_plan.py` is pure: which module a workout was, and which one is next. `follow` goes through the workouts since the plan was saved, each with the revision of its time. Nothing about the place is stored, so deleting or moving a workout leaves nothing wrong behind.
 - `planning/own_workout.py` is pure: the workout of a module. Loads come from the V0.3 rules with the range of the line and, when the plan has an exercise with two ranges, from the sessions of that range (`closest_range`, DECISIONS 108), the exercise for a muscle from the values of the V0.5 selection, substitutes from the same search. `own_plan_rules(base)` keeps the rules of the profile and leaves out the limits that choose a whole workout.
@@ -152,6 +158,10 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | PUT /settings/profile | `{profile}`: `hybrid`, `strength`, `hypertrophy`, `maintenance` or null for no choice | `Settings`. No saved target, proposal or goal changes |
 | GET /settings/profiles/{name}/preview | | What the profile would change: `values[]` now and then with their source, `ranges[]` of the exercises of the last 365 days, `trained_exercises`, `own_ranges`, the next workout with both (`workout_on`, `workout_now[]`, `workout_then[]`), `levels[]` of the map over 28 days, and what stays: `open_targets`, `waiting_proposals`, `goals`. Writes nothing |
 | GET /data-progress | | `counts[]` with `key`, `recorded`, `needed` and `missing`, and `proposal_profile`, the profile whose proposals are counted. Writes nothing |
+| GET /cardio | | `CardioEntry[]`, newest first, with `pace` `{value, unit}` (`per_100_m` and `per_km` in seconds, `km_per_hour`), null without both values, and `original_text`, the line of the notebook |
+| GET /cardio/summary | Optional `kind` (for the weeks only) and `as_of` | `weeks[]`, the last 12 with sums and the entries they cannot count, and `bests[]` with `longest`, `longest_by` and `fastest` of each kind |
+| POST /cardio | `{performed_on, kind, duration_s, distance_m, notes}`; a time (1 s to 24 h) or a distance (1 m to 1,000 km) is required | 201 `CardioEntry` |
+| PUT, DELETE /cardio/{id} | `PUT`: the same body | The entry; `DELETE` gives 204 |
 | GET /lighter-weeks | | `{today, load_percent, sets_percent, weeks[]}`, the newest first; a week has `starts_on`, `ends_on`, `state` (`upcoming`, `current`, `past`), the completed `workouts` in it, `can_end` and `keeps_today` |
 | POST /lighter-weeks | `{starts_on, ends_on}`; without `ends_on` it has 7 days, and never more | 201 with the same list. 409 when another week has one of these days, 422 for other lengths |
 | PUT, DELETE /lighter-weeks/{id} | `PUT`: the same days | The list; `DELETE` gives 204, and the workouts of the week are ordinary ones again |
@@ -359,6 +369,7 @@ Body measurements transfer in their own file (DECISIONS 031), not in AST CSV v2.
 | `0010_own_plans` | `training_plans`, `training_plan_revisions`, `training_plan_modules`, `training_plan_items` and `plan_workout_marks`; the empty columns `plan_revision_id` and `plan_module` of `plan_proposals`; no existing row changes |
 | `0011_plan_targets_and_hints` | The empty columns `training_plan_items.target_by` and `training_plan_revisions.hidden_hints`; no existing row changes |
 | `0012_lighter_weeks` | `lighter_weeks`, and the empty columns `lighter_load_percent` and `lighter_sets_percent` of `user_settings`; no existing row changes |
+| `0013_cardio` | `cardio_entries`; no existing row changes |
 
 Downgrading 0002 refuses to run while any set has a half-step RIR, because V0.1 cannot store it, and changes nothing in that case. Otherwise it logs how many exercise discomfort values, body measurements and non-default muscle weights it drops, then restores the V0.1 JSON muscle columns from `source_label` (or the vocabulary name for later assignments) and the V0.1 column order of `exercises`. Exercises whose muscles were not edited after the upgrade get their labels back in the original order. After an edit, assignments are renumbered, so restored labels can come back in a different order, and unmapped labels dismissed during review are not restored. `tests/test_migration_0002.py` checks upgrade, downgrade and upgrade again on a database with V0.1 data, including values, constraints and column order.
 
@@ -375,6 +386,8 @@ Migration 0010 creates the five tables of the own plans and adds two nullable co
 Migration 0011 adds the nullable columns `target_by` to `training_plan_items`, with a check that a date has a target, and `hidden_hints` to `training_plan_revisions`. SQLite adds and drops them without making the tables again. The downgrade logs how many dates and hidden hints are lost; the targets stay. `tests/test_migration_0011.py` checks both directions on a database with a plan and compares the models with head.
 
 Migration 0012 creates `lighter_weeks` (owner FK, 1 to 7 days, one week per owner and first day) and adds two nullable columns to `user_settings`, each with a check of its limits. The downgrade drops both and logs how many weeks and shares are lost; the workouts of a week stay and count as ordinary ones. `tests/test_migration_0012.py` checks both directions on a database with a history, a plan and settings, and compares the models with head.
+
+Migration 0013 creates `cardio_entries` (owner FK, checks of the kind, of both values and that one of them is there). The downgrade drops it and logs how many entries are lost; no other row belongs to one. `tests/test_migration_0013.py` compares the models with it.
 
 Migration 0009 adds the nullable column `training_profile` to `user_settings` with a check of the four names; it makes that table again (batch mode) and changes no row. The downgrade drops the column and logs how many owners lose a choice; results saved under a profile keep their rules. `tests/test_migration_0009.py` checks both directions and compares the models with head.
 

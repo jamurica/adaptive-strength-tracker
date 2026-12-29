@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
 import {
-  NEW_EXERCISE, chooseEquipment, chooseGym, chooseName, chooseWorkout, chooseWorkoutGym, exerciseText, groupKey, groupValues, inputStatus,
+  NEW_EXERCISE, cardioValues, chooseCardio, chooseEquipment, chooseGym, chooseName, chooseWorkout, chooseWorkoutGym, exerciseText, groupKey, groupValues, inputStatus,
   nameValue, noChoices, readinessText, rememberName, requestBody, setText, statusLines, validYear, withoutTicks,
 } from '../src/notebook-format'
 import type {
-  NotebookEquipmentGroup, NotebookExercisePreview, NotebookName, NotebookPreview, NotebookWorkoutPreview, ParsedSet,
+  NotebookCardioPreview, NotebookEquipmentGroup, NotebookExercisePreview, NotebookName, NotebookPreview, NotebookWorkoutPreview, ParsedSet,
 } from '../src/types'
 
 const name: NotebookName = {
@@ -33,13 +33,32 @@ function set(changes: Partial<ParsedSet> = {}): ParsedSet {
   }
 }
 
+describe('cardio of a notebook', () => {
+  const entry = { index: 1, kind: 'bike', duration_s: null, distance_m: 20000, include: true } as NotebookCardioPreview
+
+  it('shows the choice before the next preview, also an emptied value', () => {
+    expect(cardioValues(entry, noChoices())).toEqual({ kind: 'bike', duration_s: null, distance_m: 20000 })
+    const answered = chooseCardio(noChoices(), 1, { duration_s: 4800, distance_m: null })
+    expect(cardioValues(entry, answered)).toEqual({ kind: 'bike', duration_s: 4800, distance_m: null })
+    expect(requestBody('1.12', '2026', '2026-12-20', answered)?.cardio).toEqual([{ index: 1, duration_s: 4800, distance_m: null }])
+  })
+
+  it('keeps no tick after an import without an answer, and names what is imported', () => {
+    const ticked = chooseCardio(chooseCardio(noChoices(), 0, { include: true, kind: 'run' }), 1, { include: false })
+    expect(withoutTicks(ticked).cardio).toEqual({ 0: { index: 0, kind: 'run' }, 1: { index: 1, include: false } })
+    expect(messages.notebook.import(1, 2)).toBe('Import 1 workout and 2 cardio entries')
+    expect(messages.notebook.import(0, 1)).toBe('Import 1 cardio entry')
+    expect(messages.notebook.import(0, 0)).toBe('Import')
+  })
+})
+
 describe('notebook choices', () => {
   it('builds the request only for text and a four-digit year in range', () => {
     expect(requestBody('', '2026', '2026-12-20', noChoices())).toBeNull()
     expect(requestBody('10.12\nBench 80x8', '26', '2026-12-20', noChoices())).toBeNull()
     expect(requestBody('10.12\nBench 80x8', '1800', '2026-12-20', noChoices())).toBeNull()
     expect(requestBody('10.12\nBench 80x8', '2026', '2026-12-20', noChoices())).toEqual({
-      text: '10.12\nBench 80x8', year: 2026, today: '2026-12-20', gym_id: null, names: [], equipment: [], workouts: [],
+      text: '10.12\nBench 80x8', year: 2026, today: '2026-12-20', gym_id: null, names: [], equipment: [], workouts: [], cardio: [],
     })
   })
 
@@ -171,7 +190,7 @@ describe('notebook preview text', () => {
     const preview = {
       summary: {
         workouts: 3, included: 2, exercises: 5, sets: 14, errors: 1, warnings: 2, unresolved_names: 1, equipment_questions: 2,
-        same_date: 1,
+        same_date: 1, cardio: 0, cardio_included: 0, cardio_questions: 0,
       },
     } as NotebookPreview
     expect(statusLines(preview)).toEqual([
@@ -190,6 +209,12 @@ describe('notebook preview text', () => {
       'Ready to import.',
     ])
     const none = { summary: { ...ready.summary, included: 0 } }
-    expect(statusLines(none as NotebookPreview)[1]).toBe('No workout is selected for import.')
+    expect(statusLines(none as NotebookPreview)[1]).toBe('Nothing is selected for import.')
+    const cardio = { summary: { ...none.summary, cardio: 3, cardio_included: 2, cardio_questions: 1 } }
+    expect(statusLines(cardio as NotebookPreview).slice(1)).toEqual([
+      '3 cardio entries found, 2 to import.', '1 cardio entry to check.',
+    ])
+    const settled = { summary: { ...cardio.summary, cardio_questions: 0 } }
+    expect(statusLines(settled as NotebookPreview)[2]).toBe('Ready to import.')
   })
 })

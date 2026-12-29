@@ -535,16 +535,15 @@ Workout 2026-03-12
     80 kg × 8
 ```
 
-A name with no sets after it is skipped with a warning. So is a line without sets, such as cardio, and a line with a time or a distance (`m`, `km`, `min`, `s`, `h`) but no set of the form `80x8`. A date whose exercises are all skipped is skipped too.
+A name with no sets after it is skipped with a warning. So is a line without sets, and a line with a time or a distance (`m`, `km`, `min`, `s`, `h`) but no set of the form `80x8`, unless it is [cardio](#cardio). A date with nothing left is skipped too.
 
 ```notebook year=2026 today=2026-12-22
 15.03
 Bench press 80x8
 Face pull
-Rower 20 min
-Basen 600m x25 min
+Plank 60 s, 45 s
 16.03
-Bieżnia 30 min
+Stretching 30 min
 ```
 
 ```result
@@ -552,11 +551,82 @@ Workout 2026-03-15
   Bench press
     80 kg × 8
 warning name_without_sets (line 3): Face pull
-warning line_without_sets (line 4): Rower 20 min
-warning line_without_sets (line 5): Basen 600m x25 min
-warning line_without_sets (line 7): Bieżnia 30 min
-warning workout_without_exercises (line 6): 2026-03-16
+warning line_without_sets (line 4): Plank 60 s, 45 s
+warning line_without_sets (line 6): Stretching 30 min
+warning workout_without_exercises (line 5): 2026-03-16
 ```
+
+### Cardio
+
+A line that names a kind of cardio and has a time or a distance becomes a cardio entry. It stands beside the workout of its day and is no part of it. A day with only cardio is fine too.
+
+| Kind | Words |
+| --- | --- |
+| Pool | `basen`, `pływanie`, `pool`, `swim`, `swimming` |
+| Run | `bieg`, `bieganie`, `trucht`, `run`, `running`, `jogging` |
+| Treadmill | `bieżnia`, `treadmill` |
+| Bike | `rower`, `rowerek`, `bike`, `cycling`, `spinning` |
+| Elliptical | `orbitrek`, `eliptyk`, `elliptical` |
+| Other | `cardio`, `spacer`, `marsz`, `wioślarz`, `walk`, `hike`, `rowing machine`, `stepper`, `schody`, `skakanka`, only when the line has no other word |
+
+| Written | Read as |
+| --- | --- |
+| `600m`, `1.2 km`, `1,2 km`, `5k` | The distance |
+| `25 min`, `25'`, `90 s`, `1 h 20 min`, `1h20`, `1.5 h` | The time |
+| `5:20 min`, `1:05:30`, `1:20 h` | The whole time, never a pace |
+| `5:20/km`, `2:05/100m`, `12 km/h` | A pace. With only a distance or only a time beside it, it gives the other one |
+| Other words, and text in parentheses | The note |
+
+```notebook year=2026 today=2026-12-22
+15.03
+Bench press 80x8
+Treadmill 1.5 km 8:15 min
+16.03
+Basen 800m x30 min
+17.03
+Bieg poranny 6 km 5:30/km (deszcz)
+```
+
+```result
+Workout 2026-03-15
+  Bench press
+    80 kg × 8
+Cardio 2026-03-15
+  treadmill · 8:15 · 1500 m
+Cardio 2026-03-16
+  pool · 30:00 · 800 m
+Cardio 2026-03-17
+  run · 33:00 · 6000 m · note "poranny; deszcz"
+```
+
+What can be read in two ways, or not at all, is a question in the preview. You answer it there, or leave the entry out:
+
+```notebook year=2026 today=2026-12-22
+15.03
+Rower 20 km 1:20
+Bieg 30m
+Basen 20 x 25m
+Basen, rower 40 min
+Bieg 5 km 40 min 5:00/km
+Bieg 5 m 25 min
+```
+
+```result
+Cardio 2026-03-15
+  bike · 20000 m · asks time_without_unit
+Cardio 2026-03-15
+  run · asks metres_or_minutes
+Cardio 2026-03-15
+  pool · 25 m · asks unread_number
+Cardio 2026-03-15
+  unknown kind · 40:00 · note "Basen; rower" · asks kind_unclear
+Cardio 2026-03-15
+  run · 40:00 · 5000 m · asks pace_differs
+Cardio 2026-03-15
+  run · 25:00 · 5 m · asks unlikely_speed
+```
+
+A name with ordinary sets stays an exercise, whatever it is called: `Rowerek 3x20` is read like any other line of sets. Sleep, energy and soreness belong to a strength workout, so on a day with only cardio they are left out with a warning.
 
 ### Sleep, energy and soreness
 
@@ -640,7 +710,7 @@ warning name_without_sets (line 2): sen dobry
 warning readiness_text (line 5): zmęczony
 ```
 
-These values on the date line are an error (`date_line_with_readiness`), and so is a readiness line before the first date (`readiness_before_date`). Only energy alone is read as a name there, because a gym can be called "Energy 24". On a date without exercises the values are skipped with the date.
+These values on the date line are an error (`date_line_with_readiness`), and so is a readiness line before the first date (`readiness_before_date`). Only energy alone is read as a name there, because a gym can be called "Energy 24". On a date without exercises the values are skipped with the date, also when it has cardio (`readiness_of_cardio`, a warning).
 
 Notes in which none of these words is followed by a number are read exactly as before this line existed.
 

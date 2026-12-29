@@ -18,17 +18,18 @@ from uuid import NAMESPACE_URL, uuid5
 from alembic import command
 from alembic.config import Config
 from ast_app.body import apply_measurement
+from ast_app.cardio import CardioInput
 from ast_app.catalog import find_exact_exercise
 from ast_app.config import ROOT_DIR, Settings
 from ast_app.database import database_url, make_engine
 from ast_app.equipment import create_equipment
 from ast_app.goals import GoalInput, apply_goal, checked_group
 from ast_app.identity import current_user_id
-from ast_app.models import BodyMeasurement, Goal, Workout
+from ast_app.models import BodyMeasurement, CardioEntry, Goal, Workout
 from ast_app.schemas import BodyMeasurementInput, EquipmentInput, WorkoutInput
 from ast_app.seed import seed_catalog
 from ast_app.workouts import create_workout
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 from sqlalchemy.exc import DatabaseError
 from sqlalchemy.orm import Session
 
@@ -228,6 +229,7 @@ class DemoHistory:
     measurements: list[dict] = field(default_factory=list)
     workouts: list[dict] = field(default_factory=list)
     goals: list[dict] = field(default_factory=list)
+    cardio: list[dict] = field(default_factory=list)
 
 
 def demo_id(*parts: object) -> str:
@@ -499,10 +501,46 @@ def demo_goals(end: date) -> list[dict]:
     return result
 
 
+def demo_cardio(end: date) -> list[dict]:
+    """A swim on Sundays, some runs and one ride over the last 11 weeks, a little better each time.
+
+    It has no part in the random numbers of the strength history, which stays the same.
+    """
+    sunday = end - timedelta(days=(end.weekday() + 1) % 7)
+    entries = []
+    for back in range(10, -1, -1):
+        day, done = sunday - timedelta(weeks=back), 10 - back
+        if back != 4:
+            metres = 800 + 50 * (done // 2)
+            seconds = 30 * round(metres / 100 * (150 - done) / 30)
+            entries.append(("pool", day, seconds, metres))
+        if back % 3 == 0:
+            entries.append(("run", day - timedelta(days=1), 60 * (31 - done // 3), 5000))
+        if back in (7, 2):
+            entries.append(("treadmill", day - timedelta(days=2), 900, None if back == 7 else 2400))
+        if back == 5:
+            entries.append(("bike", day - timedelta(days=1), 5400, 32000))
+    # On the day of the last workout, so that the present week has one.
+    entries.append(("treadmill", end - timedelta(days=1), 720, 2000))
+    return [
+        {
+            "performed_on": day,
+            "kind": kind,
+            "duration_s": seconds,
+            "distance_m": metres,
+            "notes": LABEL,
+        }
+        for kind, day, seconds, metres in entries
+    ]
+
+
 def demo_history(*, end: date = DEFAULT_END, seed: int = DEFAULT_SEED) -> DemoHistory:
     generator = HistoryGenerator(end=end, seed=seed)
     return DemoHistory(
-        measurements=generator.measurements(), workouts=generator.workouts(), goals=demo_goals(end)
+        measurements=generator.measurements(),
+        workouts=generator.workouts(),
+        goals=demo_goals(end),
+        cardio=demo_cardio(end),
     )
 
 
@@ -562,9 +600,14 @@ def save_history(session: Session, history: DemoHistory, *, user_id: str) -> Non
         session.add(goal)
         session.flush()
 
+    for item in history.cardio:
+        payload = CardioInput.model_validate(item)
+        identity = demo_id("cardio", payload.kind, payload.performed_on)
+        session.add(CardioEntry(id=identity, user_id=user_id, **payload.model_dump()))
+
 
 def is_demo_database(path: Path) -> bool:
-    """True when every workout and body measurement in the file carries the demo label."""
+    """True when every workout, measurement and cardio entry carries the demo label."""
     engine = make_engine(Settings(database_url=f"sqlite:///{path.as_posix()}"))
     try:
         with Session(engine) as session:
@@ -572,6 +615,9 @@ def is_demo_database(path: Path) -> bool:
                 *session.scalars(select(Workout.notes)),
                 *session.scalars(select(BodyMeasurement.notes)),
             }
+            # A demo of an earlier version has no such table.
+            if inspect(engine).has_table(CardioEntry.__tablename__):
+                notes |= {*session.scalars(select(CardioEntry.notes))}
     except DatabaseError:
         return False
     finally:
@@ -635,8 +681,8 @@ def main() -> None:
     )
     print(
         f"Created {options.output.resolve()} with {len(history.workouts)} synthetic workouts, "
-        f"{len(history.measurements)} body measurements and {len(history.goals)} goals up to "
-        f"{options.end_date}."
+        f"{len(history.measurements)} body measurements, {len(history.goals)} goals and "
+        f"{len(history.cardio)} cardio entries up to {options.end_date}."
     )
 
 

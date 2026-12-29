@@ -76,13 +76,17 @@ const notebookText = [
   'Superset {',
   'Triceps pushdown 30x12(!)',
   'DB lateral raise 10x15 (slow) }',
-  'Rower 10 min',
+  'Bieżnia 1.5 km 8:15 min',
   '',
   '10.12',
   'Assisted pull up',
   '+20 x 8, 7(X)',
   'Lat pulldown dropset: 60x10, 50x8, 40x8',
   'Zercher carry thing: 60x20(3)',
+  '',
+  '11.12',
+  'Basen 800m x30 min',
+  'Rower 20 km 1:20',
 ].join('\n')
 
 test('notebook import', async ({ page }, testInfo) => {
@@ -93,11 +97,18 @@ test('notebook import', async ({ page }, testInfo) => {
   await expect(page.getByText('2 workouts found, 2 to import with 7 exercises and 16 sets.', { exact: true })).toBeVisible()
   // Confirm the uncertain name with its first suggestion; the unrecognized one is left to confirm.
   await page.getByRole('button', { name: / for “Incline DB pres”$/ }).first().click()
-  await expect(page.getByText('1 name to confirm.', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 name to confirm and 1 cardio entry to check.', { exact: true })).toBeVisible()
   await page.getByRole('combobox', { name: 'Gym', exact: true }).first().selectOption({ label: 'Synthetic demo gym' })
   await expect(page.locator('.notebook-workout').nth(1).getByRole('heading', { level: 3 })).toContainText('Synthetic demo gym')
-  await expect(page.getByText('1 name to confirm.', { exact: true })).toBeVisible()
-  await expect(page.locator('.notebook-workout')).toHaveCount(2)
+  await expect(page.getByText('1 name to confirm and 1 cardio entry to check.', { exact: true })).toBeVisible()
+  await expect(page.locator('.notebook-workout')).toHaveCount(5)
+  if (testInfo.project.name === 'desktop') {
+    const cardio = page.locator('.notebook-workouts').filter({ has: page.getByRole('heading', { name: 'Cardio', exact: true }) })
+    // The bar with the status would cover the last entry.
+    const hidden = await page.addStyleTag({ content: '.notebook-actions { visibility: hidden }' })
+    await capture(page, testInfo, 'notebook-cardio', cardio)
+    await hidden.evaluate((element) => (element as HTMLElement).remove())
+  }
   if (testInfo.project.name === 'desktop') {
     // For the README: the text and the names to confirm.
     await resize(page, testInfo, 1240)
@@ -108,6 +119,14 @@ test('notebook import', async ({ page }, testInfo) => {
   if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.notebook-workout').first())
   else await page.evaluate(() => window.scrollTo(0, 0))
   await capture(page, testInfo, 'notebook-import')
+})
+
+test('cardio', async ({ page }, testInfo) => {
+  await page.goto('/#/cardio')
+  await expect(page.locator('.recharts-bar')).toHaveCount(2)
+  await resize(page, testInfo, 1500)
+  if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.cardio-chart').first())
+  await capture(page, testInfo, 'cardio')
 })
 
 test('history', async ({ page }, testInfo) => {

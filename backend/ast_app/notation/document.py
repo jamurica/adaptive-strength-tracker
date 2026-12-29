@@ -6,6 +6,8 @@ a date. A line holding only a four-digit year sets the year for the dates after 
 line is a readiness line (``ast_app.notation.readiness``), an exercise line (a name and sets), a name
 line (a name alone, whose sets follow), a line of sets (continuing the exercise named above it) or a
 superset brace. A readiness line belongs to its workout and leaves the exercise above it open. The
+A line that names a kind of cardio with a time or a distance is no
+exercise: ``ast_app.notation.cardio`` reads it, and it stands beside the workouts. The
 sets themselves are read later by :func:`ast_app.notation.sets.parse_sets`, because their meaning
 depends on the loading convention, which the user chooses in the import preview.
 """
@@ -15,7 +17,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
-from ast_app.domain import LoadingConvention
+from ast_app.domain import CardioKind, LoadingConvention
+from ast_app.notation.cardio import CardioLine, read_cardio
 from ast_app.notation.issues import READINESS_ISSUES, Issue, IssueCode
 from ast_app.notation.readiness import (
     Readiness,
@@ -71,6 +74,8 @@ class NotebookExercise:
     segments: list[Segment] = field(default_factory=list)
     # A refused name keeps the lines of sets below it from being reported again.
     refused: bool = False
+    # Its lines as written, for a line that turns out to be cardio.
+    written: list[str] = field(default_factory=list)
 
     @property
     def set_text(self) -> str:
@@ -96,10 +101,22 @@ class NotebookWorkout:
         return f"{DEFAULT_TITLE} {self.performed_on:%d.%m.%Y}"
 
 
+@dataclass(frozen=True)
+class NotebookCardio:
+    """A cardio line of a day. ``day_line`` is the date line above it."""
+
+    line: int
+    day_line: int
+    performed_on: date | None
+    text: str
+    read: CardioLine
+
+
 @dataclass
 class NotebookDocument:
     workouts: list[NotebookWorkout]
     issues: list[Issue]
+    cardio: list[NotebookCardio] = field(default_factory=list)
 
 
 def match_name(name: str) -> str:
@@ -128,6 +145,21 @@ def is_cardio(set_text: str) -> bool:
     return CARDIO_UNIT.search(outside) is not None and SETS_IN_TEXT.search(outside) is None
 
 
+def cardio_line(text: str, *, without_sets: bool) -> CardioLine | None:
+    """The cardio of a line that would be no strength entry, or None.
+
+    ``without_sets`` says that the line has no sets in any case. Another one is cardio only when it
+    names a kind for certain and has a unit, which no line of sets has: "Rowerek 3x20" stays sets.
+    """
+    read = read_cardio(text)
+    if read is None or without_sets:
+        return read
+    if read.kind == CardioKind.OTHER:
+        return None
+    clock = read.has_clock and SETS_IN_TEXT.search(outside_parentheses(text)) is None
+    return read if read.has_units or clock else None
+
+
 def outside_parentheses(text: str) -> str:
     previous = None
     while previous != text:
@@ -154,6 +186,7 @@ class Reader:
         self.today = today
         self.workouts: list[NotebookWorkout] = []
         self.issues: list[Issue] = []
+        self.cardio: list[NotebookCardio] = []
         self.exercise: NotebookExercise | None = None
         self.superset: int | None = None
         self.superset_line: int | None = None
@@ -177,11 +210,22 @@ class Reader:
         if not exercise.segments:
             self.issue(IssueCode.NAME_WITHOUT_SETS, exercise.line, exercise.name)
             return
-        if is_cardio(exercise.set_text):
+        without_sets = is_cardio(exercise.set_text)
+        written = " ".join(exercise.written)
+        cardio = cardio_line(written, without_sets=without_sets)
+        if cardio is not None:
+            self.add_cardio(exercise.line, written, cardio)
+            return
+        if without_sets:
             text = f"{exercise.name} {exercise.set_text}"
             self.issue(IssueCode.LINE_WITHOUT_SETS, exercise.line, text)
             return
         self.workout.exercises.append(exercise)
+
+    def add_cardio(self, line: int, text: str, read: CardioLine) -> None:
+        workout = self.workout
+        assert workout is not None
+        self.cardio.append(NotebookCardio(line, workout.line, workout.performed_on, text, read))
 
     def close_superset(self) -> None:
         if self.superset is not None:
@@ -200,7 +244,11 @@ class Reader:
                 for issue in self.issues
                 if issue.code not in READINESS_ISSUES or (issue.line or 0) < workout.line
             ]
-            self.issue(IssueCode.WORKOUT_WITHOUT_EXERCISES, workout.line, workout_label(workout))
+            if not self.cardio or self.cardio[-1].day_line != workout.line:
+                code = IssueCode.WORKOUT_WITHOUT_EXERCISES
+                self.issue(code, workout.line, workout_label(workout))
+            elif workout.readiness_written:
+                self.issue(IssueCode.READINESS_OF_CARDIO, workout.line, workout_label(workout))
             self.workouts.pop()
 
     def read(self, text: str) -> NotebookDocument:
@@ -227,7 +275,7 @@ class Reader:
         if self.awaiting_brace is not None:
             self.issue(IssueCode.SUPERSET_WITHOUT_BRACE, self.awaiting_brace, "Superset")
         self.close_workout()
-        return NotebookDocument(self.workouts, self.issues)
+        return NotebookDocument(self.workouts, self.issues, self.cardio)
 
     def open_superset(self, line: int) -> None:
         self.close_exercise()
@@ -323,6 +371,10 @@ class Reader:
                 self.issue(IssueCode.FUTURE_DATE, number, line)
         self.supersets_in_workout = 0
         self.workouts.append(NotebookWorkout(number, performed_on, gym))
+        # "12.05 Basen 600m 25 min": the day of a workout keeps this text as its gym, as before.
+        cardio = cardio_line(gym, without_sets=False) if gym else None
+        if gym and cardio is not None:
+            self.add_cardio(number, gym, cardio)
 
     def read_readiness_line(self, number: int, line: str, indent: int) -> None:
         workout = self.workout
@@ -348,10 +400,16 @@ class Reader:
             self.issue(IssueCode.EXERCISE_BEFORE_DATE, number, line, indent)
             return
         if SET_START.match(line):
-            if self.exercise is None:
+            # "5 km bieg 25 min" names its kind after the number, so it continues nothing.
+            cardio = cardio_line(line, without_sets=False)
+            if cardio is not None and SETS_IN_TEXT.search(outside_parentheses(line)) is None:
+                self.close_exercise()
+                self.add_cardio(number, line, cardio)
+            elif self.exercise is None:
                 self.issue(IssueCode.SETS_WITHOUT_EXERCISE, number, line, indent)
             else:
                 self.exercise.segments.append(Segment(number, indent, line))
+                self.exercise.written.append(line)
             return
         self.close_exercise()
         name, sets, column = split_name(line)
@@ -362,6 +420,7 @@ class Reader:
             drop_set=DROP_SET.search(name) is not None,
             superset=self.superset,
             to_failure=TO_FAILURE.search(name) is not None,
+            written=[line],
         )
         if len(name) > NAME_MAX_LENGTH:
             self.issue(IssueCode.NAME_TOO_LONG, number, name, indent)

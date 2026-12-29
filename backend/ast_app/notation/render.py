@@ -3,6 +3,7 @@
 from collections.abc import Callable
 
 from ast_app.domain import LoadingConvention, SetType
+from ast_app.notation.cardio import CardioLine
 from ast_app.notation.document import (
     NotebookDocument,
     NotebookExercise,
@@ -56,6 +57,25 @@ def render_readiness(readiness: Readiness) -> str:
     return " · ".join(parts)
 
 
+def render_duration(seconds: int) -> str:
+    minutes, rest = divmod(seconds, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{rest:02}" if hours else f"{minutes}:{rest:02}"
+
+
+def render_cardio(read: CardioLine) -> str:
+    parts = [read.kind.value if read.kind is not None else "unknown kind"]
+    if read.duration_s is not None:
+        parts.append(render_duration(read.duration_s))
+    if read.distance_m is not None:
+        parts.append(f"{read.distance_m} m")
+    if read.note:
+        parts.append(f'note "{read.note}"')
+    if read.question is not None:
+        parts.append(f"asks {read.question}")
+    return " · ".join(parts)
+
+
 def render_document(
     document: NotebookDocument,
     convention_of: Callable[[NotebookExercise], LoadingConvention],
@@ -73,5 +93,9 @@ def render_document(
                 header += f" · superset {exercise.superset}"
             lines.append(header)
             lines.extend(render_parse(exercise_sets(exercise, convention_of(exercise)), "    "))
+    for entry in document.cardio:
+        day = entry.performed_on.isoformat() if entry.performed_on else "invalid date"
+        lines.append(f"Cardio {day}")
+        lines.append(f"  {render_cardio(entry.read)}")
     lines.extend(render_issue(issue) for issue in document.issues)
     return lines

@@ -88,7 +88,13 @@ def test_draft_progress_edit_copy_and_delete(
     assert activity["draft_workouts"] == 1
     assert activity["logged_sets"] == 2
     assert len(activity["weekly_activity"]) == 8
-    assert activity["weekly_activity"][-1] == {"week_start": "2026-02-16", "workouts": 1}
+    assert activity["weekly_activity"][-1] == {
+        "week_start": "2026-02-16",
+        "workouts": 1,
+        "cardio": 0,
+        "cardio_duration_s": 0,
+        "cardio_distance_m": 0,
+    }
     assert {item["id"] for item in activity["recent_workouts"]} == {duplicate["id"], saved["id"]}
 
     assert client.delete(workout_url).status_code == 204

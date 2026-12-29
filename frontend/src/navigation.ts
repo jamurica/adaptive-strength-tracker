@@ -22,6 +22,7 @@ export const links = {
   goal: (id: string) => `#/goals/${encodeURIComponent(id)}`,
   equipment: '#/equipment',
   body: '#/body',
+  cardio: '#/cardio',
   administration: '#/administration',
   settings: '#/settings',
   /** The same page, at the names remembered from notes. */

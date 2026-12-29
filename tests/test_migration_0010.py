@@ -16,6 +16,7 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, CREATED, structure
 from test_migration_0003 import (
+    CARDIO_TABLES,
     LIGHTER_COLUMNS,
     LIGHTER_TABLES,
     OWN_PLAN_TABLES,
@@ -121,8 +122,13 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_every_row(
         "index:ix_plan_proposals_plan_revision_id",
     }
     assert before["plan_proposals"] <= tables["plan_proposals"]
-    # Only what later ones add is missing. test_migration_0012 compares the models with head.
-    assert later_names(engine) == {*TARGET_COLUMNS, *LIGHTER_TABLES, *LIGHTER_COLUMNS}
+    # Only what later ones add is missing. test_migration_0013 compares the models with head.
+    assert later_names(engine) == {
+        *TARGET_COLUMNS,
+        *LIGHTER_TABLES,
+        *LIGHTER_COLUMNS,
+        *CARDIO_TABLES,
+    }
     with engine.connect() as connection:
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
 

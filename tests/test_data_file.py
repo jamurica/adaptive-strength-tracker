@@ -234,6 +234,11 @@ def fill(client: TestClient) -> None:
     shares = {"lighter_load_percent": 85, "lighter_sets_percent": 50}
     send(client, "PUT", "/settings", {"body_mass_max_age_days": 40, "default_sets": 2} | shares)
     send(client, "POST", "/lighter-weeks", {"starts_on": (DAY + timedelta(days=30)).isoformat()})
+    for entry in (
+        {"kind": "pool", "duration_s": 1500, "distance_m": 600, "notes": "Synthetic swim"},
+        {"kind": "bike", "duration_s": 3600},
+    ):
+        send(client, "POST", "/cardio", {"performed_on": DAY.isoformat()} | entry)
     # An own plan with two revisions. It is switched off, so the pages above stay as they are.
     target = {"target_load_kg": 100, "target_by": "2027-03-31"}
     lines = [{"exercise_id": bench, "sets": 4} | target, {"muscle": "shoulders"}]
@@ -286,6 +291,8 @@ def pages(client: TestClient) -> dict[str, object]:
         "/notebook/names",
         "/plans",
         "/lighter-weeks",
+        "/cardio",
+        "/cardio/summary?as_of=2026-11-30",
     ]
     result = {}
     for path in paths:
@@ -602,6 +609,34 @@ def test_the_same_workouts_entered_in_both_databases_are_not_there_twice(
     known = {row["id"] for row in exported(other)["tables"]["workouts"]}
     outcomes = exported(other)["tables"]["recommendation_outcomes"]
     assert {row["workout_id"] for row in outcomes if row["workout_id"]} <= known
+
+
+def test_the_same_cardio_in_both_databases_is_not_there_twice(
+    full: TestClient, target: tuple[Settings, TestClient]
+) -> None:
+    """Two databases with the same page of a notebook, and one value corrected here."""
+    settings, other = target
+    text = "20.11\nBasen 400m x20 min\nBasen 400m x20 min\nBieg 5 km 30 min\n"
+    page = {"text": text, "year": 2026, "today": "2026-12-01"}
+    for client in (full, other):
+        assert client.post(f"{API}/notebook/import", json=page).json()["cardio"] == 3
+    run = next(item for item in other.get(f"{API}/cardio").json() if item["kind"] == "run")
+    corrected = {"performed_on": "2026-11-20", "kind": "run", "duration_s": 1799}
+    assert other.put(f"{API}/cardio/{run['id']}", json=corrected).status_code == 200
+    data = exported(full)
+    # Two of the five come from the forms of the other database.
+    assert counted(upload(other, data))["cardio_entries"] == (5, 2, 2, 1)
+    assert counted(upload(other, data))["cardio_entries"] == (5, 0, 4, 1)
+    assert row_counts(settings)["cardio_entries"] == 5
+
+
+def test_a_file_from_before_the_cardio_is_read(
+    full: TestClient, target: tuple[Settings, TestClient]
+) -> None:
+    data = exported(full)
+    del data["tables"]["cardio_entries"]
+    upload(target[1], data)
+    assert target[1].get(f"{API}/cardio").json() == []
 
 
 def test_two_equal_workouts_of_one_day_both_arrive(

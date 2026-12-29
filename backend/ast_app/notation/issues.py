@@ -61,6 +61,7 @@ class IssueCode(StrEnum):
     REPEATED_READINESS = "repeated_readiness"
     READINESS_BEFORE_DATE = "readiness_before_date"
     DATE_LINE_WITH_READINESS = "date_line_with_readiness"
+    READINESS_OF_CARDIO = "readiness_of_cardio"
 
 
 WARNINGS = frozenset(
@@ -71,6 +72,7 @@ WARNINGS = frozenset(
         IssueCode.LINE_WITHOUT_SETS,
         IssueCode.WORKOUT_WITHOUT_EXERCISES,
         IssueCode.READINESS_TEXT,
+        IssueCode.READINESS_OF_CARDIO,
     }
 )
 
@@ -132,7 +134,7 @@ MESSAGES = {
     IssueCode.YEAR_ROLLOVER: "The date is earlier in the calendar than the one before: next year.",
     IssueCode.SETS_WITHOUT_EXERCISE: "Sets without an exercise name above them.",
     IssueCode.NAME_WITHOUT_SETS: "An exercise name without sets: skipped.",
-    IssueCode.LINE_WITHOUT_SETS: "A line without sets, such as cardio: skipped.",
+    IssueCode.LINE_WITHOUT_SETS: "A line without sets: skipped.",
     IssueCode.NAME_TOO_LONG: "An exercise name can be up to 120 characters.",
     IssueCode.SETS_IN_NAME: (
         "Sets inside the exercise name: put a space or a colon between the name and its sets."
@@ -155,6 +157,9 @@ MESSAGES = {
     IssueCode.READINESS_BEFORE_DATE: "A readiness line before the first date line.",
     IssueCode.DATE_LINE_WITH_READINESS: (
         "A date line with readiness: put sleep, energy and soreness on their own line."
+    ),
+    IssueCode.READINESS_OF_CARDIO: (
+        "Sleep, energy and soreness belong to a strength workout. This day has only cardio: skipped."
     ),
 }
 

@@ -403,6 +403,10 @@ class WorkoutSummary(APIModel):
 class WeeklyActivity(APIModel):
     week_start: CalendarDate
     workouts: int
+    # Cardio is no workout. It stands beside them.
+    cardio: int
+    cardio_duration_s: int
+    cardio_distance_m: int
 
 
 class Dashboard(APIModel):

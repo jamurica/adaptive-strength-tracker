@@ -193,7 +193,7 @@ export const notationIssueCodes = [
   'sets_without_exercise', 'name_without_sets', 'line_without_sets', 'name_too_long', 'sets_in_name',
   'workout_without_exercises', 'stray_brace', 'nested_superset', 'unclosed_superset', 'superset_without_brace',
   'invalid_sleep', 'invalid_energy', 'invalid_soreness', 'unrecognized_readiness', 'readiness_text',
-  'repeated_readiness', 'readiness_before_date', 'date_line_with_readiness',
+  'repeated_readiness', 'readiness_before_date', 'date_line_with_readiness', 'readiness_of_cardio',
 ] as const
 export type NotationIssueCode = typeof notationIssueCodes[number]
 
@@ -256,6 +256,79 @@ export interface NotebookInput {
   names: NotebookNameChoice[]
   equipment: NotebookEquipmentChoice[]
   workouts: NotebookWorkoutChoice[]
+  cardio: NotebookCardioChoice[]
+}
+
+export type CardioKind = 'pool' | 'run' | 'treadmill' | 'bike' | 'elliptical' | 'other'
+
+/** Seconds for 100 metres or for a kilometre, or kilometres per hour. */
+export interface CardioPace {
+  value: number
+  unit: 'per_100_m' | 'per_km' | 'km_per_hour'
+}
+
+export interface CardioEntry {
+  id: string
+  performed_on: string
+  kind: CardioKind
+  duration_s: number | null
+  distance_m: number | null
+  notes: string | null
+  original_text: string | null
+  pace: CardioPace | null
+}
+
+export interface CardioWeek {
+  week_start: string
+  entries: number
+  duration_s: number
+  distance_m: number
+  without_duration: number
+  without_distance: number
+}
+
+export interface CardioBest {
+  kind: CardioKind
+  entries: number
+  longest: CardioEntry
+  longest_by: 'distance' | 'duration'
+  fastest: CardioEntry | null
+}
+
+export interface CardioSummary {
+  weeks: CardioWeek[]
+  bests: CardioBest[]
+}
+
+/** The values of one cardio line. A time or distance given here, also null, answers its question. */
+export interface NotebookCardioChoice {
+  index: number
+  include?: boolean
+  performed_on?: string
+  kind?: CardioKind
+  duration_s?: number | null
+  distance_m?: number | null
+}
+
+export type NotebookCardioQuestion =
+  | 'kind_unclear' | 'no_values' | 'unread_number' | 'several_values' | 'time_without_unit' | 'metres_or_minutes'
+  | 'pace_differs' | 'unlikely_speed'
+
+export interface NotebookCardioPreview {
+  index: number
+  line: number
+  text: string
+  performed_on: string | null
+  kind: CardioKind | null
+  duration_s: number | null
+  distance_m: number | null
+  pace: CardioPace | null
+  note: string | null
+  include: boolean
+  duplicate: 'existing' | 'paste' | null
+  question: NotebookCardioQuestion | null
+  readings: { duration_s: number | null; distance_m: number | null; pace: CardioPace | null }[]
+  issues: NotationIssue[]
 }
 
 export interface NotebookName {
@@ -337,10 +410,14 @@ export interface NotebookSummary {
   unresolved_names: number
   equipment_questions: number
   same_date: number
+  cardio: number
+  cardio_included: number
+  cardio_questions: number
 }
 
 export interface NotebookPreview {
   workouts: NotebookWorkoutPreview[]
+  cardio: NotebookCardioPreview[]
   names: NotebookName[]
   equipment: NotebookEquipmentGroup[]
   issues: NotationIssue[]
@@ -357,6 +434,8 @@ export interface NotebookImportResult {
   remembered_names: number
   working_sets_without_rir: number
   workout_ids: string[]
+  cardio: number
+  cardio_skipped: number
 }
 
 export interface WorkoutSummary {
@@ -374,7 +453,13 @@ export interface DashboardData {
   draft_workouts: number
   logged_sets: number
   recent_workouts: WorkoutSummary[]
-  weekly_activity: { week_start: string; workouts: number }[]
+  weekly_activity: {
+    week_start: string
+    workouts: number
+    cardio: number
+    cardio_duration_s: number
+    cardio_distance_m: number
+  }[]
 }
 
 export interface TransferResult {

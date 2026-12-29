@@ -14,6 +14,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import structure
 from test_migration_0003 import (
+    CARDIO_TABLES,
     LIGHTER_COLUMNS,
     LIGHTER_TABLES,
     OWN_PLAN_COLUMNS,
@@ -57,6 +58,7 @@ def test_upgrade_adds_an_empty_choice_and_downgrade_restores_the_table(
             *OWN_PLAN_TABLES,
             *OWN_PLAN_COLUMNS,
             *LIGHTER_TABLES,
+            *CARDIO_TABLES,
             *LIGHTER_COLUMNS,
         }
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []

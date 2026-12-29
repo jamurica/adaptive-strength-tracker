@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from ast_app import cardio
 from ast_app.catalog import resolve_exercise
 from ast_app.database import get_session
 from ast_app.domain import SetStatus, WorkoutStatus
@@ -416,13 +417,20 @@ def dashboard(
     )
     for workout_day in performed_on:
         week_totals[workout_day - timedelta(days=workout_day.weekday())] += 1
-    weeks = [first_week + timedelta(weeks=offset) for offset in range(8)]
+    cardio_weeks = cardio.weekly(cardio.owner_entries(session, user_id=user_id), today=day, weeks=8)
     return Dashboard(
         completed_workouts=totals.get(WorkoutStatus.COMPLETED, 0),
         draft_workouts=totals.get(WorkoutStatus.DRAFT, 0),
         logged_sets=logged_sets or 0,
         recent_workouts=workout_summaries(session, user_id=user_id, limit=5),
         weekly_activity=[
-            WeeklyActivity(week_start=week, workouts=week_totals[week]) for week in weeks
+            WeeklyActivity(
+                week_start=week.week_start,
+                workouts=week_totals[week.week_start],
+                cardio=week.entries,
+                cardio_duration_s=week.duration_s,
+                cardio_distance_m=week.distance_m,
+            )
+            for week in cardio_weeks
         ],
     )

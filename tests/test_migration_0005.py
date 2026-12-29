@@ -19,6 +19,7 @@ from sqlalchemy import Engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from test_migration_0002 import BENCH, CREATED, alembic_config, insert_v01_history, structure
 from test_migration_0003 import (
+    CARDIO_TABLES,
     LATER_TABLES,
     LIGHTER_TABLES,
     OWN_PLAN_TABLES,
@@ -132,6 +133,7 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v031(
             *SETTINGS_TABLES,
             *OWN_PLAN_TABLES,
             *LIGHTER_TABLES,
+            *CARDIO_TABLES,
         }
         assert connection.execute(text("PRAGMA foreign_key_check")).all() == []
     later = set(LATER_TABLES) - {
@@ -139,6 +141,7 @@ def test_upgrade_adds_empty_tables_and_downgrade_restores_v031(
         *SETTINGS_TABLES,
         *OWN_PLAN_TABLES,
         *LIGHTER_TABLES,
+        *CARDIO_TABLES,
     }
     assert {name for name in later if not name.startswith("ix_")} == NEW_TABLES
 

@@ -100,7 +100,7 @@ def test_set_issues_are_mapped_to_their_line_and_column() -> None:
 
 
 def test_names_without_sets_lines_without_sets_and_empty_workouts_are_warnings() -> None:
-    document = read("15.03\nFace pull\nRower 20 min\nPlank 60s\n16.03\nBieżnia 30 min\n")
+    document = read("15.03\nFace pull\nPullover 20 min\nPlank 60s\n16.03\nStretching 30 min\n")
     assert names(document) == []
     assert issue_codes(document) == [
         (IssueCode.NAME_WITHOUT_SETS, 2),
@@ -312,11 +312,8 @@ def test_a_brace_before_sets_outside_a_superset_is_reported_and_the_sets_are_rea
     assert [e.name for e in nested.workouts[0].exercises] == ["Curl", "Dip"]
 
 
-@pytest.mark.parametrize(
-    "line",
-    ["Basen 600m x25 min", "Rower 10 km x 2", "Bieżnia 1.2 km 5:20 min", "Plank 60 s, 45 s"],
-)
-def test_cardio_with_units_is_skipped_with_a_warning(line: str) -> None:
+@pytest.mark.parametrize("line", ["Plank 60 s, 45 s", "Farmer walk 40 m", "Walking lunges 20 m"])
+def test_a_line_with_units_and_no_cardio_is_skipped_with_a_warning(line: str) -> None:
     document = read(f"12.03\n{line}\nRow 50x10\n")
     assert issue_codes(document) == [(IssueCode.LINE_WITHOUT_SETS, 2)]
     assert names(document) == [["Row"]]

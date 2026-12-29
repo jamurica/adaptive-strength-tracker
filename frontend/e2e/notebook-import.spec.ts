@@ -47,7 +47,7 @@ test('notebook import confirms names and equipment, then recognizes them and ski
     'Triceps pushdown 30x12(!)',
     'DB lateral raise 10x15 (BARK!) }',
     `${newName}: 60x10(2)`,
-    'Rower 20 min',
+    'Plank 60 s, 45 s',
   ].join('\n')
 
   await pasteNotebook(page, year, text)
@@ -55,7 +55,7 @@ test('notebook import confirms names and equipment, then recognizes them and ski
   await expect(page.getByText('1 workout found, 1 to import with 4 exercises and 7 sets.', { exact: true })).toBeVisible()
   await expect(page.getByText('2 names to confirm.', { exact: true })).toBeVisible()
   await expect(page.getByText('1 warning: shown at its workout, nothing blocked.', { exact: true })).toBeVisible()
-  await expect(page.getByText(/Line 7: A line without sets, such as cardio\. Skipped\./)).toBeVisible()
+  await expect(page.getByText(/Line 7: A line without sets\. Skipped\./)).toBeVisible()
   await expect(importButton).toBeDisabled()
 
   // An uncertain or unrecognized name is confirmed from the catalog, the other becomes a new exercise.
@@ -96,7 +96,7 @@ test('notebook import confirms names and equipment, then recognizes them and ski
 
   // The same page again: the remembered and new names are recognized and the workout is a duplicate.
   await pasteNotebook(page, year, text)
-  await expect(page.getByText('No workout is selected for import.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Nothing is selected for import.', { exact: true })).toBeVisible()
   // Names that need nothing are folded away.
   await page.getByText(/names recognized\. Check or change/).click()
   const names = page.getByRole('list', { name: 'Recognized names', exact: true })

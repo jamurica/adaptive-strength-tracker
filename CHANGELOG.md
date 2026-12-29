@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**To upgrade:** one migration, `0013_cardio`. Stop AST, back up the database, run `.\.venv\Scripts\python.exe -m alembic upgrade head` and start both servers again.
+
+**Cardio** (DECISIONS 118, [guide](docs/USER_GUIDE.md#21-record-your-cardio)). It changes nothing in the strength training.
+
+- **A page Cardio** for the pool, runs, the treadmill, the bike, the elliptical and other kinds: time or distance or both, with the pace, the last 12 weeks as charts, and the longest and fastest entry of each kind. The dashboard counts it beside the workouts.
+- **The notebook import reads cardio lines** that it skipped before, such as `Basen 800m x30 min`, and shows the time, distance and pace. What is not clear is asked. The same notes again add nothing twice, and a stored day can get only its cardio.
+- The file with all data and the backups have it. The strength entries of the same notes are read as before.
+
 **Two rare cases of the rules,** `ast-progression-v6` (DECISIONS 117). Every other target stays as it is.
 
 - **The lightest load of an equipment list is always the next one** after a lighter load. After 9 kg with a list from 10 kg on AST proposed 15 kg.

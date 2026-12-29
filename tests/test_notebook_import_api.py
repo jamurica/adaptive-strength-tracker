@@ -90,6 +90,9 @@ def test_catalog_names_and_aliases_are_recognized(
         "unresolved_names": 0,
         "equipment_questions": 0,
         "same_date": 0,
+        "cardio": 0,
+        "cardio_included": 0,
+        "cardio_questions": 0,
     }
     assert result["can_import"] is True
     assert workout_list(client) == []  # The preview stores nothing.
@@ -185,7 +188,8 @@ def test_supersets_drop_sets_and_marks_are_stored(
     )
     result = preview(client, text)
     [workout] = result["workouts"]
-    assert [issue["code"] for issue in workout["issues"]] == ["line_without_sets"]
+    assert workout["issues"] == []
+    assert [entry["text"] for entry in result["cardio"]] == ["Rower 20 min"]
     imported = run_import(client, text)
     stored = read_workout(client, imported["workout_ids"][0])
     pulldown, pushdown, raise_ = stored["exercises"]

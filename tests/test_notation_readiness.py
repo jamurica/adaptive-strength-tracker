@@ -182,7 +182,5 @@ def test_other_lines_with_these_words_keep_their_meaning() -> None:
         ("Sleep", "40x8"),
     ]
     assert not workout.readiness.recorded
-    assert found(document.issues) == [
-        ("line_without_sets", "Bike energy 20 min"),
-        ("name_without_sets", "sen dobry"),
-    ]
+    assert [item.text for item in document.cardio] == ["Bike energy 20 min"]
+    assert found(document.issues) == [("name_without_sets", "sen dobry")]

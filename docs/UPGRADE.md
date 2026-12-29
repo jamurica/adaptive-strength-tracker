@@ -4,6 +4,8 @@ What each version needs when you already have a database. The newest is on top. 
 
 ## Upgrade a V0.5 or V0.6 database
 
+The version after 0.6.0a8 adds one migration: `0013_cardio` creates the table of the cardio entries; no existing row changes. Stop the API, back up the database, run `.\.venv\Scripts\python.exe -m alembic upgrade head` and restart both servers. `alembic downgrade 0012_lighter_weeks` removes the entries and logs how many; every workout stays.
+
 Version 0.6.0a8 changes rules and adds no migration. Some targets change: a next load that is a third heavier or more waits until it can be done, a result in the range of your plan never lowers the load, and a break in a plan is a break of the exercise ([CHANGELOG](../CHANGELOG.md)). Restart both servers.
 
 Version 0.6.0a7 changes rules and adds no migration. Some targets change: a result above the repetition range now raises the load at least as the top of the range does ([CHANGELOG](../CHANGELOG.md)). Restart both servers.

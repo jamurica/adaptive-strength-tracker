@@ -67,6 +67,8 @@ TARGET_COLUMNS = ("training_plan_items.target_by", "training_plan_revisions.hidd
 # What 0012 adds: a table, and columns of a table of 0007.
 LIGHTER_TABLES = ("lighter_weeks",)
 LIGHTER_COLUMNS = ("user_settings.lighter_load_percent", "user_settings.lighter_sets_percent")
+# What 0013 adds.
+CARDIO_TABLES = ("cardio_entries", "ix_cardio_entries_owner_date")
 SETTINGS_TABLES = ("user_settings",)
 V05A_TABLES = (
     "gym_equipment_types",
@@ -78,6 +80,7 @@ V05A_TABLES = (
     "ix_plan_proposal_items_equipment_id",
 )
 LATER_TABLES = (
+    *CARDIO_TABLES,
     *LIGHTER_TABLES,
     *OWN_PLAN_TABLES,
     *SETTINGS_TABLES,

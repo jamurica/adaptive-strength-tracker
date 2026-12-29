@@ -46,6 +46,7 @@ from starlette.concurrency import run_in_threadpool
 
 from ast_app import (
     __version__,
+    cardio,
     catalog,
     goals,
     lighter_weeks,
@@ -145,6 +146,7 @@ PERSONAL = (
     Personal("workout_sets", parent="workout_exercise_id", place=("position",)),
     Personal("body_measurements", twin=("measured_on",)),
     Personal("lighter_weeks"),
+    Personal("cardio_entries"),
     Personal("user_exercise_aliases", twin=("normalized_name",)),
     Personal("progression_rep_ranges", twin=("exercise_id",)),
     Personal("goals"),
@@ -186,6 +188,7 @@ ADDED_LATER: frozenset[str | tuple[str, str]] = frozenset(
         ("user_settings", "lighter_load_percent"),
         ("user_settings", "lighter_sets_percent"),
         "lighter_weeks",
+        "cardio_entries",
         "training_plans",
         "training_plan_revisions",
         "training_plan_modules",
@@ -590,6 +593,7 @@ def check_contents(rows: Rows) -> None:
         "workouts": (workout_input, ("title",)),
         "body_measurements": (simple(BodyMeasurementInput), ()),
         "lighter_weeks": (simple(lighter_weeks.WeekInput), ()),
+        "cardio_entries": (simple(cardio.CardioInput), ()),
         "user_exercise_aliases": (simple(NameInput), ("name",)),
         "progression_rep_ranges": (simple(RepRangeInput), ()),
         "goals": (simple(GoalInput), ()),
@@ -718,11 +722,14 @@ class DataImport:
     other_muscles: list[str] = field(default_factory=list)
     # Workouts that were here before, by date and sets. Each stands for one workout of the file.
     workouts_here: dict[tuple[date, tuple], list[str]] = field(default_factory=dict)
+    # The cardio entry that was here before for one of the file.
+    cardio_here: dict[str, str] = field(default_factory=dict)
 
     def run(self) -> list[TableResult]:
         self.add_exercises()
         self.add_rules()
         self.workouts_here = self.find_workouts()
+        self.cardio_here = self.find_cardio()
         for item in PERSONAL:
             self.add_table(item)
         self.read_back()
@@ -922,6 +929,27 @@ class DataImport:
                     found[day, content].append(identity)
         return found
 
+    def find_cardio(self) -> dict[str, str]:
+        """The same entry typed or imported in two databases, as the notebook import finds it."""
+        rows = self.rows["cardio_entries"]
+        mine = {row["id"] for row in rows}
+        days = {row["performed_on"] for row in rows}
+        stored = cardio.stored_cardio(self.session, days, user_id=self.user_id)
+        here = {item.id for item in stored}
+        others = [row for row in rows if row["id"] not in here]
+        contents = [
+            cardio.CardioContent(
+                row["performed_on"],
+                row["original_text"],
+                row["kind"],
+                row["duration_s"],
+                row["distance_m"],
+            )
+            for row in others
+        ]
+        same = cardio.find_same(contents, [item for item in stored if item.id not in mine])
+        return {row["id"]: found for row, found in zip(others, same, strict=True) if found}
+
     def workout_twin(self, source_id: str, performed_on: date) -> str | None:
         content = notebook.fingerprint(
             (self.here["exercises"][entry["exercise_id"]], item["weight_kg"], item["repetitions"])
@@ -980,6 +1008,9 @@ class DataImport:
             return found
         if item.name == "workouts":
             twin = self.workout_twin(row["id"], row["performed_on"])
+            return self.read(table, table.c.id == twin) if twin else None
+        if item.name == "cardio_entries":
+            twin = self.cardio_here.get(row["id"])
             return self.read(table, table.c.id == twin) if twin else None
         if item.name == "lighter_weeks":
             # The one that has the same days, or some of them: two weeks never share a day.

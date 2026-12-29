@@ -6,7 +6,7 @@
 | --- | --- |
 | Label | Every workout title starts with "Synthetic". Every workout, body measurement and goal carries the note "Synthetic demo data. Not a real training log." Devices are named "Demo …" in the "Synthetic demo gym". |
 | Seed and end date | `20261216` and 2026-12-16 (`--seed`, `--end-date`) |
-| Span | 22 calendar weeks, up to 4 sessions per week, 73 completed workouts with the default seed, one planned draft, 39 body measurements and 5 goals |
+| Span | 22 calendar weeks, up to 4 sessions per week, 73 completed workouts with the default seed, one planned draft, 39 body measurements, 5 goals and 18 cardio entries |
 | Units | kg, cm, RIR in steps of 0.5 |
 | Identities | UUID version 5 from the training date and position, so they do not depend on the run |
 

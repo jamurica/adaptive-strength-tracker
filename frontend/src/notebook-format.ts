@@ -2,7 +2,7 @@ import type { GymOption } from './gym-equipment'
 import { messages } from './messages'
 import { loadText } from './notation-format'
 import type {
-  LoadingConvention, NotebookEquipmentChoice, NotebookEquipmentGroup, NotebookExercisePreview, NotebookInput,
+  LoadingConvention, NotebookCardioChoice, NotebookCardioPreview, NotebookEquipmentChoice, NotebookEquipmentGroup, NotebookExercisePreview, NotebookInput,
   NotebookName, NotebookNameChoice, NotebookPreview, NotebookWorkoutChoice, NotebookWorkoutPreview, ParsedSet, Readiness,
 } from './types'
 
@@ -18,10 +18,11 @@ export interface NotebookChoices {
   names: Record<string, NotebookNameChoice>
   equipment: Record<string, NotebookEquipmentChoice>
   workouts: Record<number, NotebookWorkoutChoice>
+  cardio: Record<number, NotebookCardioChoice>
 }
 
 export function noChoices(): NotebookChoices {
-  return { gym_id: null, names: {}, equipment: {}, workouts: {} }
+  return { gym_id: null, names: {}, equipment: {}, workouts: {}, cardio: {} }
 }
 
 export function groupKey(group: Pick<NotebookEquipmentGroup, 'key' | 'gym'>): string {
@@ -46,6 +47,7 @@ export function requestBody(text: string, year: string, today: string, choices: 
     equipment: Object.values(choices.equipment),
     // A title being typed may be blank for a moment; the server keeps the default title then.
     workouts: Object.values(choices.workouts).map(({ title, ...rest }) => title?.trim() ? { ...rest, title } : rest),
+    cardio: Object.values(choices.cardio),
   }
 }
 
@@ -88,6 +90,23 @@ export function chooseWorkout(
   return { ...choices, workouts: { ...choices.workouts, [index]: { ...current, ...change } } }
 }
 
+export function chooseCardio(
+  choices: NotebookChoices, index: number, change: Omit<NotebookCardioChoice, 'index'>,
+): NotebookChoices {
+  const current = choices.cardio[index] ?? { index }
+  return { ...choices, cardio: { ...choices.cardio, [index]: { ...current, ...change } } }
+}
+
+/** The values shown for a cardio line: the user's, before the next preview confirms them, else what was read. */
+export function cardioValues(entry: NotebookCardioPreview, choices: NotebookChoices) {
+  const choice = choices.cardio[entry.index]
+  return {
+    kind: choice?.kind ?? entry.kind,
+    duration_s: choice?.duration_s !== undefined ? choice.duration_s : entry.duration_s,
+    distance_m: choice?.distance_m !== undefined ? choice.distance_m : entry.distance_m,
+  }
+}
+
 /** The user's own equipment goes with its workouts to another gym, as in the workout form. */
 function carryEquipment(choices: NotebookChoices, workouts: NotebookWorkoutPreview[], gym: GymOption | null): NotebookChoices {
   const equipment = { ...choices.equipment }
@@ -117,11 +136,12 @@ export function chooseWorkoutGym(choices: NotebookChoices, workout: NotebookWork
  * import them again, so the next preview decides, and it leaves out what the history has.
  */
 export function withoutTicks(choices: NotebookChoices): NotebookChoices {
-  const workouts = Object.fromEntries(Object.entries(choices.workouts).map(([index, choice]) => {
-    const { include, ...rest } = choice
-    return [index, include === false ? choice : rest]
-  }))
-  return { ...choices, workouts }
+  const withoutTick = <Choice extends { include?: boolean }>(kept: Record<number, Choice>) =>
+    Object.fromEntries(Object.entries(kept).map(([index, choice]) => {
+      const { include, ...rest } = choice
+      return [index, include === false ? choice : rest]
+    })) as Record<number, Choice>
+  return { ...choices, workouts: withoutTick(choices.workouts), cardio: withoutTick(choices.cardio) }
 }
 
 /** A set in canonical words, as in the notation guide: 80 kg × 8 · RIR 1 · failure · drop · note “belt”. */
@@ -153,9 +173,10 @@ export function exerciseText(exercise: NotebookExercisePreview, name: NotebookNa
 export function statusLines(preview: NotebookPreview): string[] {
   const { summary } = preview
   const lines = [copy.summary(summary.workouts, summary.included, summary.exercises, summary.sets)]
-  const { errors, unresolved_names: names, equipment_questions: equipment } = summary
-  if (errors || names || equipment) lines.push(copy.blocking(errors, names, equipment))
-  else if (summary.included === 0) lines.push(copy.nothingIncluded)
+  if (summary.cardio) lines.push(copy.cardio.summary(summary.cardio, summary.cardio_included))
+  const { errors, unresolved_names: names, equipment_questions: equipment, cardio_questions: cardio } = summary
+  if (errors || names || equipment || cardio) lines.push(copy.blocking(errors, names, equipment, cardio))
+  else if (summary.included + summary.cardio_included === 0) lines.push(copy.nothingIncluded)
   else lines.push(copy.ready)
   if (summary.same_date) lines.push(copy.sameDateSummary(summary.same_date))
   if (summary.warnings) lines.push(copy.warnings(summary.warnings))

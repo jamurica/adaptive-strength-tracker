@@ -141,6 +141,15 @@ class PlanMuscle(StrEnum):
     CALVES = "calves"
 
 
+class CardioKind(StrEnum):
+    POOL = "pool"
+    RUN = "run"
+    TREADMILL = "treadmill"
+    BIKE = "bike"
+    ELLIPTICAL = "elliptical"
+    OTHER = "other"
+
+
 class ProposalStatus(StrEnum):
     """A saved next-workout proposal (V0.5a). MODIFIED is accepted with swapped exercises.
 
@@ -165,6 +174,8 @@ DEFAULT_MUSCLE_WEIGHTS = {MuscleRole.PRIMARY: 1.0, MuscleRole.SECONDARY: 0.5}
 # Plausibility bounds that catch entry errors such as a missing decimal separator.
 MAX_BODY_MASS_KG = 500
 MAX_CIRCUMFERENCE_CM = 300
+MAX_CARDIO_SECONDS = 24 * 60 * 60
+MAX_CARDIO_METRES = 1_000_000
 CIRCUMFERENCE_FIELDS = (
     "neck_cm",
     "chest_cm",

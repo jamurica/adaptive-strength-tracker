@@ -24,7 +24,10 @@ from ast_app.analytics import NO_TARGET, Action, Decision, RangeSource, Result
 from ast_app.domain import (
     CIRCUMFERENCE_FIELDS,
     MAX_BODY_MASS_KG,
+    MAX_CARDIO_METRES,
+    MAX_CARDIO_SECONDS,
     MAX_CIRCUMFERENCE_CM,
+    CardioKind,
     EquipmentType,
     Execution,
     ExerciseStatus,
@@ -512,6 +515,39 @@ class BodyMeasurement(CreatedAt, Base):
     thigh_cm: Mapped[float | None]
     calf_cm: Mapped[float | None]
     notes: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
+
+
+class CardioEntry(CreatedAt, Base):
+    """Swimming, running, cycling and the like: a time, a distance or both (DECISIONS 118).
+
+    It is no workout, and nothing of the strength side reads it. Its pace is worked out on request.
+    """
+
+    __tablename__ = "cardio_entries"
+    __table_args__ = (
+        Index("ix_cardio_entries_owner_date", "user_id", "performed_on"),
+        choice_constraint("kind", CardioKind, name="ck_cardio_entries_kind"),
+        CheckConstraint(
+            f"duration_s BETWEEN 1 AND {MAX_CARDIO_SECONDS}", name="ck_cardio_entries_duration"
+        ),
+        CheckConstraint(
+            f"distance_m BETWEEN 1 AND {MAX_CARDIO_METRES}", name="ck_cardio_entries_distance"
+        ),
+        CheckConstraint(
+            "duration_s IS NOT NULL OR distance_m IS NOT NULL", name="ck_cardio_entries_recorded"
+        ),
+    )
+
+    id: Mapped[Identifier]
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    performed_on: Mapped[date]
+    kind: Mapped[Choice]
+    duration_s: Mapped[int | None]
+    distance_m: Mapped[int | None]
+    notes: Mapped[str | None] = mapped_column(Text)
+    # The line of the notebook. The next import of the same notes recognizes the entry by it.
+    original_text: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utc_now, onupdate=utc_now)
 
 
