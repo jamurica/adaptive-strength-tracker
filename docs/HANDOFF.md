@@ -7,7 +7,7 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Release:** 0.6.0a7 on `main` ([CHANGELOG](../CHANGELOG.md)): the rules corrected after a simulated year (DECISIONS 107 to 112), without a migration.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Licence:** MIT since 2026-12-29 (user decision).
-- **The planned work is finished** (2026-12-29). One finished branch waits for a decision of the user (below). The further stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
+- **The planned work is finished** (2026-12-29). The branch `fix/first-loads` is being finished with the user's decisions (below). The further stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" has six jobs beside each other since 2026-12-28: `code`, `python` in three parts, `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, succeeded in every job. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0012_lighter_weeks` since 2026-12-27, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan and no lighter week. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "The lighter week on `main`, release 0.6.0a6 and the working database at 0012"). Change it only at the user's request, after a backup.
@@ -25,23 +25,33 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
-## Waiting for the user · the branch `fix/first-loads`
+## Active stage · The user's decisions on `fix/first-loads`, merge and release 0.6.0a8 (from 2026-12-29)
 
-Two corrected rules, `ast-progression-v5` and `ast-own-plan-v4`, are finished, reviewed and corrected on the **local** branch `fix/first-loads`. It is **not merged and not pushed:** the review found a P1, and the user's condition for that case was "do not merge, describe it". The P1 is corrected ([archive](handoff-archive.md), "Stage B, as it ended"). `main` has the rules of 0.6.0a7.
+User request, without supervision. English only in the repository, no private data or paths in it. The working database is not changed; trials use the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every stage; when a limit comes near, write the whole content of the remaining stages here and stop. End on `main`.
 
-**Decisions for the user:**
+**Decisions of the user on the last stage:**
 
-1. **Merge it?** Then: `git switch main`, `git merge --ff-only fix/first-loads`, the version 0.6.0a8 (`backend/ast_app/__init__.py`, `pyproject.toml`, `frontend/package.json` and its lock file, TOUR, USER_GUIDE, UPGRADE, PROJECT_STATUS, ROADMAP, a line in DECISIONS, "Unreleased" in the CHANGELOG), the local Polish guides, push, CI with the iPhone, and delete the branch. No migration. Besides the P1 one limit that was written before the change is broken to the letter: 154 standstills in the simulated year instead of 151 (`research/first-loads.md` on the branch). It looks like chance.
-2. **What is a break for a line that begins from an earlier day?** On the branch it counts from that day: after a light day 40 days ago the light line starts about 10% lighter, although the exercise was heavy every week. The other reading of "a break works as before" counts from the last day with the exercise, and the line would go on with its old load. The first is more careful, and it is how a line with sessions of its own works.
-3. **The end at 20 repetitions,** and the price of the first rule: the load rises later than before.
-4. **What never waits:** a load per side and added weight without a body mass, because nobody knows how much heavier the next one is.
-5. **A workout of the other module** may begin a line when its repetitions fit only this line.
+1. A break counts from the last day with the exercise in the same comparison group, also from another line of the plan. Whoever did it recently in another range had no break. A lighter week and discomfort work as before.
+2. The end of the wait at 20 repetitions stays.
+3. Both choices of the agent stay: a load per side and added weight without a body mass do not wait, and a line can begin from a workout of the other module when it fits only this line.
+4. Three older errors are corrected: a result in the range of the plan must not lower the load (80 kg × 10 in a plan with 8–12), the right text after nothing but zeros, the right day of a discomfort.
+5. 154 standstills instead of 151 are accepted. Say plainly that the criterion is not met, without moving the limit.
 
-**Found on the way, older than the branch and not changed:**
+**Stage A.** The changes on `fix/first-loads`, separate commits, a test for each that fails on the old code. Write down before the change which results are to change. Then compare before (`0de824d`) and after on the demo, on a copy of the user's database and in the quick simulation: apart from the cases written down nothing may change.
 
-- A load that is worked out again can lose one step to a rounding error: a single 80 kg × 10 in a plan with 8–12 gives 77.5 kg and not 80 kg. The same happens with 40, 87.5 and 95 kg.
-- After a session with 0 repetitions in every set the page says "Too many repetitions for an estimate".
-- The page of an own plan can name the wrong day for a discomfort: it takes the last workout with the exercise and not the one of the line.
+**Stage B.** A review of the whole branch by a separate agent that knows nothing of the work, the corrections after the earlier P1 included. It works out examples itself and checks the texts on the pages. Correct P1, P2 and clear P3. If it finds a P1, correct it and have a new agent review again. Merge only when the last review has no P1 and no open P2, and the results are identical apart from the cases written down. Then full verification, merge into `main`, push together with the two commits of documents on `main`, delete the branch, version 0.6.0a8, CHANGELOG, CI with the iPhone. Put the text of `.ast-local/rules-first-loads.pl.md` into the local Polish guides.
+
+**Stage C.** Tidying up.
+
+- AGENTS.md: add briefly the standing rules that the user repeats in every request, where they are missing: the working database changes only at an explicit request, after a checked copy and a trial; trials on the demo or a temporary copy that is deleted at the end; no private data or paths; the iPhone suite only in CI; a commit and HANDOFF.md after every stage, and before a limit the whole content of the rest; end on `main`; merge and push only with a permission written in the request. No repetitions, the file stays short.
+- Delete from `%TEMP%` only the folders `ast-year-*` and `ast-speed-*` of 27 and 28 December, after checking that no process uses them and that they hold no copy of the user's database that is needed elsewhere.
+
+**Report:** hashes, tests, CI, the result of the review, how many of the user's targets change, decisions for the user.
+
+### State
+
+- The expected changes and the criteria are written in `research/first-loads.md`, "The user's decisions, and three older errors", before the change.
+- **Next:** the changes of stage A in `backend/ast_app/analytics/progression.py` and `backend/ast_app/planning/own_workout.py`.
 
 ## Open issues
 
@@ -59,6 +69,6 @@ Two corrected rules, `ast-progression-v5` and `ast-own-plan-v4`, are finished, r
 
 ## Next executable step
 
-1. The user decides about `fix/first-loads` (above).
+1. The active stage above.
 2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
 3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

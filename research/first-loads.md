@@ -131,6 +131,30 @@ In 125 of the changed targets the reason `next_load_far` does not appear. The ne
 - **"Always"** holds for an unchanged body mass. For added weight and assistance the number is worked out with it, and half a kilogram to one more or less moved it by one in 5 of 810 cases.
 - **A session of the other module** can begin a line (written while the rule was made). "The lines are those of v3" would have left such a workout out, although it fits the range and is the newest one. It is taken only when its repetitions are outside the range of its own module.
 
+---
+
+# The user's decisions, and three older errors
+
+Decided on 2026-12-29, after the results above. This part too was **written and committed before the rules were changed**; its results follow below it. "Before" is now the program of `0de824d`, with both rules.
+
+**Stays as it is:** the end of the wait at 20 repetitions, no wait for a load per side and for added weight without a body mass, and a line that begins from a workout of the other module when its repetitions fit only this line. The 154 standstills instead of 151 are accepted. The limit is not moved: it said "no more", and it is not met.
+
+## What is going to change
+
+1. **A break counts from the last day with the exercise** in the same comparison group, also when that was in another line of the plan. Whoever did the exercise a few days ago in another range had no break. The same holds for a gap, which is a shorter break. *Changes:* lines of an own plan whose group has a later session that the line itself does not go on from, and that were a break or a gap only because of it. They get the target of the ordinary rules. *Does not change:* the rhythm that the days are compared with is still the one of the line. A lighter week still divides the time and hides no break, and discomfort still holds.
+2. **A result in the range never lowers the load.** Two causes, two changes:
+   - *The second session of an exercise in a plan.* Its load is worked out from the first result with two repetitions in reserve, so 80 kg × 8 in a plan with 8–12 gave 75 kg. When no set was below the range, or the result was far above it, and the estimate gives an easier load, the load now stays and the aim is one repetition more than the weakest set, up to the top of the range. *Does not change:* a result with a set below the range, and every load that the estimate leaves or raises.
+   - *A rounding error.* Where the estimate is exactly an available load, a rest of the division could make it a hair lighter, and it was rounded down by a whole step: 80 kg × 10 for 8–12 gave 77.5 kg, 60 kg × 10 gave 60 kg. It gives the load itself now, everywhere a load is worked out from the estimate. *Changes:* targets whose estimate is within a billionth of a kilogram of an available load, by one step up.
+3. **The text after nothing but zeros.** When no judged set of the last session has a repetition, the reason says that, and no longer "Too many repetitions for an estimate". No target changes.
+4. **The day of a discomfort.** When the load of a line is held for a discomfort, the workout names the session that it was recorded in, with its value. Before it named the last workout with the exercise, also when nothing was recorded there. No target changes. A discomfort in the last workout of all is named as before.
+
+## Criteria
+
+- Every changed target, reason and text on the demo, on a copy of the user's database and on random histories and plans belongs to one of the four points. One that does not is an error.
+- No load gets lighter by any of the changes, and no target becomes a break or a gap that was none.
+- **All targets** and the proposals without a plan change only by the rounding error and the text after zeros.
+- On the simulated year, the same people as above: sessions below the range by at most 0.5 percentage points more, circling by at most 0.2 per 100 sessions more, and large drops by at most a tenth more than before.
+
 ## Run it again
 
 ```powershell
