@@ -42,3 +42,99 @@ On the simulated year, people that were not used for a choice, before and after:
 - On the demo and on a copy of the user's database every changed target belongs to one of the two cases.
 
 If one of the limits under "not worse" is broken, the change is not merged.
+
+---
+
+# Results
+
+2026-12-29, after the change (`ast-progression-v5`, `ast-own-plan-v4`, DECISIONS 113 and 114). "Before" is the program of `7b5f41c` with the same histories, the same people and the same files of `research/`.
+
+**In short:** both changes do what was intended, and nothing outside the two cases changes. No target of the demo and none of the user's own changes. Three criteria are not met to the letter: two are explained under "Later changes", and the standstills of the simulated year are 154 instead of 151. An independent review found one P1 and four P2, so the branch is not merged without the user; the numbers below are those after their correction, on seeds that were not used before.
+
+## 1. A very large next step
+
+**Random histories,** 30,000 of one exercise with all loading conventions, devices, gaps, breaks and discomfort. The seeds were not used while the rule was written.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Steps of a third or more that the weakest set does not allow, without 20 repetitions | 1,221 | 109 |
+| Targets that differ | – | 1,916 |
+| Of them without a next load a third heavier or more | – | 0 |
+| Targets with a heavier load than before | – | 0 |
+| Targets that differ after discomfort or a break | – | 0 |
+
+In 125 of the changed targets the reason `next_load_far` does not appear. The next load is far there too, but rule 4 decides. In 88 the estimate allows a load in between, which is less than one step away and therefore no next load of its own. In 37 a gap holds the load as before, and only the name of the action differs.
+
+**Artificial people with light exercises:** 200 for each seed, two sessions a week for a year, on stacks with steps of 5 kg, on dumbbells and on cables, from the lightest loads on.
+
+| | Seed 2, before | after | Seed 3, before | after |
+| --- | ---: | ---: | ---: | ---: |
+| Sessions with at least half of the sets below the range | 33.4% | **6.5%** | 35.1% | **6.9%** |
+| Sessions in which not one repetition went up | 15.7% | 1.9% | 17.6% | 2.4% |
+| Steps back by a quarter or more | 3,266 | 529 | 3,426 | 548 |
+| Load at the end against the start, mean | 1.33 | 1.15 | 1.31 | 1.13 |
+
+- **The page keeps its word:** in no case did the load stay after every set had the number that the page had said. No load was held for this reason with 20 repetitions in every set.
+- **The end** was chosen on seed 1, by the share of sessions below the range: 34.9% before, 17.3% with an end at 15 repetitions, 10.8% at 17 and 5.8% at 20.
+- **The price** is in the last row. The load at the end is lower, because it is no longer tried before it can be done. These people get stronger with time and not by their load, so this says nothing about how well they train.
+
+## 2. A new plan with a heavy and a light line
+
+**Random plans,** 480 with new seeds, the bench press in one, two or three modules.
+
+| | Lines |
+| --- | ---: |
+| Exercise in one module, or equal ranges: lines that differ | 0 of 376 |
+| Line of a new plan, and a session of 90 days fits | 400 |
+| Of them begun from the last one that fits, before | 153 |
+| The same, after | 397 |
+| The session that fits is longer ago than 28 days | 139 |
+| Of them begun lighter, or held after discomfort | 129 |
+| Discomfort in the newest session: load held | 43 of 43 |
+| Nothing fits: lines that differ | 0 of 47 |
+
+- The other 3 of the 400 begin from a session of a lighter week that was done heavier than planned. Such a session counts as an ordinary one everywhere (METHODOLOGY, "A lighter week by hand").
+- Ten of the 139 are neither lighter nor held. In eight a lighter week lies in between, which divides the time without the exercise as everywhere. Two begin from a later session of a lighter week as above.
+- **A plan that already has workouts:** 111 of 376 lines differ, every one a line without a session of its own. 26 of them begin from a workout of the other module whose repetitions fit only this line, and 18 from the newest workout of the other module, because nothing fits.
+- **Checked by the reviewer's own scripts** as well, 1,100 other plans: no line with one range, no line with a session of its own and no list of substitutes changes.
+
+## The whole program
+
+**The demo:** 9 days with every target, 27 proposals and all goals ([the test](../tests/hybrid_results.py)). Only the names of the rules differ.
+
+**A copy of the user's database,** deleted afterwards: 1,019 targets on 36 days and 12 proposed workouts. None differs, today's 27 targets included. With a trial plan of a heavy and a light line for each exercise, 13 of 96 lines differ. 11 begin from an earlier day that fits, and 2 go on from the newest one, which fits, instead of being worked out again.
+
+**The simulated year, quick,** 48 people for each of two new seeds:
+
+| | Before | After | Limit |
+| --- | ---: | ---: | --- |
+| Workouts | 13,957 | 13,957 | |
+| Sessions of one exercise | 47,238 | 47,224 | |
+| Sessions below the range | 7.01% | 6.95% | at most 0.5 points more |
+| Circling, for 100 sessions | 1.296 | 1.279 | at most 0.2 more |
+| Large drops (9 and 12, then 11 and 10 on the two seeds) | 21 | 21 | at most a tenth more |
+| Standstills | 151 | **154** | no more, see below |
+| Standstills before a far step, counted apart | – | 13 | |
+| Four and more sessions in a row below the range (L9) | 17 | 13 | |
+| Strength after a year, median | +17.0% | +17.0% | |
+| Repetitions left in a set, mean | 4.02 | 3.93 | |
+
+**Standstills: the limit is not met to the letter.** There are three more. Only one of the 154 is a wait before a far step that the count did not recognize: 5 kg on a cable with 8, 9, 10, 11, 12 and 13 repetitions. 118 are the same in both programs, one is the same run two sessions shorter, and the others are at loads whose next step is less than a third, where neither rule decides. They come and go because a history goes another way after the first session that differs. In the nine people whose number differs it went up in four and down in five, by one to five each. The spread of such a sum is about seven, so three more are no sign of an effect. 96 people cannot rule out a small one.
+
+**The simulated year with every check,** six people with a heavy and a light line, seed 20261229, 748 workouts, on the final program: no error in any of the checks. Among them are 5,022 targets worked out a second time by an independent copy of the described rules, 56 lines of an own plan, and 26 lines of new plans that have to begin from the session named above (check L14, new).
+
+## Later changes
+
+- **Rule 4 is not touched** (written after the first run). The first criterion asks for no far step at all that the weakest set does not allow. In that run 98 of 1,235 were left, in the table above 109 of 1,221. All of them come from the rule for results far above the range, which reads the middle set and not the weakest one, and asks for two repetitions more than the lower end. 15 kg × 15, 15, 8 is such a case. There the estimate itself proposes the load, so the reason for the change does not apply. The criterion stays as it was written and counts as met with this exception.
+- **Where nothing fits,** the criterion said "the same workout as before" (changed after the review). The rule above it says "from the last session", and v3 did something else once the plan had workouts: it took the last session from before the plan. An exercise trained every week in the other module could then restart as after a break. The rule of the user decides, so such a line now begins from the last session of all.
+- **While a very large step waits,** the repetitions rise above every range, so "fits" alone missed the last weeks (changed after the review). Later sessions with the same load now go on from the one that fits.
+- **"Always"** holds for an unchanged body mass. For added weight and assistance the number is worked out with it, and half a kilogram to one more or less moved it by one in 5 of 810 cases.
+- **A session of the other module** can begin a line (written while the rule was made). "The lines are those of v3" would have left such a workout out, although it fits the range and is the newest one. It is taken only when its repetitions are outside the range of its own module.
+
+## Run it again
+
+```powershell
+.\.venv\Scripts\python.exe research\year_simulation.py --people 48 --workers 8 --seed 20270201 --quick
+```
+
+The random histories and plans were made by scripts that are not kept. The tests repeat their rules on smaller numbers: `test_the_load_rises_when_the_page_said_and_never_later_than_at_20` and `test_each_line_of_a_new_plan_begins_from_the_last_day_that_fits`.
