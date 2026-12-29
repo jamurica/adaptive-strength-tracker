@@ -1123,6 +1123,33 @@ def test_a_first_result_above_15_repetitions_waits_too() -> None:
     assert recommend(weekly(("10", [20, 20])), **options).target.load_kg == D(15)
 
 
+@pytest.mark.parametrize("reps", [10, 12, 15])
+def test_a_first_result_at_the_top_waits_for_a_far_load_and_says_so(reps: int) -> None:
+    options = {"device": stack("5", "10", "15"), "exercise": ExerciseProfile(), "from_first": True}
+    found = recommend(weekly(("10", [reps] * 3)), **options)
+    assert (found.action, target_tuple(found)) == (Action.INCREASE_REPS, (D(10), reps + 1, 3))
+    assert codes(found) == ["first_result", "top_reached", "next_load_far", "add_reps"]
+    # As after two sessions, in a gap too.
+    twice = recommend(weekly(*[("10", [reps] * 3)] * 2), **options)
+    assert target_tuple(twice) == target_tuple(found)
+    held = recommend(weekly(("10", [reps] * 3)), days=20, **options)
+    assert (held.action, target_tuple(held)) == (Action.HOLD_AFTER_GAP, (D(10), 10, 3))
+
+
+@pytest.mark.parametrize(("load", "needed"), [("7", 19), ("9", 18), ("4.5", 20)])
+def test_no_load_closer_than_a_step_comes_while_a_far_one_waits(load: str, needed: int) -> None:
+    """7 kg beside a grid of 2.5 kg: 7.5 kg is no step of its own, and the page said 19."""
+    options = {"exercise": ExerciseProfile(equipment_type=EquipmentType.CABLE)}
+    for reps in range(10, needed):
+        for sets in (weekly(*[(load, [reps] * 3)] * 2), weekly((load, [reps] * 3))):
+            found = recommend(sets, from_first=True, **options)
+            assert target_tuple(found) == (D(load), reps + 1, 3)
+            [far] = [item.values for item in found.reasons if item.code == "next_load_far"]
+            assert far["repetitions"] == needed
+    found = recommend(weekly(*[(load, [needed] * 3)] * 2), **options)
+    assert found.action == Action.INCREASE_LOAD and found.target.load_kg == far["load_kg"]
+
+
 def test_without_a_heavier_load_a_gap_says_what_it_said_before() -> None:
     # The heaviest plate, and no estimate above 15 repetitions: nothing waits for a next load.
     options = {"device": stack("5", "10"), "exercise": ExerciseProfile(), "from_first": True}
@@ -1140,8 +1167,11 @@ def test_without_a_heavier_load_a_gap_says_what_it_said_before() -> None:
         ("80", [12, 9, 8], (8, 12), (80, 9)),
         # At the top of a narrow range too: 100 kg x 5 allow 95 kg for 7.
         ("100", [5, 5, 5], (5, 5), (100, 5)),
-        # From two repetitions above the lower end on the estimate decides.
-        ("80", [10, 10, 10], (8, 12), (80, 8)),
+        # The estimate gives the same load, or a hair more. A better result never has a lower aim.
+        ("80", [10, 10, 10], (8, 12), (80, 11)),
+        ("40", [11, 11, 11], (8, 12), (40, 12)),
+        ("80", [10, 10, 10], (8, 10), (80, 10)),
+        # From here on it gives more.
         ("80", [11, 11, 11], (8, 12), (D("82.5"), 8)),
         # One set below the range: as before, by the middle one.
         ("80", [9, 9, 7], (8, 12), (D("77.5"), 8)),
@@ -1175,7 +1205,7 @@ def test_a_load_that_is_exactly_the_estimate_is_not_rounded_down_by_a_step() -> 
             first = recommend(
                 weekly((str(load), reps)), device=grid, rep_range=bounds, from_first=True
             )
-            assert (first.action, first.target.load_kg) == (Action.RECALIBRATE, load)
+            assert (first.action, first.target.load_kg) == (Action.INCREASE_REPS, load)
     # Also where V0.3 works the load out after a change of the range.
     sets = weekly(("80", [10, 10, 7]), ("80", [10, 10, 7]))
     changed = recommend(sets, rep_range=RepRange(8, 12), previous_range=(5, 7))
@@ -1258,6 +1288,9 @@ def test_the_days_of_another_line_end_a_break_and_nothing_else() -> None:
     ]
     assert days(found(lighter)) == 38
     assert days(found(session(last + timedelta(days=20), *heavy), lighter)) == 18
+    # Whatever its load is: beside another line it says nothing about an ordinary workout.
+    hard = [replace(item, weight_kg=D(90)) for item in (*lighter, replace(lighter[0], set_id="x"))]
+    assert days(found(session(last + timedelta(days=5), "50", [9, 9]), hard)) == 33
     # Another group is another exercise here.
     dumbbells = session(last + timedelta(days=37), *heavy, key=group(LoadingConvention.PER_HAND))
     assert found(dumbbells) == alone

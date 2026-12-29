@@ -1558,8 +1558,10 @@ export const messages = {
       spread: (region: string, sets: string, target: string) =>
         `${region}: ${sets} sets a week, at or above its share of ${target}; it completes the workout.`,
       v03_target: (action: string) => `Target from your last sessions: ${action.toLowerCase()}.`,
-      no_target_yet: (sessions: number) =>
-        `${count(sessions, 'session')} logged so far, so there is no load target yet.`,
+      no_target_yet: (sessions: number, zeros: boolean) => zeros
+        ? 'No set at your last working load had a repetition, so there is no load target.'
+        : `${count(sessions, 'session')} logged so far, so there is no load target yet.`,
+      above_range: 'More reps than your range, because the next load is far heavier.',
       no_history: 'You have not logged this exercise yet, so its target is only a range and RIR.',
       no_history_here: 'You logged this exercise only on equipment of another gym, so its target here is only a range and RIR.',
       in_previous_proposal: 'Also in the previous proposal.',

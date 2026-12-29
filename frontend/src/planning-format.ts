@@ -158,9 +158,10 @@ export function similarText(result: SimilarResult): string {
   return copy.plan.similarResult(result.group.exercise_name, sets, formatDate(result.performed_on))
 }
 
-/** What a load that waits for more repetitions waits for. A lighter workout has another load and says nothing. */
+/** What a load that waits for more repetitions waits for. A lighter workout has another load and only says why its repetitions are above the range. */
 function farText(reason: ProgressionReason, item?: PlanItem): string {
-  if (reason.params.far_load_kg === undefined || item?.ordinary) return ''
+  if (reason.params.far_load_kg === undefined) return ''
+  if (item?.ordinary) return item.above_range ? ` ${copy.reasons.above_range}` : ''
   const params = Object.fromEntries(['load_kg', 'share', 'low', 'repetitions', 'estimated']
     .map((name) => [name, reason.params[`far_${name}`]]))
   return ` ${reasonText({ code: 'next_load_far', params }, item?.group.loading_convention ?? 'total')}`
@@ -197,7 +198,7 @@ export function planReasonText(reason: ProgressionReason, item?: PlanItem): stri
       const step = share === undefined || item?.ordinary ? '' : ` ${messages.progression.reasons.large_step(percentFormat.format(Number(share)))}`
       return text.v03_target(action) + step + farText(reason, item)
     }
-    case 'no_target_yet': return text.no_target_yet(numberOf(reason, 'sessions'))
+    case 'no_target_yet': return text.no_target_yet(numberOf(reason, 'sessions'), reason.params.why === 'no_repetitions')
     case 'no_history': return text.no_history
     case 'no_history_here': return text.no_history_here
     case 'in_previous_proposal': return text.in_previous_proposal

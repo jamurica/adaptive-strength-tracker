@@ -114,8 +114,8 @@ function ItemRow({ item, position, target, disabled, onSwap }: {
           </button>
         )}
       </div>
-      {item.reasons.filter(isWarning).map((reason) => (
-        <p key={reason.code} className="plan-warning"><TriangleAlert size={18} aria-hidden="true" />{planReasonText(reason, item)}</p>
+      {item.reasons.filter(isWarning).map((reason, index) => (
+        <p key={`${reason.code}-${index}`} className="plan-warning"><TriangleAlert size={18} aria-hidden="true" />{planReasonText(reason, item)}</p>
       ))}
       <dl className="target-lines">
         {warmUps && <div><dt>{copy.warmUp}</dt><dd>{warmUps}</dd></div>}
@@ -148,6 +148,7 @@ function ItemRow({ item, position, target, disabled, onSwap }: {
                     <strong>{found.group.exercise_name}</strong>
                     {found.other_equipment && <span className="muted"> · {copy.otherEquipment}</span>}
                     <span className="plan-line">{plannedLine(found, true)}</span>
+                    {found.above_range && <span className="plan-line muted">{copy.reasons.above_range}</span>}
                   </span>
                   <button type="button" className="button secondary small" disabled={disabled}
                     aria-label={copy.useLabel(found.group.exercise_name, name)}

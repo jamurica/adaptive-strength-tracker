@@ -28,7 +28,7 @@ days without the exercise and a recorded discomfort are read from every session.
 
 import statistics
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import ROUND_FLOOR, Decimal
@@ -239,16 +239,12 @@ class Recommendation:
     aside: tuple[Session, ...] = field(default=())
     # Newest first: the sessions after the one that the caller chose to go on from.
     passed_over: tuple[Session, ...] = field(default=())
+    # The session whose discomfort the rules read, not always the one they go on from.
+    session_of_discomfort: Session | None = None
 
     @property
     def last_session(self) -> Session | None:
         return self.sessions[0] if self.sessions else None
-
-    @property
-    def session_of_discomfort(self) -> Session | None:
-        """The session whose discomfort the rules read, not always the one they go on from."""
-        newest = (*self.passed_over, *self.sessions)[:1]
-        return session_of_discomfort(newest[0], self.aside) if newest else None
 
     @property
     def zero_margin_kg(self) -> Decimal | None:
@@ -522,8 +518,10 @@ class _Context:
     aside: tuple[Session, ...] = ()
     # Later sessions that belong to another range, newest first.
     passed_over: tuple[Session, ...] = ()
-    # Every ordinary session of the group and every lighter one, those of other lines too.
-    trained: tuple[tuple[Session, ...], tuple[Session, ...]] = ((), ())
+    # Every session of the group that belongs to another range. The rules read only their days.
+    others: tuple[Session, ...] = ()
+    # The session whose discomfort counts.
+    hurt: Session | None = None
     previous_range: tuple[int, int] | None = None
     estimate: Estimate | None = None
     used_mass: BodyMassMeasurement | None = None
@@ -576,20 +574,20 @@ class _Context:
 
     @property
     def discomfort(self) -> int | None:
-        """Of the newest session, and of a later lighter one."""
-        newest = self.passed_over[0] if self.passed_over else self.last
-        return session_of_discomfort(newest, self.aside).discomfort
+        return self.hurt.discomfort if self.hurt is not None else None
 
     @property
     def days_without(self) -> int:
         """The longest time without the exercise since its last ordinary session, in any line.
 
-        Lighter sessions are training, so they make no break. They also do not hide one.
+        Lighter sessions are training, so they make no break. They also do not hide one. In another
+        line one never counts as an ordinary session: its load says nothing beside that of this line.
         """
-        ordinary, lighter = self.trained
-        newest = max(item.performed_on for item in (self.last, *ordinary[:1]))
-        since = (item.performed_on for item in (*self.aside, *lighter))
-        ordered = sorted({newest, self.as_of, *(day for day in since if day > newest)})
+        ordinary = (item.performed_on for item in self.others if not item.lighter)
+        newest = max([self.last.performed_on, *ordinary])
+        lighter = (item for item in (*self.aside, *self.others) if item.lighter)
+        since = (item.performed_on for item in lighter if item.performed_on > newest)
+        ordered = sorted({newest, self.as_of, *since})
         gaps = [(b - a).days for a, b in zip(ordered, ordered[1:], strict=False)]
         return max(gaps, default=0)
 
@@ -742,6 +740,20 @@ class _Context:
             estimated=needed is not None,
         )
 
+    def far_wait(self) -> Reason | None:
+        """The same for the next load after the last session, when that was at the top."""
+        if self.load is None or not self.top(self.last):
+            return None
+        following = harder(self.scale, self.load, self.step).load_kg
+        return None if following is None else self.far_step(following)
+
+    def a_step_harder(self, load: Decimal) -> bool:
+        """Whether a load is at least the next one. One that is closer is no step of its own."""
+        following = (
+            harder(self.scale, self.load, self.step).load_kg if self.load is not None else None
+        )
+        return following is not None and not is_harder(self.scale, following, load)
+
     def wait_for(self, far: Reason, sets: int) -> Decision:
         """The same load and one more repetition, on the way to those of ``far_step``."""
         needed = far.values["repetitions"]
@@ -846,6 +858,7 @@ def recommend_next(
     from_first: bool = False,
     start_from: str | None = None,
     elsewhere: Iterable[SetObservation] = (),
+    of_other_lines: Collection[str] = (),
 ) -> Recommendation:
     """The next-session target of one group from its observations up to as_of.
 
@@ -857,7 +870,8 @@ def recommend_next(
     nothing.
 
     ``start_from`` is the workout to go on from, one that the rules read, when the later ones belong
-    to another range (own plans, DECISIONS 114). Of them the newest one still tells a discomfort.
+    to another range (own plans, DECISIONS 114). Of them the newest one still tells a discomfort, but
+    not a workout of ``of_other_lines``, which counted for another line of the plan.
 
     ``elsewhere`` holds the sets of the group that belong to other lines of an own plan. The rules read
     only their days: who did the exercise in another range had no break (DECISIONS 115).
@@ -867,9 +881,11 @@ def recommend_next(
         raise ValueError("Each set observation must appear once.")
     every = build_sessions(own, as_of)
     sessions, aside = set_lighter_aside(every, config)
-    others = [item for item in elsewhere if item.key == key]
-    whole = build_sessions([*own, *others], as_of) if others else every
-    trained = set_lighter_aside(whole, config)
+    others = build_sessions((item for item in elsewhere if item.key == key), as_of)
+    # The rhythm from before a lighter week judges the time around it. With the lighter sessions, a
+    # long time without the exercise would count as a gap of its own rhythm and hide the break.
+    week = [item for item in aside if item.order > sessions[0].order]
+    rhythm = group_rhythm((item for item in every if item not in week), as_of, config)
     passed_over: tuple[Session, ...] = ()
     if start_from is not None:
         first = [item.workout_id for item in sessions].index(start_from)
@@ -877,10 +893,11 @@ def recommend_next(
     since = tuple(item for item in aside if item.order > sessions[0].order)
     if previous_range is None and sessions:
         previous_range = range_at(saved_ranges, sessions[0])
-    # The rhythm from before the week judges the time around it. With the lighter sessions, a long
-    # time without the exercise would count as a gap of its own rhythm and hide the break.
-    left = [item for item in every if item not in since and item not in passed_over]
-    rhythm = group_rhythm(left, as_of, config)
+    hurt = None
+    if sessions:
+        warns = [item for item in passed_over if item.workout_id not in of_other_lines]
+        lighter = [item for item in aside if item.workout_id not in of_other_lines]
+        hurt = session_of_discomfort((*warns, *sessions)[0], lighter)
     days = (as_of - every[0].performed_on).days if every else None
     ignored = tuple(
         item.set_id for session in sessions for item in session.working if rir_ignored(item)
@@ -898,6 +915,7 @@ def recommend_next(
         "ignored_rir_sets": ignored,
         "aside": aside,
         "passed_over": passed_over,
+        "session_of_discomfort": hurt,
     }
     left_out = (reason("lighter_sessions", sessions=len(since)),) if since else ()
     if key.loading_convention == LoadingConvention.UNKNOWN:
@@ -933,7 +951,8 @@ def recommend_next(
         reasons=[],
         aside=since,
         passed_over=passed_over,
-        trained=trained,
+        others=(*passed_over, *others),
+        hurt=hurt,
         previous_range=previous_range,
     )
     if ignored:
@@ -1070,9 +1089,14 @@ def _from_first(ctx: _Context, typical: int, lowest: int) -> Decision:
     before = list(ctx.reasons)
     decision = _from_estimate(ctx, typical)
     if decision[1] is not None:
-        if not (ctx.above(ctx.last) and is_harder(ctx.scale, ctx.load, decision[1])):
-            return decision
+        waits = ctx.far_wait()
+        if waits is None or ctx.a_step_harder(decision[1]):
+            if not ctx.above(ctx.last) or is_harder(ctx.scale, decision[1], ctx.load):
+                return decision
         ctx.reasons, ctx.estimate, ctx.used_mass = before, None, None
+        if waits is not None:
+            ctx.reasons.append(reason("top_reached", high=high, sets=len(ctx.last.at_load)))
+            return ctx.wait_for(waits, typical)
         aim = max(low, min(high, lowest + 1))
         ctx.reasons.append(reason("add_reps", aim=aim, high=high, sessions_at_load=1))
         return Action.INCREASE_REPS, ctx.load, aim, typical
@@ -1118,7 +1142,11 @@ def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
     found = ctx.reasons
     ctx.reasons = before
     usual = _usual(ctx, typical, lowest)
-    if _gives_more(ctx, usual, estimated):
+    # While a far step waits, a load closer than a step would break the word of the page.
+    waits = ctx.far_wait() is not None and not (
+        estimated[1] is not None and ctx.a_step_harder(estimated[1])
+    )
+    if waits or _gives_more(ctx, usual, estimated):
         ctx.estimate, ctx.used_mass = None, None
         return usual
     ctx.reasons = found

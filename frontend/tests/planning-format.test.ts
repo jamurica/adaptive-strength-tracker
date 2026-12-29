@@ -189,6 +189,7 @@ describe('explanations', () => {
     [reason('plan_line_start', { performed_on: '2026-12-03' }),
       'Your plan has this exercise in more than one rep range. This one starts from your last session that fits its range, on Dec 3, 2026, and not from the newest one.'],
     [reason('no_target_yet', { action: 'insufficient_data', sessions: 1 }), '1 session logged so far, so there is no load target yet.'],
+    [reason('no_target_yet', { action: 'insufficient_data', sessions: 2, why: 'no_repetitions' }), 'No set at your last working load had a repetition, so there is no load target.'],
     [reason('spread', { region: 'lats', weekly_sets: 9, weekly_target: 5 }), 'Lats: 9 sets a week, at or above its share of 5; it completes the workout.'],
     [reason('no_history'), 'You have not logged this exercise yet, so its target is only a range and RIR.'],
     [reason('no_history_here'), 'You logged this exercise only on equipment of another gym, so its target here is only a range and RIR.'],
@@ -205,6 +206,8 @@ describe('explanations', () => {
     )
     const ordinary = { sets: 3, target_reps: 13, target_rir: 2, load_kg: 4 }
     expect(planReasonText(far, { ...raise, ordinary })).toBe('Target from your last sessions: add repetitions.')
+    expect(planReasonText(far, { ...raise, ordinary, above_range: true }))
+      .toBe('Target from your last sessions: add repetitions. More reps than your range, because the next load is far heavier.')
   })
 
   it('says why a place is empty and what was left out', () => {

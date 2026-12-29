@@ -291,29 +291,29 @@ def test_a_start_load_is_used_until_there_is_a_result() -> None:
 
 
 @pytest.mark.parametrize(
-    ("load", "reps", "expected"),
+    ("load", "reps", "expected", "aim"),
     [
         # 24 kg for 10: two repetitions above the lower end give the same load again.
-        ("24", [10, 10, 10], 24),
+        ("24", [10, 10, 10], 24, 11),
         # The same with 40 kg, which a rest of the division made 38 kg.
-        ("40", [10, 10, 10], 40),
+        ("40", [10, 10, 10], 40, 11),
         # Much too light: the load follows the result at once, not one repetition at a time.
         # 30.3 kg for one repetition is 22.7 kg for ten.
-        ("20", [14, 14, 14], 22),
+        ("20", [14, 14, 14], 22, 8),
         # Beyond the estimate, at the top of the range: one step up, as in V0.3.
-        ("20", [18, 18, 18], 22),
+        ("20", [18, 18, 18], 22, 8),
         # Too heavy: less.
-        ("30", [6, 6, 5], 26),
+        ("30", [6, 6, 5], 26, 8),
     ],
 )
 def test_the_second_session_takes_its_load_from_the_first_result(
-    load: str, reps: list[int], expected: int
+    load: str, reps: list[int], expected: int, aim: int
 ) -> None:
     history = workout(DAY - timedelta(days=4), {FLAT: (load, reps)})
     row = line(FLAT, 3, "8-12", start_load_kg=D(14), loading_convention=LoadingConvention.PER_HAND)
     item = only(propose({"A": [row]}, history))
     candidate = item.item.candidate
-    assert (candidate.load_kg, candidate.target_reps) == (expected, 8)
+    assert (candidate.load_kg, candidate.target_reps) == (expected, aim)
     assert "plan_second_session" in codes(item) and item.similar == ()
 
 
@@ -738,9 +738,7 @@ def test_a_break_counts_from_the_last_day_with_the_exercise() -> None:
         (28, Action.HOLD_AFTER_GAP, 75),
         (29, Action.RECALIBRATE_BREAK, D("67.5")),
     ):
-        history = bench_days(
-            *((newest + back, LIGHT_DAY) for back in (28, 21)), (newest, HEAVY_DAY)
-        )
+        history = bench_days(*((newest + back, LIGHT_DAY) for back in (14, 7)), (newest, HEAVY_DAY))
         assert begins(history, "B")[:2] == (action, load)
     # A lighter week divides the time and hides no break, as with one range.
     history = bench_days((62, LIGHT_DAY), (55, LIGHT_DAY), (40, HEAVY_DAY))
@@ -767,15 +765,66 @@ def test_the_page_names_the_day_of_the_discomfort_that_holds_a_line() -> None:
 
     assert shown(history, "A") == [True, (4, 9)]
     assert shown(history, "B") == [False]
-    # Discomfort in the last workout of all is named in both, whatever holds the load.
+    # Discomfort in the last workout of all is named as well, after the one that holds the line.
     last = {BENCH: ("75", [12, 12, 12]), "leg-press": ("150", [10, 9, 9])}
     history += workout(DAY - timedelta(days=1), last, discomfort={BENCH: 2}, label="-last")
-    assert shown(history, "A") == [True, (2, 1)]
+    assert shown(history, "A") == [True, (4, 9), (2, 1)]
     assert shown(history, "B") == [True, (2, 1)]
     # In one module too, when a lighter session without discomfort came later.
     alone = bench_days((12, HEAVY_DAY)) + bench_days((5, HEAVY_DAY), discomfort={BENCH: 3})
     alone += light(DAY - timedelta(days=2), {BENCH: ("90", [6, 6])})
     assert shown(alone, "A", A=[line(BENCH, 3, "5-8")]) == [True, (3, 5)]
+
+
+def test_a_discomfort_in_a_workout_of_the_other_module_does_not_hold_a_line() -> None:
+    """Before its first own session as after it, and as before v4. The page still warns."""
+    entry = {BENCH: ("75", [11, 11, 11]), "leg-press": ("150", [9, 9, 9])}
+    light_day = workout(DAY - timedelta(days=5), entry, discomfort={BENCH: 3}, label="-plan")
+    before = bench_days((19, HEAVY_DAY), (12, HEAVY_DAY))
+    own = workout(
+        DAY - timedelta(days=8), {BENCH: ("100", [6, 6, 6]), ROW: ("70", [9, 9, 9])}, label="-own"
+    )
+    for history in ([*before, *light_day], [*before, *own, *light_day]):
+        item = propose(HEAVY_LIGHT, history, "A", known_on=DAY - timedelta(days=10)).items[0]
+        found = item.item.candidate
+        assert (found.recommendation.action, found.load_kg) == (Action.INCREASE_REPS, 100)
+        assert values(item, "plan_discomfort")["days_since"] == 5
+
+
+@pytest.mark.parametrize("off", [15, 20, 28, 29, 40])
+def test_a_lighter_week_hides_no_break_of_a_plan_with_a_heavy_and_a_light_line(off: int) -> None:
+    """Four heavy sets and two light ones: the lighter heavy day has the usual number of both."""
+    modules = {
+        "A": [line(BENCH, 4, "5-8"), line(ROW, 3)],
+        "B": [line(BENCH, 2, "10-12"), line("leg-press", 3)],
+    }
+    heavy = {BENCH: ("100", [8, 8, 8, 8]), ROW: ("70", [9, 9, 9])}
+    light_one = {BENCH: ("75", [11, 11]), "leg-press": ("150", [9, 9, 9])}
+    history = []
+    for back, entry in ((10, heavy), (7, light_one), (3, heavy), (0, light_one)):
+        history += workout(DAY - timedelta(days=3 + off + back), entry)
+    history += light(DAY - timedelta(days=3), {BENCH: ("90", [6, 6]), ROW: ("62.5", [9, 9])})
+    loads = {
+        label: propose(modules, history, label, known_on=DAY - timedelta(days=90))
+        .items[0]
+        .item.candidate.load_kg
+        for label in "AB"
+    }
+    assert loads == ({"A": 100, "B": 75} if off <= 28 else {"A": 90, "B": D("67.5")})
+
+
+def test_the_workout_says_that_zeros_leave_no_target() -> None:
+    history = bench_days((7, ("100", [0, 0, 0])), (3, ("100", [0, 0])))
+    item = only(propose({"A": [line(BENCH, 3, "5-8")]}, history))
+    assert item.item.candidate.load_kg is None
+    assert values(item, "no_target_yet")["why"] == "no_repetitions"
+
+
+def test_the_rhythm_of_a_line_that_begins_is_that_of_the_exercise() -> None:
+    # Every 5 to 6 weeks for a time, then often. The days since the newest one are compared with it.
+    days = [(back, HEAVY_DAY) for back in (39, 36, 33)]
+    history = bench_days((84, LIGHT_DAY), (77, LIGHT_DAY), *days)
+    assert begins(history, "B")[0] == Action.RECALIBRATE_BREAK
 
 
 def test_a_line_with_a_session_of_its_own_goes_on_from_it() -> None:

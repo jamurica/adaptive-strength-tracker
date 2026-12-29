@@ -284,10 +284,16 @@ def load_reason(candidate: Candidate) -> Reason:
     if recommendation is None or not recommendation.sessions:
         return reason("no_history_here" if candidate.logged_elsewhere else "no_history")
     if recommendation.target is None:
+        zeros = {
+            "why": why
+            for item in recommendation.reasons
+            if item.code == "no_estimate" and (why := item.values["why"]) == "no_repetitions"
+        }
         return reason(
             "no_target_yet",
             action=recommendation.action.value,
             sessions=len(recommendation.sessions),
+            **zeros,
         )
     step = far_step(candidate)
     if candidate.load_kg == recommendation.target.load_kg:
