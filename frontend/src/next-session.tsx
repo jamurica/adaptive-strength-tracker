@@ -9,7 +9,7 @@ import { labels, messages } from './messages'
 import { links } from './navigation'
 import { PlanningTabs } from './planning-nav'
 import {
-  actionLabel, actionTone, aimLine, mainReason, reasonText, savedNote, setsText, targetLine, targetSections,
+  aboveRangeText, actionLabel, actionTone, aimLine, mainReason, reasonText, savedNote, setsText, targetLine, targetSections,
   warmUpText,
 } from './progression-format'
 import type { GroupTarget, NextSessionData, ProfileName, RepRangeSetting, SaveTargetsResult } from './types'
@@ -87,6 +87,7 @@ function TargetRow({ group, profile, notify, onChange }: {
   const reason = mainReason(group.reasons, convention, group.action)
   const saved = savedNote(group)
   const stalled = stagnationLine(group.stagnation)
+  const above = aboveRangeText(group.target, group.action, group.reasons)
   const last = group.last_session
   return (
     <li className="target-row">
@@ -113,6 +114,7 @@ function TargetRow({ group, profile, notify, onChange }: {
         <div className="target-why">
           <ul className="reason-list">
             {group.reasons.map((item, index) => <li key={`${item.code}-${index}`}>{reasonText(item, convention, group.action)}</li>)}
+            {above && <li>{above}</li>}
             {stalled && <li>{stalled}</li>}
           </ul>
           <h3>{copy.lastSession}</h3>

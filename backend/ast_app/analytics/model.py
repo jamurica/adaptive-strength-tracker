@@ -261,7 +261,8 @@ class ProgressionConfig:
     far_step_share: tuple[int, int] = (1, 3)
     far_step_max_reps: int = 20
     # A time off counts for another line of a plan until the exercise was done on this many days since:
-    # enough that each of three modules starts lighter on its first day (v5).
+    # enough that each of three modules starts lighter on its first day. A plan whose order names the
+    # exercise more often needs as many days as that (v5).
     back_after_days: int = 3
     set_count_sessions: int = 3
     # Load candidates without device settings: a grid step, or a ladder for these types.

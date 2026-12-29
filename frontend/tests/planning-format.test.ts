@@ -187,7 +187,7 @@ describe('explanations', () => {
     [reason('v03_target', { action: 'increase_reps', far_load_kg: 15, far_share: 0.5, far_low: 8, far_repetitions: 20, far_estimated: true }),
       'Target from your last sessions: add repetitions. The next load, 15 kg, is 50% heavier, and AST estimates fewer than 8 reps with it. The load rises once every set has 20 reps.'],
     [reason('plan_line_start', { performed_on: '2026-12-03' }),
-      'Your plan has this exercise in more than one rep range. This one starts from your last session that fits its range, on Dec 3, 2026, and not from the newest one.'],
+      'Your plan has this exercise in more than one rep range. This one starts from your last session for its range, on Dec 3, 2026, and not from the newest one.'],
     [reason('no_target_yet', { action: 'insufficient_data', sessions: 1 }), '1 session logged so far, so there is no load target yet.'],
     [reason('no_target_yet', { action: 'insufficient_data', sessions: 2, why: 'no_repetitions' }), 'No set at your last working load had a repetition, so there is no load target.'],
     [reason('spread', { region: 'lats', weekly_sets: 9, weekly_target: 5 }), 'Lats: 9 sets a week, at or above its share of 5; it completes the workout.'],

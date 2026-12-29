@@ -1181,6 +1181,7 @@ export const messages = {
       bodyweight_top: 'Bodyweight only: a harder variant with added load is a separate exercise.',
       no_heavier_load: (load: string) => `No heavier load than ${load} is available on this equipment.`,
       next_load: (from: string, to: string, step: string) => `Next load ${to}, from ${from} (smallest step ${step}).`,
+      above_range: 'More reps than your range, because the next load is far heavier.',
       large_step: (share: string) => `This is ${share} more at once, so you may manage fewer reps at first.`,
       next_load_far: (load: string, share: string, low: number, reps: number, estimated: boolean) =>
         `The next load, ${load}, is ${share} heavier, and AST estimates fewer than ${low} reps with it. The load rises once every set has ${reps} reps${estimated ? '' : ', whatever the estimate says then'}.`,
@@ -1584,7 +1585,7 @@ export const messages = {
       plan_muscle_chosen: (muscle: string) => `Your plan asks for ${muscle}. AST chose this exercise and will keep it.`,
       plan_start_load: 'The start load from your plan. You have not logged this exercise yet.',
       plan_line_start: (date: string) =>
-        `Your plan has this exercise in more than one rep range. This one starts from your last session that fits its range, on ${date}, and not from the newest one.`,
+        `Your plan has this exercise in more than one rep range. This one starts from your last session for its range, on ${date}, and not from the newest one.`,
       plan_second_session: (days: number | null) =>
         `Worked out from the first session, ${count(days ?? 0, 'day')} ago. The usual rules begin with the next one.`,
       unknown: (code: string) => `Rule ${code}.`,

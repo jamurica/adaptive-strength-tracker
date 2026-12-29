@@ -1384,7 +1384,7 @@ class Year:
             read, day, low, high, loads=self.loads(key[0], key[1]).with_history(read),
             convention=key[2],
             max_rise=0.05 if self.profile in ("strength", "hypertrophy") else None,
-            trained=sessions,
+            trained=sessions, round_days=self.round_days(key[0]),
         )  # fmt: skip
         if wanted is None:
             return
@@ -1402,6 +1402,15 @@ class Year:
                   for r in s.rows]) for s in read[:3]],
         )  # fmt: skip
 
+    def round_days(self, exercise: str) -> int:
+        """How often one round of the plan names the exercise."""
+        named = {
+            module["label"]
+            for module in self.plan["modules"]
+            if any(line.get("exercise_id") == exercise for line in module["lines"])
+        }
+        return sum(label in named for label in self.order)
+
     def check_no_reason_for_less(
         self, item: Json, ordinary: Json, sessions: Sequence, day: date
     ) -> None:
@@ -1410,8 +1419,9 @@ class Year:
         if last.lighter or (day - last.day).days > 28:
             return
         days = [day, *sorted({entry.day for entry in sessions}, reverse=True)]
-        # A time off counts until the exercise was done on three days since.
-        off = max((b - a).days for b, a in zip(days[:4], days[1:4], strict=False))
+        # A time off counts until the exercise was done on three days since, or on those of a round.
+        most = max(3, self.round_days(item["group"]["exercise_id"])) + 1
+        off = max((b - a).days for b, a in zip(days[:most], days[1:most], strict=False))
         self.report.check(
             "L15", action_of(item) != "recalibrate_break" or off > 28,
             exercise=name, last=str(last.day), off=off,

@@ -29,6 +29,17 @@ export function repsText(
   return above && aim ? String(aim) : copy.repRange(low, high)
 }
 
+const aimsAbove = (target: ProgressionTarget, action: ProgressionAction) =>
+  action !== 'hold_discomfort' && target.target_reps > target.rep_high
+
+/** Why a target has more repetitions than its range, when no other reason says so: a load that is held before a very large step. */
+export function aboveRangeText(
+  target: ProgressionTarget | null, action: ProgressionAction, reasons: ProgressionReason[],
+): string | null {
+  if (!target || !aimsAbove(target, action) || reasons.some((item) => item.code === 'next_load_far')) return null
+  return copy.reasons.above_range
+}
+
 /**
  * "3 sets × 5–8 reps · 82.5 kg". Only the way to a very large step asks for more repetitions than the range has.
  * After discomfort the aim is what was done last, whatever the range is.
@@ -36,9 +47,8 @@ export function repsText(
 export function targetLine(
   target: ProgressionTarget, convention: LoadingConvention, action: ProgressionAction,
 ): string {
-  const above = action !== 'hold_discomfort' && target.target_reps > target.rep_high
   return copy.targetLine(
-    copy.sets(target.sets), repsText({ ...target, above_range: above }), loadText(target.load_kg, convention),
+    copy.sets(target.sets), repsText({ ...target, above_range: aimsAbove(target, action) }), loadText(target.load_kg, convention),
   )
 }
 

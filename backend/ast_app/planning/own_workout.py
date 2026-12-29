@@ -60,6 +60,7 @@ from ast_app.planning.own_plan import (
     PlanRevision,
     Progress,
     kept_exercises,
+    one_round,
     trained_as,
 )
 from ast_app.planning.proposal import (
@@ -413,6 +414,12 @@ class _Maker:
                     found[self.rep_range(exercise_id, line).bounds].add(module.label)
         return dict(found)
 
+    def days_in_a_round(self, exercise_id: str) -> int:
+        """How often one round of the plan has an exercise that it names: A, B, A, C has A twice."""
+        revision = self.progress.revision
+        modules = set().union(*self.ranges_of(exercise_id, revision).values())
+        return sum(label in modules for label in one_round(revision.places))
+
     def placed(self, key: ComparisonKey) -> dict[str, Belongs]:
         """Where each workout since the plan was saved belongs (DECISIONS 108).
 
@@ -621,6 +628,7 @@ class _Maker:
                 from_first=True,
                 start_from=start.workout_id if start is not None else None,
                 elsewhere=[item for item in self.sets_of.get(key, []) if item.set_id not in read],
+                back_after=self.days_in_a_round(candidate.exercise_id),
             )
         size = self.inputs.size
         found = make_candidate(

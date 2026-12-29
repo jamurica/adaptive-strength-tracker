@@ -190,10 +190,12 @@ def decide(
     max_rise: float | None = None,
     saved: Sequence[Saved] = (),
     trained: Sequence[Session] = (),
+    round_days: int = 0,
 ) -> tuple | None:
     """Action, load, repetitions and sets by the table "Rules". None: not for this referee.
 
     ``trained`` holds every session of the exercise when ``sessions`` are those of one line of a plan.
+    ``round_days`` is how often one round of the plan has the exercise.
     """
     if convention == "assistance":
         return None
@@ -212,11 +214,14 @@ def decide(
     gaps = [(b - a).days for a, b in zip(days, days[1:], strict=False)][-3:]
     rhythm = statistics.median(gaps) if len(gaps) >= 2 else 7
     # Days of another line divide the time as well: they make no break and hide none.
-    # After three ordinary days of them a time off is over.
+    # After as many ordinary days of them as one round has, at least three, a time off is over.
     marks = sorted({last.day, today, *(s.day for s in (*since, *trained) if s.day > last.day)})
     back = {s.day for s in trained if not s.lighter and s.day > last.day}
     pairs = zip(marks, marks[1:], strict=False)
-    without = max(((b - a).days for a, b in pairs if sum(d >= b for d in back) < 3), default=0)
+    without = max(
+        ((b - a).days for a, b in pairs if sum(d >= b for d in back) < max(3, round_days)),
+        default=0,
+    )
 
     hurt = [item.discomfort or 0 for item in (last, *since[:1])]
     if max(hurt) >= 2:

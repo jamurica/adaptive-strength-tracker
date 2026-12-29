@@ -61,10 +61,12 @@ def line(what: str, sets: int | None = None, reps: str = "", **values: object) -
     return PlanLine(exercise_id=starter_id(what), **common)
 
 
-def plan(modules: Mapping[str, list[PlanLine]], **values: object) -> PlanRevision:
+def plan(
+    modules: Mapping[str, list[PlanLine]], *, order: str = "", **values: object
+) -> PlanRevision:
     return PlanRevision(
         number=1,
-        places=tuple(modules),
+        places=tuple(order or modules),
         modules=tuple(PlanModule(label=key, lines=tuple(rows)) for key, rows in modules.items()),
         **values,
     )
@@ -99,10 +101,12 @@ def propose(
     instead: Mapping[int, str] | None = None,
     swapped: Mapping[tuple[str, str], str] | None = None,
     catalog: Iterable[CatalogExercise] = CATALOG,
+    order: str = "",
+    answers: Mapping[str, str] | None = None,
     **sources: object,
 ) -> ModuleWorkout:
     history = list(history)
-    progress = progress_of(plan(modules, known_on=known_on), history)
+    progress = progress_of(plan(modules, known_on=known_on, order=order), history, marks=answers)
     kept = kept_in_every_module(progress, swapped)
     source = TargetSources(**sources)
     inputs = prepare(
@@ -959,6 +963,94 @@ def test_a_time_off_that_is_over_makes_no_line_lighter() -> None:
         Action.INCREASE_REPS,
         75,
     )
+
+
+FOUR_KINDS = {
+    "A": ("5-8", ("100", [6, 6, 6]), ROW),
+    "B": ("10-12", ("75", [11, 11, 11]), "leg-press"),
+    "C": ("15-18", ("60", [16, 16, 16]), DEADLIFT),
+    "D": ("3-4", ("110", [3, 3, 3]), SQUAT),
+}
+
+
+@pytest.mark.parametrize("order", ["ABC", "ABAC", "ABCD", "ABCDABCD"])
+def test_every_line_starts_lighter_once_after_a_time_off(order: str) -> None:
+    modules = {
+        label: [line(BENCH, 3, FOUR_KINDS[label][0]), line(FOUR_KINDS[label][2], 3)]
+        for label in sorted(set(order))
+    }
+
+    def done(label: str, day: date) -> list[SetObservation]:
+        _, bench, beside = FOUR_KINDS[label]
+        return workout(day, {BENCH: bench, beside: ("50", [9, 9, 9])}, label="-plan")
+
+    start = DAY - timedelta(days=130)
+    history, day = [], start
+    for label in order * 2:
+        day += timedelta(days=3)
+        history += done(label, day)
+    day += timedelta(days=60)
+    begun: set[str] = set()
+    for label in order:
+        found = propose(modules, history, label, known_on=start, as_of=day, order=order)
+        recommendation = found.items[0].item.candidate.recommendation
+        assert recommendation is not None
+        restarts = recommendation.action == Action.RECALIBRATE_BREAK
+        assert restarts == (label not in begun), (label, len(begun))
+        begun.add(label)
+        history += done(label, day)
+        day += timedelta(days=3)
+
+
+def test_the_same_modules_on_a_coarse_stack_need_the_answer_which_one_it_was() -> None:
+    """The limit of DECISIONS 108: beside equal exercises only the result tells the lines apart.
+
+    On a stack both lines come to the same load. A result between their repetitions then belongs to no
+    line and changes nothing, so both stop. With an answer, or an accepted proposal, they go on.
+    """
+    modules = {
+        "A": [line(RAISE, 3, "8-10"), line(ROW, 3, "8-10")],
+        "B": [line(RAISE, 3, "12-15"), line(ROW, 3, "12-15")],
+    }
+    stack = DeviceProfile(
+        equipment_type=EquipmentType.MACHINE, available_loads_kg=(D(5), D(10), D(15), D(20))
+    )
+
+    def aims(*, answered: bool) -> dict[str, list[tuple]]:
+        history: list[SetObservation] = []
+        answers: dict[str, str] = {}
+        found: dict[str, list[tuple]] = {"A": [], "B": []}
+
+        def add(label: str, day: date, load: D, reps: int) -> None:
+            entry = {RAISE: (str(load), [reps] * 3), ROW: (str(load), [reps] * 3)}
+            sets = workout(day, entry)
+            history.extend(
+                replace(item, key=replace(item.key, equipment_id="stack")) for item in sets
+            )
+            if answered:
+                answers[sets[0].workout_id] = label
+
+        start = DAY - timedelta(days=40)
+        add("A", start, D(10), 10)
+        add("B", start + timedelta(days=3), D(10), 12)
+        for number in range(12):
+            label, day = "AB"[number % 2], start + timedelta(days=6 + 3 * number)
+            item = propose(
+                modules,
+                history,
+                label,
+                known_on=start - timedelta(days=1),
+                as_of=day,
+                answers=answers,
+                devices={"stack": stack},
+            ).items[0]
+            candidate = item.item.candidate
+            found[label].append((candidate.load_kg, candidate.target_reps))
+            add(label, day, candidate.load_kg, candidate.target_reps)
+        return found
+
+    assert {len(set(line_aims)) for line_aims in aims(answered=False).values()} == {1}
+    assert {len(set(line_aims)) for line_aims in aims(answered=True).values()} == {6}
 
 
 def test_a_new_plan_with_the_exercise_once_begins_from_the_last_day() -> None:

@@ -1191,6 +1191,24 @@ def test_no_load_closer_than_a_step_comes_while_a_far_one_waits(load: str, neede
     assert found.action == Action.INCREASE_LOAD and found.target.load_kg == far["load_kg"]
 
 
+def test_the_lightest_load_of_a_list_is_no_step_that_the_estimate_allows() -> None:
+    """3 kg beside a list from 5 kg on: an estimate of 3.5 kg is below the whole list."""
+    options = {"device": stack("5", "10", "15"), "exercise": ExerciseProfile(), "from_first": True}
+    for reps in range(10, 20):
+        for sets in (weekly(("3", [9] * 3), ("3", [reps] * 3)), weekly(("3", [reps] * 3))):
+            assert target_tuple(recommend(sets, **options)) == (D(3), reps + 1, 3)
+    assert recommend(weekly(*[("3", [20] * 3)] * 2), **options).target.load_kg == D(5)
+
+
+def test_a_low_rir_holds_a_large_step_that_never_waited() -> None:
+    # The range itself ends at 20, so no page has promised the step from 5 to 10 kg.
+    sets = weekly(("5", [20] * 3), ("10", [5] * 3), ("5", [20] * 3), rir=["1"] * 3)
+    found = recommend(
+        sets, device=stack("5", "10"), exercise=ExerciseProfile(), rep_range=RepRange(8, 20)
+    )
+    assert (found.action, target_tuple(found)) == (Action.HOLD_EFFORT, (D(5), 20, 3))
+
+
 def test_without_a_heavier_load_a_gap_says_what_it_said_before() -> None:
     # The heaviest plate, and no estimate above 15 repetitions: nothing waits for a next load.
     options = {"device": stack("5", "10"), "exercise": ExerciseProfile(), "from_first": True}
@@ -1332,6 +1350,14 @@ def test_the_days_of_another_line_divide_a_break_and_nothing_else() -> None:
         ((35, 37, 39), 0, Action.INCREASE_REPS),
     ):
         assert (days(trained(*after)), trained(*after).action) == (off, action)
+    # A plan whose round has the exercise on four days needs four.
+    entry = [session(last + timedelta(days=day), *heavy) for day in (34, 35, 37, 39)]
+    for much, off in ((entry[1:], 35), (entry, 0)):
+        sets_of_others = [item for each in much for item in each]
+        assert (
+            days(recommend_next(group(), sets, elsewhere=sets_of_others, back_after=4, **light))
+            == off
+        )
     # Lighter days are none of the three.
     easy = [
         [replace(item, lighter=True) for item in session(last + timedelta(days=day), "50", [9])]

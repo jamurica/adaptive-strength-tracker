@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { messages } from '../src/messages'
 import {
-  actionTone, aimLine, loadText, mainReason, outcomeLine, reasonText, savedNote, setsText, targetLine, targetSections,
+  aboveRangeText, actionTone, aimLine, loadText, mainReason, outcomeLine, reasonText, savedNote, setsText, targetLine, targetSections,
   warmUpText,
 } from '../src/progression-format'
 import type {
@@ -88,6 +88,13 @@ describe('loads and targets', () => {
     expect(targetLine({ ...target, target_reps: 9 }, 'total', 'increase_reps')).toBe('3 sets × 9 reps · 82.5 kg')
     // After discomfort the aim repeats what was done, and the range stays in sight.
     expect(targetLine({ ...target, target_reps: 9 }, 'total', 'hold_discomfort')).toBe('3 sets × 5–8 reps · 82.5 kg')
+    // A load that is held before a very large step says why, unless the wait itself does.
+    const many = { ...target, target_reps: 9 }
+    expect(aboveRangeText(many, 'hold_effort', [])).toBe('More reps than your range, because the next load is far heavier.')
+    expect(aboveRangeText(many, 'increase_reps', [reason('next_load_far', {})])).toBeNull()
+    expect(aboveRangeText(many, 'hold_discomfort', [])).toBeNull()
+    expect(aboveRangeText(target, 'hold_effort', [])).toBeNull()
+    expect(aboveRangeText(null, 'insufficient_data', [])).toBeNull()
     // Held after a gap, the repetitions stay above the range too.
     expect(targetLine({ ...target, target_reps: 9 }, 'total', 'hold_after_gap')).toBe('3 sets × 9 reps · 82.5 kg')
     expect(aimLine(target)).toBe('Aim 5 reps per set · RIR 2')

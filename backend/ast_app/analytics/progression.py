@@ -522,6 +522,8 @@ class _Context:
     others: tuple[Session, ...] = ()
     # The session whose discomfort counts.
     hurt: Session | None = None
+    # On how many days the exercise was done again when a time off is over.
+    back_after: int = 0
     previous_range: tuple[int, int] | None = None
     estimate: Estimate | None = None
     used_mass: BodyMassMeasurement | None = None
@@ -582,8 +584,8 @@ class _Context:
 
         Lighter sessions and those of another line are training, so they make no break. They also do
         not hide one: after two months off, one light day does not bring back the old heavy load. Once
-        the exercise was done on ``back_after_days`` days since, a time off is over. Lighter sessions
-        do not count for that.
+        the exercise was done on ``back_after`` days since, a time off is over. Lighter sessions do not
+        count for that.
         """
         newest = self.last.performed_on
         since = (item.performed_on for item in (*self.aside, *self.others))
@@ -592,7 +594,7 @@ class _Context:
         gaps = [
             (b - a).days
             for a, b in zip(ordered, ordered[1:], strict=False)
-            if sum(day >= b for day in done) < self.config.back_after_days
+            if sum(day >= b for day in done) < self.back_after
         ]
         return max(gaps, default=0)
 
@@ -774,7 +776,11 @@ class _Context:
         return None if far is None else self.far_step(far.values["load_kg"])  # type: ignore[arg-type]
 
     def a_step_harder(self, load: Decimal) -> bool:
-        """Whether a load is at least the next one. One that is closer is no step of its own."""
+        """Whether an estimated load is at least the next one. A closer one is no step of its own, and
+        the lightest load of a list says nothing when the estimate is below the whole list.
+        """
+        if any(item.code == "below_smallest_available" for item in self.reasons):
+            return False
         following = (
             harder(self.scale, self.load, self.step).load_kg if self.load is not None else None
         )
@@ -884,6 +890,7 @@ def recommend_next(
     from_first: bool = False,
     start_from: str | None = None,
     elsewhere: Iterable[SetObservation] = (),
+    back_after: int = 0,
 ) -> Recommendation:
     """The next-session target of one group from its observations up to as_of.
 
@@ -899,6 +906,8 @@ def recommend_next(
 
     ``elsewhere`` holds the sets of the group that belong to other lines of an own plan. The rules read
     only their days: who did the exercise in another range in that time had no break (DECISIONS 115).
+    ``back_after`` is how often one round of the plan has the exercise. A time off is over after so many
+    days with it, at least ``back_after_days``.
     """
     own = [item for item in observations if item.key == key]
     if len({item.set_id for item in own}) != len(own):
@@ -975,6 +984,7 @@ def recommend_next(
         passed_over=passed_over,
         others=(*passed_over, *others),
         hurt=hurt,
+        back_after=max(back_after, config.back_after_days),
         previous_range=previous_range,
     )
     if ignored:
@@ -1167,14 +1177,13 @@ def _progress(ctx: _Context, typical: int, lowest: int) -> Decision:
     estimated = _from_estimate(ctx, typical)
     if not ctx.above(ctx.last):
         return estimated
+    a_step = estimated[1] is not None and ctx.a_step_harder(estimated[1])
     # More repetitions than the range has never give less than its top would (DECISIONS 109).
     found = ctx.reasons
     ctx.reasons = before
     usual = _usual(ctx, typical, lowest)
     # While a far step waits, a load closer than a step would break the word of the page.
-    waits = ctx.far_wait() is not None and not (
-        estimated[1] is not None and ctx.a_step_harder(estimated[1])
-    )
+    waits = ctx.far_wait() is not None and not a_step
     if waits or _gives_more(ctx, usual, estimated):
         ctx.estimate, ctx.used_mass = None, None
         return usual
@@ -1210,7 +1219,8 @@ def _usual(ctx: _Context, typical: int, lowest: int) -> Decision:
         efforts = [low_effort_reserve(item, config.effort_caution_rir) for item in last.at_load]
         cautious = all(value is True for value in efforts)
         previous_top = same_load and ctx.top(previous)
-        if not previous_top and ctx.next_far() is not None:
+        far = ctx.next_far()
+        if not previous_top and far is not None and far.values["repetitions"] > high:  # type: ignore[operator]
             # The page said when this step comes, also with sessions at another load in between.
             earlier = (*ctx.sessions[1:], *ctx.others)
             at_load = [item for item in earlier if item.working_load == ctx.load]
