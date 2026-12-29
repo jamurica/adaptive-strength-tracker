@@ -49,7 +49,7 @@ If one of the limits under "not worse" is broken, the change is not merged.
 
 2026-12-29, after the change (`ast-progression-v5`, `ast-own-plan-v4`, DECISIONS 113 and 114). "Before" is the program of `7b5f41c` with the same histories, the same people and the same files of `research/`.
 
-**In short:** both changes do what was intended, and nothing outside the two cases changes. No target of the demo and none of the user's own changes. Three criteria are not met to the letter: two are explained under "Later changes", and the standstills of the simulated year are 154 instead of 151. An independent review found one P1 and four P2, so the branch is not merged without the user; the numbers below are those after their correction, on seeds that were not used before.
+**In short:** both changes do what was intended, and nothing outside the two cases changes. No target of the demo and none of the user's own changes. Three criteria are not met to the letter: two are explained under "Later changes", and the standstills of the simulated year are 154 instead of 151. An independent review found one P1 and four P2, so the branch was not merged without the user, who decided the second part of this file; the numbers below are those after their correction, on seeds that were not used before.
 
 ## 1. A very large next step
 

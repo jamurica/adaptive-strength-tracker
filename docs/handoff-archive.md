@@ -3802,3 +3802,45 @@ A single maximum outside the plan stays as it is. New versions of the rules, MET
 ### Stage C, as it ended · 2026-12-29
 
 HANDOFF, PROJECT_STATUS and ROADMAP say that the planned work is finished. The local Polish guides agree with `main`, and the passages for the two rules lie beside them for the day of the merge. Own temporary files and trial servers are gone.
+
+## The user's decisions on `fix/first-loads`, merge and release 0.6.0a8 (from 2026-12-29)
+
+User request, without supervision. English only in the repository, no private data or paths in it. The working database is not changed; trials use the demo or a temporary copy, deleted at the end. The iPhone suite runs only in CI. A commit and this file after every stage; when a limit comes near, write the whole content of the remaining stages here and stop. End on `main`.
+
+**Decisions of the user on the last stage:**
+
+1. A break counts from the last day with the exercise in the same comparison group, also from another line of the plan. Whoever did it recently in another range had no break. A lighter week and discomfort work as before.
+2. The end of the wait at 20 repetitions stays.
+3. Both choices of the agent stay: a load per side and added weight without a body mass do not wait, and a line can begin from a workout of the other module when it fits only this line.
+4. Three older errors are corrected: a result in the range of the plan must not lower the load (80 kg × 10 in a plan with 8–12), the right text after nothing but zeros, the right day of a discomfort.
+5. 154 standstills instead of 151 are accepted. Say plainly that the criterion is not met, without moving the limit.
+
+**Stage A.** The changes on `fix/first-loads`, separate commits, a test for each that fails on the old code. Write down before the change which results are to change. Then compare before (`0de824d`) and after on the demo, on a copy of the user's database and in the quick simulation: apart from the cases written down nothing may change.
+
+**Stage B.** A review of the whole branch by a separate agent that knows nothing of the work, the corrections after the earlier P1 included. It works out examples itself and checks the texts on the pages. Correct P1, P2 and clear P3. If it finds a P1, correct it and have a new agent review again. Merge only when the last review has no P1 and no open P2, and the results are identical apart from the cases written down. Then full verification, merge into `main`, push together with the two commits of documents on `main`, delete the branch, version 0.6.0a8, CHANGELOG, CI with the iPhone. Put the text of `.ast-local/rules-first-loads.pl.md` into the local Polish guides.
+
+**Stage C.** Tidying up.
+
+- AGENTS.md: add briefly the standing rules that the user repeats in every request, where they are missing: the working database changes only at an explicit request, after a checked copy and a trial; trials on the demo or a temporary copy that is deleted at the end; no private data or paths; the iPhone suite only in CI; a commit and HANDOFF.md after every stage, and before a limit the whole content of the rest; end on `main`; merge and push only with a permission written in the request. No repetitions, the file stays short.
+- Delete from `%TEMP%` only the folders `ast-year-*` and `ast-speed-*` of 27 and 28 December, after checking that no process uses them and that they hold no copy of the user's database that is needed elsewhere.
+
+**Report:** hashes, tests, CI, the result of the review, how many of the user's targets change, decisions for the user.
+
+### State
+
+- The expected changes and the criteria are written in `research/first-loads.md`, "The user's decisions, and three older errors", before the change.
+- **Stage A is committed:** `b72fda6` (break), `bffd556` (first result, rounding), `6611258` (text after zeros), `bc6e5b6` (day of the discomfort), `970b91e` (documents, referee of the simulated year).
+- **Review 1** of `970b91e` by an independent agent: 1 P1 (a lighter week hid a break of a plan with a heavy and a light line), 5 P2, 5 P3. Corrected in `84404b3` and the commit after it, each with a test that fails on `970b91e`. One P2 is not followed, because the user's decision 1 says that discomfort works as before; the documents now say what differs from v3. The added cases are points 5 to 10 in `research/first-loads.md`.
+- **Review 2** of `a187ff4` by a new agent: no P1, 3 P2, 4 P3, about documents and one consequence of the rule for new lines that was not written down. Corrected.
+- **The simulated year found what both reviews missed:** after about two months off, one light day ended the break of the heavy line too. Corrected: the longest time without the exercise since the last session of the line counts. Because the rules changed after review 2, a third agent reviewed `804ecac`: 1 P1 (a time off counted for ever), 4 P2 (three broken promises of the page before a very large step, one consequence not written down), 5 P3. Corrected in `c06bcfa`.
+- **Review 4** of `c06bcfa` by a new agent: no P1, 4 P2, 6 P3. Two P2 are corrected (an estimate below the whole list of a device; a time off in a plan whose round has the exercise more than three times), one is an older limit that is now described and tested (two modules with the same exercises on a coarse stack), one is older and outside the four points (no target after two sessions of zeros): a decision for the user. The clear P3 are corrected.
+- **Review 5** of `80909de` by a new agent: no P1, one P2 (a load lighter than the whole list of a device still jumped to the lightest one when the result was not at the top of the range), 3 P3. All corrected in `be871a6`, with point 12 of `research/first-loads.md` written before it. The same reviewer checked the corrections: **no open P1 or P2**, one P3 that is an older limit, described there and under the open decisions.
+- **The comparisons are repeated** on `be871a6` and stand in `research/first-loads.md`. Nothing lies outside the points written down. 1971 pytest and Ruff passed.
+- **Next:** the simulated year on `be871a6`, then the release 0.6.0a8 with the full verification, the merge, the push and CI. AGENTS.md (stage C) is done in `e63733f`.
+
+### How it ended · 2026-12-29
+
+- **The simulated year** on `be871a6`: the same numbers as before the last correction (6.29% below the range, 1.135 circling, 19 large drops), and no error in any check on 12 other people.
+- **Full verification of 0.6.0a8, VERIFIED:** 1971 pytest in eight parts beside each other, Ruff, 297 Vitest, ESLint, `tsc`, build, `pip check`, Alembic up, `check` and down on an empty database, Playwright desktop 88 passed and mobile 83 passed with 5 skipped, the links of all documents, the screenshots of the demo.
+- **Merge:** fast-forward into `main` and pushed with the two commits of documents that waited there, by the permission in the request. The run of CI is in HANDOFF.md.
+- **Stage C:** AGENTS.md has the standing rules, the local Polish guides have the passages of the rules. The working database was only read (the same SHA-256 before and after), and its copies are deleted.

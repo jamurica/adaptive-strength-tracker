@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.6.0a8 · The first loads and very large steps · 2026-12-29
+
+Everything since 0.6.0a7.
+
+**To upgrade:** stop AST, take the new version and start it again. No migration and no new dependency. Some targets change, as described below.
 
 - **A README for new readers,** with the method and its results, the limits and a short way to the demo. Setup, upgrades, backups, data transfer and all pictures moved to [docs/](docs/README.md), word for word.
 - **A licence:** AST is open source under the [MIT License](LICENSE).
