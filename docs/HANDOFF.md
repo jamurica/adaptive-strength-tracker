@@ -56,7 +56,9 @@ User request, without supervision. English only in the repository, no private da
 - **Review 2** of `a187ff4` by a new agent: no P1, 3 P2, 4 P3, about documents and one consequence of the rule for new lines that was not written down. Corrected.
 - **The simulated year found what both reviews missed:** after about two months off, one light day ended the break of the heavy line too. Corrected: the longest time without the exercise since the last session of the line counts. Because the rules changed after review 2, a third agent reviewed `804ecac`: 1 P1 (a time off counted for ever), 4 P2 (three broken promises of the page before a very large step, one consequence not written down), 5 P3. Corrected in `c06bcfa`.
 - **Review 4** of `c06bcfa` by a new agent: no P1, 4 P2, 6 P3. Two P2 are corrected (an estimate below the whole list of a device; a time off in a plan whose round has the exercise more than three times), one is an older limit that is now described and tested (two modules with the same exercises on a coarse stack), one is older and outside the four points (no target after two sessions of zeros): a decision for the user. The clear P3 are corrected.
-- **Next:** compare `0de824d` with the branch again (demo, copy of the user's database, random histories, quick simulation on the seeds 20270201 and 20270202), put the results into `research/first-loads.md`, have the fourth reviewer check the corrections. Then the rest of stage B, and stage C. The folders in `%TEMP%` of stage C are deleted already (21, synthetic data only).
+- **The comparisons are repeated** on the corrected rules (`e828ad2`; `80909de` changes only the referee) and stand in `research/first-loads.md`. Nothing lies outside the points written down, and the simulated year has the same numbers as before.
+- **Review 5** of `80909de` by a new agent is running: the whole branch, with the corrections after review 4, which nobody else has checked.
+- **Next:** correct what review 5 finds (a P1 needs another new agent). Then the rest of stage B, and stage C. A new session starts from here with `git log` and this list.
 
 ## Open issues
 

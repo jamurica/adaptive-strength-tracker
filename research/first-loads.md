@@ -179,7 +179,7 @@ One finding was not followed. Discomfort on a day of the other line holds a line
 
 ## Results
 
-**Compared target by target,** `0de824d` against the branch after the third review (`c06bcfa`):
+**Compared target by target,** `0de824d` against the branch after the fourth review (`e828ad2`):
 
 | | Compared | Changed | Of them outside the points above |
 | --- | ---: | ---: | ---: |
@@ -188,12 +188,12 @@ One finding was not followed. Discomfort on a day of the other line holds a line
 | Copy of the user's database: All targets | 891 | 0 | 0 |
 | The same: proposals | 54 | 0 | 0 |
 | The same: lines of trial plans (there is no plan) | 378 | 57 | 0 |
-| Random histories of one exercise | 15,000 | 983 | 0 |
+| Random histories of one exercise | 15,000 | 988 | 0 |
 | Lines of random plans | 3,376 | 1,226 | 0 |
 
 - Of the 57 lines of trial plans, 42 have the same load and a higher aim (point 7), 34 of them only in a substitute. 9 have a load that no longer falls after a first result, and 6 are no longer a break or a gap.
-- In the random comparison a script judged every difference by the points above, and worked out for every line whether it is a gap or a break. It could not place ten differences, which were read one by one: seven are a held load before a very large step (point 11), two have the same target and name another rhythm in the reason (point 6), one was a load below the smallest of its list (point 9).
-- **One criterion does not hold after the review:** 15 of the 15,000 histories have a lighter load than before, all by the points 8 and 9. There the load no longer rises early to one that the page had put off. No line of a plan got lighter.
+- In the random comparison a script judged every difference by the points above, and worked out for every line whether it is a gap or a break. It could not place three differences, which were read one by one: two have the same target and name another rhythm in the reason (point 6), and one is a load below the smallest of its list (point 9).
+- **One criterion does not hold after the review:** 20 of the 15,000 histories have a lighter load than before, all by the points 8 and 9 (7 of them beside a list that begins above the load). There the load no longer rises early to one that the page had put off. No line of a plan got lighter.
 - Three of the 3,376 lines are a gap that were none before, all by point 6, and none is a new break.
 
 **The simulated year,** 96 people (seeds 20270201 and 20270202), the same before and after:
