@@ -618,7 +618,8 @@ class _Context:
     def estimated_load(self) -> Decimal | None:
         """The load for the lower bound plus a reserve, from the last session's raw e1RM.
 
-        A recorded value, not yet rounded. None, with the reason, when there is no estimate.
+        A recorded value, not yet rounded to an available load, but without the rest of a division:
+        80 kg x 10 give 80 kg for 10 repetitions. None, with the reason, when there is no estimate.
         """
         estimates = []
         missing_mass = False
@@ -661,8 +662,8 @@ class _Context:
         if self.convention in BODY_MASS_CONVENTIONS:
             assert mass is not None
             self.used_mass = mass
-            return self.recorded(wanted_effective, mass.body_mass_kg)
-        return wanted_effective
+            wanted_effective = self.recorded(wanted_effective, mass.body_mass_kg)
+        return wanted_effective.quantize(ROUNDING_ERROR)
 
     def limited_rise(self, load: Decimal) -> Decimal:
         """A recalibrated load, at most ``recalibration_max_rise`` or one step above the last one.
@@ -1041,16 +1042,25 @@ def _after_break(ctx: _Context, typical: int) -> Decision:
 
 
 def _from_first(ctx: _Context, typical: int, lowest: int) -> Decision:
-    """The second session of an exercise, from the only result there is."""
+    """The second session of an exercise, from the only result there is.
+
+    A result in the range or above it never lowers the load (DECISIONS 115).
+    """
     low, high = ctx.rep_range.bounds
     if ctx.load is None:
         aim = max(low, min(high, lowest + 1))
         ctx.reasons.append(reason("add_reps", aim=aim, high=high, sessions_at_load=1))
         return Action.INCREASE_REPS, None, aim, typical
     ctx.reasons.append(reason("first_result", low=low, high=high))
+    before = list(ctx.reasons)
     decision = _from_estimate(ctx, typical)
-    if decision[0] != Action.INSUFFICIENT_DATA:
-        return decision
+    if decision[1] is not None:
+        if not (ctx.above(ctx.last) and is_harder(ctx.scale, ctx.load, decision[1])):
+            return decision
+        ctx.reasons, ctx.estimate, ctx.used_mass = before, None, None
+        aim = max(low, min(high, lowest + 1))
+        ctx.reasons.append(reason("add_reps", aim=aim, high=high, sessions_at_load=1))
+        return Action.INCREASE_REPS, ctx.load, aim, typical
     # No estimate, for example after more than 15 repetitions: the usual steps from the result.
     if ctx.top(ctx.last):
         choice = harder(ctx.scale, ctx.load, ctx.step)

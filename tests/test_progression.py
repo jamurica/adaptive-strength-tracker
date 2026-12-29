@@ -1131,6 +1131,57 @@ def test_without_a_heavier_load_a_gap_says_what_it_said_before() -> None:
     assert codes(found) == ["break_days", "first_result", "no_estimate", "add_reps"]
 
 
+@pytest.mark.parametrize(
+    ("load", "reps", "bounds", "expected"),
+    [
+        # The estimate alone gives 75 and 77.5 kg for these.
+        ("80", [8, 8, 8], (8, 12), (80, 9)),
+        ("80", [9, 9, 9], (8, 12), (80, 10)),
+        ("80", [12, 9, 8], (8, 12), (80, 9)),
+        # At the top of a narrow range too: 100 kg x 5 allow 95 kg for 7.
+        ("100", [5, 5, 5], (5, 5), (100, 5)),
+        # From two repetitions above the lower end on the estimate decides.
+        ("80", [10, 10, 10], (8, 12), (80, 8)),
+        ("80", [11, 11, 11], (8, 12), (D("82.5"), 8)),
+        # One set below the range: as before, by the middle one.
+        ("80", [9, 9, 7], (8, 12), (D("77.5"), 8)),
+        ("80", [6, 6, 5], (8, 12), (70, 8)),
+        # Far above the range, where only the weak set has an estimate.
+        ("80", [18, 18, 5], (8, 12), (80, 8)),
+    ],
+)
+def test_a_first_result_in_the_range_never_lowers_the_load(load, reps, bounds, expected) -> None:
+    options = {"rep_range": RepRange(*bounds), "from_first": True}
+    found = recommend(weekly((load, reps)), **options)
+    assert target_tuple(found) == (*expected, 3)
+    held = found.action == Action.INCREASE_REPS
+    assert codes(found) == ["first_result", "add_reps" if held else "e1rm_estimate"]
+    assert (found.estimate is None) == held
+    # Assistance: more of it is the easier load.
+    if held:
+        helped = group(LoadingConvention.ASSISTANCE)
+        sets = weekly(("20", reps), key=helped)
+        found = recommend(sets, key=helped, body_mass=mass(), exercise=ExerciseProfile(), **options)
+        assert target_tuple(found) == (20, expected[1], 3)
+
+
+def test_a_load_that_is_exactly_the_estimate_is_not_rounded_down_by_a_step() -> None:
+    """80 kg x 10 are 80 kg for 10 repetitions, whatever rest the divisions leave."""
+    grid = DeviceProfile(equipment_type=EquipmentType.BARBELL, load_increment_kg=D("0.5"))
+    for low in range(1, 14):
+        bounds = RepRange(low, low + 4)
+        for half_kilos in range(5, 500, 3):
+            load, reps = D(half_kilos) / 2, [low + 2] * 3
+            first = recommend(
+                weekly((str(load), reps)), device=grid, rep_range=bounds, from_first=True
+            )
+            assert (first.action, first.target.load_kg) == (Action.RECALIBRATE, load)
+    # Also where V0.3 works the load out after a change of the range.
+    sets = weekly(("80", [10, 10, 7]), ("80", [10, 10, 7]))
+    changed = recommend(sets, rep_range=RepRange(8, 12), previous_range=(5, 7))
+    assert (changed.action, target_tuple(changed)) == (Action.RECALIBRATE, (D(80), 8, 3))
+
+
 def test_later_sessions_of_another_range_only_tell_a_discomfort() -> None:
     heavy, day = ("80", [5, 5, 5]), START + timedelta(weeks=2)
     sets = weekly(("60", [9, 9, 9]), ("60", [10, 9, 9])) + session(day, *heavy)

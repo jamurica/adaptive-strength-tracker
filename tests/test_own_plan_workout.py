@@ -295,6 +295,8 @@ def test_a_start_load_is_used_until_there_is_a_result() -> None:
     [
         # 24 kg for 10: two repetitions above the lower end give the same load again.
         ("24", [10, 10, 10], 24),
+        # The same with 40 kg, which a rest of the division made 38 kg.
+        ("40", [10, 10, 10], 40),
         # Much too light: the load follows the result at once, not one repetition at a time.
         # 30.3 kg for one repetition is 22.7 kg for ten.
         ("20", [14, 14, 14], 22),
@@ -313,6 +315,16 @@ def test_the_second_session_takes_its_load_from_the_first_result(
     candidate = item.item.candidate
     assert (candidate.load_kg, candidate.target_reps) == (expected, 8)
     assert "plan_second_session" in codes(item) and item.similar == ()
+
+
+def test_a_first_result_in_the_range_of_the_plan_keeps_its_load() -> None:
+    history = workout(DAY - timedelta(days=4), {BENCH: ("80", [9, 8, 8])})
+    item = only(propose({"A": [line(BENCH, 3, "8-12")]}, history))
+    assert (item.item.candidate.load_kg, item.item.candidate.target_reps) == (80, 9)
+    assert codes(item) == ["plan_second_session"]
+    # Also the first light day, from which a line of a new plan begins.
+    history = bench_days((7, LIGHT_DAY), (3, HEAVY_DAY))
+    assert begins(history, "B") == (Action.INCREASE_REPS, 75, 12, 7)
 
 
 def test_from_the_second_session_on_v03_decides_alone() -> None:
