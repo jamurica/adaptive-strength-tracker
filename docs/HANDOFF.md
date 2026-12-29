@@ -2,7 +2,7 @@
 
 The current state only. Finished stages, with their commands, findings and results, are in [handoff-archive.md](handoff-archive.md). Rules for this file: [AGENTS.md](../AGENTS.md).
 
-## Current state · 2026-12-29
+## Current state · 2026-12-30
 
 - **Release:** 0.6.0a8 on `main` ([CHANGELOG](../CHANGELOG.md)): the first loads and very large steps (DECISIONS 113 to 116), without a migration.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
@@ -11,7 +11,7 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" has six jobs beside each other since 2026-12-28: `code`, `python` in three parts, `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0012_lighter_weeks` since 2026-12-27, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan and no lighter week. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "The lighter week on `main`, release 0.6.0a6 and the working database at 0012"). Change it only at the user's request, after a backup.
-- **Branches:** `main` is the only local branch in use; `fix/first-loads` is merged and deleted. `main` is ahead of `origin/main` (`06d6829`) by one commit that changes only documents; it waits for the user's word to push. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). `docs/v0.6-plan-draft` is merged and deleted (2026-12-24).
+- **Branches:** `main` = `origin/main` = `7e949cf`, pushed on 2026-12-30 with the permission in the request. The work goes on in the local branch `feat/cardio-and-templates`, which is **neither merged nor pushed** without a new permission. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged).
 
 ## Environment
 
@@ -25,14 +25,36 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
-## Active stage
+## Active stage · cardio and plan templates (from 2026-12-30)
 
-None. The stage "The user's decisions on `fix/first-loads`, merge and release 0.6.0a8" is finished ([archive](handoff-archive.md), last section).
+User request, without supervision, by the standing rules of AGENTS.md. Everything after stage A stays on `feat/cardio-and-templates`, without merge or push. The user's database is not changed. A commit after each stage, a check list for the review here.
+
+**Stage A, tidying up. Done.** `7e949cf` is pushed. The 18 folders `ast-year-*` and the four worktrees of the interrupted session are deleted, after checking that no process used them, that the worktrees had no changes, and that every commit in their reflogs is on `main`.
+
+**Stage B, two rare cases of the rules.** Its own commit, tests, a new version of the rules. Outside the two cases no result may change.
+- The lightest load of an equipment list always counts as the next one when a lighter one is used: after 9 kg with a list from 10 kg on, 10 kg and not 15.
+- After two sessions of nothing but zeros the target is one available step lighter, with a clear reason. When there is no lighter one, the page says so.
+
+**Stage C, cardio.** First a short plan in `docs/plans/`.
+- An entry: date, kind (pool, run, treadmill, bike, elliptical, other), time, distance, note. Time or distance is enough. AST works out the pace: min/100 m in the pool, min/km for a run, km/h on a bike.
+- A day with only cardio is valid, and cardio can be on the day of a strength workout.
+- The import reads lines that it skips today, such as "Basen 600m x25 min", "Basen 200m 10 min" and "Bieżnia 1.2 km 5:20 min", in Polish and English. The preview shows the time, distance and pace that were read. "5:20 min" is the whole time; a pace only with "/km" or "/100m". What cannot be read without doubt is asked. The strength entries of the same notes do not change at all.
+- Importing the same notes again doubles no cardio, and for days that are already in the database it can add only the cardio without touching the strength workout.
+- A page Cardio: list, weekly time and distance in a chart, the longest and the fastest entry of each kind. The dashboard shows them in the activity.
+- Cardio has no effect on loads, proposals, breaks, the plan, the muscle map, strength records and the data conditions. Prove it by comparing the results before and after adding cardio.
+- A migration in both directions, the full export and import, copies, owner scoping.
+
+**Stage D, ready plans to start from.**
+- On My plan five simple templates that fill the form and save nothing: full body 2x (A, B), full body 3x (A, B, C), upper/lower 4x, push/pull/legs 3x, a short workout of 30 to 40 minutes.
+- Mostly muscles, exact exercises only where they are needed. The user's exercises go first by the present rules. An own layout and own texts, no copy of a known programme.
+- Before choosing, the modules, the number of sets and whom it is for are visible. Each is described as a heuristic, and the present hints for a plan work on it at once.
+- A template never replaces an unsaved form or an existing plan without asking.
+
+**At the end:** USER_GUIDE, the notation, the local Polish guides, screenshots of the demo, the full verification with Playwright. Report: hashes, tests, screenshots, how the three cardio examples are read, how many of the user's targets change, decisions for the user.
 
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
-- **Left of the interrupted session of 2026-12-29:** 18 folders `ast-year-*` in `%TEMP%` (307 MB, artificial people only) and four worktrees in its scratchpad (`git worktree list`), all at commits that are on `main`. They are not deleted, because the request named only the folders of 27 and 28 December.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a8 (2026-12-29), their links too. They are not tested by CI and can become stale with the next change of a page.
