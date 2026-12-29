@@ -776,11 +776,7 @@ class _Context:
         return None if far is None else self.far_step(far.values["load_kg"])  # type: ignore[arg-type]
 
     def a_step_harder(self, load: Decimal) -> bool:
-        """Whether an estimated load is at least the next one. A closer one is no step of its own, and
-        the lightest load of a list says nothing when the estimate is below the whole list.
-        """
-        if any(item.code == "below_smallest_available" for item in self.reasons):
-            return False
+        """Whether an estimated load is at least the next one. A closer one is no step of its own."""
         following = (
             harder(self.scale, self.load, self.step).load_kg if self.load is not None else None
         )
@@ -1159,6 +1155,14 @@ def _from_estimate(ctx: _Context, typical: int) -> Decision:
     choice = ctx.estimate_load()
     if choice is None:
         return Action.INSUFFICIENT_DATA, None, low, typical
+    if (
+        choice.note == "below_smallest_available"
+        and choice.load_kg is not None
+        and ctx.load is not None
+        and is_harder(ctx.scale, choice.load_kg, ctx.load)
+    ):
+        # The last load is lighter than the whole list, so the lightest one there is no way down.
+        choice = LoadChoice(None, "no_lighter_load")
     ctx.note(choice)
     if choice.load_kg is None:
         ctx.reasons.append(reason("no_lighter_load", load_kg=ctx.load))

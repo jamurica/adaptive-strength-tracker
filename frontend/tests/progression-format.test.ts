@@ -156,6 +156,8 @@ describe('explanations', () => {
     const far = reason('next_load_far', { load_kg: 15, share: 0.5, low: 8, repetitions: 20, estimated: true })
     expect(mainReason([top[1], far, reason('add_reps', { aim: 11, high: 20, sessions_at_load: 2 })], 'total', 'increase_reps'))
       .toBe('The next load, 15 kg, is 50% heavier, and AST estimates fewer than 8 reps with it. The load rises once every set has 20 reps.')
+    expect(reasonText(reason('next_load_far', { load_kg: 15, share: 0.5, low: 1, repetitions: 4, estimated: true }), 'total', 'increase_reps'))
+      .toBe('The next load, 15 kg, is 50% heavier, and AST estimates fewer than 1 rep with it. The load rises once every set has 4 reps.')
     const gap = reason('break_days', { days: 31, rhythm_days: 7, gap_after: 14, break_after: 28 })
     // A break names the restart, not the rhythm.
     expect(mainReason([gap, reason('e1rm_estimate', { e1rm_kg: 85 }), reason('break_reduction', { share: 0.1, base: 'load' })], 'total', 'recalibrate_break'))

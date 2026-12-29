@@ -1184,7 +1184,7 @@ export const messages = {
       above_range: 'More reps than your range, because the next load is far heavier.',
       large_step: (share: string) => `This is ${share} more at once, so you may manage fewer reps at first.`,
       next_load_far: (load: string, share: string, low: number, reps: number, estimated: boolean) =>
-        `The next load, ${load}, is ${share} heavier, and AST estimates fewer than ${low} reps with it. The load rises once every set has ${reps} reps${estimated ? '' : ', whatever the estimate says then'}.`,
+        `The next load, ${load}, is ${share} heavier, and AST estimates fewer than ${low} ${low === 1 ? 'rep' : 'reps'} with it. The load rises once every set has ${reps} reps${estimated ? '' : ', whatever the estimate says then'}.`,
       next_load_held: (from: string, to: string) => `The load would rise to ${to}; after the gap it stays at ${from} this time.`,
       sustained_decline: (low: number, share: string) =>
         `Two sessions in a row fell below ${low} reps at the same load, so the load drops by about ${share}.`,

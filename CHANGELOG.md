@@ -12,6 +12,7 @@
 - **A break in a plan is a break of the exercise.** Every day with it counts, also in the other line. Before, a heavy line started lighter after four weeks of only light days. After weeks without the exercise both lines still start lighter, each on its own first day, until the exercise was done on three days, or on as many as one round of the plan has.
 - **A result in the range of the plan never lowers the load,** unless there was a break. The second workout of an exercise in a plan could be lighter than the first although every set was in the range: 80 kg × 8 with 8–12 gave 75 kg. It now stays at 80 kg, and the aim is one repetition more.
 - **A rounding error** could take one step off a load that is worked out again: 80 kg × 10 for 8–12 gave 77.5 kg and not 80 kg.
+- **A load lighter than everything on the list of a device** no longer jumps to the lightest one there when AST's estimate is below it: 5 kg × 9 beside 10, 15 and 20 kg gave 10 kg and now keeps 5 kg.
 - **Two texts:** after a session with nothing but zeros the page no longer speaks of too many repetitions, and the workout of a plan names the discomfort that holds the load, and a later one as well.
 - **Artificial people** with light exercises and large steps have 7% instead of 34% of their sessions below the range. The price: the load rises later there.
 - In the API the exercises of a proposal have a new field, `above_range`: the repetitions to aim for stand above the range while a step waits. The preview of a profile has it too, with `target_reps`.

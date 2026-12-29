@@ -965,6 +965,15 @@ def test_a_time_off_that_is_over_makes_no_line_lighter() -> None:
     )
 
 
+@pytest.mark.parametrize("order", ["AB", "ABAB"])
+def test_a_repeated_round_does_not_make_a_time_off_longer(order: str) -> None:
+    # Three light days since six weeks off: the heavy line goes on, also when A, B stands twice.
+    history = bench_days((60, LIGHT_DAY), (57, HEAVY_DAY), *[(n, LIGHT_DAY) for n in (15, 10, 5)])
+    found = propose(HEAVY_LIGHT, history, "A", known_on=DAY, order=order).items[0].item.candidate
+    assert found.recommendation is not None
+    assert found.recommendation.action != Action.RECALIBRATE_BREAK and found.load_kg == 100
+
+
 FOUR_KINDS = {
     "A": ("5-8", ("100", [6, 6, 6]), ROW),
     "B": ("10-12", ("75", [11, 11, 11]), "leg-press"),

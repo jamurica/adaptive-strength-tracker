@@ -1200,6 +1200,41 @@ def test_the_lightest_load_of_a_list_is_no_step_that_the_estimate_allows() -> No
     assert recommend(weekly(*[("3", [20] * 3)] * 2), **options).target.load_kg == D(5)
 
 
+@pytest.mark.parametrize(
+    ("done", "options", "expected"),
+    [
+        # 5 kg x 9 allow 4.9 kg for ten repetitions, and a better result is no reason for less.
+        ([[9] * 3], {"from_first": True}, (5, 10)),
+        ([[12] * 3], {"from_first": True}, (5, 13)),
+        ([[5] * 3], {"from_first": True}, (5, 8)),
+        ([[12] * 3, [12] * 3, [4] * 3, [4] * 3], {}, (5, 8)),
+        ([[8] * 3, [9, 9, 7]], {"previous_range": (5, 8)}, (5, 8)),
+    ],
+)
+def test_a_load_below_the_whole_list_never_rises_by_an_estimate_below_it(
+    done: list[list[int]], options: dict, expected: tuple[int, int]
+) -> None:
+    sets = weekly(*[("5", reps) for reps in done])
+    found = recommend(
+        sets,
+        device=stack("10", "15", "20"),
+        exercise=ExerciseProfile(),
+        rep_range=RepRange(8, 12),
+        **options,
+    )
+    assert target_tuple(found) == (*expected, 3)
+    assert "below_smallest_available" not in codes(found)
+
+
+def test_the_lightest_load_of_a_list_still_replaces_a_heavier_one() -> None:
+    # 11 kg x 4 allow about 9 kg: nothing that light is there, and 10 kg are lighter than 11 kg.
+    sets = weekly(("11", [4] * 3), ("11", [4] * 3))
+    found = recommend(
+        sets, device=stack("10", "15"), exercise=ExerciseProfile(), rep_range=RepRange(8, 12)
+    )
+    assert target_tuple(found) == (10, 8, 3) and "below_smallest_available" in codes(found)
+
+
 def test_a_low_rir_holds_a_large_step_that_never_waited() -> None:
     # The range itself ends at 20, so no page has promised the step from 5 to 10 kg.
     sets = weekly(("5", [20] * 3), ("10", [5] * 3), ("5", [20] * 3), rir=["1"] * 3)
