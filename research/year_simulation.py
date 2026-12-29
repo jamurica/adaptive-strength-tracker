@@ -1407,7 +1407,7 @@ class Year:
         named = {
             module["label"]
             for module in self.plan["modules"]
-            if any(line.get("exercise_id") == exercise for line in module["lines"])
+            if any(line["exercise_id"] == exercise for line in module["items"])
         }
         return sum(label in named for label in self.order)
 
