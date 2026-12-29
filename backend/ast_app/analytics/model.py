@@ -209,7 +209,7 @@ class ProgressionConfig:
     version with its hash, so a changed payload under an old version is refused.
     """
 
-    version: str = "ast-progression-v4"
+    version: str = "ast-progression-v5"
     # Repetition ranges: the user's setting, else a default per exercise, else the general default.
     default_rep_range: tuple[int, int] = (8, 10)
     # Heavy barbell lifts default to 5–8 (user decisions, 2026-12-21).
@@ -256,6 +256,10 @@ class ProgressionConfig:
     recalibration_max_rise: Decimal | None = None
     # A next load at least this share above the last one: the page says that repetitions may drop.
     large_step_share: Decimal = Decimal("0.10")
+    # A next load at least this share (a third) above the last one waits until the estimate allows the
+    # lower end of the range there, at the latest until every set has this many repetitions (v5).
+    far_step_share: tuple[int, int] = (1, 3)
+    far_step_max_reps: int = 20
     set_count_sessions: int = 3
     # Load candidates without device settings: a grid step, or a ladder for these types.
     default_grid_step_kg: Decimal = Decimal("2.5")
@@ -294,6 +298,9 @@ class ProgressionConfig:
             raise ValueError("Reductions must lie between 0 and 1.")
         if self.recalibration_max_rise is not None and not 0 < self.recalibration_max_rise < 1:
             raise ValueError("The largest rise must lie between 0 and 1.")
+        part, whole = self.far_step_share
+        if not 0 < part < whole or not 1 < self.far_step_max_reps <= self.max_repetitions:
+            raise ValueError("A far step needs a share below 1 and an end within the repetitions.")
         steps = (
             self.default_grid_step_kg,
             self.barbell_min_step_kg,

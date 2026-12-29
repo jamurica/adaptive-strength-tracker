@@ -21,9 +21,15 @@ export function loadText(load: number | null, convention: LoadingConvention): st
   return copy.load.total(kg)
 }
 
+/** "5–8", or "12" while the next load is so far away that the repetitions rise above the range. */
+export function repsText(target: { rep_low: number; rep_high: number; target_reps?: number | null }): string {
+  const { rep_low: low, rep_high: high, target_reps: aim } = target
+  return aim && aim > high ? String(aim) : copy.repRange(low, high)
+}
+
 /** "3 sets × 5–8 reps · 82.5 kg" */
 export function targetLine(target: ProgressionTarget, convention: LoadingConvention): string {
-  return copy.targetLine(copy.sets(target.sets), target.rep_low, target.rep_high, loadText(target.load_kg, convention))
+  return copy.targetLine(copy.sets(target.sets), repsText(target), loadText(target.load_kg, convention))
 }
 
 /** "Aim 5 reps per set · RIR 2" */
@@ -77,6 +83,8 @@ export function reasonText(
         ? text.next_load_held(load('from_kg'), load('to_kg'))
         : text.next_load(load('from_kg'), load('to_kg'), kg('min_step_kg'))
     case 'large_step': return text.large_step(share('share'))
+    case 'next_load_far':
+      return text.next_load_far(load('load_kg'), share('share'), n('low'), n('repetitions'), reason.params.estimated !== false)
     case 'sustained_decline': return text.sustained_decline(n('low'), share('share'))
     case 'sets_reduced': return text.sets_reduced(n('sets'))
     case 'sets_typical': return text.sets_typical(n('sets'), n('sessions'))
@@ -109,7 +117,7 @@ const actionReasons: Record<ProgressionAction, string[]> = {
   decrease_load: ['sustained_decline'],
   hold_decline: ['sustained_decline'],
   hold_single_weaker: ['single_weaker_session'],
-  increase_reps: ['add_reps'],
+  increase_reps: ['next_load_far', 'add_reps'],
   hold_after_gap: ['break_days'],
 }
 

@@ -1,4 +1,4 @@
-"""Next-session targets by double progression with conservative rules (``ast-progression-v4``).
+"""Next-session targets by double progression with conservative rules (``ast-progression-v5``).
 
 For one comparison group, the rules read the group's sessions up to a reference date and return a
 target (load, sets, repetition range and aim, target RIR, warm-ups) with reason codes. The rules
@@ -12,7 +12,9 @@ are in METHODOLOGY "V0.3 adaptive progression". In short, the first match wins:
 4. a range other than that of the last session, which lies outside it, or history far outside the
    range: recalibrate from the estimated one-repetition maximum, in some training profiles with a
    limited rise. A result above the range gets at least what rules 5 to 8 give for it;
-5. every working set at the top of the range: more load (held once when each set had RIR <= 1);
+5. every working set at the top of the range: more load (held once when each set had RIR <= 1). A
+   next load a third heavier or more, where the estimate does not allow the lower end of the range,
+   waits: the load stays and the repetitions go on rising above the range, to 20 at most;
 6. two sessions in a row below the range at the same load: about 5 % less load;
 7. one session below the range: hold;
 8. otherwise: one more repetition, up to the top, never below the bottom.
@@ -233,6 +235,8 @@ class Recommendation:
     ignored_rir_sets: tuple[str, ...] = field(default=())
     # Newest first: the sessions of lighter weeks that are no part of ``sessions``.
     aside: tuple[Session, ...] = field(default=())
+    # Newest first: the sessions after the one that the caller chose to go on from.
+    passed_over: tuple[Session, ...] = field(default=())
 
     @property
     def last_session(self) -> Session | None:
@@ -260,7 +264,7 @@ class Recommendation:
         """
         latest = self.sessions[:3]
         # One of a lighter week too: when the week is undone, it is still from before the target.
-        every = (*self.sessions, *self.aside)
+        every = (*self.sessions, *self.aside, *self.passed_over)
         same_day = [item for item in every if item.performed_on >= self.as_of]
         ordered = dict.fromkeys(item.workout_id for item in (*latest, *same_day))
         return tuple(ordered)
@@ -457,6 +461,10 @@ def _ensemble_factor(repetitions: Decimal) -> Decimal:
     return (epley(one, repetitions) + brzycki(one, repetitions)) / 2
 
 
+# Action, load, repetitions to aim for and sets.
+Decision = tuple[Action, Decimal | None, int, int]
+
+
 @dataclass(slots=True)
 class _Context:
     key: ComparisonKey
@@ -471,6 +479,8 @@ class _Context:
     reasons: list[Reason]
     # Sessions of lighter weeks after the last one that the rules read, newest first.
     aside: tuple[Session, ...] = ()
+    # Later sessions that belong to another range, newest first.
+    passed_over: tuple[Session, ...] = ()
     previous_range: tuple[int, int] | None = None
     estimate: Estimate | None = None
     used_mass: BodyMassMeasurement | None = None
@@ -523,8 +533,9 @@ class _Context:
 
     @property
     def discomfort(self) -> int | None:
-        """Of the last session, and of a lighter one after it: a warning is never set aside."""
-        found = [item.discomfort for item in (self.last, *self.aside[:1])]
+        """Of the last session, and of a later one that is not read: a warning is never set aside."""
+        later = (*self.aside[:1], *self.passed_over[:1])
+        found = [item.discomfort for item in (self.last, *later)]
         return max((item for item in found if item is not None), default=None)
 
     @property
@@ -641,21 +652,79 @@ class _Context:
         self.reasons.append(reason("rise_limited", load_kg=most, share=share))
         return most
 
-    def note_large_step(self, load: Decimal) -> None:
-        """Say that a next load far above the last one may cost repetitions at first."""
+    def lifted(self, load: Decimal) -> tuple[Decimal, Decimal] | None:
+        """What the last load and another one weigh, with the body mass where it counts."""
         mass = Decimal(0)
         if self.convention in BODY_MASS_CONVENTIONS:
             measurement = self.mass()
             if measurement is None:
-                return
+                return None
             mass = measurement.body_mass_kg
         assert self.load is not None
         last = self.effective(self.load, mass)
-        if last <= 0:
+        return None if last <= 0 else (last, self.effective(load, mass))
+
+    def note_large_step(self, load: Decimal) -> None:
+        """Say that a next load far above the last one may cost repetitions at first."""
+        found = self.lifted(load)
+        if found is None:
             return
-        share = self.effective(load, mass) / last - 1
+        share = found[1] / found[0] - 1
         if share >= self.config.large_step_share:
             self.reasons.append(reason("large_step", share=share.quantize(Decimal("0.01"))))
+
+    def far_step(self, load: Decimal) -> Reason | None:
+        """Why a next load has to wait, with the repetitions in every set that end the wait.
+
+        Only a load that is a third heavier or more waits, and only until the estimate of the weakest
+        set allows the lower end of the range there. The formula goes on above the 15 repetitions up
+        to which AST shows an estimate, because it only says here how far to go. The last number is
+        the end of the wait, whatever the formula says. A load per side leaves the bar or the sled
+        out, so nobody knows how much heavier the next one is.
+        """
+        found = self.lifted(load)
+        if found is None or self.convention == LoadingConvention.PER_SIDE:
+            return None
+        last, following = found
+        part, whole = self.config.far_step_share
+        if (following - last) * whole < last * part:
+            return None
+        low, end = self.rep_range.low, self.config.far_step_max_reps
+        wanted = following * _ensemble_factor(Decimal(low))
+        enough = (n for n in range(1, end + 1) if last * _ensemble_factor(Decimal(n)) >= wanted)
+        needed = next(enough, None)
+        if min(self.last.repetitions) >= (end if needed is None else needed):
+            return None
+        return reason(
+            "next_load_far",
+            load_kg=load,
+            share=(following / last - 1).quantize(Decimal("0.01")),
+            low=low,
+            repetitions=end if needed is None else needed,
+            estimated=needed is not None,
+        )
+
+    def wait_for(self, far: Reason, sets: int) -> Decision:
+        """The same load and one more repetition, on the way to those of ``far_step``."""
+        needed = far.values["repetitions"]
+        assert isinstance(needed, int)
+        # Below ``needed``, because otherwise there is nothing to wait for.
+        aim = min(self.last.repetitions) + 1
+        self.reasons += [
+            far,
+            reason("add_reps", aim=aim, high=needed, sessions_at_load=self.sessions_at_load),
+        ]
+        return Action.INCREASE_REPS, self.load, aim, sets
+
+    @property
+    def sessions_at_load(self) -> int:
+        """How many of the last sessions in a row had the load of the last one."""
+        found = 0
+        for session in self.sessions:
+            if session.working_load != self.last.working_load:
+                break
+            found += 1
+        return found
 
     def note(self, choice: LoadChoice) -> None:
         if choice.note == "below_smallest_available":
@@ -706,6 +775,7 @@ def recommend_next(
     config: ProgressionConfig = DEFAULT_PROGRESSION_CONFIG,
     strength: ModelConfig = DEFAULT_MODEL,
     from_first: bool = False,
+    start_from: str | None = None,
 ) -> Recommendation:
     """The next-session target of one group from its observations up to as_of.
 
@@ -715,18 +785,26 @@ def recommend_next(
     With ``from_first``, a single session is enough: its result gives the load of the second one,
     by the rule for a changed range (own plans, DECISIONS 093). From two sessions on it changes
     nothing.
+
+    ``start_from`` is the workout to go on from, one that the rules read, when the later ones belong
+    to another range (own plans, DECISIONS 114). They then only tell a discomfort.
     """
     own = [item for item in observations if item.key == key]
     if len({item.set_id for item in own}) != len(own):
         raise ValueError("Each set observation must appear once.")
     every = build_sessions(own, as_of)
     sessions, aside = set_lighter_aside(every, config)
+    passed_over: tuple[Session, ...] = ()
+    if start_from is not None:
+        first = [item.workout_id for item in sessions].index(start_from)
+        passed_over, sessions = sessions[:first], sessions[first:]
     since = tuple(item for item in aside if item.order > sessions[0].order)
     if previous_range is None and sessions:
         previous_range = range_at(saved_ranges, sessions[0])
     # The rhythm from before the week judges the time around it. With the lighter sessions, a long
     # time without the exercise would count as a gap of its own rhythm and hide the break.
-    rhythm = group_rhythm((item for item in every if item not in since), as_of, config)
+    left = [item for item in every if item not in since and item not in passed_over]
+    rhythm = group_rhythm(left, as_of, config)
     days = (as_of - every[0].performed_on).days if every else None
     ignored = tuple(
         item.set_id for session in sessions for item in session.working if rir_ignored(item)
@@ -743,6 +821,7 @@ def recommend_next(
         "active": days is not None and days <= rhythm.active_until,
         "ignored_rir_sets": ignored,
         "aside": aside,
+        "passed_over": passed_over,
     }
     left_out = (reason("lighter_sessions", sessions=len(since)),) if since else ()
     if key.loading_convention == LoadingConvention.UNKNOWN:
@@ -756,12 +835,13 @@ def recommend_next(
         return Recommendation(
             action=Action.INSUFFICIENT_DATA, target=None, reasons=(found, *left_out), **base
         )
-    history = (item.weight_kg for s in sessions for item in s.working if item.weight_kg is not None)
+    # Loads that were used are there, also those of the sessions that are passed over.
+    loads = (item.weight_kg for s in (*passed_over, *sessions) for item in s.working)
     scale = load_scale(
         convention=key.loading_convention,
         exercise_type=exercise.equipment_type,
         device=device,
-        history_kg=history,
+        history_kg=(load for load in loads if load is not None),
         config=config,
     )
     ctx = _Context(
@@ -776,6 +856,7 @@ def recommend_next(
         strength=strength,
         reasons=[],
         aside=since,
+        passed_over=passed_over,
         previous_range=previous_range,
     )
     if ignored:
@@ -819,9 +900,6 @@ def recommend_next(
     )
 
 
-Decision = tuple[Action, Decimal | None, int, int]
-
-
 def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
     config = ctx.config
     last = ctx.last
@@ -853,9 +931,11 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
         return action, load, aim, sets
     ctx.reasons.insert(0, rhythm_reason)
     if action in {Action.INCREASE_LOAD, Action.INCREASE_REPS}:
-        # The aim of the normal rule: U after a top session, else one more repetition.
-        held_aim = high if action == Action.INCREASE_LOAD else aim
-        ctx.reasons = [item for item in ctx.reasons if item.code != "large_step"]
+        # U after a top session, also while a far step waits, else one more repetition.
+        at_top = ctx.top(last)
+        held_aim = high if at_top else aim
+        not_now = {"large_step", "add_reps"} if at_top else set()
+        ctx.reasons = [item for item in ctx.reasons if item.code not in not_now]
         return Action.HOLD_AFTER_GAP, ctx.load, held_aim, sets
     if (
         action == Action.RECALIBRATE
@@ -914,6 +994,9 @@ def _from_first(ctx: _Context, typical: int, lowest: int) -> Decision:
         choice = harder(ctx.scale, ctx.load, ctx.step)
         if choice.load_kg is not None:
             ctx.reasons.append(reason("top_reached", high=high, sets=len(ctx.last.at_load)))
+            far = ctx.far_step(choice.load_kg)
+            if far is not None:
+                return ctx.wait_for(far, typical)
             return Action.INCREASE_LOAD, choice.load_kg, low, typical
     aim = max(low, min(high, lowest + 1))
     ctx.reasons.append(reason("add_reps", aim=aim, high=high, sessions_at_load=1))
@@ -974,6 +1057,12 @@ def _usual(ctx: _Context, typical: int, lowest: int) -> Decision:
     sets_reason = reason("sets_typical", sets=typical, sessions=min(len(ctx.sessions), 3))
     if ctx.top(last):
         ctx.reasons.append(reason("top_reached", high=high, sets=len(last.at_load)))
+        choice = LoadChoice(None) if bodyweight else harder(ctx.scale, ctx.load, ctx.step)
+        far = ctx.far_step(choice.load_kg) if choice.load_kg is not None else None
+        if far is not None:
+            decision = ctx.wait_for(far, typical)
+            ctx.reasons.append(sets_reason)
+            return decision
         efforts = [low_effort_reserve(item, config.effort_caution_rir) for item in last.at_load]
         cautious = all(value is True for value in efforts)
         previous_top = same_load and ctx.top(previous)
@@ -988,8 +1077,6 @@ def _usual(ctx: _Context, typical: int, lowest: int) -> Decision:
         if bodyweight:
             ctx.reasons += [reason("bodyweight_top"), sets_reason]
             return Action.TOP_NO_LOAD, None, high, typical
-        assert ctx.load is not None
-        choice = harder(ctx.scale, ctx.load, ctx.step)
         if choice.load_kg is None:
             ctx.reasons += [reason("no_heavier_load", load_kg=ctx.load), sets_reason]
             return Action.TOP_NO_LOAD, ctx.load, high, typical
@@ -1017,14 +1104,12 @@ def _usual(ctx: _Context, typical: int, lowest: int) -> Decision:
     if ctx.below(last):
         ctx.reasons += [reason("single_weaker_session", low=low), sets_reason]
         return Action.HOLD_SINGLE_WEAKER, ctx.load, low, typical
-    at_load = 0
-    for session in ctx.sessions:
-        if session.working_load != last.working_load:
-            break
-        at_load += 1
     # One more repetition than the weakest set, within the range (review P3-1).
     aim = max(low, min(high, lowest + 1))
-    ctx.reasons += [reason("add_reps", aim=aim, high=high, sessions_at_load=at_load), sets_reason]
+    ctx.reasons += [
+        reason("add_reps", aim=aim, high=high, sessions_at_load=ctx.sessions_at_load),
+        sets_reason,
+    ]
     return Action.INCREASE_REPS, ctx.load, aim, typical
 
 

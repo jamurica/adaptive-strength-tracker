@@ -1,6 +1,6 @@
 import { formatDate } from './dates'
 import { labels, locale, messages, planLabels } from './messages'
-import { loadText, setsText } from './progression-format'
+import { loadText, reasonText, repsText, setsText } from './progression-format'
 import type {
   PlanChange, PlanItem, PlanMuscle, PlannedExercise, PlanOutcome, ProgressionAction, ProgressionReason, SimilarResult,
   WorkoutProposal,
@@ -111,13 +111,13 @@ export function saveInput(proposal: WorkoutProposal, accept: boolean) {
 /** "3 sets × 5–8 reps · 82.5 kg". A missing load is said, never shown as body weight; `short` says it briefly. */
 export function plannedLine(
   item: Pick<PlannedExercise, 'sets' | 'rep_low' | 'rep_high' | 'load_kg' | 'needs_own_load' | 'target_rir'>
-    & { group: Pick<PlannedExercise['group'], 'loading_convention'> },
+    & { group: Pick<PlannedExercise['group'], 'loading_convention'>; target_reps?: number | null },
   short = false,
 ): string {
   const load = item.needs_own_load
     ? (short ? copy.ownLoadShort : copy.ownLoad)(numberFormat.format(item.target_rir))
     : loadText(item.load_kg, item.group.loading_convention)
-  return copy.line(messages.progression.sets(item.sets), item.rep_low, item.rep_high, load)
+  return messages.progression.targetLine(messages.progression.sets(item.sets), repsText(item), load)
 }
 
 /** "Aim 6 reps per set · RIR 2", or null when the line above already says everything. */
@@ -158,6 +158,14 @@ export function similarText(result: SimilarResult): string {
   return copy.plan.similarResult(result.group.exercise_name, sets, formatDate(result.performed_on))
 }
 
+/** What a load that waits for more repetitions waits for. A lighter workout has another load and says nothing. */
+function farText(reason: ProgressionReason, item?: PlanItem): string {
+  if (reason.params.far_load_kg === undefined || item?.ordinary) return ''
+  const params = Object.fromEntries(['load_kg', 'share', 'low', 'repetitions', 'estimated']
+    .map((name) => [name, reason.params[`far_${name}`]]))
+  return ` ${reasonText({ code: 'next_load_far', params }, item?.group.loading_convention ?? 'total')}`
+}
+
 /** Why an exercise is in the workout. `item` names the exercises that a reason of an own plan is about. */
 export function planReasonText(reason: ProgressionReason, item?: PlanItem): string {
   const text = copy.reasons
@@ -175,6 +183,7 @@ export function planReasonText(reason: ProgressionReason, item?: PlanItem): stri
     case 'plan_muscle_kept': return text.plan_muscle_kept(muscleOf(reason))
     case 'plan_muscle_chosen': return text.plan_muscle_chosen(muscleOf(reason))
     case 'plan_start_load': return text.plan_start_load
+    case 'plan_line_start': return text.plan_line_start(formatDate(String(reason.params.performed_on)))
     case 'plan_second_session': return text.plan_second_session(daysOf(reason))
     case 'direct_rotation': return text.direct_rotation(regionOf(reason).toLowerCase(), daysOf(reason))
     case 'region_untrained': return text.region_untrained(regionOf(reason), daysOf(reason))
@@ -186,7 +195,7 @@ export function planReasonText(reason: ProgressionReason, item?: PlanItem): stri
       const share = reason.params.large_step
       // A lighter workout has a lower load, so the step is not taken.
       const step = share === undefined || item?.ordinary ? '' : ` ${messages.progression.reasons.large_step(percentFormat.format(Number(share)))}`
-      return text.v03_target(action) + step
+      return text.v03_target(action) + step + farText(reason, item)
     }
     case 'no_target_yet': return text.no_target_yet(numberOf(reason, 'sessions'))
     case 'no_history': return text.no_history

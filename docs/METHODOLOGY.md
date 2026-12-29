@@ -233,13 +233,15 @@ The level is decided on the value as it is shown: weighted sets per week rounded
 
 Next to the value, the map splits a region's counted sets by recorded RIR: 4 or less, over 4 and not recorded. The three parts are whole sets and add up to the region's counted sets. A missing RIR is its own part and never counts as 0, also for a failed set. The split does not change the value or the color: a set far from failure counts as much as a hard one. A mode that counts only hard sets is planned (ROADMAP).
 
-## V0.3 adaptive progression (rules `ast-progression-v4`)
+## V0.3 adaptive progression (rules `ast-progression-v5`)
 
 `ast-progression-v2` (V0.5a, DECISIONS 069) differs from `ast-progression-v1` only in two default ranges: 12–20 repetitions for Captain's Chair Leg Raise and Hanging Knee Raise, which were 8–10. Targets saved under v1 keep their version, range and inputs and are still evaluated.
 
 `ast-progression-v3` (DECISIONS 102) differs from v2 only in the default ranges of exercises that version 2 of the starter catalog added. No exercise of the first catalog changes.
 
 `ast-progression-v4` (DECISIONS 107, 109) changes rule 4 after the [simulated year](../research/year-simulation.md): which saved target tells the range of the last session, and that a result above the range never gives less than the top of the range would.
+
+`ast-progression-v5` (DECISIONS 113) changes rule 5 where the next load is a third heavier or more. It waits until the estimate allows the range there, at the latest until every set has 20 repetitions. Every smaller step is as in v4.
 
 For every comparison group trained recently, AST proposes the next session's target: load, sets, repetition range and aim, target RIR and, for heavy barbell lifts, warm-ups. Each target comes with reason codes, so the rule that produced it can always be read back. No language model is involved. This is Mode A: there is no training plan, and AST never chooses or swaps exercises. The rules are in the pure package (`loads.py`, `progression.py`, `outcomes.py`), and their parameters in `ProgressionConfig` (`model.py`). Strength estimates follow `ast-strength-v1` unchanged.
 
@@ -270,7 +272,7 @@ The first rule that applies decides.
 | 3 | More than max(28, 2 × T) days since S1 | `recalibrate_break` | 90 % of the lower of W and the e1RM load (the latter only when S1 was far below the range), at least one minimum step below W, aim L |
 | 3a | More than max(14, 1.5 × T) days since S1 | Rules 4–8 without a load increase | See "Gaps" below |
 | 4 | S1 was done in another range and is not inside the present one (see "A changed range"); S1 far above; or S1 and S2 far below | `recalibrate` | e1RM load, aim L; above the range at least what rules 5 and 8 give (see "Above the range") |
-| 5 | S1 top | `increase_load`, `hold_effort` or `top_no_load` | The next load, aim L; see "Effort" |
+| 5 | S1 top | `increase_load`, `hold_effort` or `top_no_load`; `increase_reps` while a very large step waits | The next load, aim L; see "Effort" and "A very large step" |
 | 6 | S1 and S2 below at the same W | `decrease_load` | About 5 % less, aim L |
 | 7 | S1 below | `hold_single_weaker` | W, aim L |
 | 8 | Otherwise | `increase_reps` | W, aim lowest repetitions + 1, within [L, U] |
@@ -290,10 +292,26 @@ The first rule that applies decides.
   - So more repetitions never give less than the top of the range. In v3, 12 kg × 10 for 8–10 gave 14 kg, but 12 kg × 13 stayed at 12 kg, because the e1RM load of 13.2 kg was rounded down. Above 15 repetitions there was no target at all.
   - The exceptions are those of the top: discomfort holds, a gap allows no rise, a break starts lower, and a session of a lighter week is left out. In a gap an e1RM load above W is capped at W, with the aim that rules 5 and 8 would have.
   - **A low RIR** (1 or less in every set) holds the step of rule 5 once, as at the top. It does not hold the e1RM load, which already counts every set as if nothing was left and keeps two repetitions in reserve: 12 kg × 13 at RIR 1 stays at 12 kg, and 60 kg × 12 at RIR 0 gives 62.5 kg, which that estimate allows for 10 repetitions.
-  - **How large a rise can be.** The e1RM load is at most 18% above W for 8–10 (after 15 repetitions; 6.5% after 12) and 29% for 5–8. Strength and Hypertrophy limit it to 5% or one step. The step of rule 5 is the next load, however far that is: 20% from 10 to 12 kg. By AST's own estimate 12 kg then allow about 3 repetitions after 10 kg × 10, 6 after × 12 and 9 after × 15. Where the next load is a third heavier or more, as on a stack with 5 kg steps up to 15 kg, it can be out of reach after a session just at the top.
+  - **How large a rise can be.** The e1RM load is at most 18% above W for 8–10 (after 15 repetitions; 6.5% after 12) and 29% for 5–8. Strength and Hypertrophy limit it to 5% or one step. The step of rule 5 is the next load, however far that is: 20% from 10 to 12 kg. By AST's own estimate 12 kg then allow about 3 repetitions after 10 kg × 10, 6 after × 12 and 9 after × 15. Where the next load is a third heavier or more, it waits (see "A very large step").
   - Above 15 repetitions only rule 5 is left, so the rise is one step. That can be less than after 15 repetitions: 60 kg × 15 gives 70 kg and 60 kg × 16 gives 62.5 kg. The next session goes on from there.
   - A next load at least 10% heavier has the reason `large_step`: the page says that fewer repetitions are possible at first. With dumbbells of 12 and 14 kg that is usual. The share counts the body mass for added weight and assistance.
   - After such a step the ordinary rules go on. Two sessions below the range at the new load take it back. In the [simulation](../research/rules-after-simulation.md) a load goes up, back and up again within 8 sessions no more often than in v3.
+- **A very large step** (v5, DECISIONS 113). On a stack of 5, 10 and 15 kg the load after 10 kg is 50% heavier. After 10 kg × 10, 10, 10 for 8–10 the e1RM is 13.3 kg, so 15 kg would not go up once. In v4 AST proposed it anyway, and two failed sessions took it back.
+  - *When it waits.* S1 is at the top, the next available load is at least a third heavier, and the e1RM of the weakest set is below what L repetitions there need. The load stays, and the aim is one repetition more than the weakest set, also above the range. The action is `increase_reps`.
+  - *When it ends.* The reason `next_load_far` names N, the number of repetitions that every set needs. N is the lowest number whose e1RM at W allows L repetitions at the next load. **N is never more than 20:** with 20 in every set AST proposes the next load whatever the estimate says. 20 is also the highest repetition that a range can have.
+
+    | Range | A third heavier (15 → 20 kg) | 40% (5 → 7 kg) | 50% (10 → 15 kg) | Twice as heavy (5 → 10 kg) |
+    | --- | --- | --- | --- | --- |
+    | 5–8 | 15 | 16 | 18 | 20, the end |
+    | 8–10 and 8–12 | 17 | 19 | 20 | 20, the end |
+    | 10–12 and 10–15 | 19 | 20 | 20, the end | 20, the end |
+    | 12–15 | 20, the end | 20, the end | 20, the end | 20, the end |
+
+  - *Example.* 15 kg × 10, 10, 10 for 8–10 with 20 kg next: 15 kg, aim 11. The load rises after 17, 17, 17, because 15 kg × 17 gives an e1RM of 25.25 kg and 20 kg × 8 need 25.08 kg. After 17, 17, 16 the aim is 17.
+  - *The formula above 15 repetitions.* AST shows no e1RM there, because it is not reliable. N uses the formula up to 20 all the same: it only says how far to go before a step that would otherwise be tried at once. Nothing else uses it.
+  - *How much heavier* counts the body mass for added weight and assistance: 5 to 20 kg added at 80 kg are 18%, so nothing waits. Without a body mass, and for a load per side, whose bar or sled is not in the record, nobody knows the share, and the load rises as before.
+  - *The other rules stay.* Discomfort, a break and a gap go first; in a gap the aim is U, as after every top session. While a step waits, a RIR of 1 or less holds nothing, because the load would not rise anyway. Rule 4 still applies far above the range, with the median of the sets and L + 2 repetitions: when that load is above W, it comes first. The second session of an exercise in an own plan follows the same rule.
+  - A third is a heuristic (user decision). After 10 repetitions the e1RM is 1.33 × W, so a load a third heavier would go up about once.
 - **Recalibration:** used after a range change, for history far outside the range, and as a break base when it is lighter than W.
   - AST takes the median raw ensemble e1RM of S1's judged sets. Low confidence (up to 15 repetitions) is accepted and stated. The raw estimate treats RIR as 0, which errs low.
   - The load is the one that gives L + 2 repetitions under the inverse of the ensemble, rounded down to an available load. Example: 60 kg × 12 gives an e1RM of 85.2 kg and 62.5 kg for 8–10.
@@ -579,7 +597,7 @@ Three compound lifts with free weights keep the range of "All others" in Strengt
 
 **Checks.** On the demo, 59 proposals of each profile: no broken limit and no gap to the optimum ([report](../research/profile-replay.md)). The demo followed no profile, so this says nothing about an effect of training.
 
-## Own training plan (rules `ast-own-plan-v3`)
+## Own training plan (rules `ast-own-plan-v4`)
 
 The owner's plan decides the exercises, the sets, the ranges and the order. AST adds loads, exercises for a muscle, substitutes and notes, with the rules above. For a muscle it takes an own exercise, then a basic one, each first when no other module has it. One from the rest of the catalog comes only when neither is left (`ast-own-plan-v2`, DECISIONS 103; in v1 it came before an own exercise of another module). The design with its reasons is [own-plan.md](plans/own-plan.md) (DECISIONS 093).
 
@@ -602,7 +620,17 @@ The owner's plan decides the exercises, the sets, the ranges and the order. AST 
 - While a line has no session of its own, the repetitions decide, but not for another line whose load is far away.
 - After a change of the plan the ranges of that day decide, as for a workout that counted: the line goes on from it, and its load is worked out again for the new range. Without two ranges on that day the lines of now decide.
 
-So a light workout does not take the heavy line down, and a heavy one does not move the light line up. A lower result in the module itself and a break work as always. An exercise in one module only, or with equal ranges, is not touched by this. 10% is a heuristic: it is what the rule for a break takes off, and two lines closer than that are told apart by the repetitions. A line without any session of its own still begins from the other line's result, worked out for its range. Workouts from before the plan was saved belong to no line, so in a new plan both lines begin from the last one. The workout stays in history, records and progress of the exercise in every case.
+So a light workout does not take the heavy line down, and a heavy one does not move the light line up. A lower result in the module itself and a break work as always. An exercise in one module only, or with equal ranges, is not touched by this. 10% is a heuristic: it is what the rule for a break takes off, and two lines closer than that are told apart by the repetitions. The workout stays in history, records and progress of the exercise in every case.
+
+**Where a line begins** (`ast-own-plan-v4`, DECISIONS 114). Workouts from before the plan was saved belong to no line. In v3 a heavy and a light line of a new plan therefore both began from the last one. Now a line without a session of its own goes on from the last session that fits it:
+
+- *Fits* means that the median repetitions of the working sets are in the range of the line, in the last 90 days, the 90th included. A session of a lighter week never counts.
+- The target is then the one that V0.3 gives when this session is the last one, done in the range of the line: 100 kg × 9, 9, 8 begins a line of 9–12 with 100 kg, although one set is below. The later sessions of the other kind are passed over. The reason `plan_line_start` names the day when it is not the newest one.
+- *A break* counts from that session. A light day 40 days ago gives a careful restart, however often the exercise was heavy since then. *Discomfort* in the newest session of the exercise still holds the load.
+- A workout that counted as the other module can begin a line too, but only when its repetitions are outside the range of that module and inside this one: 95 kg × 10, 10, 10 on a day of 5–8 begins a line of 10–12.
+- When nothing fits, the last session decides as before, worked out for the range of the line.
+- Example: 100 kg × 6 ten days ago, 75 kg × 11 seven days ago and 100 kg × 6 three days ago. In a new plan 5–8 begins with 100 kg, aim 7, and 10–12 with 75 kg, aim 12. In v3 the light line began with 82.5 kg, worked out from the heavy day.
+- An exercise in one module, and equal ranges, begin from the last session as before.
 
 **A target load as steps** (DECISIONS 097). `target 100` means what a goal means: 100 kg or more for at least the lower end of the range in one completed set that is no warm-up. The steps are the loads that V0.3 could give one after the other: the same device list, grid or ladder, the same minimum step.
 

@@ -1115,7 +1115,8 @@ export const messages = {
     printHeading: (date: string) => `Targets of all exercises · ${date}`,
     printNote: (version: string) => `Rules ${version}. Write what you did in the last column.`,
     sets: (count: number) => `${count} ${count === 1 ? 'set' : 'sets'}`,
-    targetLine: (sets: string, low: number, high: number, load: string) => `${sets} × ${low}–${high} reps · ${load}`,
+    targetLine: (sets: string, reps: string, load: string) => `${sets} × ${reps} reps · ${load}`,
+    repRange: (low: number, high: number) => `${low}–${high}`,
     aimLine: (reps: number, rir: string) => `Aim ${reps} ${reps === 1 ? 'rep' : 'reps'} per set · RIR ${rir}`,
     warmUpSet: (load: string, reps: number) => `${load} × ${reps}`,
     load: {
@@ -1179,6 +1180,8 @@ export const messages = {
       no_heavier_load: (load: string) => `No heavier load than ${load} is available on this equipment.`,
       next_load: (from: string, to: string, step: string) => `Next load ${to}, from ${from} (smallest step ${step}).`,
       large_step: (share: string) => `This is ${share} more at once, so you may manage fewer reps at first.`,
+      next_load_far: (load: string, share: string, low: number, reps: number, estimated: boolean) =>
+        `The next load, ${load}, is ${share} heavier, and AST estimates fewer than ${low} reps with it. The load rises once every set has ${reps} reps${estimated ? '' : ', whatever the estimate says then'}.`,
       next_load_held: (from: string, to: string) => `The load would rise to ${to}; after the gap it stays at ${from} this time.`,
       sustained_decline: (low: number, share: string) =>
         `Two sessions in a row fell below ${low} reps at the same load, so the load drops by about ${share}.`,
@@ -1491,7 +1494,6 @@ export const messages = {
     warmUp: 'Warm-up',
     ownLoad: (rir: string) => `no load given: choose one that leaves RIR ${rir}`,
     ownLoadShort: (rir: string) => `your own load, RIR ${rir}`,
-    line: (sets: string, low: number, high: number, load: string) => `${sets} × ${low}–${high} reps · ${load}`,
     aim: (reps: number | null, rir: string) =>
       reps === null ? `RIR ${rir}` : `Aim ${count(reps, 'rep')} per set · RIR ${rir}`,
     why: 'Why',
@@ -1577,6 +1579,8 @@ export const messages = {
       plan_muscle_kept: (muscle: string) => `Your plan asks for ${muscle}. The same exercise as last time.`,
       plan_muscle_chosen: (muscle: string) => `Your plan asks for ${muscle}. AST chose this exercise and will keep it.`,
       plan_start_load: 'The start load from your plan. You have not logged this exercise yet.',
+      plan_line_start: (date: string) =>
+        `Your plan has this exercise in more than one rep range. This one starts from your last session that fits its range, on ${date}, and not from the newest one.`,
       plan_second_session: (days: number | null) =>
         `Worked out from the first session, ${count(days ?? 0, 'day')} ago. The usual rules begin with the next one.`,
       unknown: (code: string) => `Rule ${code}.`,

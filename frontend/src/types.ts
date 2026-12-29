@@ -760,7 +760,7 @@ export interface TrainingOverviewData {
   recent: { group: NamedComparisonGroup; sessions: number; session: SessionBest }[]
 }
 
-// V0.3 next-session targets (rules ast-progression-v4, METHODOLOGY "V0.3 adaptive progression").
+// V0.3 next-session targets (rules ast-progression-v5, METHODOLOGY "V0.3 adaptive progression").
 export type ProgressionAction =
   | 'unavailable' | 'insufficient_data' | 'hold_discomfort' | 'recalibrate_break' | 'recalibrate'
   | 'hold_effort' | 'increase_load' | 'top_no_load' | 'decrease_load' | 'hold_decline'
@@ -963,6 +963,7 @@ export interface PreviewExercise {
   sets: number
   rep_low: number
   rep_high: number
+  target_reps: number | null
   target_rir: number
   loading_convention: LoadingConvention
   load_kg: number | null

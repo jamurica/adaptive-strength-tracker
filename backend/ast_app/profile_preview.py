@@ -80,6 +80,7 @@ class PreviewItemRead(APIModel):
     sets: int
     rep_low: int
     rep_high: int
+    target_reps: int | None
     target_rir: float
     loading_convention: LoadingConvention
     load_kg: float | None
@@ -151,6 +152,7 @@ def items_read(
             sets=item.sets,
             rep_low=item.rep_low,
             rep_high=item.rep_high,
+            target_reps=item.target_reps,
             target_rir=float(item.target_rir),
             loading_convention=item.key.loading_convention,
             load_kg=optional_kg(item.load_kg),

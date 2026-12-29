@@ -268,7 +268,7 @@ def test_the_next_module_is_the_next_workout(demo: TestClient) -> None:
         "then": "B",
         "then_name": "Leg day",
     }
-    assert proposal["version"] == "ast-own-plan-v3"
+    assert proposal["version"] == "ast-own-plan-v4"
     assert (found["regenerated"], found["changes"]) == ([], [])
     assert names(proposal)[:2] == [BENCH, ROW]
     size = proposal["size"]
@@ -304,6 +304,38 @@ def test_the_next_module_is_the_next_workout(demo: TestClient) -> None:
     assert (press["load_kg"], codes(press)[-1]) == (14, "plan_start_load")
     get(demo, NEXT, 404, module="D")
     get(demo, NEXT, 422, module="b")
+
+
+def test_a_light_line_of_a_new_plan_begins_from_the_last_light_day(demo: TestClient) -> None:
+    [group] = [
+        item["group"]
+        for item in get(demo, "/progression/next-session")["groups"]
+        if item["group"]["exercise_name"] == BENCH
+    ]
+    keys = ("exercise_id", "equipment_id", "loading_convention", "execution")
+    for day, load, repetitions in ((15, 70, 11), (17, 92.5, 6)):
+        done = {"set_type": "working", "status": "completed", "rir": 2}
+        done |= {"weight_kg": load, "repetitions": repetitions}
+        exercise = {key: group[key] for key in keys} | {"sets": [done] * 3}
+        workout = {"title": "Synthetic workout", "performed_on": f"2026-12-{day}"}
+        workout |= {"status": "completed", "exercises": [exercise]}
+        send(demo, "POST", "/workouts", workout, 201)
+    text = (
+        f"Plan: Two benches\nOrder: A, B\n\nA\n{BENCH} 3x5-8\n\nB\n{BENCH} 3x10-12\n{ROW} 3x8-12\n"
+    )
+    from_text(demo, text)
+    [heavy] = get(demo, NEXT, module="A")["proposal"]["items"]
+    assert (heavy["load_kg"], heavy["target_reps"]) == (92.5, 7)
+    assert "plan_line_start" not in codes(heavy)
+    light = get(demo, NEXT, module="B")["proposal"]["items"][0]
+    assert (light["load_kg"], light["target_reps"]) == (70, 12)
+    # A saved proposal keeps the reason with its day.
+    saved = save(demo, "B", accept=True)["items"][0]
+    for item in (light, saved):
+        assert item["reasons"][-1] == {
+            "code": "plan_line_start",
+            "params": {"performed_on": "2026-12-15"},
+        }
 
 
 def test_a_chosen_module_stays_until_another_one_is_next(demo: TestClient) -> None:
@@ -746,10 +778,10 @@ def test_a_module_that_waits_moves_with_the_data_file(
     row["inputs"]["plan"]["next"] = "A"
     # The rules of a plan are compared like all others.
     known = data_file.rules_here()
-    assert "ast-own-plan-v3" in known
-    changed = known | {"ast-own-plan-v3": "0" * 64}
+    assert "ast-own-plan-v4" in known
+    changed = known | {"ast-own-plan-v4": "0" * 64}
     monkeypatch.setattr(data_file, "rules_here", lambda: changed)
-    assert "ast-own-plan-v3" in send(empty, "POST", "/transfer/data", data, 409)["detail"]
+    assert "ast-own-plan-v4" in send(empty, "POST", "/transfer/data", data, 409)["detail"]
     monkeypatch.setattr(data_file, "rules_here", lambda: known)
     send(empty, "POST", "/transfer/data", data)
     assert get(empty, NEXT) == get(demo, NEXT)

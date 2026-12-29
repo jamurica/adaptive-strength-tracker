@@ -1,4 +1,4 @@
-"""Pure progression rules ast-progression-v4: deterministic scenarios on synthetic sets."""
+"""Pure progression rules ast-progression-v5: deterministic scenarios on synthetic sets."""
 
 import json
 import random
@@ -969,6 +969,168 @@ def test_rep_ranges_from_the_user_the_exercise_or_the_default() -> None:
         ProgressionConfig(default_rep_range=(10, 8))
 
 
+# A next load that is a third heavier or more (v5, DECISIONS 113)
+
+
+def stack(*loads: str) -> DeviceProfile:
+    return DeviceProfile(
+        equipment_type=EquipmentType.MACHINE, available_loads_kg=tuple(D(load) for load in loads)
+    )
+
+
+def light(*parts, loads: tuple[str, ...] = ("5", "10", "15", "20"), **options):
+    """An isolation exercise on a stack with few plates."""
+    return recommend(weekly(*parts), device=stack(*loads), exercise=ExerciseProfile(), **options)
+
+
+@pytest.mark.parametrize(
+    ("loads", "low_high", "needed", "estimated"),
+    [
+        # Half as much again: 15 kg x 8 is as hard as 10 kg x 20 (18.81 and 18.92 kg at once).
+        (("10", "15"), (8, 10), 20, True),
+        # Exactly a third: 20 kg x 8 (25.08) is less than 15 kg x 17 (25.25), more than x 16 (24.36).
+        (("15", "20"), (8, 10), 17, True),
+        (("10", "15"), (3, 5), 16, True),
+        # Twice as much: no number of repetitions up to 20 is enough, so 20 end the wait.
+        (("10", "20"), (8, 10), 20, False),
+    ],
+)
+def test_a_far_step_waits_for_the_repetitions_that_the_estimate_needs(
+    loads: tuple[str, str], low_high: tuple[int, int], needed: int, estimated: bool
+) -> None:
+    low, high = low_high
+    options = {"loads": loads, "rep_range": RepRange(low, high)}
+    for weakest in range(high, needed):
+        # The weakest set decides, however many the others have.
+        found = light((loads[0], [high] * 3), (loads[0], [20, 20, weakest]), **options)
+        if found.action == Action.RECALIBRATE:
+            continue
+        assert (found.action, target_tuple(found)) == (
+            Action.INCREASE_REPS,
+            (D(loads[0]), weakest + 1, 3),
+        )
+        assert codes(found) == ["top_reached", "next_load_far", "add_reps", "sets_typical"]
+        said = found.reasons[1].values
+        assert (said["load_kg"], said["low"]) == (D(loads[1]), low)
+        assert (said["repetitions"], said["estimated"]) == (needed, estimated)
+        assert (found.target.rep_low, found.target.rep_high) == low_high
+    found = light((loads[0], [high] * 3), (loads[0], [needed] * 3), **options)
+    assert (found.action, target_tuple(found)) == (Action.INCREASE_LOAD, (D(loads[1]), low, 3))
+    assert "large_step" in codes(found)
+
+
+def test_a_smaller_step_than_a_third_works_as_before() -> None:
+    top = [10, 10, 10]
+    # 20 to 26.5 kg is 32.5%, 7.5 to 10 kg is a third, 30 to 40 kg too.
+    for low, high, far in (("20", "26.5", False), ("7.5", "10", True), ("30", "40", True)):
+        found = light((low, top), (low, top), loads=(low, high))
+        assert ("next_load_far" in codes(found)) == far
+        assert target_tuple(found) == ((D(low), 11, 3) if far else (D(high), 8, 3))
+
+
+def test_the_load_rises_when_the_page_said_and_never_later_than_at_20() -> None:
+    """A person who does one repetition more every week, with ranges and loads of every kind."""
+    rng = random.Random(113)
+    waited = 0
+    for _ in range(300):
+        low = rng.randint(3, 15)
+        high = low + rng.randint(1, 5)
+        first, second = (D("2.5") * step for step in sorted(rng.sample(range(1, 17), 2)))
+        history = [(str(first), [high] * 3), (str(first), [high] * 3)]
+        said: set[object] = set()
+        for repetitions in range(high, 22):
+            history[-1] = (str(first), [repetitions] * 3)
+            found = light(*history, loads=(str(first), str(second)), rep_range=RepRange(low, high))
+            if found.target.load_kg > first:
+                break
+            waited += 1
+            [far] = [item.values for item in found.reasons if item.code == "next_load_far"]
+            assert far["repetitions"] > repetitions == found.target.target_reps - 1
+            said.add(far["repetitions"])
+        assert repetitions <= max(20, high)
+        assert said in (set(), {repetitions})
+        assert not said or second * 3 >= first * 4
+    assert waited > 300
+
+
+def test_a_far_step_waits_before_the_rir_and_not_after_it() -> None:
+    top = [10, 10, 10]
+
+    def hard(before: list[int], last: list[int]) -> Action:
+        sets = weekly(("10", before), ("10", last), rir=["0"] * 3)
+        return recommend(sets, device=stack("10", "15"), exercise=ExerciseProfile()).action
+
+    # The load would not rise anyway, so there is nothing to hold.
+    assert hard(top, top) == Action.INCREASE_REPS
+    # The wait is over. The session before was at the top too, so the RIR holds nothing.
+    assert hard([19] * 3, [20] * 3) == Action.INCREASE_LOAD
+    # The first session at the top is held once, as with every step.
+    assert hard([9] * 3, [20] * 3) == Action.HOLD_EFFORT
+
+
+def test_a_far_step_changes_nothing_about_discomfort_a_gap_and_a_break() -> None:
+    def last(repetitions: int, days: int = 7, **options):
+        sets = weekly(("10", [10, 10, 10]))
+        sets += session(START + timedelta(weeks=1), "10", [repetitions] * 3, **options)
+        return recommend(sets, days=days, device=stack("5", "10", "15"), exercise=ExerciseProfile())
+
+    for many in (10, 12, 14):
+        found = last(many, discomfort=2)
+        assert (found.action, target_tuple(found)) == (Action.HOLD_DISCOMFORT, (D(10), many, 3))
+        # After a gap the aim is the top of the range, and the page still says when the load rises.
+        found = last(many, days=20)
+        assert (found.action, target_tuple(found)) == (Action.HOLD_AFTER_GAP, (D(10), 10, 3))
+        assert "next_load_far" in codes(found) and "add_reps" not in codes(found)
+        found = last(many, days=40)
+        assert (found.action, target_tuple(found)) == (Action.RECALIBRATE_BREAK, (D(5), 8, 3))
+
+
+def test_a_far_step_counts_the_body_mass_and_needs_a_known_weight() -> None:
+    top = [10, 10, 10]
+
+    def found(convention: LoadingConvention, load: str, *loads: str, **options):
+        key = group(convention)
+        sets = weekly((load, top), (load, top), key=key)
+        return recommend(
+            sets, key=key, device=stack(load, *loads), exercise=ExerciseProfile(), **options
+        )
+
+    added, per_side = LoadingConvention.ADDED, LoadingConvention.PER_SIDE
+    # 80 kg and 5 or 20 kg added: 18% more. With 40 kg added it is 41%.
+    assert found(added, "5", "20", body_mass=mass()).target.load_kg == D(20)
+    heavy = found(added, "5", "40", body_mass=mass())
+    assert target_tuple(heavy) == (D(5), 11, 3)
+    assert heavy.reasons[1].values["share"] == D("0.41")
+    # Without a body mass nobody knows how much more it is, so the load rises as before.
+    assert found(added, "5", "40").target.load_kg == D(40)
+    # The same for a load per side: the bar or the sled is not in it.
+    assert found(per_side, "5", "10").target.load_kg == D(10)
+    assert found(LoadingConvention.PER_HAND, "5", "10").target.load_kg == D(5)
+
+
+def test_a_first_result_above_15_repetitions_waits_too() -> None:
+    # Without an estimate the rule for the second session decides by the top of the range.
+    options = {"device": stack("10", "15"), "exercise": ExerciseProfile(), "from_first": True}
+    found = recommend(weekly(("10", [16, 16, 17])), **options)
+    assert (found.action, target_tuple(found)) == (Action.INCREASE_REPS, (D(10), 17, 3))
+    assert [item.values.get("repetitions") for item in found.reasons][-2:] == [20, None]
+    assert recommend(weekly(("10", [20, 20])), **options).target.load_kg == D(15)
+
+
+def test_later_sessions_of_another_range_only_tell_a_discomfort() -> None:
+    heavy, day = ("80", [5, 5, 5]), START + timedelta(weeks=2)
+    sets = weekly(("60", [9, 9, 9]), ("60", [10, 9, 9])) + session(day, *heavy)
+    options = {"start_from": f"w-{(START + timedelta(weeks=1)).isoformat()}-None-total"}
+    found = recommend(sets, **options)
+    assert (found.action, target_tuple(found)) == (Action.INCREASE_REPS, (D(60), 10, 3))
+    assert [item.workout_id for item in found.passed_over] == [sets[-1].workout_id]
+    assert sets[-1].workout_id not in {item.workout_id for item in found.sessions}
+    # A break counts from the session that the target goes on from: 9 days here, then 37.
+    assert recommend(sets, days=30, **options).action == Action.RECALIBRATE_BREAK
+    sets = sets[:-3] + session(day, *heavy, discomfort=3)
+    assert recommend(sets, **options).action == Action.HOLD_DISCOMFORT
+
+
 # Determinism and the snapshot
 
 
@@ -989,7 +1151,7 @@ def test_same_inputs_in_any_order_give_the_same_snapshot() -> None:
         "target_rir": "2",
         "warm_ups": [{"load_kg": "40", "repetitions": 5}, {"load_kg": "57.5", "repetitions": 3}],
     }
-    assert expected["version"] == "ast-progression-v4"
+    assert expected["version"] == "ast-progression-v5"
     assert len(expected["sessions"]) == 2
     assert expected["loads"]["source"] == "default_grid"
 

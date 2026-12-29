@@ -104,7 +104,7 @@ There is no second engine. A new function `propose_module` in `ast_app.planning`
 
 **A changed range must be passed on as a change.** The prototype showed why: with a plan range of 6–10, the substitute Barbell Deadlift first came out at 155 kg, after sets of 155 kg × 4, 4, 3. With the earlier range passed as `previous_ranges`, V0.3 works it out again and gives 135 kg.
 
-**The same exercise in two modules with different ranges** (heavy and light): each line reads the sessions of its own module, otherwise the range would seem to change every time. Since `ast-own-plan-v3` this also holds for a workout that counted for no line: its load and repetitions say which line it belongs to (DECISIONS 108).
+**The same exercise in two modules with different ranges** (heavy and light): each line reads the sessions of its own module, otherwise the range would seem to change every time. Since `ast-own-plan-v3` this also holds for a workout that counted for no line: its load and repetitions say which line it belongs to (DECISIONS 108). Since `ast-own-plan-v4` a line without a session of its own begins from the last session of 90 days that fits its range (DECISIONS 114).
 
 ### Substitutes and "Busy"
 
@@ -241,7 +241,7 @@ Migration `0010_own_plans` adds tables and nullable columns. No existing row cha
 
 - Only `training_plans` needs a `user_id`; the others are reached through it (DECISIONS 039). A mark checks that plan and workout have the same owner.
 - A revision is never changed after saving. Every change of a plan adds one, also a change of the order.
-- The rules of recognition and of a workout from a module get the version `ast-own-plan-v1`. `ast-plan-v2` and `ast-progression-v2` do not change. (Version 2 of the starter catalog brought `ast-plan-v3` and `ast-progression-v3` later, for all proposals: DECISIONS 102. `ast-own-plan-v2` puts an own exercise of another module before one that was never done: DECISIONS 103. `ast-own-plan-v3` keeps a heavy and a light line of one exercise apart: DECISIONS 108.)
+- The rules of recognition and of a workout from a module get the version `ast-own-plan-v1`. `ast-plan-v2` and `ast-progression-v2` do not change. (Version 2 of the starter catalog brought `ast-plan-v3` and `ast-progression-v3` later, for all proposals: DECISIONS 102. `ast-own-plan-v2` puts an own exercise of another module before one that was never done: DECISIONS 103. `ast-own-plan-v3` keeps a heavy and a light line of one exercise apart: DECISIONS 108. `ast-own-plan-v4` begins each of them from the last session that fits: DECISIONS 114.)
 - The data file lists the new tables, and a catalog merge moves the exercises of plan lines. An imported plan comes in switched off when another one is on here.
 
 | Request | Purpose |

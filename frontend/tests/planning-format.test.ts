@@ -25,7 +25,7 @@ const proposal: WorkoutProposal = {
   items: [item], notes: [], regions: [], decision_reason: null, created_at: null, decided_at: null, outcome: null, plan: null,
   lighter: null,
 }
-const reason = (code: string, params: Record<string, string | number | null> = {}) => ({ code, params })
+const reason = (code: string, params: Record<string, string | number | boolean | null> = {}) => ({ code, params })
 
 describe('choices', () => {
   it('asks the server for its defaults until something is chosen', () => {
@@ -163,6 +163,9 @@ describe('targets', () => {
     // On paper and in a summary the same is said briefly.
     expect(plannedLine(started, true)).toBe('3 sets × 5–8 reps · your own load, RIR 3')
     expect(plannedAim(started)).toBeNull()
+    // The repetitions go on above the range while the next load is too far away.
+    expect(plannedLine({ ...item, target_reps: 9 })).toBe('3 sets × 9 reps · 82.5 kg')
+    expect(plannedLine({ ...item, target_reps: 8 })).toBe('3 sets × 5–8 reps · 82.5 kg')
     const bodyweight = { ...item, load_kg: null, group: { ...item.group, loading_convention: 'bodyweight' as const } }
     expect(plannedLine(bodyweight)).toBe('3 sets × 5–8 reps · bodyweight')
   })
@@ -178,6 +181,10 @@ describe('explanations', () => {
     [reason('v03_target', { action: 'increase_load' }), 'Target from your last sessions: add load.'],
     [reason('v03_target', { action: 'increase_load', large_step: 0.17 }),
       'Target from your last sessions: add load. This is 17% more at once, so you may manage fewer reps at first.'],
+    [reason('v03_target', { action: 'increase_reps', far_load_kg: 15, far_share: 0.5, far_low: 8, far_repetitions: 20, far_estimated: true }),
+      'Target from your last sessions: add repetitions. The next load, 15 kg, is 50% heavier, and AST estimates fewer than 8 reps with it. The load rises once every set has 20 reps.'],
+    [reason('plan_line_start', { performed_on: '2026-12-03' }),
+      'Your plan has this exercise in more than one rep range. This one starts from your last session that fits its range, on Dec 3, 2026, and not from the newest one.'],
     [reason('no_target_yet', { action: 'insufficient_data', sessions: 1 }), '1 session logged so far, so there is no load target yet.'],
     [reason('spread', { region: 'lats', weekly_sets: 9, weekly_target: 5 }), 'Lats: 9 sets a week, at or above its share of 5; it completes the workout.'],
     [reason('no_history'), 'You have not logged this exercise yet, so its target is only a range and RIR.'],
@@ -185,6 +192,16 @@ describe('explanations', () => {
     [reason('new_code'), 'Rule new_code.'],
   ])('explains %o', (value, expected) => {
     expect(planReasonText(value)).toBe(expected)
+  })
+
+  it('names the next load as the group records it, and nothing about it in a lighter week', () => {
+    const far = reason('v03_target', { action: 'increase_reps', far_load_kg: 6, far_share: 0.5, far_low: 12, far_repetitions: 20, far_estimated: false })
+    const raise = { ...item, group: { ...item.group, loading_convention: 'per_hand' as const } }
+    expect(planReasonText(far, raise)).toContain(
+      'The next load, 6 kg per hand, is 50% heavier, and AST estimates fewer than 12 reps with it. The load rises once every set has 20 reps, whatever the estimate says then.',
+    )
+    const ordinary = { sets: 3, target_reps: 13, target_rir: 2, load_kg: 4 }
+    expect(planReasonText(far, { ...raise, ordinary })).toBe('Target from your last sessions: add repetitions.')
   })
 
   it('says why a place is empty and what was left out', () => {

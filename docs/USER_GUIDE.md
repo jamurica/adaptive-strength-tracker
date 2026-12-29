@@ -507,6 +507,8 @@ The rules are double progression:
 
 When the next load is at least 10% heavier, as often with dumbbells, **Why this target** says so: "This is 17% more at once, so you may manage fewer reps at first." That is expected. If two sessions in a row stay below the range, the load goes back.
 
+Sometimes the next load is a third heavier or more, as from 10 to 15 kg on a stack with few plates. If you could not do the lower end of your range there by AST's estimate, the load stays and you add repetitions, also above the range. The page says how far: "The next load, 15 kg, is 50% heavier, and AST estimates fewer than 8 reps with it. The load rises once every set has 20 reps." 20 is the end: AST then proposes the next load whatever the estimate says. If the equipment has loads in between, enter them under [your equipment](#3-register-your-equipment), and the steps get smaller.
+
 Targets are suggestions, not medical or coaching advice. Change them as you see fit when you train.
 
 ### Why this target
@@ -915,5 +917,7 @@ You need not mark anything. After you save or import a workout, AST says **Count
 | You enter, change or delete an earlier workout | The place in the order is worked out again |
 
 **The same exercise in two modules,** for example a squat of 4-6 in A and 10-12 in B, has two loads that go on separately. A light squat does not take the heavy one down, and a heavy one does not move the light one up, also when you squat outside the plan. AST then sees from the load and the repetitions which of the two it was. If that is not clear, neither changes.
+
+**In a new plan** each of the two begins from your last session that fits its range, from the last 90 days: the squat of 4-6 from the last heavy day, the squat of 10-12 from the last light one. The page names the day when it is not the newest one. Without such a session both begin from the last one, worked out for their range.
 
 **Change** corrects the answer: another module, **Outside the plan**, or later **As AST counts it** to take the correction back. A workout from before the plan was saved does not count in it.

@@ -1,6 +1,6 @@
 """The workout of a module of an own plan: what the plan decides and what AST adds.
 
-Pure rules on a synthetic history (``ast-own-plan-v3``, docs/plans/own-plan.md, section 4).
+Pure rules on a synthetic history (``ast-own-plan-v4``, docs/plans/own-plan.md, section 4).
 """
 
 import random
@@ -165,7 +165,7 @@ def test_named_exercises_stay_in_their_order_with_the_sets_and_range_of_the_line
     # What the line leaves open comes from the usual size and the usual range.
     assert (row.sets, row.rep_low, row.rep_high) == (3, 8, 10)
     assert {item.item.place for item in found.items} == {"plan"}
-    assert found.proposal.version == "ast-own-plan-v3"
+    assert found.proposal.version == "ast-own-plan-v4"
 
 
 def test_loads_are_those_of_v03_with_the_range_of_the_line() -> None:
@@ -412,8 +412,10 @@ def test_two_ranges_of_one_exercise_go_on_apart() -> None:
     light = propose(modules, history, "B", known_on=before).items[0].item.candidate
     assert (heavy.load_kg, heavy.target_reps) == (90, 6)
     assert (light.load_kg, light.target_reps) == (65, 13)
-    # Without a plan that knows both days, the last session alone would decide.
-    assert propose(modules, history, "A").items[0].item.candidate.load_kg != 90
+    # A plan that begins after them has the same loads: each line starts from the last day that fits.
+    for label, expected in (("A", heavy), ("B", light)):
+        found = propose(modules, history, label).items[0].item.candidate
+        assert (found.load_kg, found.target_reps) == (expected.load_kg, expected.target_reps)
 
 
 def test_the_only_result_of_the_other_module_is_still_a_result() -> None:
@@ -636,6 +638,115 @@ def test_one_module_or_equal_ranges_read_every_session(same: str) -> None:
     assert expected is not None
     assert (found.load_kg, found.target_reps) == (expected.load_kg, expected.target_reps)
     assert found.load_kg < 100
+
+
+# Where a heavy or a light line of a new plan begins (v4, DECISIONS 114).
+
+HEAVY_DAY, LIGHT_DAY = ("100", [6, 6, 6]), ("75", [11, 11, 11])
+
+
+def bench_days(*days: tuple[int, tuple[str, list[int]]], **more) -> list[SetObservation]:
+    """The bench press so many days ago, each time alone, so that no module had the workout."""
+    return [
+        item
+        for back, sets in days
+        for item in workout(DAY - timedelta(days=back), {BENCH: sets}, **more)
+    ]
+
+
+def begins(
+    history: Iterable[SetObservation],
+    label: str,
+    modules: Mapping[str, list[PlanLine]] = HEAVY_LIGHT,
+    *,
+    known: int = 0,
+) -> tuple:
+    """Action, load, aim and the day of the session that the line of a plan goes on from."""
+    item = propose(modules, history, label, known_on=DAY - timedelta(days=known)).items[0]
+    found = item.item.candidate
+    assert found.recommendation is not None and found.recommendation.last_session is not None
+    last = found.recommendation.last_session.performed_on
+    # The page names the day when it is not the last one.
+    assert ("plan_line_start" in codes(item)) == bool(found.recommendation.passed_over)
+    if found.recommendation.passed_over:
+        assert values(item, "plan_line_start") == {"performed_on": last.isoformat()}
+        assert last < max(entry.performed_on for entry in history)
+    return found.recommendation.action, found.load_kg, found.target_reps, (DAY - last).days
+
+
+@pytest.mark.parametrize("newest", ["heavy", "light"])
+def test_each_line_of_a_new_plan_begins_from_the_last_day_that_fits(newest: str) -> None:
+    back = {"heavy": (3, 7), "light": (7, 3)}[newest]
+    history = bench_days(
+        (21, HEAVY_DAY), (17, LIGHT_DAY), (back[0], HEAVY_DAY), (back[1], LIGHT_DAY)
+    )
+    assert begins(history, "A") == (Action.INCREASE_REPS, 100, 7, back[0])
+    assert begins(history, "B") == (Action.INCREASE_REPS, 75, 12, back[1])
+
+
+def test_a_day_that_fits_counts_for_90_days_and_then_the_last_one_decides() -> None:
+    # The bench press every week, the light day only once.
+    heavy = [(back, HEAVY_DAY) for back in range(5, 120, 7)]
+    for back, fits in ((90, True), (91, False)):
+        history = bench_days(*(day for day in heavy if day[0] > back), (back, LIGHT_DAY))
+        history += bench_days(*(day for day in heavy if day[0] < back))
+        action, load, _, day = begins(history, "B")
+        assert day == (back if fits else 5)
+        # So long ago is a break: the load starts lower. Without a day that fits, the estimate from
+        # 6 repetitions with 100 kg gives the load for the range of the light line.
+        assert (action, load) == (
+            (Action.RECALIBRATE_BREAK, D("67.5")) if fits else (Action.RECALIBRATE, D("82.5"))
+        )
+
+
+def test_discomfort_on_a_later_day_still_holds_a_line_that_begins() -> None:
+    history = bench_days((10, HEAVY_DAY), (7, LIGHT_DAY))
+    history += bench_days((3, HEAVY_DAY), discomfort={BENCH: 3})
+    assert begins(history, "B") == (Action.HOLD_DISCOMFORT, 75, 11, 7)
+    # Only of the last one, as everywhere.
+    history += bench_days((1, HEAVY_DAY))
+    assert begins(history, "B") == (Action.INCREASE_REPS, 75, 12, 7)
+
+
+def test_a_line_with_a_session_of_its_own_goes_on_from_it() -> None:
+    # A light day with too few repetitions was the module of the light line, so it is its history.
+    history = bench_days((30, HEAVY_DAY), (20, LIGHT_DAY))
+    history += workout(
+        DAY - timedelta(days=5), {BENCH: ("80", [9, 9, 9]), "leg-press": ("150", [9, 9, 9])}
+    )
+    assert begins(history, "B", known=10)[1:] == (80, 10, 5)
+    assert begins(history, "A", known=10)[3] == 30
+
+
+def test_a_heavy_day_of_the_plan_begins_the_light_line_only_with_its_repetitions() -> None:
+    def after(reps: list[int], light_range: str) -> int:
+        modules = HEAVY_LIGHT | {"B": [line(BENCH, 3, light_range), line("leg-press", 3)]}
+        history = bench_days((30, HEAVY_DAY), (20, ("75", [12, 12, 12])))
+        history += workout(DAY - timedelta(days=5), {BENCH: ("95", reps), ROW: ("70", [9, 9, 9])})
+        return begins(history, "B", modules, known=10)[3]
+
+    # Ten repetitions are no result of 5 to 8, but one of 10 to 12.
+    assert after([10, 10, 10], "10-12") == 5
+    assert after([7, 7, 7], "10-12") == 20
+    # Eight are in both ranges. They were done on the heavy day, so they stay there.
+    assert after([8, 8, 8], "8-12") == 20
+
+
+def test_a_lighter_week_begins_no_line_while_there_is_an_ordinary_day() -> None:
+    history = bench_days((20, HEAVY_DAY), (12, LIGHT_DAY), (9, HEAVY_DAY))
+    assert begins([*history, *light(DAY - timedelta(days=4), {BENCH: LIGHT_DAY})], "B")[3] == 12
+    # Also when it is the first one of all.
+    first = light(DAY - timedelta(days=40), {BENCH: ("60", [11, 11])})
+    assert begins([*first, *bench_days((9, HEAVY_DAY), (5, HEAVY_DAY))], "B")[3] == 5
+
+
+def test_a_new_plan_with_the_exercise_once_begins_from_the_last_day() -> None:
+    history = bench_days((10, LIGHT_DAY), (7, LIGHT_DAY), (3, HEAVY_DAY))
+    for modules in (
+        {"A": [line(BENCH, 3, "10-12"), line(ROW, 3)]},
+        {"A": [line(BENCH, 3, "10-12")], "B": [line(BENCH, 3, "10-12"), line(ROW, 3)]},
+    ):
+        assert begins(history, "A", modules)[3] == 3
 
 
 # A lighter week (DECISIONS 105): the target after it is the one from before it.
@@ -888,7 +999,7 @@ def test_an_exercise_without_known_muscles_can_stand_in_a_plan() -> None:
 
 
 def test_the_rules_of_a_plan_keep_the_needs_and_drop_the_limits() -> None:
-    assert RULES.version == "ast-own-plan-v3"
+    assert RULES.version == "ast-own-plan-v4"
     assert dict(RULES.region_weights)["obliques"] == 0
     assert RULES.total_weight == pytest.approx(sum(w for _s, w in RULES.region_weights))
     assert own_plan_rules() is RULES

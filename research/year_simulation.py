@@ -1227,6 +1227,11 @@ class Year:
                 wrong.append(("next_load", found, target["load_kg"]))
         if (found := said.get("add_reps")) and found["aim"] != target["target_reps"]:
             wrong.append(("add_reps", found, target["target_reps"]))
+        if (found := said.get("next_load_far")) and item["action"] == "increase_reps":
+            last = next(s for s in sessions if not s.lighter)
+            weakest, load = min(referee.reps(last)), referee.working_load(last)
+            if not weakest < found["repetitions"] <= 20 or found["load_kg"] * 3 < load * 4 - 0.01:
+                wrong.append(("next_load_far", found, weakest, load))
         if (found := said.get("sets_typical")) and found["sets"] != target["sets"]:
             wrong.append(("sets_typical", found, target["sets"]))
         if found := said.get("break_days"):
@@ -1275,13 +1280,15 @@ class Year:
             hurt = action_of(item) == "hold_discomfort" or (
                 {"plan_second_session", "plan_discomfort"} <= codes
             )
+            # Only a next load that is far away takes the repetitions above the range.
+            waits = [entry["params"].get("far_repetitions", 0) for entry in item["reasons"]]
+            most = max(item["rep_high"], *waits) if waits else item["rep_high"]
             self.report.check(
                 # After discomfort the rule repeats the last session, whatever its repetitions.
                 "L5 after discomfort" if hurt else "L5",
                 item["sets"] >= 1
                 and (
-                    item["target_reps"] is None
-                    or item["rep_low"] <= item["target_reps"] <= item["rep_high"]
+                    item["target_reps"] is None or item["rep_low"] <= item["target_reps"] <= most
                 ),
                 exercise=name, sets=item["sets"], reps=item["target_reps"],
                 range=(item["rep_low"], item["rep_high"]), codes=sorted(codes),
@@ -1306,6 +1313,7 @@ class Year:
                 continue
             if saved["plan"] is not None:
                 self.check_plan_load(saved["plan"]["module"], item, ordinary, sessions, day)
+                self.check_line_start(item, plain, day)
             if saved["plan"] is not None:
                 # Another module can have another range, so its load is no jump.
                 own = self.module_name(saved["plan"]["module"])
@@ -1389,6 +1397,31 @@ class Year:
             range=(low, high), codes=sorted(codes),
             last=[(str(s.day), s.lighter, [(r["weight_kg"], r["repetitions"], r.get("rir"))
                   for r in s.rows]) for s in read[:3]],
+        )  # fmt: skip
+
+    def check_line_start(self, item: Json, plain: Sequence, day: date) -> None:
+        """Where a line of a new plan with a heavy and a light one begins, before its first workout."""
+        exercise, own = key_of(item["group"])[0], (item["rep_low"], item["rep_high"])
+        lines = [line for module in self.plan["modules"] for line in module["items"]]
+        ranges = {(x["rep_min"], x["rep_max"]) for x in lines if x["exercise_id"] == exercise}
+        if len(ranges) < 2 or own not in ranges or plain[0].day >= self.rules_changed:
+            return
+        low, high = own
+        fits = (
+            session
+            for session in plain
+            if (day - session.day).days <= 90
+            and low <= statistics.median(referee.reps(session)) <= high
+        )
+        start = next(fits, plain[0])
+        said = [
+            entry["params"]["performed_on"]
+            for entry in item["reasons"]
+            if entry["code"] == "plan_line_start"
+        ]
+        self.report.check(
+            "L14", said == ([] if start is plain[0] else [str(start.day)]),
+            exercise=item["group"]["exercise_name"], range=own, said=said, start=start.day,
         )  # fmt: skip
 
     def check_jump(self, name, key, item, ordinary, last, plain, day, loads) -> None:
@@ -1612,7 +1645,9 @@ def look_back(year: Year) -> None:
             if key[2] == "bodyweight":
                 continue
             if long and found[-1].strength >= 1.05 * found[0].strength:
-                report.find("L10", **show(found))
+                # The repetitions rise above the range while the next load is far away.
+                waits = found[-1].target_reps is not None and found[-1].target_reps > found[-1].high
+                report.find("L10 before a far step" if waits else "L10", **show(found))
         for found in runs(items, lambda item, now: item.target_reps is not None
                           and item.possible - item.target_reps >= 6):  # fmt: skip
             if len(found) >= 6 and key[2] != "bodyweight":
@@ -2080,6 +2115,7 @@ ERROR_CHECKS = {
     "L1": "Proposed load that does not exist on the equipment",
     "L2": "Target other than the described rules give (with L3 and L4)",
     "L2 in a plan": "The same for the lines of an own plan",
+    "L14": "Heavy or light line of a new plan that begins from another session",
     "L5": "Repetitions outside the range",
     "L8": "Three sessions in a row below the range at one load",
     "M1": "Another module than the next one of the plan",
@@ -2112,6 +2148,7 @@ ODD_CHECKS = {
     "L9": "Too heavy in four sessions in a row, done as proposed",
     "L9 with an own load": "The same, with a load of the person's own",
     "L10": "The same load for 8 weeks while the strength grew by 5%",
+    "L10 before a far step": "The same, and the repetitions rise until a step of a third or more",
     "L11": "Six repetitions in reserve in six sessions in a row",
     "L11 with RIR 5 or more in every set": "The same, and AST was told so",
     "M2": "Region without a weighted set for 28 days",

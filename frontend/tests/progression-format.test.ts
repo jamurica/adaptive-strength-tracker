@@ -84,6 +84,8 @@ describe('loads and targets', () => {
   it('writes the target, aim and warm-ups', () => {
     expect(targetLine(target, 'total')).toBe('3 sets × 5–8 reps · 82.5 kg')
     expect(targetLine({ ...target, sets: 1, load_kg: null }, 'bodyweight')).toBe('1 set × 5–8 reps · bodyweight')
+    // Above the range while the next load is too far away: 8–10 beside an aim of 12 would contradict it.
+    expect(targetLine({ ...target, target_reps: 9 }, 'total')).toBe('3 sets × 9 reps · 82.5 kg')
     expect(aimLine(target)).toBe('Aim 5 reps per set · RIR 2')
     expect(aimLine({ ...target, target_reps: 1, target_rir: 1.5 })).toBe('Aim 1 rep per set · RIR 1.5')
     expect(warmUpText(target.warm_ups)).toBe('40 kg × 5 · 57.5 kg × 3')
@@ -122,7 +124,7 @@ describe('explanations', () => {
       'history_above_range', 'history_below_range', 'e1rm_estimate', 'no_estimate', 'top_reached', 'effort_caution',
       'effort_caution_repeated', 'bodyweight_top', 'no_heavier_load', 'next_load', 'sustained_decline', 'sets_reduced',
       'sets_typical', 'single_weaker_session', 'add_reps', 'capped_at_working_load', 'no_body_mass_step',
-      'no_lighter_load', 'below_smallest_available', 'rir_ignored', 'rise_limited', 'large_step', 'lighter_sessions',
+      'no_lighter_load', 'below_smallest_available', 'rir_ignored', 'rise_limited', 'large_step', 'next_load_far', 'lighter_sessions',
     ]
     for (const code of codes) expect(reasonText(reason(code), 'total')).not.toMatch(/^Rule /)
   })
@@ -136,6 +138,10 @@ describe('explanations', () => {
     // A large step is named beside it, because the repetitions will drop at first.
     expect(mainReason([...top, reason('large_step', { share: 0.17 })], 'per_hand', 'increase_load'))
       .toBe('All 3 working sets reached 8 reps, the top of the range. This is 17% more at once, so you may manage fewer reps at first.')
+    // A next load that waits is the reason for more repetitions than the range has.
+    const far = reason('next_load_far', { load_kg: 15, share: 0.5, low: 8, repetitions: 20, estimated: true })
+    expect(mainReason([top[1], far, reason('add_reps', { aim: 11, high: 20, sessions_at_load: 2 })], 'total', 'increase_reps'))
+      .toBe('The next load, 15 kg, is 50% heavier, and AST estimates fewer than 8 reps with it. The load rises once every set has 20 reps.')
     const gap = reason('break_days', { days: 31, rhythm_days: 7, gap_after: 14, break_after: 28 })
     // A break names the restart, not the rhythm.
     expect(mainReason([gap, reason('e1rm_estimate', { e1rm_kg: 85 }), reason('break_reduction', { share: 0.1, base: 'load' })], 'total', 'recalibrate_break'))

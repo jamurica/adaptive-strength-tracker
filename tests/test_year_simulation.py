@@ -17,7 +17,7 @@ import year_simulation as simulation  # noqa: E402
 
 # The other checks count odd results, which agree with the rules (research/year-simulation-plan.md).
 ERRORS = {
-    *("S1", "L1", "L2", "L2 in a plan", "L5", "L8", "C1", "C2", "C3"),
+    *("S1", "L1", "L2", "L2 in a plan", "L5", "L8", "L14", "C1", "C2", "C3"),
     *("D2", "D3", "D4", "D5", "D6", "G1", "M1", "T1", "T2", "T3"),
 }
 

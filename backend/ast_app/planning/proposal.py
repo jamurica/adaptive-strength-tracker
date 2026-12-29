@@ -24,7 +24,7 @@ from ast_app.analytics.observations import (
     ComparisonKey,
     SetObservation,
 )
-from ast_app.analytics.progression import Reason, SavedRange, reason
+from ast_app.analytics.progression import ParamValue, Reason, SavedRange, reason
 from ast_app.domain import LoadingConvention, Mechanics
 from ast_app.planning.candidates import (
     Blocked,
@@ -268,14 +268,15 @@ def load_reason(candidate: Candidate) -> Reason:
             action=recommendation.action.value,
             sessions=len(recommendation.sessions),
         )
-    step = {}
+    step: dict[str, ParamValue] = {}
     if candidate.load_kg == recommendation.target.load_kg:
-        # The share of a large step, when this workout takes it.
-        step = {
-            item.code: item.values["share"]
-            for item in recommendation.reasons
-            if item.code == "large_step"
-        }
+        for item in recommendation.reasons:
+            if item.code == "large_step":
+                # The share of a large step, when this workout takes it.
+                step[item.code] = item.values["share"]
+            elif item.code == "next_load_far":
+                # A step that waits, and the repetitions that end the wait.
+                step |= {f"far_{name}": value for name, value in item.params}
     return reason(
         "v03_target",
         action=recommendation.action.value,

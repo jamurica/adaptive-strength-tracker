@@ -16,7 +16,8 @@ from types import ModuleType
 
 import pytest
 from ast_app.analytics import ComparisonKey, SetObservation, next_session
-from ast_app.analytics.progression import Action, ExerciseProfile
+from ast_app.analytics.loads import DeviceProfile
+from ast_app.analytics.progression import Action, ExerciseProfile, RepRange, recommend_next
 from ast_app.analytics.volume import MuscleShare
 from ast_app.config import ROOT_DIR
 from ast_app.domain import (
@@ -870,6 +871,30 @@ def test_the_reason_of_a_target_names_a_large_step() -> None:
     # A careful start has a load of its own, so nothing is said about the step.
     other = replace(curl.candidate, load_kg=D(8))
     assert "large_step" not in load_reason(other).values
+
+
+def test_the_reason_of_a_target_says_when_a_far_step_comes() -> None:
+    curl = item_of(
+        propose_workout(upper_history(), CATALOG, as_of=DAY, config=NO_VARIETY),
+        "dumbbell-biceps-curl",
+    ).candidate
+    # The same history with dumbbells of 12 and 16 kg only: a third more.
+    pairs = DeviceProfile(equipment_type=EquipmentType.DUMBBELL, available_loads_kg=(D(12), D(16)))
+    own = [item for item in upper_history() if item.key == curl.key]
+    waits = recommend_next(curl.key, own, as_of=DAY, rep_range=RepRange(8, 10), device=pairs)
+    assert waits.target is not None
+    candidate = replace(curl, recommendation=waits, load_kg=waits.target.load_kg)
+    assert (candidate.load_kg, waits.target.target_reps) == (12, 11)
+    assert load_reason(candidate).values == {
+        "action": "increase_reps",
+        "days_since": waits.days_since_last,
+        "far_load_kg": D(16),
+        "far_share": D("0.33"),
+        "far_low": 8,
+        "far_repetitions": 17,
+        "far_estimated": True,
+    }
+    assert "far_load_kg" not in load_reason(replace(candidate, load_kg=D(8))).values
 
 
 def test_a_lower_number_of_sets_from_v03_is_kept() -> None:
