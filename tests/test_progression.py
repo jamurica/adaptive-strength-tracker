@@ -1059,6 +1059,47 @@ def test_the_load_rises_when_the_page_said_and_never_later_than_at_20() -> None:
     assert waited > 300
 
 
+def test_the_load_rises_when_the_page_said_also_after_one_session_and_a_gap() -> None:
+    """The promise of the page, kept by a line of a plan with one session and over a gap."""
+    rng = random.Random(115)
+    seen = 0
+    for _ in range(400):
+        low = rng.randint(1, 15)
+        high = low + rng.randint(0, 5)
+        first, second = (D("2.5") * step for step in sorted(rng.sample(range(1, 17), 2)))
+        options = {"loads": (str(first), str(second)), "rep_range": RepRange(low, high)}
+
+        def after(*reps: int, _first=str(first), _options=options, **more):
+            return light(*((_first, [n] * 3) for n in reps), from_first=True, **_options, **more)
+
+        waits = [item for item in after(high, high).reasons if item.code == "next_load_far"]
+        if not waits:
+            continue
+        seen += 1
+        needed = waits[0].values["repetitions"]
+        for reps in ((needed,), (high, needed), (needed - 1, needed)):
+            assert after(*reps).target.load_kg == second
+            # Held after a gap, the load asks for the same again, and then it rises.
+            held = after(*reps, days=20)
+            assert (held.target.load_kg, held.target.target_reps) == (first, needed)
+        # On the way the gap costs nothing either.
+        if needed - 1 >= high:
+            assert after(high, needed - 1, days=20).target.target_reps == needed - 1
+    assert seen > 100
+
+
+def test_a_low_rir_does_not_hold_a_step_that_the_page_has_promised() -> None:
+    def last(*before: tuple[str, list[int]]) -> tuple:
+        sets = weekly(*before, ("10", [20] * 3), rir=["1"] * 3)
+        found = recommend(sets, device=stack("10", "15"), exercise=ExerciseProfile())
+        return found.action, *target_tuple(found)[:2]
+
+    # A session with another load in between, as the heavy day from before a plan.
+    assert last(("10", [19] * 3), ("15", [3] * 3)) == (Action.INCREASE_LOAD, 15, 8)
+    # Without a promise it is held once, with the same repetitions and not back at the top.
+    assert last(("10", [9] * 3), ("15", [3] * 3)) == (Action.HOLD_EFFORT, 10, 20)
+
+
 def test_a_far_step_waits_before_the_rir_and_not_after_it() -> None:
     top = [10, 10, 10]
 
@@ -1083,9 +1124,9 @@ def test_a_far_step_changes_nothing_about_discomfort_a_gap_and_a_break() -> None
     for many in (10, 12, 14):
         found = last(many, discomfort=2)
         assert (found.action, target_tuple(found)) == (Action.HOLD_DISCOMFORT, (D(10), many, 3))
-        # After a gap the aim is the top of the range, and the page still says when the load rises.
+        # After a gap the repetitions stay as they are, and the page still says when the load rises.
         found = last(many, days=20)
-        assert (found.action, target_tuple(found)) == (Action.HOLD_AFTER_GAP, (D(10), 10, 3))
+        assert (found.action, target_tuple(found)) == (Action.HOLD_AFTER_GAP, (D(10), many, 3))
         assert "next_load_far" in codes(found) and "add_reps" not in codes(found)
         found = last(many, days=40)
         assert (found.action, target_tuple(found)) == (Action.RECALIBRATE_BREAK, (D(5), 8, 3))
@@ -1133,7 +1174,7 @@ def test_a_first_result_at_the_top_waits_for_a_far_load_and_says_so(reps: int) -
     twice = recommend(weekly(*[("10", [reps] * 3)] * 2), **options)
     assert target_tuple(twice) == target_tuple(found)
     held = recommend(weekly(("10", [reps] * 3)), days=20, **options)
-    assert (held.action, target_tuple(held)) == (Action.HOLD_AFTER_GAP, (D(10), 10, 3))
+    assert (held.action, target_tuple(held)) == (Action.HOLD_AFTER_GAP, (D(10), reps, 3))
 
 
 @pytest.mark.parametrize(("load", "needed"), [("7", 19), ("9", 18), ("4.5", 20)])
@@ -1284,10 +1325,19 @@ def test_the_days_of_another_line_divide_a_break_and_nothing_else() -> None:
         ((14, 25), 15, Action.HOLD_AFTER_GAP),
         ((12,), 28, Action.HOLD_AFTER_GAP),
         ((11,), 29, Action.RECALIBRATE_BREAK),
-        # Five weeks off, and then one day in the other range: this line still starts lighter.
+        # Five weeks off, and then one or two days in other ranges: this line still starts lighter.
+        ((35,), 35, Action.RECALIBRATE_BREAK),
         ((35, 38), 35, Action.RECALIBRATE_BREAK),
+        # From the third day on the exercise is back, and the time off is over.
+        ((35, 37, 39), 0, Action.INCREASE_REPS),
     ):
         assert (days(trained(*after)), trained(*after).action) == (off, action)
+    # Lighter days are none of the three.
+    easy = [
+        [replace(item, lighter=True) for item in session(last + timedelta(days=day), "50", [9])]
+        for day in (35, 37, 39)
+    ]
+    assert days(found(*easy)) == 35
     # A lighter session divides the time as well, as in one line.
     lighter = [
         replace(item, lighter=True) for item in session(last + timedelta(days=38), "50", [9, 9])

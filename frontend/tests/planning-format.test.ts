@@ -204,6 +204,10 @@ describe('explanations', () => {
     expect(planReasonText(far, raise)).toContain(
       'The next load, 6 kg per hand, is 50% heavier, and AST estimates fewer than 12 reps with it. The load rises once every set has 20 reps, whatever the estimate says then.',
     )
+    // Held after a gap, the step no longer waits, and the page still says why the repetitions are so many.
+    const held = reason('v03_target', { action: 'hold_after_gap' })
+    expect(planReasonText(held, { ...raise, above_range: true })).toContain('More reps than your range, because the next load is far heavier.')
+    expect(planReasonText(held, raise)).not.toContain('More reps than your range')
     const ordinary = { sets: 3, target_reps: 13, target_rir: 2, load_kg: 4 }
     expect(planReasonText(far, { ...raise, ordinary })).toBe('Target from your last sessions: add repetitions.')
     expect(planReasonText(far, { ...raise, ordinary, above_range: true }))

@@ -30,13 +30,13 @@ export function repsText(
 }
 
 /**
- * "3 sets × 5–8 reps · 82.5 kg". Only a step that waits asks for more repetitions than the range has.
+ * "3 sets × 5–8 reps · 82.5 kg". Only the way to a very large step asks for more repetitions than the range has.
  * After discomfort the aim is what was done last, whatever the range is.
  */
 export function targetLine(
   target: ProgressionTarget, convention: LoadingConvention, action: ProgressionAction,
 ): string {
-  const above = action === 'increase_reps' && target.target_reps > target.rep_high
+  const above = action !== 'hold_discomfort' && target.target_reps > target.rep_high
   return copy.targetLine(
     copy.sets(target.sets), repsText({ ...target, above_range: above }), loadText(target.load_kg, convention),
   )

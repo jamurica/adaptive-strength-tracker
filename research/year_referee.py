@@ -164,6 +164,14 @@ def end_of_wait(load: float, following: float, low: int) -> int | None:
     return next((count for count in range(1, 20) if load * factor(count) >= enough), 20)
 
 
+def wait_of(load: float | None, low: int, loads: Loads, convention: str) -> int | None:
+    """The same for the next load. A load that is not known as a whole never waits."""
+    following = loads.harder(load) if load is not None else None
+    if following is None or convention not in ("total", "per_hand"):
+        return None
+    return end_of_wait(load, following, low)
+
+
 def careful(row: Mapping) -> bool:
     """A recorded reserve of one or less, or failure."""
     if row.get("muscular_failure"):
@@ -204,8 +212,11 @@ def decide(
     gaps = [(b - a).days for a, b in zip(days, days[1:], strict=False)][-3:]
     rhythm = statistics.median(gaps) if len(gaps) >= 2 else 7
     # Days of another line divide the time as well: they make no break and hide none.
+    # After three ordinary days of them a time off is over.
     marks = sorted({last.day, today, *(s.day for s in (*since, *trained) if s.day > last.day)})
-    without = max(((b - a).days for a, b in zip(marks, marks[1:], strict=False)), default=0)
+    back = {s.day for s in trained if not s.lighter and s.day > last.day}
+    pairs = zip(marks, marks[1:], strict=False)
+    without = max(((b - a).days for a, b in pairs if sum(d >= b for d in back) < 3), default=0)
 
     hurt = [item.discomfort or 0 for item in (last, *since[:1])]
     if max(hurt) >= 2:
@@ -232,24 +243,30 @@ def decide(
 
     action, value, aim, count = usual_rule(
         read, load, low, high, sets, loads, convention, estimated, changed, far_above, far_below,
-        max_rise,
+        max_rise, trained,
     )  # fmt: skip
+
+    def held(aim: int) -> int:
+        """Before a very large step a held load keeps the repetitions of the last session."""
+        wait = wait_of(load, low, loads, convention) if min(done) >= high else None
+        return aim if wait is None else max(aim, min(min(done), wait))
+
     if without > max(14, 1.5 * rhythm):
         if action == "increase_load":
-            return "hold_after_gap", load, high, count
+            return "hold_after_gap", load, held(high), count
         if action == "increase_reps":
             # At the top of the range the repetitions wait for the next load. Not after a gap.
-            return "hold_after_gap", load, high if min(done) >= high else aim, count
+            return "hold_after_gap", load, held(high) if min(done) >= high else aim, count
         if action == "recalibrate" and value is not UNKNOWN and value > load:
             if far_above or min(done) >= low:
-                aim = max(aim, min(high, min(done) + 1))
+                aim = held(max(aim, min(high, min(done) + 1)))
             return action, load, aim, count
     return action, value, aim, count
 
 
 def usual_rule(
     read, load, low, high, sets, loads, convention, estimated, changed, far_above, far_below,
-    max_rise,
+    max_rise, trained,
 ) -> tuple:  # fmt: skip
     last, before = read[0], read[1]
     weigh = convention != "added"
@@ -263,7 +280,9 @@ def usual_rule(
             above = far_above or min(reps(last)) >= low
             if above:
                 # What the same sets would give without anything above the top of the range.
-                top = double_progression(read, load, low, high, sets, loads, convention, both)
+                top = double_progression(
+                    read, load, low, high, sets, loads, convention, both, trained
+                )
             if wanted is None:
                 return top if above else ("insufficient_data", None, None, None)
             found = [item for item in loads.grid(wanted + 10) if 0 < item <= wanted + SMALL]
@@ -277,23 +296,31 @@ def usual_rule(
             if above and (top[1], top[2]) > (value, low):
                 return top
             return "recalibrate", value, low, sets
-    return double_progression(read, load, low, high, sets, loads, convention, both)
+    return double_progression(read, load, low, high, sets, loads, convention, both, trained)
 
 
-def double_progression(read, load, low, high, sets, loads, convention, both) -> tuple:
+def double_progression(
+    read, load, low, high, sets, loads, convention, both, trained
+) -> tuple:  # fmt: skip
     """Rules 5 to 8: from the repetitions of the last two sessions."""
     last, before, weigh = read[0], read[1], convention != "added"
     done, same_load = reps(last), load == working_load(before)
     if all(count >= high for count in done):
         following = loads.harder(load) if load is not None else None
-        if following is not None and convention in ("total", "per_hand"):
-            wait = end_of_wait(load, following, low)
-            if wait is not None and min(done) < wait:
-                return "increase_reps", load, min(done) + 1, sets
+        wait = wait_of(load, low, loads, convention)
+        if wait is not None and min(done) < wait:
+            return "increase_reps", load, min(done) + 1, sets
         cautious = all(careful(row) for row in judged(last))
         again = same_load and all(count >= high for count in reps(before))
+        if wait is not None:
+            # The page said when a very large step comes, also with other loads in between.
+            others = [item for item in trained if item.identity != last.identity]
+            at_load = [
+                i for i in (*read[1:], *others) if working_load(i) == load and i.day <= last.day
+            ]
+            again = again or bool(at_load) and min(reps(max(at_load, key=lambda i: i.day))) >= high
         if cautious and not again:
-            return "hold_effort", load, high, sets
+            return "hold_effort", load, min(min(done), wait) if wait is not None else high, sets
         if load is None:
             return "top_no_load", None, high, sets
         if following is None:

@@ -942,6 +942,25 @@ def test_the_second_session_says_when_a_far_step_comes() -> None:
         assert (said["days_since"], said.get("far_repetitions")) == (4, needed)
 
 
+def test_the_first_day_of_a_line_that_does_what_the_page_asked_for_raises_the_load() -> None:
+    # The light day begins the heavy line, whose page says 15. Fifteen are done on its first day.
+    ranges = ["5-8", "12-15"]
+    said = values(raises(ranges, (7, "3", 14)), "plan_second_session")
+    assert said["far_repetitions"] == 15
+    found = raises(ranges, (3, "3", 15)).item.candidate
+    assert (found.load_kg, found.target_reps) == (4, 5)
+
+
+def test_a_time_off_that_is_over_makes_no_line_lighter() -> None:
+    # Five weeks off, then nine weeks of heavy days. The light line begins from before them.
+    before = [(100, LIGHT_DAY), (97, HEAVY_DAY)]
+    back = [(back, HEAVY_DAY) for back in range(59, 0, -7)]
+    assert begins(bench_days(*[(day - 12, what) for day, what in before], *back), "B")[:2] == (
+        Action.INCREASE_REPS,
+        75,
+    )
+
+
 def test_a_new_plan_with_the_exercise_once_begins_from_the_last_day() -> None:
     history = bench_days((10, LIGHT_DAY), (7, LIGHT_DAY), (3, HEAVY_DAY))
     for modules in (

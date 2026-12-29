@@ -581,12 +581,19 @@ class _Context:
         """The longest time without the exercise since the last session that the rules go on from.
 
         Lighter sessions and those of another line are training, so they make no break. They also do
-        not hide one: after two months off, a light day does not bring back the old heavy load.
+        not hide one: after two months off, one light day does not bring back the old heavy load. Once
+        the exercise was done on ``back_after_days`` days since, a time off is over. Lighter sessions
+        do not count for that.
         """
         newest = self.last.performed_on
         since = (item.performed_on for item in (*self.aside, *self.others))
         ordered = sorted({newest, self.as_of, *(day for day in since if day > newest)})
-        gaps = [(b - a).days for a, b in zip(ordered, ordered[1:], strict=False)]
+        done = {item.performed_on for item in self.others if not item.lighter}
+        gaps = [
+            (b - a).days
+            for a, b in zip(ordered, ordered[1:], strict=False)
+            if sum(day >= b for day in done) < self.config.back_after_days
+        ]
         return max(gaps, default=0)
 
     def mass(self) -> BodyMassMeasurement | None:
@@ -718,6 +725,13 @@ class _Context:
         the end of the wait, whatever the formula says. A load per side leaves the bar or the sled
         out, so nobody knows how much heavier the next one is.
         """
+        far = self.end_of_wait(load)
+        if far is None or min(self.last.repetitions) >= far.values["repetitions"]:  # type: ignore[operator]
+            return None
+        return far
+
+    def end_of_wait(self, load: Decimal) -> Reason | None:
+        """The same, also when the last session has the repetitions. None when no step is that large."""
         found = self.lifted(load)
         if found is None or not _is_far(self.convention, *found, self.config):
             return None
@@ -727,8 +741,6 @@ class _Context:
         wanted = following * _ensemble_factor(Decimal(low)) - ROUNDING_ERROR
         enough = (n for n in range(1, end + 1) if last * _ensemble_factor(Decimal(n)) >= wanted)
         needed = next(enough, None)
-        if min(self.last.repetitions) >= (end if needed is None else needed):
-            return None
         return reason(
             "next_load_far",
             load_kg=load,
@@ -738,12 +750,28 @@ class _Context:
             estimated=needed is not None,
         )
 
-    def far_wait(self) -> Reason | None:
-        """The same for the next load after the last session, when that was at the top."""
+    def next_far(self) -> Reason | None:
+        """``end_of_wait`` for the next load after a session at the top."""
         if self.load is None or not self.top(self.last):
             return None
         following = harder(self.scale, self.load, self.step).load_kg
-        return None if following is None else self.far_step(following)
+        return None if following is None else self.end_of_wait(following)
+
+    def held_aim(self, aim: int) -> int:
+        """The repetitions of a load that is held although the last session was at the top.
+
+        Before a very large step they are those of the last session, at most as many as the page asks
+        for. Back at the top of the range, the way to the next load would begin again.
+        """
+        far = self.next_far()
+        if far is None:
+            return aim
+        return max(aim, min(min(self.last.repetitions), far.values["repetitions"]))  # type: ignore[type-var]
+
+    def far_wait(self) -> Reason | None:
+        """The same for the next load after the last session, when that was at the top."""
+        far = self.next_far()
+        return None if far is None else self.far_step(far.values["load_kg"])  # type: ignore[arg-type]
 
     def a_step_harder(self, load: Decimal) -> bool:
         """Whether a load is at least the next one. One that is closer is no step of its own."""
@@ -1021,10 +1049,10 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
         return action, load, aim, sets
     ctx.reasons.insert(0, rhythm_reason)
     if action in {Action.INCREASE_LOAD, Action.INCREASE_REPS}:
-        # The aim of the normal rule: U after a top session, else one more repetition. While a far
-        # step waits, the repetitions above the range wait too.
+        # The aim of the normal rule: U after a top session, else one more repetition. Before a far
+        # step the repetitions above the range stay as they are too.
         waits = any(item.code == "next_load_far" for item in ctx.reasons)
-        held_aim = high if waits or action == Action.INCREASE_LOAD else aim
+        held_aim = ctx.held_aim(high) if waits or action == Action.INCREASE_LOAD else aim
         not_now = {"large_step", "add_reps"} if waits else {"large_step"}
         ctx.reasons = [item for item in ctx.reasons if item.code not in not_now]
         return Action.HOLD_AFTER_GAP, ctx.load, held_aim, sets
@@ -1039,7 +1067,7 @@ def _decide(ctx: _Context, days: int, rhythm: Rhythm) -> Decision:
         ctx.reasons.append(reason("capped_at_working_load", load_kg=ctx.load))
         if ctx.above(last):
             # The load that stays has been done with more repetitions than the lower bound.
-            aim = max(aim, min(high, lowest + 1))
+            aim = ctx.held_aim(max(aim, min(high, lowest + 1)))
         return action, ctx.load, aim, sets
     return action, load, aim, sets
 
@@ -1091,6 +1119,13 @@ def _from_first(ctx: _Context, typical: int, lowest: int) -> Decision:
         if waits is not None:
             ctx.reasons.append(reason("top_reached", high=high, sets=len(ctx.last.at_load)))
             return ctx.wait_for(waits, typical)
+        if (far := ctx.next_far()) is not None:
+            # The page may have promised this step, when the line began from another session.
+            following = far.values["load_kg"]
+            assert isinstance(following, Decimal)
+            ctx.reasons.append(reason("top_reached", high=high, sets=len(ctx.last.at_load)))
+            ctx.note_large_step(following)
+            return Action.INCREASE_LOAD, following, low, typical
         aim = max(low, min(high, lowest + 1))
         ctx.reasons.append(reason("add_reps", aim=aim, high=high, sessions_at_load=1))
         return Action.INCREASE_REPS, ctx.load, aim, typical
@@ -1175,12 +1210,17 @@ def _usual(ctx: _Context, typical: int, lowest: int) -> Decision:
         efforts = [low_effort_reserve(item, config.effort_caution_rir) for item in last.at_load]
         cautious = all(value is True for value in efforts)
         previous_top = same_load and ctx.top(previous)
+        if not previous_top and ctx.next_far() is not None:
+            # The page said when this step comes, also with sessions at another load in between.
+            earlier = (*ctx.sessions[1:], *ctx.others)
+            at_load = [item for item in earlier if item.working_load == ctx.load]
+            previous_top = bool(at_load) and ctx.top(max(at_load, key=lambda item: item.order))
         if cautious and not previous_top:
             ctx.reasons += [
                 reason("effort_caution", rir_limit=config.effort_caution_rir),
                 sets_reason,
             ]
-            return Action.HOLD_EFFORT, ctx.load, high, typical
+            return Action.HOLD_EFFORT, ctx.load, ctx.held_aim(high), typical
         if cautious:
             ctx.reasons.append(reason("effort_caution_repeated"))
         if bodyweight:

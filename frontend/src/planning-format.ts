@@ -160,7 +160,7 @@ export function similarText(result: SimilarResult): string {
 
 /** What a load that waits for more repetitions waits for. A lighter workout has another load and only says why its repetitions are above the range. */
 function farText(reason: ProgressionReason, item?: PlanItem): string {
-  if (reason.params.far_load_kg === undefined) return ''
+  if (reason.params.far_load_kg === undefined) return item?.above_range ? ` ${copy.reasons.above_range}` : ''
   if (item?.ordinary) return item.above_range ? ` ${copy.reasons.above_range}` : ''
   const params = Object.fromEntries(['load_kg', 'share', 'low', 'repetitions', 'estimated']
     .map((name) => [name, reason.params[`far_${name}`]]))

@@ -74,7 +74,7 @@ In 125 of the changed targets the reason `next_load_far` does not appear. The ne
 | Steps back by a quarter or more | 3,266 | 529 | 3,426 | 548 |
 | Load at the end against the start, mean | 1.33 | 1.15 | 1.31 | 1.13 |
 
-- **The page keeps its word:** in no case did the load stay after every set had the number that the page had said. No load was held for this reason with 20 repetitions in every set.
+- **The page keeps its word:** in these runs, with at least two sessions, without a gap and without a low RIR, in no case did the load stay after every set had the number that the page had said. No load was held for this reason with 20 repetitions in every set.
 - **The end** was chosen on seed 1, by the share of sessions below the range: 34.9% before, 17.3% with an end at 15 repetitions, 10.8% at 17 and 5.8% at 20.
 - **The price** is in the last row. The load at the end is lower, because it is no longer tried before it can be done. These people get stronger with time and not by their load, so this says nothing about how well they train.
 
@@ -150,16 +150,19 @@ Decided on 2026-12-29, after the results above. This part too was **written and 
 
 ## Added after the review
 
-The first independent review of the branch found cases that these four points did not cover. They were written down here after the changes above and **after the criteria**, so they are exceptions to them and no predictions.
+Three independent reviews of the branch and the simulated year found cases that these four points did not cover. They were written down here after the changes above and **after the criteria**, so they are exceptions to them and no predictions.
 
-5. **A real time off stays a break.** Point 1 taken at its word lets one day in the other line end every break. The first review found it for lighter weeks, and the simulated year for everybody: three of 48 people came back after about two months, did a light day and got the heavy load of before the pause two days later, 72.5 kg for 1, 0 and 0 repetitions. Now the longest time without the exercise since the last session of the line counts, and the days of every line, ordinary or lighter, divide it. *Changes:* such lines are a break again, with the lighter start that they had before point 1. *Different from before:* 40 days with one day of the other line in the middle are a gap of 20 and no break.
+5. **A real time off stays a break.** Point 1 taken at its word lets one day in the other line end every break. The first review found it for lighter weeks, and the simulated year for everybody: three of 48 people came back after about two months, did a light day and got the heavy load of before the pause two days later, 72.5 kg for 1, 0 and 0 repetitions. Now the longest time without the exercise since the last session of the line counts, and the days of every line, ordinary or lighter, divide it. *Changes:* such lines are a break again, with the lighter start that they had before point 1. *Different from before:* 40 days with one day of the other line in the middle are a gap of 20 and no break. *Over after three days* (third review): a time off counts until the exercise was done on three ordinary days since. Without this end, 29 days off ten weeks ago took a new line back to 90 kg after nine sessions with 105 kg.
 6. **The rhythm of a line that begins** is that of all sessions of the exercise, because its days are counted from all of them too. *Changes:* a gap or a break of such a line can appear or disappear.
 7. **The same aim for the same load.** Where the estimate gives the load of the first result itself, the aim is one repetition more, as in point 2. Before, 80 kg × 10 asked for fewer repetitions than 80 kg × 9. *Changes:* only the aim.
 8. **A first result at the top waits for a far load** as every later session does. *Changes:* the second session of an exercise in a plan, where the next load is at least a third heavier. Some of these loads are **lighter than before**, because the load no longer rises at once.
 9. **No load closer than one smallest step while a far load waits.** After 7 kg × 13 beside a grid of 2.5 kg the estimate allowed 7.5 kg, although the page had said that the load rises at 19. *Changes:* these targets keep the load.
 10. **Texts.** A held line names the discomfort that holds it first and one of the last workout after it. The workout of a plan has the text after zeros too. More repetitions than the range are explained beside a substitute and in a lighter week.
+11. **The page keeps its word in three more cases** (third review), all before a very large step. N repetitions on the first day of a line raise the load; before, the aim went back to the top of the range. A low RIR no longer holds a step that was promised, when a session with another load lies in between. After a gap, or when a low RIR holds the load, the repetitions stay as they are; before, 3 kg × 17 went back to an aim of 10, and the way to 17 began again. *Changes:* only targets whose next load is at least a third heavier, also in All targets.
 
 **What follows from the rule for new lines** and was not written down before (second review): the later sessions are passed over also when they are of the same kind and failed. 100 kg × 6 and then three days with 4 repetitions begin a new line of 5–8 with 100 kg, aim 7, where the last session alone would lower it to 95 kg. 80 kg × 10, 11, 12, 13, 14 in five sessions begin a line of 8–12 from the third one with 82.5 kg and not with 90 kg.
+
+**What follows from the wait** and was not written down (third review): the way back after a break or two weaker sessions is longer, where the lighter load is far below the old one. 10 kg × 12 on a stack of 5 kg steps becomes 5 kg after a break, and 10 kg comes back after 13 sessions and not after 5.
 
 One finding was not followed. Discomfort on a day of the other line holds a line that has no session of its own yet, and stops to hold it after its first one. That is the program of `0de824d`, and the user decided that discomfort works as before.
 

@@ -24,7 +24,7 @@ from ast_app.analytics.observations import (
     ComparisonKey,
     SetObservation,
 )
-from ast_app.analytics.progression import ParamValue, Reason, SavedRange, reason
+from ast_app.analytics.progression import Action, ParamValue, Reason, SavedRange, reason
 from ast_app.domain import LoadingConvention, Mechanics
 from ast_app.planning.candidates import (
     Blocked,
@@ -272,11 +272,18 @@ def far_step(candidate: Candidate) -> dict[str, ParamValue]:
 
 
 def aims_above_range(ordinary: Candidate, candidate: Candidate | None = None) -> bool:
-    """Whether a step that waits asks for more repetitions than the range has, so that a page shows
-    them instead of the range. ``candidate`` is the same exercise in a lighter week.
+    """Whether the way to a very large step asks for more repetitions than the range has, so that a
+    page shows them instead of the range. ``candidate`` is the same exercise in a lighter week.
+
+    After discomfort the aim is what was done last, whatever the range is.
     """
-    aim = (candidate or ordinary).target_reps
-    return aim is not None and aim > ordinary.rep_high and bool(far_step(ordinary))
+    aim, found = (candidate or ordinary).target_reps, ordinary.recommendation
+    return (
+        aim is not None
+        and aim > ordinary.rep_high
+        and found is not None
+        and found.action != Action.HOLD_DISCOMFORT
+    )
 
 
 def load_reason(candidate: Candidate) -> Reason:

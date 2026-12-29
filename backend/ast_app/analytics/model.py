@@ -260,6 +260,9 @@ class ProgressionConfig:
     # lower end of the range there, at the latest until every set has this many repetitions (v5).
     far_step_share: tuple[int, int] = (1, 3)
     far_step_max_reps: int = 20
+    # A time off counts for another line of a plan until the exercise was done on this many days since:
+    # enough that each of three modules starts lighter on its first day (v5).
+    back_after_days: int = 3
     set_count_sessions: int = 3
     # Load candidates without device settings: a grid step, or a ladder for these types.
     default_grid_step_kg: Decimal = Decimal("2.5")
@@ -301,6 +304,8 @@ class ProgressionConfig:
         part, whole = self.far_step_share
         if not 0 < part < whole or not 1 < self.far_step_max_reps <= self.max_repetitions:
             raise ValueError("A far step needs a share below 1 and an end within the repetitions.")
+        if self.back_after_days < 1:
+            raise ValueError("A time off ends after at least one day with the exercise.")
         steps = (
             self.default_grid_step_kg,
             self.barbell_min_step_kg,

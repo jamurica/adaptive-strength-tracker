@@ -88,6 +88,8 @@ describe('loads and targets', () => {
     expect(targetLine({ ...target, target_reps: 9 }, 'total', 'increase_reps')).toBe('3 sets × 9 reps · 82.5 kg')
     // After discomfort the aim repeats what was done, and the range stays in sight.
     expect(targetLine({ ...target, target_reps: 9 }, 'total', 'hold_discomfort')).toBe('3 sets × 5–8 reps · 82.5 kg')
+    // Held after a gap, the repetitions stay above the range too.
+    expect(targetLine({ ...target, target_reps: 9 }, 'total', 'hold_after_gap')).toBe('3 sets × 9 reps · 82.5 kg')
     expect(aimLine(target)).toBe('Aim 5 reps per set · RIR 2')
     expect(aimLine({ ...target, target_reps: 1, target_rir: 1.5 })).toBe('Aim 1 rep per set · RIR 1.5')
     expect(warmUpText(target.warm_ups)).toBe('40 kg × 5 · 57.5 kg × 3')
