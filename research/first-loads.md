@@ -173,6 +173,39 @@ One finding was not followed. Discomfort on a day of the other line holds a line
 - **All targets** and the proposals without a plan change only by the rounding error and the text after zeros.
 - On the simulated year, the same people as above: sessions below the range by at most 0.5 percentage points more, circling by at most 0.2 per 100 sessions more, and large drops by at most a tenth more than before.
 
+## Results
+
+**Compared target by target,** `0de824d` against the branch after the third review (`c06bcfa`):
+
+| | Compared | Changed | Of them outside the points above |
+| --- | ---: | ---: | ---: |
+| Demo: All targets and proposals | 492 | 0 | 0 |
+| Demo: lines of trial plans | 153 | 4 | 0 |
+| Copy of the user's database: All targets | 891 | 0 | 0 |
+| The same: proposals | 54 | 0 | 0 |
+| The same: lines of trial plans (there is no plan) | 378 | 57 | 0 |
+| Random histories of one exercise | 15,000 | 983 | 0 |
+| Lines of random plans | 3,376 | 1,226 | 0 |
+
+- Of the 57 lines of trial plans, 42 have the same load and a higher aim (point 7), 34 of them only in a substitute. 9 have a load that no longer falls after a first result, and 6 are no longer a break or a gap.
+- In the random comparison a script judged every difference by the points above, and worked out for every line whether it is a gap or a break. It could not place ten differences, which were read one by one: seven are a held load before a very large step (point 11), two have the same target and name another rhythm in the reason (point 6), one was a load below the smallest of its list (point 9).
+- **One criterion does not hold after the review:** 15 of the 15,000 histories have a lighter load than before, all by the points 8 and 9. There the load no longer rises early to one that the page had put off. No line of a plan got lighter.
+- Three of the 3,376 lines are a gap that were none before, all by point 6, and none is a new break.
+
+**The simulated year,** 96 people (seeds 20270201 and 20270202), the same before and after:
+
+| | Before | After | Limit |
+| --- | ---: | ---: | --- |
+| Sessions below the range | 6.15% | 6.29% | 6.65% |
+| Circling, for 100 sessions | 1.146 | 1.135 | 1.346 |
+| Large drops | 20 | 19 | 22 |
+| Six repetitions in reserve in six sessions in a row | 591 | 521 | none written |
+| Standstills, waits before a far step included | 130 | 146 | none written |
+
+- The criteria are met. A first run missed the one for large drops on the first 48 people, 15 instead of 11, and led to point 5.
+- **The price is in the last row,** and no criterion covered it: 16 more standstills, 15 of them in plans (58 before, 73 after). The second workout no longer goes back to a lighter load, so the way from the lower end of the range to its top is longer at one load. The repetitions rise meanwhile. In return people train less often far too lightly.
+- **With every check,** 12 other people (seed 20270203, 1,627 workouts): no error. Among the checks are 21,965 targets and 1,004 lines of plans worked out a second time by the independent copy of the rules, 2,059 lines whose break has to be a real one (L15, new) and 34 first results in the range that must not lower a load (L16, new).
+
 ## Run it again
 
 ```powershell
