@@ -291,8 +291,8 @@ def test_a_result_that_is_no_longer_the_level_says_so(
     bench = exercises[BENCH]
     log(client, 0, bench, (100, 5))
     done = one_module(client, line(bench, 3, "5-8", target_load_kg=100))
-    # Two repetitions in reserve make the next workout lighter than a set to the end. No decline.
-    assert now(client, done, 3) == ("done_before", 100, 92.5, False)
+    # A result in the range keeps its load for the next workout (DECISIONS 115).
+    assert now(client, done, 3) == ("done_before", 100, 100, False)
     # A month without the exercise.
     assert now(client, done, 30) == ("done_before", 100, 90, True)
     # The way to a harder target says the same about its last step.

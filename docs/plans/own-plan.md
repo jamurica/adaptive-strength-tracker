@@ -44,7 +44,7 @@ After the first look, a narrower rule was found that passes a weaker threshold: 
 
 Similar: the same movement pattern and mechanics, muscle weights with a cosine of at least 0.8, trained in the last 365 days. This is the definition of the study with a longer window, because the day stands beside the result.
 
-**The second session.** V0.3 has no target yet after one session, because it needs two. The second load is therefore worked out from the first result with V0.3's existing rule for a changed range: e1RM, two repetitions above the lower end (decision 8). From the second session on, V0.3 decides alone.
+**The second session.** V0.3 has no target yet after one session, because it needs two. The second load is therefore worked out from the first result with V0.3's existing rule for a changed range: e1RM, two repetitions above the lower end (decision 8). A result in the range never lowers the load (DECISIONS 115). From the second session on, V0.3 decides alone.
 
 ## 3. Stage 1: the order
 

@@ -5,10 +5,14 @@
 - **A README for new readers,** with the method and its results, the limits and a short way to the demo. Setup, upgrades, backups, data transfer and all pictures moved to [docs/](docs/README.md), word for word.
 - **A licence:** AST is open source under the [MIT License](LICENSE).
 
-**Two corrected rules,** `ast-progression-v5` and `ast-own-plan-v4` (DECISIONS 113 and 114). No migration. Saved targets and proposals stay as they are, and every other target is the one of before ([before and after](research/first-loads.md)).
+**Corrected rules,** `ast-progression-v5` and `ast-own-plan-v4` (DECISIONS 113 to 115). No migration. Saved targets and proposals stay as they are, and every target outside the cases below is the one of before ([before and after](research/first-loads.md)).
 
 - **A very large next step waits.** When the next load is a third heavier or more, for example 15 kg after 10 kg on a stack, and AST's own estimate says that you cannot do the lower end of your range there, the load stays and you add repetitions. The page says at how many the load rises. After 20 in every set AST proposes the next load in any case. Smaller steps work as before.
-- **A heavy and a light line of a new plan each begin from their own day.** Before the first workout of a line AST takes your last session of the last 90 days whose repetitions fit its range, and only without one your last session. If that day is so long ago that it counts as a break, the line starts lighter. Discomfort in the last session holds the load as before.
+- **A heavy and a light line of a new plan each begin from their own day.** Before the first workout of a line AST takes your last session of the last 90 days whose repetitions fit its range, and only without one your last session. Discomfort in the last session holds the load as before.
+- **A break in a plan is a break of the exercise.** It counts from the last day with the exercise, also when that was in the other line. Before, a heavy line started lighter after four weeks of only light days.
+- **A result in the range of the plan never lowers the load.** The second workout of an exercise in a plan could be lighter than the first although every set was in the range: 80 kg × 8 with 8–12 gave 75 kg. It now stays at 80 kg.
+- **A rounding error** could take one step off a load that is worked out again: 80 kg × 10 for 8–12 gave 77.5 kg and not 80 kg.
+- **Two texts:** after a session with nothing but zeros the page no longer speaks of too many repetitions, and the workout of a plan names the right day of a discomfort that holds the load.
 - **Artificial people** with light exercises and large steps have 7% instead of 34% of their sessions below the range. The price: the load rises later there.
 - In the API the exercises of a proposal have a new field, `above_range`: the repetitions to aim for stand above the range while a step waits.
 
