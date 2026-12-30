@@ -70,7 +70,7 @@ test('the notebook import adds only the cardio to a stored day, asks what is unc
   expect(stored.status()).toBe(201)
   const [workout] = (await stored.json() as { workout_ids: string[] }).workout_ids
   const before = await (await page.request.get(`${API}/workouts/${workout}`)).json() as unknown
-  const text = `${strength}Bieżnia 1.2 km 5:20 min\n09.05\nBasen 600m x25 min\n10.05\nRower 20 km 1:20`
+  const text = `${strength}Bieżnia 1.2 km 5:20 min\n09.05\nBasen 600m x25 min\n10.05\nRower 20 km 1:20\nRower 10 min poziom 5`
   const paste = async () => {
     await page.goto('/#/history')
     await page.getByRole('link', { name: 'Import notebook', exact: true }).click()
@@ -79,14 +79,16 @@ test('the notebook import adds only the cardio to a stored day, asks what is unc
   }
   try {
     await paste()
-    await expect(page.getByText('3 cardio entries found, 3 to import.', { exact: true })).toBeVisible()
-    await expect(page.getByText('1 cardio entry to check.', { exact: true })).toBeVisible()
+    await expect(page.getByText('4 cardio entries found, 4 to import.', { exact: true })).toBeVisible()
+    await expect(page.getByText('2 cardio entries to check.', { exact: true })).toBeVisible()
     await expect(page.getByText('5 min 20 s · 1.2 km · 4:27 min/km', { exact: true })).toBeVisible()
     await expect(page.getByText('25 min · 600 m · 4:10 min/100 m', { exact: true })).toBeVisible()
     const importButton = page.getByRole('button', { name: /^Import/ })
     await expect(importButton).toBeDisabled()
     await page.getByRole('button', { name: '1 h 20 min · 20 km · 15 km/h', exact: true }).click()
     await expect(page.getByRole('spinbutton', { name: 'Hours, line 7', exact: true })).toHaveValue('1')
+    // One more number asks, and what was read can be confirmed as it is.
+    await page.getByRole('button', { name: 'Keep 10 min', exact: true }).click()
     // A corrected value keeps the focus and what is typed while the preview is read again.
     const minutes = page.getByRole('spinbutton', { name: 'Minutes, line 5', exact: true })
     await minutes.fill('')
@@ -95,14 +97,14 @@ test('the notebook import adds only the cardio to a stored day, asks what is unc
     await expect(minutes).toBeFocused()
     await expect(page.getByText('Ready to import.', { exact: true })).toBeVisible()
     await expectNoHorizontalOverflow(page)
-    await page.getByRole('button', { name: 'Import 3 cardio entries', exact: true }).click()
+    await page.getByRole('button', { name: 'Import 4 cardio entries', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Cardio', level: 1 })).toBeVisible()
-    await expect(page.getByText('3 cardio entries imported.', { exact: true })).toBeVisible()
+    await expect(page.getByText('4 cardio entries imported.', { exact: true })).toBeVisible()
     expect(await (await page.request.get(`${API}/workouts/${workout}`)).json()).toEqual(before)
 
     await paste()
-    await expect(page.getByText('3 cardio entries found, 0 to import.', { exact: true })).toBeVisible()
-    await expect(page.getByText(/^Already in your cardio/)).toHaveCount(3)
+    await expect(page.getByText('4 cardio entries found, 0 to import.', { exact: true })).toBeVisible()
+    await expect(page.getByText(/^Already in your cardio/)).toHaveCount(4)
     await expect(importButton).toBeDisabled()
   } finally {
     await removeCardio(page, (item) => item.performed_on.startsWith(`${year}-05-`))

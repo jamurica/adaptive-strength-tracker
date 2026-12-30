@@ -9,6 +9,8 @@ import type { NotebookChoices } from './notebook-format'
 import type { NotebookCardioPreview } from './types'
 
 const copy = messages.notebook.cardio
+/** What was read can be right all the same, such as the time of "Bike 10 min level 5". */
+const CONFIRMED: NotebookCardioPreview['question'][] = ['unlikely_speed', 'pace_differs', 'unread_number', 'several_values']
 
 /** One cardio line: what was read, what is asked, and the values to correct. */
 export function CardioCard({ entry, choices, onChange }: {
@@ -49,7 +51,7 @@ export function CardioCard({ entry, choices, onChange }: {
                 setPicked(picked + 1)
               }}>{valuesText(reading, values.kind)}</button>
             ))}
-            {(entry.question === 'unlikely_speed' || entry.question === 'pace_differs') && (
+            {CONFIRMED.includes(entry.question) && (values.duration_s !== null || values.distance_m !== null) && (
               <button type="button" className="button secondary small"
                 onClick={() => change({ duration_s: values.duration_s, distance_m: values.distance_m })}>
                 {copy.keep([

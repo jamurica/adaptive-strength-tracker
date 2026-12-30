@@ -628,7 +628,7 @@ Good to know:
 
 ### Workouts as CSV
 
-- **History** → **Export CSV** downloads every workout, including drafts, with its exercises, sets and the equipment those workouts use (AST CSV v2).
+- **History** → **Export CSV** downloads every workout, including drafts, with its exercises, sets and the equipment those workouts use (AST CSV v2). Your cardio is not in it; the file with everything has it.
 - **History** → **Import CSV** reads such a file (v1 or v2, up to 20 MiB). Workouts whose ID already exists are skipped, so importing the same file twice adds nothing: the second import reports "0 workouts imported". If any row is invalid, nothing is imported. Exercises the target database does not know wait for review in **Administration**.
 - The file does not contain body measurements, catalog edits (aliases, muscle assignments), equipment that no workout uses, goals, saved targets or repetition ranges. The one file above has them.
 
@@ -967,8 +967,9 @@ Swimming, running, the treadmill, the bike, the elliptical and anything else hav
 
 [![Cardio in the import preview, synthetic text](images/notebook-cardio-desktop.png)](images/notebook-cardio-desktop.png)
 
+- **Write sets and cardio on two lines.** `Bench 80x8, rower 10 min` is an error of the exercise, so that no set is lost.
 - **Check** the time, distance and pace of each entry and correct them there if you like. The date can be changed too.
-- **A line that can be read in two ways is a question,** for example `Rower 20 km 1:20`. Select the right reading, enter the values, or untick **Import this entry**. The import waits for it.
+- **A line that can be read in two ways is a question,** for example `Rower 20 km 1:20`. Select the right reading, keep what was read, enter the values, or untick **Import this entry**. The import waits for it.
 - **The same notes again add nothing twice.** An entry that is stored already is not ticked, also when you corrected its values in AST. When you gave an entry another date, it is not recognized.
 - **A day that you imported before can get only its cardio:** paste its notes again. The workout is left out as a duplicate, the cardio is ticked, and the import adds only the cardio.
 - An error in the rest of the text can still hold the import back. Then paste only the days you want.

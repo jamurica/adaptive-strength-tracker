@@ -52,7 +52,7 @@ export function cardioDraft(durationS: number | null, distanceM: number | null, 
 
 /** The values of the fields. An empty time or distance, and one of zero, is none. */
 export function draftValues(draft: CardioDraft, kind: CardioKind | null): { duration_s: number | null; distance_m: number | null } {
-  const duration = Number(draft.hours) * 3600 + Number(draft.minutes) * 60 + Number(draft.seconds)
+  const duration = Math.round(Number(draft.hours) * 3600 + Number(draft.minutes) * 60 + Number(draft.seconds))
   const distance = Math.round(Number(draft.distance) * (kind === 'pool' ? 1 : 1000))
   return { duration_s: duration > 0 ? duration : null, distance_m: distance > 0 ? distance : null }
 }

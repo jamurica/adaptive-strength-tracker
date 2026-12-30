@@ -515,8 +515,8 @@ export const messages = {
       questions: {
         kind_unclear: 'Which kind was it? The line names more than one.',
         no_values: 'The time and the distance are missing. Enter one of them.',
-        unread_number: 'A part of this line cannot be read. Enter the time or the distance of the whole entry.',
-        several_values: 'The line has more than one time or distance. Enter those of the whole entry.',
+        unread_number: 'A part of this line cannot be read. Enter the time or the distance of the whole entry, or keep what was read.',
+        several_values: 'The line has more than one time or distance. Enter those of the whole entry, or keep what was read.',
         time_without_unit: 'Is this time in minutes and seconds, or in hours and minutes?',
         metres_or_minutes: 'Does “m” mean metres or minutes here?',
         pace_differs: 'The pace in the line does not agree with its time and distance. Which values are right?',
@@ -711,6 +711,7 @@ export const messages = {
     csvHelp: 'Select an Adaptive Strength Tracker CSV export, format v1 or v2.',
     discomfort: (exercise: string, value: number) => `${exercise}: discomfort ${value}/5`,
     csvFile: 'Workout CSV file',
+    csvWithoutCardio: 'The CSV has your workouts without your cardio. The file with everything has both:',
     imported: (created: number, skipped: number) =>
       `${created} workouts imported. ${skipped} existing workouts skipped.`,
     exerciseCount: (value: number) => `${value} ${value === 1 ? 'exercise' : 'exercises'}`,
@@ -1475,7 +1476,7 @@ export const messages = {
     },
     data: {
       title: 'All your data in one file',
-      intro: 'Workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, your plans and lighter weeks, repetition ranges, remembered names and these settings, with the exercises they use. Use it to move to another computer or to keep a readable copy.',
+      intro: 'Workouts, body measurements, gyms and equipment, goals with their forecasts, saved targets and proposals, your plans and lighter weeks, your cardio, repetition ranges, remembered names and these settings, with the exercises they use. Use it to move to another computer or to keep a readable copy.',
       notBackup: 'The file holds your training data, so keep it private. It does not replace a backup of the database, which also has the whole library.',
       export: 'Export everything',
       import: 'Import a file',

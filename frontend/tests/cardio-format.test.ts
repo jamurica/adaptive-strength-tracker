@@ -26,5 +26,7 @@ describe('cardio values', () => {
       expect(draftValues(cardioDraft(duration, distance, kind), kind)).toEqual({ duration_s: duration, distance_m: distance })
     }
     expect(draftValues({ hours: '', minutes: '90', seconds: '', distance: '0' }, 'run')).toEqual({ duration_s: 5400, distance_m: null })
+    // The preview of the notebook has no form that would refuse a part of a second.
+    expect(draftValues({ hours: '', minutes: '1', seconds: '1.6', distance: '1.2345' }, 'run')).toEqual({ duration_s: 62, distance_m: 1235 })
   })
 })

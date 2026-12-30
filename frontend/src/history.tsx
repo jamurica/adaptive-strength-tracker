@@ -113,6 +113,7 @@ export function TrainingHistory({ notify, saved = [] }: { notify: (message: stri
         <a className="button secondary" href={csvExportUrl('workouts')} download><Download size={17} aria-hidden="true" />{copy.exportCsv}</a>
         <a className="button primary" href={links.workoutNew}><Plus size={18} aria-hidden="true" />{messages.enterWorkout}</a>
       </PageHeader>
+      <p className="hint">{copy.csvWithoutCardio}{' '}<a className="text-link" href={links.settings}>{messages.settings.data.title}</a></p>
       {shown.length > 0 && <WorkoutResult key={shown.join()} ids={shown} />}
       <ResourceFeedback {...workouts} />
       <Feedback text={action.error} error />
