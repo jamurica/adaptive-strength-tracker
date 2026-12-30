@@ -4,8 +4,15 @@ from datetime import date
 
 import pytest
 from ast_app.cardio_pace import pace_of
-from ast_app.domain import CardioKind
-from ast_app.notation import CardioQuestion, IssueCode, NotebookDocument, Reading, parse_notebook
+from ast_app.domain import CardioKind, LoadingConvention
+from ast_app.notation import (
+    CardioQuestion,
+    IssueCode,
+    NotebookDocument,
+    Reading,
+    exercise_sets,
+    parse_notebook,
+)
 from ast_app.notation.cardio import read_cardio
 
 
@@ -39,6 +46,12 @@ def read(text: str) -> NotebookDocument:
         ("Rower 1 h 10 km", "bike", 3600, 10000, None),
         ("Rower 25 min 30 s", "bike", 1530, None, None),
         ("Rower 45'", "bike", 2700, None, None),
+        ("Bieg 1 h 5 min 30 s", "run", 3930, None, None),
+        ("Bieg 10 km 1h5m30s", "run", 3930, 10000, None),
+        ("Bieg 5 km 25'30\"", "run", 1530, 5000, None),
+        ("Bieg 5 km 25'30''", "run", 1530, 5000, None),
+        # Without a number that could begin a set.
+        ("Bieg ~5 km ~25 min", "run", 1500, 5000, None),
         ("Bike 1.5h", "bike", 5400, None, None),
         ("Orbitrek 20 min (lekko)", "elliptical", 1200, None, "lekko"),
         ("Bieg na bieżni 20 min", "treadmill", 1200, None, None),
@@ -103,6 +116,66 @@ def test_a_line_of_sets_is_never_cardio(line: str) -> None:
     document = read(f"12.03\n{line}\n")
     assert document.cardio == []
     assert len(document.workouts[0].exercises) == 1
+
+
+@pytest.mark.parametrize(
+    ("line", "sets"),
+    [
+        ("Bench 80x8, rower 10 min", 1),
+        ("Rower 10 min, bench 80x8", 0),
+        ("Bench 80x8 potem bieg 1 km", 0),
+        ("Ab bike 3x20 1 min", 0),
+        ("Basen-BWx10 s\n80x8", 1),
+    ],
+)
+def test_a_line_with_sets_and_cardio_keeps_its_exercise(line: str, sets: int) -> None:
+    """As cardio the set would be gone after one answer. The error says to write two lines."""
+    document = read(f"12.03\n{line}\n")
+    assert document.cardio == []
+    [exercise] = document.workouts[0].exercises
+    parsed = exercise_sets(exercise, LoadingConvention.TOTAL)
+    assert len(parsed.sets) == sets
+    assert parsed.issues or "\n" in line
+
+
+@pytest.mark.parametrize("line", ["Basen 20 x 25m", "Bieg 5x400m", "Bieżnia 10x1 min"])
+def test_one_repeat_is_not_offered_as_the_whole_entry(line: str) -> None:
+    [entry] = read(f"12.03\n{line}\n").cardio
+    assert (entry.read.duration_s, entry.read.distance_m) == (None, None)
+    [entry] = read("12.03\nBasen 24x25m 30 min\n").cardio
+    assert (entry.read.duration_s, entry.read.distance_m) == (1800, None)
+
+
+@pytest.mark.parametrize(
+    ("text", "kind", "duration", "distance"),
+    [
+        ("12.5 km rower 30 min", "bike", 1800, 12500),
+        ("10.2 km bieg", "run", None, 10200),
+        ("1.5 h rower", "bike", 5400, None),
+        ("Bieżnia\n1.2 km 5:20 min", "treadmill", 320, 1200),
+        ("Bieżnia\n1.2 km", "treadmill", None, 1200),
+        ("Bieżnia\n1.2 km w 5:20 min", "treadmill", 320, 1200),
+    ],
+)
+def test_a_distance_at_the_start_of_a_line_is_no_date(
+    text: str, kind: str, duration: int | None, distance: int
+) -> None:
+    document = read(f"12.03\nBench 80x8\n{text}\nRow 50x10\n")
+    [entry] = document.cardio
+    assert (entry.read.kind, entry.read.duration_s, entry.read.distance_m) == (
+        kind,
+        duration,
+        distance,
+    )
+    assert (entry.performed_on, entry.read.question) == (date(2026, 3, 12), None)
+    [workout] = document.workouts
+    assert [exercise.name for exercise in workout.exercises] == ["Bench", "Row"]
+
+
+@pytest.mark.parametrize("gym", ["KM Gym", "Km Gym 24", "H Club", "Minsk Gym", "Basen 600m 25 min"])
+def test_a_gym_that_begins_like_a_unit_stays_a_gym(gym: str) -> None:
+    [workout] = read(f"12.05 {gym}\nBench 80x8\n").workouts
+    assert (workout.performed_on, workout.gym) == (date(2026, 5, 12), gym)
 
 
 def test_words_without_a_kind_are_no_cardio() -> None:

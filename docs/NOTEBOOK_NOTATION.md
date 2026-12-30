@@ -572,7 +572,7 @@ A line that names a kind of cardio and has a time or a distance becomes a cardio
 | Written | Read as |
 | --- | --- |
 | `600m`, `1.2 km`, `1,2 km`, `5k` | The distance |
-| `25 min`, `25'`, `90 s`, `1 h 20 min`, `1h20`, `1.5 h` | The time |
+| `25 min`, `25'`, `25'30"`, `90 s`, `1 h 20 min`, `1 h 5 min 30 s`, `1h20`, `1.5 h` | The time |
 | `5:20 min`, `1:05:30`, `1:20 h` | The whole time, never a pace |
 | `5:20/km`, `2:05/100m`, `12 km/h` | A pace. With only a distance or only a time beside it, it gives the other one |
 | Other words, and text in parentheses | The note |
@@ -617,7 +617,7 @@ Cardio 2026-03-15
 Cardio 2026-03-15
   run · asks metres_or_minutes
 Cardio 2026-03-15
-  pool · 25 m · asks unread_number
+  pool · asks unread_number
 Cardio 2026-03-15
   unknown kind · 40:00 · note "Basen; rower" · asks kind_unclear
 Cardio 2026-03-15
@@ -626,7 +626,7 @@ Cardio 2026-03-15
   run · 25:00 · 5 m · asks unlikely_speed
 ```
 
-A name with ordinary sets stays an exercise, whatever it is called: `Rowerek 3x20` is read like any other line of sets. Sleep, energy and soreness belong to a strength workout, so on a day with only cardio they are left out with a warning.
+A name with ordinary sets stays an exercise, whatever it is called: `Rowerek 3x20` is read like any other line of sets. Write sets and cardio on two lines: `Bench 80x8, rower 10 min` is an error, so that no set is lost. Of repeats such as `20 x 25m` only the time beside them is read. `12.5 km rower` is a distance and no date. Sleep, energy and soreness belong to a strength workout, so on a day with only cardio they are left out with a warning.
 
 ### Sleep, energy and soreness
 

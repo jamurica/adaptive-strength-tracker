@@ -5,11 +5,11 @@ workout. A line that continues with a set after the number (``12.5 x 10``) is a 
 a date. A line holding only a four-digit year sets the year for the dates after it. Every other
 line is a readiness line (``ast_app.notation.readiness``), an exercise line (a name and sets), a name
 line (a name alone, whose sets follow), a line of sets (continuing the exercise named above it) or a
-superset brace. A readiness line belongs to its workout and leaves the exercise above it open. The
-A line that names a kind of cardio with a time or a distance is no
-exercise: ``ast_app.notation.cardio`` reads it, and it stands beside the workouts. The
-sets themselves are read later by :func:`ast_app.notation.sets.parse_sets`, because their meaning
-depends on the loading convention, which the user chooses in the import preview.
+superset brace. A readiness line belongs to its workout and leaves the exercise above it open. A
+line that names a kind of cardio with a time or a distance is no exercise:
+``ast_app.notation.cardio`` reads it, and it stands beside the workouts. The sets themselves are read
+later by :func:`ast_app.notation.sets.parse_sets`, because their meaning depends on the loading
+convention, which the user chooses in the import preview.
 """
 
 import re
@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from ast_app.domain import CardioKind, LoadingConvention
-from ast_app.notation.cardio import CardioLine, read_cardio
+from ast_app.notation.cardio import CardioLine, has_sets, names_kind, read_cardio
 from ast_app.notation.issues import READINESS_ISSUES, Issue, IssueCode
 from ast_app.notation.readiness import (
     Readiness,
@@ -46,6 +46,8 @@ PARENTHESIZED = re.compile(r"\([^()]*\)")
 LETTER = re.compile(r"[^\W\d_]")
 # A time or a distance, as in cardio: "600m", "25 min", "1.2 km".
 CARDIO_UNIT = re.compile(r"\d\s*(?:km|min|sek|m|s|h)\b", re.IGNORECASE)
+# "12.5 km" is a distance and not 12 May, but a gym can be called "KM Gym".
+VALUE_UNIT = re.compile(r"(?:km|min|godz|h)\b\.?\s*(?P<more>.*)$", re.IGNORECASE)
 # Words that describe how an exercise was done. They stay in the logged name but do not take
 # part in matching it to the catalog. A drop set changes the type of its later sets, and "do
 # odciny" (to failure) makes every set RIR 0 with muscular failure.
@@ -127,13 +129,21 @@ def match_name(name: str) -> str:
 
 
 def date_line(line: str) -> re.Match[str] | None:
-    """The date of a date line, or None. "12.5 x 10" is a weight with its sets, not 12 May."""
+    """The date of a date line, or None. "12.5 x 10" is a weight with its sets, not 12 May.
+
+    Nor is "12.5 km bike 30 min" a date, or "1.2 km 5:20 min" below the name of a treadmill.
+    """
     dated = DATE_LINE.match(line)
     if dated is None:
         return None
     rest = dated.group("rest") or ""
     if SET_START.match(rest) or rest.startswith((",", ";")):
         return None
+    unit = VALUE_UNIT.match(rest)
+    if unit is not None:
+        more = unit.group("more")
+        if not more or not LETTER.match(more) or CARDIO_UNIT.search(more) or names_kind(more):
+            return None
     return dated
 
 
@@ -150,13 +160,15 @@ def cardio_line(text: str, *, without_sets: bool) -> CardioLine | None:
 
     ``without_sets`` says that the line has no sets in any case. Another one is cardio only when it
     names a kind for certain and has a unit, which no line of sets has: "Rowerek 3x20" stays sets.
+    So does "Bench 80x8, bike 10 min", with an error as before. As cardio it would lose its set.
     """
     read = read_cardio(text)
     if read is None or without_sets:
         return read
-    if read.kind == CardioKind.OTHER:
+    outside = outside_parentheses(text)
+    if read.kind == CardioKind.OTHER or has_sets(outside):
         return None
-    clock = read.has_clock and SETS_IN_TEXT.search(outside_parentheses(text)) is None
+    clock = read.has_clock and SETS_IN_TEXT.search(outside) is None
     return read if read.has_units or clock else None
 
 
@@ -207,11 +219,16 @@ class Reader:
         exercise, self.exercise = self.exercise, None
         if exercise is None or exercise.refused or self.workout is None:
             return
+        written = " ".join(exercise.written)
         if not exercise.segments:
+            # "Bieg ~5 km" has no number that begins a set.
+            alone = cardio_line(written, without_sets=False)
+            if alone is not None:
+                self.add_cardio(exercise.line, written, alone)
+                return
             self.issue(IssueCode.NAME_WITHOUT_SETS, exercise.line, exercise.name)
             return
         without_sets = is_cardio(exercise.set_text)
-        written = " ".join(exercise.written)
         cardio = cardio_line(written, without_sets=without_sets)
         if cardio is not None:
             self.add_cardio(exercise.line, written, cardio)

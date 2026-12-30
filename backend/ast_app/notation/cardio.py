@@ -89,16 +89,26 @@ SPEED = pattern(rf"{NUMBER}\s*(?:km\s*/\s*(?:h|godz\.?)|kmh|kph){END}")
 LONG_CLOCK = pattern(rf"(?<![\d.,:])(\d{{1,2}}):([0-5]\d):([0-5]\d)(?![\d:])(?:\s*{H})?")
 HOUR_CLOCK = pattern(rf"{CLOCK}\s*{H}")
 MINUTE_CLOCK = pattern(rf"{CLOCK}\s*{MIN}")
+HOURS_MINUTES_SECONDS = pattern(
+    rf"{WHOLE}\s*{H}\s*([0-5]?\d)\s*(?:{MIN}|m{END})\s*([0-5]?\d)\s*{S}"
+)
 HOURS_MINUTES = pattern(
     rf"{WHOLE}\s*{H}\s*([0-5]?\d)(?:\s*(?:{MIN}|m{END})|(?![\w.,:]|\s*[^\W\d_x×]))"
 )
 MINUTES_SECONDS = pattern(rf"{WHOLE}\s*{MIN}\s*([0-5]?\d)\s*{S}")
+# 25'30" and 25'30'', as on a watch.
+MARKED_SECONDS = pattern(rf"{WHOLE}\s*['’′]\s*([0-5]?\d)\s*(?:[\"”″]|['’′]{{2}})")
 HOURS = pattern(rf"{NUMBER}\s*{H}")
 MINUTES = pattern(rf"{NUMBER}\s*{MIN}")
 SECONDS = pattern(rf"{WHOLE}\s*{S}")
 BARE_CLOCK = pattern(rf"{CLOCK}(?![\d:])")
 KILOMETRES = pattern(rf"{NUMBER}\s*{KM}")
 METRES = pattern(rf"{WHOLE}\s*{M}")
+
+# "24x25m" and "5 x 400m": the value of one repeat, which says nothing sure about the whole entry.
+REPEATED = pattern(r"\d\s*[x×]\s*$")
+TIMES_NUMBER = pattern(r"[x×]\s*\d+(?:[.,]\d+)?")
+UNIT = pattern(rf"\s*(?:{KM}|{M}|{H}|{MIN}|{S})|:\d")
 
 PARENTHESES = re.compile(r"\(([^()]*)\)")
 WORD = re.compile(r"[^\W\d_]+")
@@ -141,8 +151,13 @@ class Values:
             (LONG_CLOCK, lambda m: self.time(int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3]))),
             (HOUR_CLOCK, lambda m: self.time(int(m[1]) * 3600 + int(m[2]) * 60)),
             (MINUTE_CLOCK, lambda m: self.time(int(m[1]) * 60 + int(m[2]))),
+            (
+                HOURS_MINUTES_SECONDS,
+                lambda m: self.time(int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3])),
+            ),
             (HOURS_MINUTES, lambda m: self.time(int(m[1]) * 3600 + int(m[2]) * 60)),
             (MINUTES_SECONDS, lambda m: self.time(int(m[1]) * 60 + int(m[2]))),
+            (MARKED_SECONDS, lambda m: self.time(int(m[1]) * 60 + int(m[2]))),
             (HOURS, lambda m: self.part_time(m[1], 3600, (".5", ".25", ".75"))),
             (MINUTES, lambda m: self.part_time(m[1], 60, (".5",))),
             (SECONDS, lambda m: self.time(int(m[1]))),
@@ -152,9 +167,11 @@ class Values:
         ):
             self.rest = number.sub(lambda match, take=take: self.taken(match, take), self.rest)
 
-    @staticmethod
-    def taken(match: re.Match[str], take) -> str:
-        take(match)
+    def taken(self, match: re.Match[str], take) -> str:
+        if REPEATED.search(match.string[: match.start()]):
+            self.unclear = True
+        else:
+            take(match)
         # A mark that is no letter, so that the words around it stay apart.
         return " | "
 
@@ -208,6 +225,11 @@ class Values:
         self.short_metres = int(match[1]) < CLEAR_METRES
 
 
+def has_sets(text: str) -> bool:
+    """Whether a number after an x has no unit, as in "80x8". "24x25m" is no set."""
+    return any(not UNIT.match(text, found.end()) for found in TIMES_NUMBER.finditer(text))
+
+
 def words_of(text: str) -> list[str]:
     return [personal_name_key(word) for word in WORD.findall(text)]
 
@@ -242,6 +264,10 @@ def note_of(rest: str, inside: list[str], kind: CardioKind | None) -> str | None
         if kept:
             parts.append(" ".join(word.strip("-–—.") for word, _key in kept))
     return "; ".join([*parts, *inside]) or None
+
+
+def names_kind(text: str) -> bool:
+    return kind_of(words_of(text))[1]
 
 
 def read_cardio(text: str) -> CardioLine | None:
