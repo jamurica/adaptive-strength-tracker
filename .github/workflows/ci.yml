@@ -61,6 +61,27 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: python -m pytest --part ${{ matrix.part }}/3
 
+  # The study in research/opl_study.py has libraries of its own. Its tests use invented lifters and
+  # download no data. Without the libraries the file is skipped, and pytest then fails with "no tests".
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+          # A second file gives this job a cache of its own: the other jobs do not have its libraries.
+          cache-dependency-path: |
+            pyproject.toml
+            tests/test_openpowerlifting.py
+      - run: python -m pip install --group research -e ".[dev]"
+      - run: python -m pip check
+      - run: python -m pytest tests/test_openpowerlifting.py
+
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -92,7 +113,7 @@ jobs:
 
   verify:
     if: always()
-    needs: [code, python, browser]
+    needs: [code, python, research, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

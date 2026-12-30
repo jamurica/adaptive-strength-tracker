@@ -61,7 +61,9 @@ Put `openpowerlifting-latest.zip` from the [download page](https://openpowerlift
 .\.ast-local\research-venv\Scripts\python.exe research\opl_study.py --open-test
 ```
 
-Its tests use invented lifters. They need the same libraries and are skipped without them, also in CI: `pip install -e ".[dev]"` into that environment, then `python -m pytest tests\test_openpowerlifting.py`.
+The study uses data from the OpenPowerlifting project, https://www.openpowerlifting.org. You may download a copy of the data at https://data.openpowerlifting.org.
+
+Its tests use invented lifters and download nothing. They need the same libraries and are skipped without them; in CI they have a job of their own, `research`. On your computer: `pip install -e ".[dev]"` into that environment, then `python -m pytest tests\test_openpowerlifting.py`.
 
 Keep experiments here as self-contained scripts or notebooks with dataset provenance and a reproducible manifest. Use an ignored local directory for private observations, large downloads and derived datasets. Publish a schema, revision or release identifier, sample construction rules, units, exclusions and license metadata with each experiment.
 

@@ -9,9 +9,9 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Licence:** MIT since 2026-12-29 (user decision).
 - **The planned work is finished** (2026-12-29). The further stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" has six jobs beside each other since 2026-12-28: `code`, `python` in three parts, `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone, and so did run 60 for `f05b3b3`, the release 0.6.0a9. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
+- **CI:** "Verify" has seven jobs beside each other: `code`, `python` in three parts, `research` for the tests of the OpenPowerlifting study (since 2026-12-30), `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone, and so did run 60 for `f05b3b3`, the release 0.6.0a9. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0013_cardio` since 2026-12-30, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan, no lighter week and no cardio. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "Review, merge and release of cardio and templates, then the working database"). Change it only at the user's request, after a backup.
-- **Branches:** the released work is on `main`; the [OpenPowerlifting study](../research/openpowerlifting.md) is finished on the local branch `research/openpowerlifting`, not merged and not pushed. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged).
+- **Branches:** the released work and the [OpenPowerlifting study](../research/openpowerlifting.md) are on `main`. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged).
 
 ## Environment
 
@@ -27,7 +27,28 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-None. The last one, the OpenPowerlifting study, is finished on its own local branch and is at the end of the [archive](handoff-archive.md).
+User request of 2026-12-30, without supervision. Permission: merge and push of stage A. Stage B stays on its branch, **no merge and no push**. The working database is not changed.
+
+**Decided by the user:** the missed limit and the proposal that was taken back stay in the study as they are written. The rules for goals do not change.
+
+**A · Publication of the OpenPowerlifting study**
+
+- No data file, name, single lifter or private path in any commit; source and licence in the words that OpenPowerlifting asks for.
+- CI: a job of its own beside the others for the 28 tests of the study, with the dependency group and a cache, only on the invented sample, without a download.
+- README: one row in the table of studies, and a count of tests that agrees. It says at once that the limit was missed and that these are competitors, not users of AST.
+- Checks, merge into `main`, push, branch deleted, CI with the iPhone.
+
+**B · Summary of a month**, branch `feat/month-summary` from the new `main`. First a short plan in `docs/plans/`.
+
+- One page for a chosen month, the last finished one at first, with the previous and the next one. Opened from Dashboard and History. Printed on one A4 page.
+- Content: workouts and weeks with a workout, sets and muscles, new records with the value before, exercises with the largest change of estimated strength, cardio, modules of a plan and a lighter week if there were any, how many sets have an RIR and how many workouts sleep, energy and soreness.
+- The month before stands beside each value. A comparison only with data on both sides, with the number of workouts. An unfinished month is labelled so and does not look like a drop.
+- Only facts: no judgement, advice, forecast or word about declining form. Measured and estimated apart. A change of an estimate smaller than the usual spread of the exercise is not shown as progress.
+- The numbers come from the existing rules and must agree with their pages; a test compares them for every month of the demo. No new table; if a migration is needed, write down why and stop.
+- Cases: empty month, only cardio, one workout, turn of the year, a workout entered later, two workouts on a day, an exercise in two comparison groups.
+- September to December on a temporary copy of the user's database. The user's numbers only in the report to the user, never here.
+- USER_GUIDE, the local Polish guides, screenshots of the demo, tests, full verification with Playwright, a checklist for the review here.
+- Report: hashes, tests, CI, picture of the page and of the print from the demo, the user's December, decisions for the user.
 
 ## Open issues
 
@@ -39,7 +60,6 @@ None. The last one, the OpenPowerlifting study, is finished on its own local bra
 
 ## Open decisions
 
-- **From the OpenPowerlifting study, for the user:** merge and push of the branch; whether CI gets a job for its tests, which are skipped there without the libraries. The rule for goals stays, by the recommendation of the study.
 - **From the V0.4 final control, for the user:** the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording. The path of the backup folder is replaced by `<backup folder>` since 2026-12-25; it stays in the older public commits.
 - **V0.6, from the multi-user audit**, with accepted proposals in section 5 of the plan, postponed with V0.6c–d (archive, "Multi-user readiness audit"): same-owner references in the database (gap 3), the 409 for imported foreign identities (gap 6), a shared or private catalog and roles (gap 7), requesters and creators (gap 8), the body-mass window in a profile (gap 9).
 - **V1.0:** compare a change of the Epley convention at one repetition on the user's data (DECISIONS 029).

@@ -101,4 +101,4 @@ An independent agent computed the main numbers from the archive with its own cod
 .\.ast-local\research-venv\Scripts\python.exe research\opl_study.py --open-test
 ```
 
-Data from the OpenPowerlifting project, https://www.openpowerlifting.org; a copy can be downloaded at https://openpowerlifting.gitlab.io/opl-csv/. Archive SHA-256 `b42cf1ce8046…`, code `d778514`.
+This page uses data from the OpenPowerlifting project, https://www.openpowerlifting.org. You may download a copy of the data at https://data.openpowerlifting.org. The data are in the public domain. Archive SHA-256 `b42cf1ce8046…`, code `d778514`.

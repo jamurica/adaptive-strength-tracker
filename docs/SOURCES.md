@@ -45,7 +45,7 @@ A full free-exercise-db import is out of scope until V0.2b or later (see [ROADMA
 
 ## Competition results (research only)
 
-The [OpenPowerlifting study](../research/openpowerlifting.md) uses data from the OpenPowerlifting project, https://www.openpowerlifting.org. A copy of the data can be downloaded at https://openpowerlifting.gitlab.io/opl-csv/. The project contributes its competition data to the public domain; attribution is asked for, not required ([terms](https://openpowerlifting.gitlab.io/opl-csv/introduction.html), read on 2026-12-30, and `LICENSE.txt` in the archive). Version 2026-12-26, revision `a3d94123`. The file is not in this repository and the program does not use it; the repository has only code and aggregates of at least 50 people.
+The [OpenPowerlifting study](../research/openpowerlifting.md) uses data from the OpenPowerlifting project, https://www.openpowerlifting.org. You may download a copy of the data at https://data.openpowerlifting.org. The project contributes its competition data to the public domain; attribution is asked for, not required, and the sentence above is its sample text ([terms](https://openpowerlifting.gitlab.io/opl-csv/introduction.html), read on 2026-12-30, and `LICENSE.txt` in the archive). Version 2026-12-26, revision `a3d94123`. The file is not in this repository and the program does not use it; the repository has only code and aggregates of at least 50 people.
 
 ## Training profiles (V0.5b)
 
