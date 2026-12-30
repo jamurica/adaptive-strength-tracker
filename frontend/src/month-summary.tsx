@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Printer } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { differenceText, formatNumber } from './analytics-format'
 import { dateKey, formatDate } from './dates'
@@ -219,14 +220,25 @@ function Summary({ data }: { data: MonthSummaryData }) {
 export function MonthSummaryPage({ month }: { month: string | null }) {
   const query = new URLSearchParams({ as_of: dateKey(new Date()), ...(month !== null && { month }) })
   const resource = useResource<MonthSummaryData>(`/analytics/month?${query.toString()}`)
-  const { data } = resource
+  // The month before stays until the next one is there, so its buttons and the choice keep the focus.
+  const data = resource.latest
+  const earlier = useRef<HTMLAnchorElement>(null)
+  const later = useRef<HTMLAnchorElement>(null)
+  const used = useRef(false)
+  useEffect(() => {
+    if (!used.current) return
+    used.current = false
+    // At the first and the last month the button that was used is gone, and its neighbour takes over.
+    if (document.activeElement === document.body) (earlier.current ?? later.current)?.focus()
+  }, [data])
+  const follow = () => { used.current = true }
   const before = data && data.first_month !== null && data.first_month < data.month ? shiftedMonth(data.month, -1) : null
   const after = data && data.month < data.latest_month ? shiftedMonth(data.month, 1) : null
   return (
     <div className={`month-page ${data ? printSize(data) : ''}`}>
       <PageHeader title={data ? copy.titleOf(monthName(data.month), data.finished) : copy.title}>
-        {before && <a className="button secondary" href={links.month(before)}><ChevronLeft size={18} aria-hidden="true" />{monthName(before)}</a>}
-        {after && <a className="button secondary" href={links.month(after)}>{monthName(after)}<ChevronRight size={18} aria-hidden="true" /></a>}
+        {before && <a ref={earlier} className="button secondary" onClick={follow} href={links.month(before)}><ChevronLeft size={18} aria-hidden="true" />{monthName(before)}</a>}
+        {after && <a ref={later} className="button secondary" onClick={follow} href={links.month(after)}>{monthName(after)}<ChevronRight size={18} aria-hidden="true" /></a>}
         {data && (
           <button type="button" className="button secondary" onClick={() => window.print()}>
             <Printer size={18} aria-hidden="true" />{copy.print}
@@ -237,11 +249,11 @@ export function MonthSummaryPage({ month }: { month: string | null }) {
       {data && (
         <>
           <label className="month-choice">{copy.choose}
-            <select value={data.month} onChange={(event) => navigate(links.month(event.currentTarget.value))}>
+            <select value={month ?? data.month} onChange={(event) => navigate(links.month(event.currentTarget.value))}>
               {monthChoices(data).map((item) => <option key={item} value={item}>{monthName(item)}</option>)}
             </select>
           </label>
-          <Summary data={data} />
+          <Summary key={data.month} data={data} />
         </>
       )}
     </div>

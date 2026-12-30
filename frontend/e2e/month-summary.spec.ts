@@ -153,3 +153,36 @@ test('shows the plan alone in the month in which it was made', async ({ page }) 
   await expect(section.getByRole('columnheader')).toHaveText(['Module', 'December 2026'])
   await expect(row(page, 'Modules of the plan', 'A · Synthetic push day').getByRole('cell')).toHaveText(['4'])
 })
+
+test('keeps the focus on the button or the choice that changed the month', async ({ page }) => {
+  // A log from November 2026 to January 2027, which is the present month.
+  await page.route('**/api/v1/analytics/month?*', (route) => {
+    const month = new URL(route.request().url()).searchParams.get('month') ?? '2026-12'
+    return route.fulfill({ json: { ...fullMonth(), month, finished: month < '2027-01' } })
+  })
+  const month = (name: string) => page.getByRole('link', { name, exact: true })
+  const press = async (title: string) => {
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('heading', { name: `Month summary · ${title}`, exact: true })).toBeVisible()
+  }
+  await page.goto('/#/history/month/2027-01')
+  await month('December 2026').focus()
+  await press('December 2026')
+  await expect(month('November 2026')).toBeFocused()
+  // Nothing comes before the first month, so the button beside takes over.
+  await press('November 2026')
+  await expect(month('October 2026')).toHaveCount(0)
+  await expect(month('December 2026')).toBeFocused()
+  await press('December 2026')
+  await expect(month('January 2027')).toBeFocused()
+  // The same at the present month.
+  await press('January 2027 so far')
+  await expect(month('February 2027')).toHaveCount(0)
+  await expect(month('December 2026')).toBeFocused()
+
+  const choice = page.getByRole('combobox', { name: 'Month', exact: true })
+  await choice.focus()
+  await choice.selectOption('2026-11')
+  await expect(page.getByRole('heading', { name: 'Month summary · November 2026', exact: true })).toBeVisible()
+  await expect(choice).toBeFocused()
+})

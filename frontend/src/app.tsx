@@ -163,7 +163,8 @@ export function App() {
           </button>
         </div>}
         <WorkoutNotice hidden={Boolean(trainMatch) || route === links.train} />
-        <PageBoundary key={route}><Suspense fallback={<p className="loading" role="status">{messages.loading}</p>}>{page}</Suspense></PageBoundary>
+        {/* The months are one page, so a step from one to the next keeps it, and with it the focus. */}
+        <PageBoundary key={monthMatch ? links.month() : route}><Suspense fallback={<p className="loading" role="status">{messages.loading}</p>}>{page}</Suspense></PageBoundary>
       </main>
     </div>
   )
