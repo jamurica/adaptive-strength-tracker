@@ -104,4 +104,9 @@ A conclusion is called firm when its label does not change in these choices; the
 
 ## Changes
 
-None yet.
+**After the working part, before the test part was opened** (2026-12-30). No model, limit, group or measure changed.
+
+1. *Shuffled results.* "Trees trained on shuffled results gain nothing" was the wrong question: they still learn how much people gain on average, and beat "no change" by 5–7% without any leak. They are now compared with one constant change for everybody, which they must not beat.
+2. *Level, the wrong way.* It is shown on the same intervals as the right way. At first it also had each person's first interval, so it compared other people.
+3. *Added, only on the working part and only as a description:* how much the error of the trees grows when a group of their inputs is shuffled.
+4. *Seen and left as it was:* the third condition for "better" is hard for every forecast that expects a gain, because "no change" is too low on average and so rarely too high. The pace between the last two results is useless as a forecast: meets a few days apart give absurd paces.

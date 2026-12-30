@@ -43,6 +43,10 @@ The AST muscle vocabulary in migration 0002 is an original list of 21 English na
 A full free-exercise-db import is out of scope until V0.2b or later (see [ROADMAP.md](ROADMAP.md)).
 - wger documents a public exercise API with filters and pagination. It lists separate terms for application code and data, with Creative Commons terms attached to individual entries. Inspect per-entry metadata and translations and separately confirm each image's author and terms before import. [wger source and licensing](https://github.com/wger-project/wger#license) · [API documentation](https://github.com/wger-project/docs/blob/master/docs/api/api.rst)
 
+## Competition results (research only)
+
+The [OpenPowerlifting study](../research/openpowerlifting.md) uses data from the OpenPowerlifting project, https://www.openpowerlifting.org. A copy of the data can be downloaded at https://openpowerlifting.gitlab.io/opl-csv/. The project contributes its competition data to the public domain; attribution is asked for, not required ([terms](https://openpowerlifting.gitlab.io/opl-csv/introduction.html), read on 2026-12-30, and `LICENSE.txt` in the archive). Version 2026-12-26, revision `a3d94123`. The file is not in this repository and the program does not use it; the repository has only code and aggregates of at least 50 people.
+
 ## Training profiles (V0.5b)
 
 The values of the profiles are heuristics (DECISIONS 089). These sources give a direction and an order of size, mostly from young adults and from groups, not from the person who trains. Where the step from a source to a value is a judgment, it is said.

@@ -63,8 +63,17 @@ def sha256(path: Path) -> str:
 
 def tenth(name: str) -> int:
     """The part (0 to 9) of a person. ``X``, ``X #1`` and ``X #2`` always stay together."""
+    return _hash(name, 0) % 10
+
+
+def fifth(name: str) -> int:
+    """The fold (0 to 4) of a person, independent of the part. Fold 0 is the validation."""
+    return _hash(name, 8) % 5
+
+
+def _hash(name: str, at: int) -> int:
     base = name.split(" #")[0].strip().casefold()
-    return int.from_bytes(hashlib.sha256(f"{SPLIT_SALT}|{base}".encode()).digest()[:8]) % 10
+    return int.from_bytes(hashlib.sha256(f"{SPLIT_SALT}|{base}".encode()).digest()[at : at + 8])
 
 
 @dataclass(frozen=True)
@@ -116,7 +125,8 @@ def people(rows: pl.DataFrame) -> pl.DataFrame:
     names = found["Name"].to_list()
     return found.with_columns(
         person=pl.int_range(pl.len()),
-        tenth=pl.Series([tenth(name) for name in names]),
+        tenth=pl.Series([tenth(name) for name in names], dtype=pl.Int64),
+        fifth=pl.Series([fifth(name) for name in names], dtype=pl.Int64),
         numbered=pl.col("Name").str.contains(" #", literal=True),
         # Two ages that differ by more than a year of birth belong to two people.
         conflict=(pl.col("sexes") > 1) | (pl.col("gap").fill_null(0) > 1) | pl.col("two_countries"),
@@ -124,9 +134,12 @@ def people(rows: pl.DataFrame) -> pl.DataFrame:
 
 
 def cohort(
-    rows: pl.DataFrame, known: pl.DataFrame, equipment: str = "Raw"
+    rows: pl.DataFrame, known: pl.DataFrame, equipment: str = "Raw", conflicts: bool = False
 ) -> tuple[pl.DataFrame, list[Step]]:
-    """The results that enter the study, one for each person and day, and what each step removes."""
+    """The results that enter the study, one for each person and day, and what each step removes.
+
+    ``conflicts`` keeps the people whose entries look like two people, for an alternative choice.
+    """
     steps: list[Step] = []
 
     def keep(name: str, table: pl.DataFrame) -> pl.DataFrame:
@@ -164,12 +177,13 @@ def cohort(
         ),
     )
     table = table.join(
-        known.select("Name", "person", "tenth", "first", "ages", "numbered", "conflict"), on="Name"
+        known.select("Name", "person", "tenth", "fifth", "first", "ages", "numbered", "conflict"),
+        on="Name",
     )
     table = keep("Age known at least once", table.filter(pl.col("ages") > 0))
     table = keep(
         "No sign of a shared name (sex, year of birth, two countries on one day)",
-        table.filter(~pl.col("conflict")),
+        table.filter(~pl.col("conflict") | conflicts),
     )
     # The age at a meet comes from this meet and earlier ones only.
     table = (
@@ -210,6 +224,7 @@ def cohort(
         .select(
             "person",
             "tenth",
+            "fifth",
             "t",
             "numbered",
             "age",
