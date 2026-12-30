@@ -10,6 +10,8 @@
 - **The notebook import reads cardio lines** that it skipped before, such as `Basen 800m x30 min`, and shows the time, distance and pace. What is not clear is asked. The same notes again add nothing twice, and a stored day can get only its cardio.
 - The file with all data and the backups have it. The strength entries of the same notes are read as before.
 
+**Templates for an own plan** (DECISIONS 119, [guide](docs/USER_GUIDE.md#start-from-a-template)). On My plan five ready plans fill in the form and save nothing: full body for two or three workouts, upper and lower body, push, pull and legs, and a short one. Each shows its modules, its sets and whom it is for. Unsaved entries and saved plans are never replaced without asking.
+
 **Two rare cases of the rules,** `ast-progression-v6` (DECISIONS 117). Every other target stays as it is.
 
 - **The lightest load of an equipment list is always the next one** after a lighter load. After 9 kg with a list from 10 kg on AST proposed 15 kg.

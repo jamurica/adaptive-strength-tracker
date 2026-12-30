@@ -292,6 +292,14 @@ Flat Dumbbell Bench Press 3x8-12
 Seated Dumbbell Shoulder Press 3x8-12 start 14
 biceps 3x8-12`
 
+test('plan templates', async ({ page }, testInfo) => {
+  await page.goto('/#/progression/plan')
+  await page.getByRole('button', { name: 'Start from a template' }).click()
+  await expect(page.getByRole('heading', { name: 'Full body, 2 workouts' })).toBeVisible()
+  if (testInfo.project.name === 'mobile') await scrollTo(page.locator('.plan-template-list'))
+  await capture(page, testInfo, 'plan-templates')
+})
+
 // The first example of docs/plans/own-plan.md, two days after its module A. Nothing of it stays in the database.
 test('own plan', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'mobile', 'The user guide shows these pages on a desktop screen.')

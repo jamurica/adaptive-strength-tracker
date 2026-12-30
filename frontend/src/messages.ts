@@ -1973,6 +1973,47 @@ export const messages = {
       reps: (module: string, text: string) => `Module ${module}: “${text}” is no range of repetitions. Write for example 8-12, from 1 to 20.`,
       repeated: (module: string, text: string) => `Module ${module} has ${text} twice.`,
     },
+    templates: {
+      open: 'Start from a template',
+      title: 'Templates',
+      intro: 'A template fills in the form and saves nothing. Change what you like, then save it. Most lines name only a muscle, and AST chooses the exercise: first one that you have logged and that your gym has.',
+      heuristic: 'These are heuristics of AST for spreading sets over the body. They are no recommended volume and no advice for you personally.',
+      ofPlan: (name: string) => `The template becomes a new plan. ${name} stays as it is.`,
+      size: (workouts: number, sets: number) => `${count(workouts, 'module')}, ${count(sets, 'set')} in one round`,
+      module: (label: string, name: string, sets: number) => `${label} ${name} · ${count(sets, 'set')}`,
+      line: (sets: string, reps: string) => `${sets} × ${reps.replace('-', '–')}`,
+      use: 'Fill in the form',
+      useOf: (name: string) => `Fill in the form: ${name}`,
+      confirmReplace: 'The form has entries that are not saved. Replace them with the template?',
+      filled: (name: string) => `The form is filled in from ${name}. Nothing is saved yet.`,
+      plans: {
+        full_body_2: {
+          name: 'Full body, 2 workouts',
+          forWhom: 'For two workouts a week, when each of them should train nearly everything.',
+          modules: ['Quadriceps and chest', 'Hamstrings and back'],
+        },
+        full_body_3: {
+          name: 'Full body, 3 workouts',
+          forWhom: 'For three workouts a week with a day off between them. Large muscles come up more than once.',
+          modules: ['Legs lead', 'Back leads', 'Chest leads'],
+        },
+        upper_lower_4: {
+          name: 'Upper and lower body, 4 workouts',
+          forWhom: 'For four workouts a week, two for each half of the body.',
+          modules: ['Upper body, heavier press', 'Lower body, quadriceps first', 'Upper body, pull first', 'Lower body, hamstrings first'],
+        },
+        push_pull_legs_3: {
+          name: 'Push, pull, legs, 3 workouts',
+          forWhom: 'For three workouts a week, when you like to train few muscles in one workout. Each muscle has one main day.',
+          modules: ['Push', 'Pull', 'Legs'],
+        },
+        short_2: {
+          name: 'Short workouts, 30 to 40 minutes',
+          forWhom: 'For weeks with little time: four lines in each workout, two or more times a week. The time assumes about 3 minutes for a set with its rest.',
+          modules: ['Short, front of the legs', 'Short, back of the legs'],
+        },
+      },
+    },
     paste: {
       open: 'Paste text',
       title: 'Paste a plan',

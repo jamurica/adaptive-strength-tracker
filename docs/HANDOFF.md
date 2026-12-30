@@ -40,11 +40,7 @@ User request, without supervision, by the standing rules of AGENTS.md. Everythin
 - The three examples: `Basen 600m x25 min` is pool, 25 min, 600 m, 4:10 min/100 m; `Basen 200m 10 min` is pool, 10 min, 200 m, 5:00 min/100 m; `Bieżnia 1.2 km 5:20 min` is treadmill, 5 min 20 s, 1.2 km, 4:27 min/km. None of them asks anything.
 - The user's database stays at `0012` and needs `0013_cardio` when the branch is merged, only at an explicit request.
 
-**Stage D, ready plans to start from.**
-- On My plan five simple templates that fill the form and save nothing: full body 2x (A, B), full body 3x (A, B, C), upper/lower 4x, push/pull/legs 3x, a short workout of 30 to 40 minutes.
-- Mostly muscles, exact exercises only where they are needed. The user's exercises go first by the present rules. An own layout and own texts, no copy of a known programme.
-- Before choosing, the modules, the number of sets and whom it is for are visible. Each is described as a heuristic, and the present hints for a plan work on it at once.
-- A template never replaces an unsaved form or an existing plan without asking.
+**Stage D, templates of My plan. Done** (DECISIONS 119): five templates fill in the form and save nothing; one line of all names an exercise. VERIFIED: 10 new pytest (each template on the empty catalog in every profile, and on the demo: every line gets an exercise of its own, at most two hints), 312 Vitest, lint, types, all 24 Playwright cases of the own plan on desktop and mobile. The full suites run once more at the end.
 
 **At the end:** USER_GUIDE, the notation, the local Polish guides, screenshots of the demo, the full verification with Playwright. Report: hashes, tests, screenshots, how the three cardio examples are read, how many of the user's targets change, decisions for the user.
 

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "full_body_2",
+    "modules": [
+      { "label": "A", "items": [
+        {"muscle": "quadriceps", "sets": 3, "reps": "6-10"},
+        {"muscle": "chest", "sets": 4, "reps": "6-10"},
+        {"muscle": "upper_back", "sets": 3, "reps": "8-12"},
+        {"muscle": "calves", "sets": 4, "reps": "10-15"},
+        {"muscle": "abdominals", "sets": 4, "reps": "10-15"}
+      ] },
+      { "label": "B", "items": [
+        {"muscle": "hamstrings", "sets": 4, "reps": "6-10"},
+        {"muscle": "lats", "sets": 3, "reps": "6-10"},
+        {"muscle": "shoulders", "sets": 3, "reps": "8-12"},
+        {"muscle": "quadriceps", "sets": 3, "reps": "8-12"},
+        {"muscle": "triceps", "sets": 2, "reps": "10-15"},
+        {"muscle": "biceps", "sets": 2, "reps": "10-15"}
+      ] }
+    ]
+  },
+  {
+    "id": "full_body_3",
+    "modules": [
+      { "label": "A", "items": [
+        {"muscle": "quadriceps", "sets": 4, "reps": "5-8"},
+        {"muscle": "chest", "sets": 3, "reps": "6-10"},
+        {"muscle": "upper_back", "sets": 3, "reps": "8-12"},
+        {"muscle": "calves", "sets": 3, "reps": "10-15"},
+        {"muscle": "abdominals", "sets": 3, "reps": "10-15"}
+      ] },
+      { "label": "B", "items": [
+        {"muscle": "lats", "sets": 3, "reps": "6-10"},
+        {"muscle": "hamstrings", "sets": 4, "reps": "6-10"},
+        {"muscle": "shoulders", "sets": 3, "reps": "8-12"},
+        {"muscle": "biceps", "sets": 2, "reps": "10-15"},
+        {"muscle": "triceps", "sets": 2, "reps": "10-15"},
+        {"muscle": "abdominals", "sets": 3, "reps": "10-15"}
+      ] },
+      { "label": "C", "items": [
+        {"muscle": "chest", "sets": 3, "reps": "8-12"},
+        {"muscle": "quadriceps", "sets": 3, "reps": "8-12"},
+        {"muscle": "upper_back", "sets": 3, "reps": "10-15"},
+        {"muscle": "hamstrings", "sets": 2, "reps": "10-15"},
+        {"muscle": "calves", "sets": 3, "reps": "10-15"}
+      ] }
+    ]
+  },
+  {
+    "id": "upper_lower_4",
+    "modules": [
+      { "label": "A", "items": [
+        {"muscle": "chest", "sets": 4, "reps": "5-8"},
+        {"muscle": "upper_back", "sets": 4, "reps": "6-10"},
+        {"muscle": "shoulders", "sets": 3, "reps": "8-12"},
+        {"muscle": "biceps", "sets": 2, "reps": "8-12"},
+        {"muscle": "triceps", "sets": 2, "reps": "8-12"}
+      ] },
+      { "label": "B", "items": [
+        {"muscle": "quadriceps", "sets": 4, "reps": "5-8"},
+        {"muscle": "hamstrings", "sets": 3, "reps": "8-12"},
+        {"muscle": "calves", "sets": 3, "reps": "10-15"},
+        {"muscle": "abdominals", "sets": 4, "reps": "10-15"}
+      ] },
+      { "label": "C", "items": [
+        {"muscle": "lats", "sets": 4, "reps": "6-10"},
+        {"muscle": "shoulders", "sets": 3, "reps": "6-10"},
+        {"muscle": "chest", "sets": 3, "reps": "10-15"},
+        {"muscle": "biceps", "sets": 2, "reps": "10-15"},
+        {"muscle": "triceps", "sets": 2, "reps": "10-15"}
+      ] },
+      { "label": "D", "items": [
+        {"muscle": "hamstrings", "sets": 4, "reps": "6-10"},
+        {"muscle": "quadriceps", "sets": 3, "reps": "10-15"},
+        {"muscle": "calves", "sets": 3, "reps": "8-12"},
+        {"muscle": "abdominals", "sets": 4, "reps": "10-15"}
+      ] }
+    ]
+  },
+  {
+    "id": "push_pull_legs_3",
+    "modules": [
+      { "label": "A", "items": [
+        {"muscle": "chest", "sets": 4, "reps": "6-10"},
+        {"muscle": "shoulders", "sets": 3, "reps": "8-12"},
+        {"muscle": "chest", "sets": 2, "reps": "10-15"},
+        {"muscle": "triceps", "sets": 2, "reps": "10-15"},
+        {"muscle": "abdominals", "sets": 3, "reps": "10-15"}
+      ] },
+      { "label": "B", "items": [
+        {"muscle": "lats", "sets": 4, "reps": "6-10"},
+        {"muscle": "upper_back", "sets": 3, "reps": "8-12"},
+        {"muscle": "shoulders", "sets": 2, "reps": "10-15", "exercises": ["Cable Face Pull", "Reverse Pec Deck", "Dumbbell Rear Delt Fly", "Cable Rear Delt Fly"]},
+        {"muscle": "biceps", "sets": 2, "reps": "10-15"},
+        {"muscle": "abdominals", "sets": 3, "reps": "10-15"}
+      ] },
+      { "label": "C", "items": [
+        {"muscle": "quadriceps", "sets": 4, "reps": "6-10"},
+        {"muscle": "hamstrings", "sets": 5, "reps": "8-12"},
+        {"muscle": "quadriceps", "sets": 2, "reps": "10-15"},
+        {"muscle": "calves", "sets": 4, "reps": "10-15"}
+      ] }
+    ]
+  },
+  {
+    "id": "short_2",
+    "modules": [
+      { "label": "A", "items": [
+        {"muscle": "quadriceps", "sets": 3, "reps": "6-10"},
+        {"muscle": "chest", "sets": 3, "reps": "6-10"},
+        {"muscle": "upper_back", "sets": 3, "reps": "8-12"},
+        {"muscle": "abdominals", "sets": 2, "reps": "10-15"}
+      ] },
+      { "label": "B", "items": [
+        {"muscle": "hamstrings", "sets": 3, "reps": "6-10"},
+        {"muscle": "lats", "sets": 3, "reps": "6-10"},
+        {"muscle": "shoulders", "sets": 3, "reps": "8-12"},
+        {"muscle": "calves", "sets": 3, "reps": "10-15"}
+      ] }
+    ]
+  }
+]

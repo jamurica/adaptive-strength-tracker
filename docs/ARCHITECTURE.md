@@ -47,6 +47,8 @@ A lighter week (DECISIONS 105, [plans/lighter-week.md](plans/lighter-week.md)) h
 - `planning/lighter.py` is pure and lowers a finished exercise. `Planner.lighter_on(day)` in `next_workout.py` gives it for a day, and every place that writes or shows an exercise of a proposal goes through `planned_payload`. A proposal stores the shares and the lighter workouts among its inputs, so it notices when a week was switched on, moved or undone.
 - In the browser `lighter-week.tsx` has the control on Next workout and the note beside ordinary targets, and `lighter-week-format.ts` the texts.
 
+The templates of My plan (DECISIONS 119) are data of the browser: `plan-templates.json`, read by `plan-templates.ts` and shown by `plan-template-picker.tsx`. A template becomes a draft of the form, so saving, the hints and the choice of exercises are the ones of every plan. `tests/test_plan_templates.py` reads the same file and checks it against the catalog.
+
 Cardio (DECISIONS 118, [plans/cardio.md](plans/cardio.md)) stands beside the workouts and is no kind of workout, so no rule, record or map can read it by accident:
 - `cardio.py` has the entries, the weeks, the best ones and `find_same`, which recognizes an entry again for the notebook import and the import of all data. `cardio_pace.py` works out the pace; it is never stored.
 - `notation/cardio.py` reads one line. `notation/document.py` gives it only lines that have no sets, or a unit that no line of sets has, and puts the result in `NotebookDocument.cardio`. The workouts, their indexes and their issues stay as without cardio.

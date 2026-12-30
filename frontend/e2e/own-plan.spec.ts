@@ -672,3 +672,71 @@ test('an imported and a finished workout say what they counted as, and a correct
     if (imported) await page.request.delete(`${API}/workouts/${imported}`)
   }
 })
+
+test('a template fills in the form, saves nothing and asks before it replaces entries', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const name = page.getByLabel('Name of the plan')
+  const use = (template: string) => page.getByRole('button', { name: `Fill in the form: ${template}` })
+  const choose = () => page.getByRole('button', { name: 'Start from a template' }).click()
+  const count = async () => (await (await page.request.get(`${API}/plans`)).json() as { name: string }[]).filter((plan) => plan.name.includes(mine)).length
+  let answer = false
+  const asked: string[] = []
+  page.on('dialog', (dialog) => { asked.push(dialog.message()); void (answer ? dialog.accept() : dialog.dismiss()) })
+  try {
+    await page.goto('/#/progression/plan')
+    // A saved plan of another test can be on the page, so this one begins with a new plan of its own.
+    await page.getByRole('heading', { name: /^(New plan|Change )/, level: 2 }).waitFor()
+    await choose()
+    await expect(page.getByRole('heading', { name: 'Templates' })).toBeFocused()
+    // Before the choice: whom it is for, the modules and the sets.
+    const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Full body, 2 workouts' }) })
+    await expect(card).toContainText('For two workouts a week')
+    await expect(card).toContainText('2 modules, 35 sets in one round')
+    await expect(card.getByRole('heading', { name: 'A Quadriceps and chest · 18 sets' })).toBeVisible()
+    await expect(page.locator('.plan-template-list > li')).toHaveCount(5)
+    await expectNoHorizontalOverflow(page)
+    await use('Full body, 2 workouts').click()
+    await expect(name).toBeFocused()
+    await expect(name).toHaveValue('Full body, 2 workouts')
+    await expect(places(page)).toHaveCount(2)
+    await expect(page.getByLabel('Exercise or muscle, A line 1')).toHaveValue('Any exercise for quadriceps')
+    expect(asked).toEqual([])
+
+    // The form now holds entries that are not saved: another template asks, and "no" keeps them.
+    await name.fill(`Template ${mine}`)
+    await choose()
+    await use('Push, pull, legs, 3 workouts').click()
+    expect(asked).toEqual(['The form has entries that are not saved. Replace them with the template?'])
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(name).toHaveValue(`Template ${mine}`)
+    expect(await count()).toBe(0)
+    await page.getByRole('button', { name: 'Save only' }).click()
+    await expect(page.getByRole('heading', { name: `Change Template ${mine}` })).toBeVisible()
+
+    // From a saved plan a template makes a new one, and the saved plan stays.
+    const before = await savedPlan(page.request, `Template ${mine}`)
+    await choose()
+    await expect(page.getByText(`The template becomes a new plan. Template ${mine} stays as it is.`)).toBeVisible()
+    await use('Push, pull, legs, 3 workouts').click()
+    await expect(page.getByRole('heading', { name: 'New plan', level: 2 })).toBeVisible()
+    await expect(page.getByLabel('Exercise or muscle, B line 3')).toHaveValue('Cable Face Pull')
+    expect(await savedPlan(page.request, `Template ${mine}`)).toEqual(before)
+    expect(asked).toHaveLength(1)
+
+    answer = true
+    await choose()
+    await use('Short workouts, 30 to 40 minutes').click()
+    await expect(name).toHaveValue('Short workouts, 30 to 40 minutes')
+    expect(asked).toHaveLength(2)
+
+    // The hints work on the filled form at once: with one line taken out they name its muscle.
+    await page.getByRole('button', { name: 'Remove line 1 of B' }).click()
+    await expect(page.locator('.own-hints')).toContainText(/hamstrings/i)
+    await name.fill(`Second ${mine}`)
+    await page.getByRole('button', { name: 'Save only' }).click()
+    await expect(page.getByRole('heading', { name: `Change Second ${mine}` })).toBeVisible()
+    expect(await count()).toBe(2)
+  } finally {
+    await removePlans(page.request, mine)
+  }
+})

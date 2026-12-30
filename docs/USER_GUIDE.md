@@ -829,6 +829,23 @@ Open **Next workout** and select the tab **My plan**.
 
 You can save several plans; one can be on. **Switch off** returns to the workouts that AST chooses. A change makes a new version, and earlier workouts keep the version they followed.
 
+### Start from a template
+
+**Start from a template** shows five ready plans, each with whom it is for, its modules, and the number of sets in every line, module and round:
+
+[![Templates on My plan, synthetic demo data](images/plan-templates-desktop.png)](images/plan-templates-desktop.png)
+
+- **Full body, 2 workouts** (A, B) and **Full body, 3 workouts** (A, B, C).
+- **Upper and lower body, 4 workouts** (A to D).
+- **Push, pull, legs, 3 workouts** (A, B, C).
+- **Short workouts, 30 to 40 minutes** (A, B), four lines in each.
+
+**Fill in the form** puts the template in the form and saves nothing. Change what you like, then save it as any other plan. Entries in the form that are not saved are only replaced after you agree. When a saved plan is open, the template becomes a new plan and the saved one stays as it is.
+
+Most lines name a muscle, so AST chooses the exercise by its usual rules: first one that you have logged and that your gym has. One line needs an exercise: on the day for pulling, `shoulders` could become a press, so the template names one for the back of the shoulder. It takes the one you have logged, else Cable Face Pull.
+
+A template is a heuristic of AST for spreading sets over the body. It is no recommended volume and does not know you. [The hints](#hints-for-the-plan) work on it at once and can still name a muscle, for example with another training profile.
+
 ### Paste it as text
 
 **Paste text** takes a whole plan at once, in English or Polish:

@@ -1,4 +1,4 @@
-import { ClipboardCopy, ClipboardPaste, Plus, Save, Trash2 } from 'lucide-react'
+import { ClipboardCopy, ClipboardPaste, LayoutTemplate, Plus, Save, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { read, write } from './api'
@@ -13,6 +13,7 @@ import { PlanForm } from './plan-form'
 import { PlanHintsPanel } from './plan-hints'
 import { sameKey } from './plan-hints-format'
 import { PlanPaste } from './plan-paste'
+import { PlanTemplatePicker } from './plan-template-picker'
 import { PlanTargetsPanel } from './plan-targets'
 import { hasTargets } from './plan-targets-format'
 import { PlanningTabs } from './planning-nav'
@@ -76,21 +77,26 @@ function SavedPlans({ plans, selected, busy, onOpen, onNew, onSwitch, onRemove, 
   )
 }
 
-function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
+function Editor({ plan, start, plans, library, unsaved, onSaved, onAdded, onTemplate }: {
   /** Null for a new plan. */
   plan: OwnPlan | null
+  /** A new plan as a template filled it in. */
+  start: PlanDraft | null
   plans: OwnPlan[]
   library: Exercise[]
   /** Tells the page whether leaving this form would lose something. */
   unsaved: RefObject<boolean>
   onSaved: (plan: OwnPlan, switchedOn: boolean) => void
   onAdded: (exercise: Exercise) => void
+  /** A template was chosen. The page asks before anything that is not saved is lost. */
+  onTemplate: (draft: PlanDraft) => void
 }) {
   const [saved] = useState(() => plan ? draftOf(plan) : newPlan())
-  const [draft, setDraft] = useState<PlanDraft>(saved)
+  const [draft, setDraft] = useState<PlanDraft>(start ?? saved)
   // The place that the owner chose for the next workout. Null goes on where the plan is.
   const [chosen, setChosen] = useState<number | null>(null)
   const [pasting, setPasting] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const section = useRef<HTMLElement>(null)
   const action = useAction()
@@ -111,6 +117,10 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
     unsaved.current = dirty
     return () => { unsaved.current = false }
   }, [unsaved, dirty])
+  useEffect(() => {
+    // The form that a template filled in takes the focus, at its name.
+    if (start) section.current?.querySelector<HTMLElement>('[data-plan-name]')?.focus()
+  }, [start])
   const other = plans.find((item) => item.active && item.id !== plan?.id)
   const automatic = progress.latest ? carriedPlace(progress.latest.order, progress.latest.next_place, draft.order) : 0
   const last = progress.latest?.last
@@ -185,12 +195,23 @@ function Editor({ plan, plans, library, unsaved, onSaved, onAdded }: {
           window.setTimeout(() => section.current?.querySelector<HTMLElement>(text.ready ? '.own-save .primary' : '[aria-invalid="true"]')?.focus())
         }} />
       )}
-      <section ref={section} className="panel editor-section own-editor" aria-labelledby="own-editor" hidden={pasting}>
+      {choosing && (
+        <PlanTemplatePicker library={library} note={plan && copy.templates.ofPlan(plan.name)} onUse={onTemplate} onClose={() => {
+          setChoosing(false)
+          window.setTimeout(() => section.current?.querySelector<HTMLElement>('[data-templates]')?.focus())
+        }} />
+      )}
+      <section ref={section} className="panel editor-section own-editor" aria-labelledby="own-editor" hidden={pasting || choosing}>
         <header className="panel-heading">
           <h2 id="own-editor">{plan ? copy.form.edit(plan.name) : copy.form.new}</h2>
-          <button type="button" className="button secondary small" onClick={() => setPasting(true)}>
-            <ClipboardPaste size={16} aria-hidden="true" />{copy.paste.open}
-          </button>
+          <div className="actions">
+            <button type="button" className="button secondary small" data-templates disabled={action.pending} onClick={() => setChoosing(true)}>
+              <LayoutTemplate size={16} aria-hidden="true" />{copy.templates.open}
+            </button>
+            <button type="button" className="button secondary small" onClick={() => setPasting(true)}>
+              <ClipboardPaste size={16} aria-hidden="true" />{copy.paste.open}
+            </button>
+          </div>
         </header>
         {/* What is typed while the plan is being saved would be lost with the form that follows. */}
         <div inert={action.pending}>
@@ -255,6 +276,8 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
   const [added, setAdded] = useState<Exercise[]>([])
   // Undefined until the owner chooses: the plan that is on, else the first one.
   const [selected, setSelected] = useState<string | null | undefined>(undefined)
+  // A template makes a new plan, so a saved one is never changed by it. The number gives each choice its own form.
+  const [template, setTemplate] = useState<{ number: number; draft: PlanDraft } | null>(null)
   const [shownText, setShownText] = useState<{ name: string; text: string } | null>(null)
   const action = useAction()
   // The plan just saved, until the list is read again. Its form is there at once, so that what is typed next stays.
@@ -270,7 +293,15 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
   function open(id: string | null) {
     if (id !== null && id === shown?.id) return
     if (unsaved.current && !window.confirm(copy.form.confirmDiscard)) return
+    setTemplate(null)
     setSelected(id)
+  }
+
+  function fillFrom(draft: PlanDraft) {
+    if (unsaved.current && !window.confirm(copy.templates.confirmReplace)) return
+    setTemplate((former) => ({ number: (former?.number ?? 0) + 1, draft }))
+    setSelected(null)
+    notify(copy.templates.filled(draft.name))
   }
 
   function done(text: string, saved: OwnPlan | null = null) {
@@ -311,9 +342,11 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
           }, (text) => { if (text === null) notify(copy.list.copied(plan.name)); else setShownText({ name: plan.name, text }) })} />
       )}
       {list && exercises && (
-        <Editor key={shown ? `${shown.id}-${shown.revision}` : 'new'} plan={shown} plans={list} library={exercises} unsaved={unsaved}
+        <Editor key={shown ? `${shown.id}-${shown.revision}` : `new-${template?.number ?? 0}`} plan={shown} start={shown ? null : template?.draft ?? null}
+          onTemplate={fillFrom} plans={list} library={exercises} unsaved={unsaved}
           onAdded={(exercise) => setAdded((current) => [...current, exercise])}
           onSaved={(plan, switchedOn) => {
+            setTemplate(null)
             setSelected(plan.id)
             done(switchedOn ? copy.form.savedOn(plan.name) : copy.form.saved(plan.name), plan)
             // What it is for comes next: the workout of its first module.
