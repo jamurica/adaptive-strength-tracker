@@ -20,6 +20,15 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["httpx>=0.28,<1", "pytest>=8.3,<10", "ruff>=0.11,<1"]
 
+# Only for the study in research/opl_study.py. A dependency group is no part of the installed program.
+[dependency-groups]
+research = [
+    "matplotlib>=3.10,<4",
+    "numpy>=2.2,<3",
+    "polars>=2,<3",
+    "scikit-learn>=1.7,<2",
+]
+
 [tool.setuptools.packages.find]
 where = ["backend"]
 

@@ -11,7 +11,7 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" has six jobs beside each other since 2026-12-28: `code`, `python` in three parts, `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone, and so did run 60 for `f05b3b3`, the release 0.6.0a9. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0013_cardio` since 2026-12-30, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan, no lighter week and no cardio. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "Review, merge and release of cardio and templates, then the working database"). Change it only at the user's request, after a backup.
-- **Branches:** the work is on `main`. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged).
+- **Branches:** the released work is on `main`; the study below is on the local branch `research/openpowerlifting`. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged).
 
 ## Environment
 
@@ -27,7 +27,33 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-None. The last one, the review, release and migration of cardio and the templates, is at the end of the [archive](handoff-archive.md).
+**OpenPowerlifting study** (user request of 2026-12-30, without supervision), branch `research/openpowerlifting` from `main` at `76678ed`. Research only: no change of the program, no use of the user's database, **no merge and no push**. End on `main`.
+
+**Aim:** see in real people how maximal strength changes over time and which simple forecasts work. The earlier studies of AST use artificial data and one log.
+
+**Content of the stages, from the request:**
+
+- **A · Data.** The set from the official page of OpenPowerlifting, with its licence and its wish for attribution. The file stays in `.ast-local/`, with date, version and SHA-256. Only code and aggregates go into the repository, no names and no single lifter; tests use an artificial sample. The libraries are a separate optional dependency group, not in the program.
+- **B · Protocol, committed before any result is computed:**
+  - who enters (one kind of equipment, full meets, minimal starts and gaps), with the number of people lost at each step;
+  - question 1: the pace of change by experience, level, age and sex, within the same person;
+  - question 2: a forecast of the next result at about 3, 6 and 12 months: no change, the person's last pace, the mean pace of similar people, a blend of both, one simple machine-learning model;
+  - question 3: when the last pace is better than "no change", which concerns the goal rule of AST;
+  - measures: error in percent, overestimates separately, coverage of 80% intervals, and the limit for "better" set beforehand;
+  - split: training on earlier years, test on later years and other people. The test part is opened once, after the code is frozen.
+- **C · Analysis** on the working part, then one run on the test. Uncertainty by person. Checks: leaks, shared names, body weight, failed attempts, weaker lifters who disappear, regression to the mean, other reasonable choices.
+- **D · Report** `research/openpowerlifting.md` in English, at most 1,500 words, 4 to 6 charts, with what failed and the limits. It says plainly that these are competitors and single maximal attempts, so it tests no AST rule for sets of 8–10 and shows no causes. One command gives every number and chart again. A changed goal rule is only proposed. README: one row in the table of studies.
+- **Then** a separate agent without knowledge of this work checks the protocol and leaks and computes the main numbers again from the data. Its findings are corrected; changes after the test was opened are stated openly.
+- **In Polish, only in `.ast-local/`:** two pages for the user in simple words, with questions a recruiter may ask and short answers.
+- **Final report to the user:** hashes, counts, main results, whether the limit was met, the agent's findings, computing time, decisions for the user.
+
+**State:**
+
+| Step | State |
+| --- | --- |
+| A · Download and licence | VERIFIED 2026-12-30: `openpowerlifting-latest.zip` from `openpowerlifting.gitlab.io/opl-csv`, downloaded 2026-12-30T10:48Z, version 2026-12-26, revision `a3d94123`, SHA-256 `b42cf1ce…88ce15`. Public domain; attribution is asked for, not required |
+
+**Next step:** the dependency group and the reader, the counts of the cohort, then the protocol. SHA-256 of the user's database at the start: `74764737…7a6d49`; it must be the same at the end.
 
 ## Open issues
 
