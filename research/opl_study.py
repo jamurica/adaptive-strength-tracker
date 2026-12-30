@@ -153,7 +153,8 @@ def load(part: str, choice: Choice) -> Table:
 
 def own_gate(table: Table, choice: Choice) -> np.ndarray:
     """For each result: 1 when the last pace beat both references by 10% in the person's earlier
-    forecasts, 0 when it did not, -1 with fewer than 3 of them. AST asks the same of its goals."""
+    forecasts, 0 when it did not, -1 with fewer than 3 of them. This is a much weaker version of the
+    gate of AST, which asks for 20 forecasts from 3 groups on 10 dates at each horizon."""
     every = make_pairs(table, choice, -(10**6), 10**6)
     known = simple(every)
     errors = np.column_stack(
@@ -201,9 +202,9 @@ def groups(pairs: Pairs, gate: np.ndarray) -> dict[str, np.ndarray]:
         "Experience of 4 years or more": experience >= 4,
         "Men": ~female,
         "Women": female,
-        "AST's own gate: passed": own == 1,
-        "AST's own gate: not passed": own == 0,
-        "AST's own gate: too few forecasts": own == -1,
+        "Own earlier forecasts: the last pace won": own == 1,
+        "Own earlier forecasts: it did not win": own == 0,
+        "Own earlier forecasts: too few": own == -1,
         "Strong evidence (5 results, 2 errors, within the span)": (line["n"] >= 5)
         & (sure >= 2)
         & within,
@@ -241,11 +242,56 @@ def after_the_last_pace(pairs: Pairs) -> list[dict]:
 def question_3(pairs: Pairs, table: Table) -> dict:
     forecasts = simple(pairs)
     gate = own_gate(table, Choice())
+    calm = pairs.take(np.abs(pairs.actual - pairs.y[:, 0]) <= np.log(1.25))
     return {
         "groups": {
             name: against(pairs, forecasts, mask) for name, mask in groups(pairs, gate).items()
         },
         "after_the_last_pace": after_the_last_pace(pairs),
+        "after_the_last_pace_without_changes_over_25": after_the_last_pace(calm),
+    }
+
+
+def plain_gains(train: Pairs, pairs: Pairs) -> dict:
+    """Added after the test part was opened: is a share of the last pace more than a constant gain?
+
+    Last result + time x (gain + share x last pace), with the smallest mean error (ln) in the
+    training: the gain alone, the share alone, and both.
+    """
+    gains, shares = np.arange(33) / 400, np.arange(-20, 31) / 50
+    change, weight = train.actual - train.y[:, 0], train.weight
+    slope = train.line["slope"]
+    error = np.array(
+        [
+            [
+                np.average(np.abs(change - train.delta * (a + b * slope)), weights=weight)
+                for b in shares
+            ]
+            for a in gains
+        ]
+    )
+    none = int(np.argmin(np.abs(shares)))
+    best = {
+        "gain": (int(np.argmin(error[:, none])), none),
+        "share": (0, int(np.argmin(error[0]))),
+        "both": tuple(int(item) for item in np.unravel_index(np.argmin(error), error.shape)),
+    }
+    forecasts = {
+        name: pairs.y[:, 0] + pairs.delta * (gains[a] + shares[b] * pairs.line["slope"])
+        for name, (a, b) in best.items()
+    }
+    names = dict(zip(best, ("mean_pace", "blend", "trees"), strict=True))
+    judged = judge(pairs, simple(pairs) | {names[name]: forecasts[name] for name in best})
+    return {
+        name: {
+            "gain_a_year": yearly(gains[a]),
+            "share_of_the_last_pace": float(shares[b]),
+            "skill": {key: item["models"][names[name]]["skill"] for key, item in judged.items()},
+            "skill_95": {
+                key: item["models"][names[name]]["skill_95"] for key, item in judged.items()
+            },
+        }
+        for name, (a, b) in best.items()
     }
 
 
@@ -538,8 +584,8 @@ def test_1() -> dict:
 def test_main(trees: Trees, spread: dict) -> dict:
     train_table, table = load("work", Choice()), load("test", Choice())
     pairs = make_pairs(table, Choice(), *TEST)
-    fitted = Fitted.fit(make_pairs(train_table, Choice(), *WORK), trees, SEED)
-    forecasts = fitted.forecast(pairs)
+    train = make_pairs(train_table, Choice(), *WORK)
+    forecasts = Fitted.fit(train, trees, SEED).forecast(pairs)
     weighted = replace(pairs, weight=pairs.weight * returning(train_table, pairs))
     return {
         "question_2": judge(pairs, forecasts, spread),
@@ -547,6 +593,7 @@ def test_main(trees: Trees, spread: dict) -> dict:
             name: cover_by_group(pairs, forecasts[name], {key: spread[key][name] for key in spread})
             for name in ("no_change", "blend", "trees")
         },
+        "plain_gains": plain_gains(train, pairs),
         "weighted": brief(judge(weighted, forecasts)),
     }
 
@@ -610,6 +657,7 @@ def test_part(pool: Executor, trees: Trees, spread: dict, clock: Clock) -> dict:
         "question_1": first.result(),
         "question_2": main.result()["question_2"],
         "covered_by_group": main.result()["covered_by_group"],
+        "plain_gains": main.result()["plain_gains"],
         "question_3": third.result(),
         "disappear": gone.result(),
         "choices": {WEIGHTED: main.result()["weighted"]}
@@ -636,7 +684,8 @@ def git(*words: str) -> str:
 
 
 def open_test(reason: str) -> dict:
-    """Write down the opening. The code must be committed, so that it cannot follow the result."""
+    """Write down the opening with the commit of the code. Changed code is refused; committed
+    changes after the first opening are not, so they show in this log and in the protocol."""
     if git("status", "--porcelain", "--", *CODE):
         sys.exit("The test part opens only with committed code: " + ", ".join(CODE))
     earlier = OPENINGS.read_text(encoding="utf-8").splitlines() if OPENINGS.exists() else []
@@ -659,7 +708,8 @@ def rounded(value):
     if isinstance(value, np.bool_):
         return bool(value)
     if isinstance(value, float | np.floating):
-        return round(float(value), 4)
+        # The pace between two meets a few days apart gives numbers without a meaning.
+        return round(float(value), 4) if np.isfinite(value) and abs(value) < 1e6 else None
     if isinstance(value, np.integer):
         return int(value)
     return value
@@ -704,7 +754,7 @@ def main() -> None:
             results["test"] = test
         RESULTS.parent.mkdir(exist_ok=True)
         target = RESULTS if opening else LOCAL / "working-results.json"
-        text = json.dumps(rounded(results), indent=1, ensure_ascii=False)
+        text = json.dumps(rounded(results), indent=1, ensure_ascii=False, allow_nan=False)
         target.write_bytes((text + "\n").encode())
         (LOCAL / "last-run.json").write_text(json.dumps(clock.steps, indent=1), encoding="utf-8")
         if not opening:

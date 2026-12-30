@@ -43,13 +43,12 @@ STYLE = {
 }
 
 
-def _dots(axis, values, ranges, places, color=BLUE, label=None, size=7.5) -> None:
+def _dots(axis, values, ranges, places, color=BLUE, label=None, size=7.5, open_=False) -> None:
     """Points with their 95% interval, each with a ring in the colour of the surface."""
     for place, (low, high) in zip(places, ranges, strict=True):
         axis.plot([low, high], [place, place], color=color, lw=2, solid_capstyle="round", zorder=3)
-    axis.plot(
-        values, places, "o", ms=size, color=color, mec=SURFACE, mew=1.4, zorder=4, label=label
-    )
+    face, edge = (SURFACE, color) if open_ else (color, SURFACE)
+    axis.plot(values, places, "o", ms=size, color=face, mec=edge, mew=1.4, zorder=4, label=label)
 
 
 def _rows(axis, labels, places=None) -> None:
@@ -153,24 +152,30 @@ def regression(results: dict, folder: Path) -> None:
     ends = [min(x), max(x)]
     axis.plot(ends, ends, color=QUIET, lw=1.5, ls=(0, (4, 2.7)), zorder=2)
     axis.annotate(
-        "if the last pace went on", (ends[1] * 0.62, ends[1] * 0.62), xytext=(-8, 6),
+        "if the last pace went on", (9, 9), xytext=(-8, 6),
         textcoords="offset points", ha="right", color=QUIET, fontsize=9,
     )  # fmt: skip
     axis.axhline(0, color=QUIET, lw=1)
-    for item in found:
+    top = 12.0
+    inside = [item for item in found if item["next_pace"] <= top]
+    for item in inside:
         low, high = item["next_pace_95"]
         axis.plot([item["last_pace"]] * 2, [low, high], color=BLUE, lw=2, zorder=3)
     axis.plot(
-        x, [item["next_pace"] for item in found], "o-", color=BLUE, lw=2, ms=8, mec=SURFACE,
-        mew=1.4, zorder=4,
+        [item["last_pace"] for item in inside], [item["next_pace"] for item in inside], "o-",
+        color=BLUE, lw=2, ms=8, mec=SURFACE, mew=1.4, zorder=4,
     )  # fmt: skip
+    for item in found:
+        if item["next_pace"] > top:
+            axis.plot([item["last_pace"]], [top], "^", ms=8, color=BLUE, zorder=4, clip_on=False)
+            axis.annotate(
+                f"+{item['next_pace']:.0f} after a fall", (item["last_pace"], top), xytext=(10, 0),
+                textcoords="offset points", va="center", color=INK, fontsize=9,
+            )  # fmt: skip
+    axis.set_ylim(-10, top)
     axis.annotate(
         "what followed", (x[-1], found[-1]["next_pace"]), xytext=(0, 10),
         textcoords="offset points", ha="right", color=INK, fontsize=9,
-    )  # fmt: skip
-    axis.annotate(
-        "after a fall,\nmostly back up", (x[0], found[0]["next_pace"]),
-        xytext=(12, 0), textcoords="offset points", va="center", color=INK, fontsize=9,
     )  # fmt: skip
     axis.set_xlabel("Last pace of the person (line through the last two years), % a year")
     axis.set_ylabel("Pace until the next meet, % a year")
@@ -189,7 +194,10 @@ def groups(results: dict, folder: Path) -> None:
             worst = min(("skill", "skill_over_median_3"), key=lambda one: item[one])
             low, high = (100 * value for value in item[worst + "_95"])
             if not _clipped(axis, 100 * item[worst], at, -100, BLUE):
-                _dots(axis, [100 * item[worst]], [(max(low, -100), high)], [at], size=6.5)
+                few = item["people"] < 300
+                _dots(
+                    axis, [100 * item[worst]], [(max(low, -100), high)], [at], size=6, open_=few
+                )  # fmt: skip
         axis.axvline(0, color=QUIET, lw=1)
         _line(axis, 10, "limit 10%", 1.0)
         axis.set_title(title, pad=16)
@@ -197,14 +205,14 @@ def groups(results: dict, folder: Path) -> None:
         axis.set_xlabel("Error saved, %")
         axis.grid(axis="y", visible=False)
     _rows(axes[0], names)
-    _save(figure, folder, "groups", "Where is the last pace better? In no group")
+    _save(figure, folder, "groups", "Where does the last pace meet the limit? In no group")
 
 
 def choices(results: dict, folder: Path) -> None:
     found = results["test"]["choices"]
     main = results["test"]["question_2"]
     names = ["Main analysis", *found]
-    series = [("blend", BLUE), ("trees", ORANGE), ("last_pace", AQUA)]
+    series = [("mean_pace", BLUE), ("trees", ORANGE), ("last_pace", AQUA)]
     figure, axes = plt.subplots(1, 3, figsize=(9, 6.6), sharey=True, sharex=True)
     for axis, (key, title) in zip(axes, MONTHS.items(), strict=True):
         for shift, (name, color) in zip((-0.24, 0, 0.24), series, strict=True):
@@ -253,7 +261,7 @@ def intervals(results: dict, folder: Path) -> None:
         figure,
         folder,
         "intervals",
-        "The 80% intervals hold; forecasts of a gain are too high more often",
+        "The 80% intervals are right or slightly too wide; most forecasts of a gain are too high more often",
     )
 
 

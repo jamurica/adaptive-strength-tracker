@@ -109,4 +109,15 @@ A conclusion is called firm when its label does not change in these choices; the
 1. *Shuffled results.* "Trees trained on shuffled results gain nothing" was the wrong question: they still learn how much people gain on average, and beat "no change" by 5–7% without any leak. They are now compared with one constant change for everybody, which they must not beat.
 2. *Level, the wrong way.* It is shown on the same intervals as the right way. At first it also had each person's first interval, so it compared other people.
 3. *Added, only on the working part and only as a description:* how much the error of the trees grows when a group of their inputs is shuffled.
-4. *Seen and left as it was:* the third condition for "better" is hard for every forecast that expects a gain, because "no change" is too low on average and so rarely too high. The pace between the last two results is useless as a forecast: meets a few days apart give absurd paces.
+4. *Two small edits:* paces under −15% a year were put together with those under −5%, because so few people had them; the error saved against the mean pace was added to the measures.
+5. *Seen and left as it was:* the third condition for "better" is hard for every forecast that expects a gain, because "no change" is too low on average and so rarely too high. The pace between the last two results is useless as a forecast: meets a few days apart give absurd paces.
+
+**After the test part was opened** (first opening 2026-12-30, 11:09:10 UTC, code `7cd39ae`, untouched results in `a17a89e`). An independent agent had computed the main numbers with its own code and read everything. No number of the first opening changed; the file was computed again and compared.
+
+1. *Added, not planned:* whether a share of the last pace is more than a constant gain for everybody, fitted on the working part. The first report proposed "a fifth of the last pace"; this comparison took the proposal back.
+2. *Added, not planned:* the pace that followed, without changes of more than 25%.
+3. *Names:* the groups called "AST's own gate" are now "own earlier forecasts". They ask for 3 earlier forecasts, AST for 20 from 3 groups on 10 dates at each horizon, so it is a much weaker gate.
+4. *Output:* numbers without a meaning (over a million, infinite), all of the pace between the last two results, are written as `null`.
+5. *Only the text and the charts:* the paces with all four factors together, what changes in the working part, groups with fewer than 300 people, and several sentences that said too much.
+
+The program refuses to open the test with uncommitted code. Later openings with committed changes are not refused; they are written down with their commit, and the list above has to name them.

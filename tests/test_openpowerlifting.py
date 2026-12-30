@@ -404,6 +404,23 @@ def test_the_test_part_opens_only_with_committed_code(monkeypatch, tmp_path) -> 
     assert study.open_test("repetition")["opening"] == 2
 
 
+def test_a_share_of_the_last_pace_is_told_from_a_gain_that_everybody_has() -> None:
+    """Without personal paces the share is needed only while the constant gain is left out."""
+    for pace_sd, noise, real in ((0.0, 0.03, False), (0.15, 0.01, True)):
+        found = models.make_pairs(
+            invented(people=800, pace_sd=pace_sd, noise=noise), models.Choice(), 0, 10**6
+        )
+        plain = study.plain_gains(found, found)
+        share = plain["both"]["share_of_the_last_pace"]
+        assert plain["share"]["share_of_the_last_pace"] > 0.4  # alone it looks real in both
+        assert share > 0.5 if real else share < 0
+
+
+def test_numbers_without_a_meaning_become_null() -> None:
+    values = {"a": float("inf"), "b": [float("nan"), np.float64(-1e57)], "c": np.float64(1.23456)}
+    assert study.rounded(values) == {"a": None, "b": [None, None], "c": 1.2346}
+
+
 # --- what is published -----------------------------------------------------------------------
 
 
@@ -422,5 +439,9 @@ def test_the_published_numbers_are_aggregates_of_at_least_50_people() -> None:
         elif key == "people":
             counts.append(value)
 
-    read(json.loads(study.RESULTS.read_text(encoding="utf-8")))
+    def refuse(text: str):
+        raise AssertionError(f"{text} is not JSON")
+
+    text = study.RESULTS.read_text(encoding="utf-8")
+    read(json.loads(text, parse_constant=refuse))
     assert counts and min(counts) >= measures.SMALLEST_CELL
