@@ -52,8 +52,10 @@ The current state only. Finished stages, with their commands, findings and resul
 | Step | State |
 | --- | --- |
 | A · Download and licence | VERIFIED 2026-12-30: `openpowerlifting-latest.zip` from `openpowerlifting.gitlab.io/opl-csv`, downloaded 2026-12-30T10:48Z, version 2026-12-26, revision `a3d94123`, SHA-256 `b42cf1ce…88ce15`. Public domain; attribution is asked for, not required |
+| B · Protocol | VERIFIED 2026-12-30: [openpowerlifting-protocol.md](../research/openpowerlifting-protocol.md), committed before any result. Until then only the structure of the file and the counts of people were computed (`research/opl_data.py`, `research/opl_origins.py`) |
+| C · Analysis | IN PROGRESS: `research/opl_models.py` and `research/opl_study.py`, first on the working part; the test part stays closed |
 
-**Next step:** the dependency group and the reader, the counts of the cohort, then the protocol. SHA-256 of the user's database at the start: `74764737…7a6d49`; it must be the same at the end.
+**Next step:** the models and the analysis on the working part. Environment of the study: `.ast-local\research-venv` (`pip install --group research`), so the `.venv` of the program stays as it is. SHA-256 of the user's database at the start: `74764737…7a6d49`; it must be the same at the end.
 
 ## Open issues
 
