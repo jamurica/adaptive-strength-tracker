@@ -41,6 +41,11 @@ The next workout proposal (V0.5a, rules `ast-plan-v4`, [plans/V0.5.md](plans/V0.
 - `planning/profiles.py` is pure and holds the training profiles (V0.5b, DECISIONS 089): `plan_rules(name)` and `progression_rules(name)` give the rules of a profile, and the unchanged objects for Hybrid. `profile_preview.py` computes what another profile would change, with the same functions as the pages. In the browser `training-profile.tsx` is the section on **Settings**.
 - In the browser, Next workout is one navigation entry with three tabs (`planning-nav.tsx`): the proposed workout, the own plan (`my-plan.tsx`, `#/progression/plan`) and the targets of all exercises (`next-session.tsx`, still at `#/progression`). The lazy `next-workout.tsx` (`#/next-workout`) shows the live or saved proposal, its decisions, the balance, saved proposals and the print sheet. `planning-format.ts` holds its choices and texts. The page keeps `latest`, the last result, while a new one is read. A decision on an unsaved proposal first stores exactly what the page shows (`expected`).
 
+The summary of a month (DECISIONS 123, [plans/month-summary.md](plans/month-summary.md)) has no rules of its own beyond the calendar and the choice of changes:
+- `analytics/months.py` (pure) gives the days of a month and of the one before, and `forecasting/month_change.py` (pure) sorts the changes of estimates by the usual spread, `usual_spread` of `stagnation.py`.
+- `month_summary.py` is a read-only router. It asks `compare_periods`, `analyze`, the plan, the lighter weeks and the sums of `cardio.py`, so its numbers are those of their pages; `tests/test_month_summary.py` compares them for every month of the demo.
+- In the browser the lazy `month-summary.tsx` (`#/history/month/{YYYY-MM}`) shows and prints it, and `month-format.ts` holds the texts, the choice of the main record and the size of the print.
+
 A lighter week (DECISIONS 105, [plans/lighter-week.md](plans/lighter-week.md)) has no rules version, because it is an input like the history:
 - `lighter_weeks.py` stores the days, and nothing else. `observation_store.py` reads them with the sets and marks each set by its date (`SetObservation.lighter`), so no other loader knows about weeks.
 - `analytics/progression.py` decides which marked sessions are set aside (`set_lighter_aside`, `workouts_set_aside`). The outcomes of targets, goals and stagnation ask the same function. Records, volume and the map do not look at the mark.
@@ -146,6 +151,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | GET /analytics/muscle-map | Optional `as_of` date (default today) and `period`: `7` (default), `week` or `28` | `MuscleMapResponse`, or 422 for another period or when it would start before year 1 |
 | GET /analytics/period-comparison | Required `a_start`, `a_end`, `b_start`, `b_end` dates | `PeriodComparisonResponse`, or 422 when a period starts after it ends, covers fewer than 7 or more than 366 days, or A does not end before B starts |
 | GET /analytics/overview | Optional `as_of` date (default today) | `TrainingOverviewResponse`, or 422 when its look-back would start before year 1 |
+| GET /analytics/month | Optional `month` as `YYYY-MM` (default the last one that is over) and `as_of` date (default today) | `MonthSummaryRead`, or 422 for a month that has not begun or has no month before it. Writes nothing |
 | GET /progression/next-session | Optional `as_of` date (default today) | `NextSessionResponse`. Computes targets and writes nothing. |
 | POST /progression/recommendations | `{as_of}` (optional, default today) | 201 `SaveTargetsResponse`, 409 when the rules changed without a new version, 422 when no group has a target or a group being saved already has a session after `as_of` (a session on `as_of` is an input) |
 | GET /progression/recommendations | Optional `exercise_id` and `limit`, 1–200 (default 50) | `Recommendation[]`, newest first |

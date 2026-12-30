@@ -1,6 +1,5 @@
 import { CalendarDays, ChartColumn, Dumbbell, Flag, HeartPulse, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, SlidersHorizontal, Timer, Weight, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { BodyMeasurementsPage } from './body'
 import { Administration, ExerciseLibrary } from './catalog'
 import { Dashboard } from './dashboard'
 import { EquipmentPage } from './equipment'
@@ -45,7 +44,8 @@ const NotebookImportPage = lazy(
 // The plan is set up once and changed now and then.
 const MyPlanPage = lazy(() => import('./my-plan').then((module) => ({ default: module.MyPlanPage })))
 
-// Settings change now and then, so the page loads on demand.
+// Settings and body measurements change now and then, so their pages load on demand.
+const BodyMeasurementsPage = lazy(() => import('./body').then((module) => ({ default: module.BodyMeasurementsPage })))
 const SettingsPage = lazy(() => import('./settings').then((module) => ({ default: module.SettingsPage })))
 
 const navigation = [

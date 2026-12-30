@@ -266,10 +266,31 @@ The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the
 - **Copy** creates a new draft with the same exercises, equipment and sets as planned sets, and no discomfort values. Use it to start a session like an earlier one.
 - **Delete** asks for confirmation, then removes the workout and its sets.
 - Recorded exercise discomfort is listed under each workout, for example "Leg Press: discomfort 1/5".
+- **Month summary** shows [one month beside the month before](#summary-of-a-month).
 
 [![Training history calendar, synthetic demo data](images/history-desktop.png)](images/history-desktop.png)
 
 Records, charts and analytics are recalculated from your history every time, so an edit or a deletion applies immediately.
+
+### Summary of a month
+
+**Month summary**, on the **Dashboard** and in **History**, opens the last month that is over. The buttons beside the title go one month back and forth, and **Month** offers every month since your first entry.
+
+[![Summary of a month, synthetic demo data](images/month-summary-desktop.png)](images/month-summary-desktop.png)
+
+- **Training:** workouts, weeks with a workout and counted sets. A week that lies in two months counts in both when it has a workout in both.
+- **Muscles:** weighted sets, and in brackets the direct ones, as in [Period comparison](#12-compare-two-periods).
+- **Modules of the plan** and **Lighter week** appear when there are any. The plan is the one that is on now, also for an earlier month.
+- **How much is recorded:** how many working sets have an RIR, and how many workouts have sleep, energy and soreness.
+- **New records:** measured results that beat an earlier one, with the value before and its date. Each exercise shows its heaviest one; **more records** opens the others. They are the records as they stood at the end of the month, so a better result of a later month does not remove them.
+- **Estimated 1RM: largest changes:** up to five exercises, up or down, whose best estimate changed by more than it usually moves between two of your training days. Those within that usual spread are only counted. Each month needs at least 2 workouts with an estimate of the exercise. Estimates are not measured results.
+- **Cardio:** entries, time and distance of each kind.
+
+**A month that is not over** has "so far" in its title and stands beside the same days of the month before, without changes. They appear when the month is over. A month without a workout on one side has no changes either. The page says when your log starts in the middle of a month.
+
+**Print** puts the month on one A4 page, with at most 10 exercises with records. A month with much in it gets a smaller text.
+
+[![Printed summary of a month, synthetic demo data](images/month-summary-print-desktop.png)](images/month-summary-print-desktop.png)
 
 ### After this workout
 

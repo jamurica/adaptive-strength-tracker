@@ -176,6 +176,15 @@ The two kinds of value need different handling (DECISIONS 040, user decision):
 
 The values of both periods are always shown with their counts. The API reports the difference as the rounded B value minus the rounded A value (DECISIONS 028). Under `ast-training-v1` the threshold also applied to totals, counting the sessions of the key or muscle, and a missing volume load was reported as "insufficient data".
 
+### Summary of a month
+
+One calendar month beside the month before (DECISIONS 123). Workouts, sets, muscles and best estimates are those of the comparison of two periods, here with periods shorter than 7 days allowed, because a month can have just begun.
+
+- A month is over from the first day after it. Until then it stands beside the same days of the month before (at most to its last day), and no difference is given. Without a completed workout on one side there is none either.
+- **Records** are the measured ones as of the last day of the month that were set in it and beat an earlier result, not only by a change of body mass. The value before is that of the exercise's page and can be from the same month.
+- **Change of an estimate:** the best raw estimated 1RM of the two months, with at least 2 workouts with an estimate in each. It is listed when its size in percent, rounded to one decimal place as shown, is greater than the usual spread, and not when the same sets give no change without the body mass.
+- **Usual spread:** the noise band of [stagnation](#stagnation), the median absolute change between consecutive training days in the 84 days up to the end of the month, at least 2%. It is unknown with fewer than 4 such days or above 10%. It is a rule of thumb, not a confidence interval.
+
 ### Dashboard indicators
 
 The dashboard repeats a few of these values, computed by the same rules (`overview.py`):

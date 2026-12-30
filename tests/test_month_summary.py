@@ -22,7 +22,8 @@ LATER = "2027-01-05"
 DEMO_MONTHS = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]
 ESTIMATED = {"raw_e1rm", "rir_adjusted_e1rm"}
 NEVER_SAID = re.compile(
-    r"declin|loss|drop|worse|weaker|poor|great|good|bad|should|improve|progress|try to|forecast", re.I
+    r"declin|loss|drop|worse|weaker|poor|great|good|bad|should|improve|progress|try to|forecast",
+    re.I,
 )
 
 

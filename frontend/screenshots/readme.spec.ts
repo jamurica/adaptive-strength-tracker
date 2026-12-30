@@ -137,6 +137,18 @@ test('history', async ({ page }, testInfo) => {
   await capture(page, testInfo, 'history')
 })
 
+test('month summary', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'The guide shows the page and its print on the PC.')
+  await page.goto('/#/history/month/2026-11')
+  await expect(page.locator('.month-rules')).toBeVisible()
+  await resize(page, testInfo, await page.evaluate(() => document.documentElement.scrollHeight))
+  await capture(page, testInfo, 'month-summary')
+  // As wide as an A4 page without its margins.
+  await page.emulateMedia({ media: 'print' })
+  await page.setViewportSize({ width: 711, height: 1040 })
+  await capture(page, testInfo, 'month-summary-print', page.locator('.month-page'))
+})
+
 test('records', async ({ page }, testInfo) => {
   await page.goto(`/#/exercises/${await exerciseId(page, 'Barbell Bench Press')}/records`)
   const table = page.locator('.records-group').first()

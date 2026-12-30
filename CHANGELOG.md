@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+**Summary of a month** (DECISIONS 123, [guide](docs/USER_GUIDE.md#summary-of-a-month)). **Month summary** on the Dashboard and in History shows one month beside the month before: workouts, sets and muscles, new measured records, changes of the estimated 1RM beyond their usual spread, cardio, the modules of a plan, lighter weeks and how much is recorded. A month that is not over has no changes. It prints on one A4 page. No migration.
+
 ## 0.6.0a9 · Cardio and templates for a plan · 2026-12-30
 
 Everything since 0.6.0a8.
