@@ -46,7 +46,7 @@ The replay assumes no saved targets, so a changed repetition range never trigger
 
 [first-loads.md](first-loads.md) does the same for two smaller corrections, a next load that is a third heavier or more and the first workouts of a heavy and a light line in a new plan. The criteria stand in the first part and were committed before the change.
 
-[openpowerlifting.md](openpowerlifting.md) is the only study here with many real people: how the total of powerlifters changes over the years, and which simple forecasts of the next meet work. The [protocol](openpowerlifting-protocol.md) was committed before the first result, and the test part, later years of other people, was opened once with committed code. It is about competitors and single maximal attempts, so it tests no rule of AST for sets of 8–10. [opl_study.py](opl_study.py) is the command; `opl_data.py`, `opl_origins.py`, `opl_models.py`, `opl_measures.py`, `opl_pace.py`, `opl_figures.py` and `opl_report.py` are its parts. The numbers are in [openpowerlifting/results.json](openpowerlifting/results.json).
+[openpowerlifting.md](openpowerlifting.md) is the only study here with many real people: how the total of powerlifters changes over the years, and which simple forecasts of the next meet work. The [protocol](openpowerlifting-protocol.md) was committed before the first result, and the test part, later years of other people, was opened once with committed code and computed again after an independent check, which changed no number. It is about competitors and single maximal attempts, so it tests no rule of AST for sets of 8–10. [opl_study.py](opl_study.py) is the command; `opl_data.py`, `opl_origins.py`, `opl_models.py`, `opl_measures.py`, `opl_pace.py`, `opl_figures.py` and `opl_report.py` are its parts. The numbers are in [openpowerlifting/results.json](openpowerlifting/results.json).
 
 Its libraries are the dependency group `research` of `pyproject.toml`. They are no part of the program, so they get an environment of their own (pip 25.1 or later):
 
@@ -55,7 +55,7 @@ py -3.13 -m venv .ast-local\research-venv
 .\.ast-local\research-venv\Scripts\python.exe -m pip install --group research
 ```
 
-Put `openpowerlifting-latest.zip` from the [download page](https://openpowerlifting.gitlab.io/opl-csv/bulk-csv.html) into `.ast-local\openpowerlifting\raw`. The page keeps only the newest version, so a later download gives slightly other numbers, and the command says so. Then one command gives every number and chart again, in about 4 minutes on 12 threads:
+Put `openpowerlifting-latest.zip` from the [download page](https://openpowerlifting.gitlab.io/opl-csv/bulk-csv.html) into `.ast-local\openpowerlifting\raw`. The page keeps only the newest version, so a later download gives slightly other numbers, and the command says so. Then one command gives every number and chart again, in about 2 minutes on 12 threads:
 
 ```powershell
 .\.ast-local\research-venv\Scripts\python.exe research\opl_study.py --open-test

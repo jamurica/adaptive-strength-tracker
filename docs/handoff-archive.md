@@ -3920,3 +3920,42 @@ VERIFIED without a finding: 379 answers of a temporary copy of the user's databa
 - **The working database** at `0013_cardio`: `alembic check` clean, integrity ok, 0 foreign key violations, rows and answers as in the trial. No cardio and no plan was added.
 - **Second copy** on `C:` with `scripts/offsite_backup.py copy`, read back; `restore` into a temporary file: the same 32 tables and rows.
 - **AST started with the shortcut** in 5.8 s: Dashboard, Cardio (empty), My plan with its five templates, Training history, Next workout and Settings open without an error and without a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
+
+## OpenPowerlifting study (2026-12-30)
+
+**OpenPowerlifting study** (user request of 2026-12-30, without supervision), branch `research/openpowerlifting` from `main` at `76678ed`. Research only: no change of the program, no use of the user's database, **no merge and no push**. End on `main`.
+
+**Aim:** see in real people how maximal strength changes over time and which simple forecasts work. The earlier studies of AST use artificial data and one log.
+
+**Content of the stages, from the request:**
+
+- **A · Data.** The set from the official page of OpenPowerlifting, with its licence and its wish for attribution. The file stays in `.ast-local/`, with date, version and SHA-256. Only code and aggregates go into the repository, no names and no single lifter; tests use an artificial sample. The libraries are a separate optional dependency group, not in the program.
+- **B · Protocol, committed before any result is computed:**
+  - who enters (one kind of equipment, full meets, minimal starts and gaps), with the number of people lost at each step;
+  - question 1: the pace of change by experience, level, age and sex, within the same person;
+  - question 2: a forecast of the next result at about 3, 6 and 12 months: no change, the person's last pace, the mean pace of similar people, a blend of both, one simple machine-learning model;
+  - question 3: when the last pace is better than "no change", which concerns the goal rule of AST;
+  - measures: error in percent, overestimates separately, coverage of 80% intervals, and the limit for "better" set beforehand;
+  - split: training on earlier years, test on later years and other people. The test part is opened once, after the code is frozen.
+- **C · Analysis** on the working part, then one run on the test. Uncertainty by person. Checks: leaks, shared names, body weight, failed attempts, weaker lifters who disappear, regression to the mean, other reasonable choices.
+- **D · Report** `research/openpowerlifting.md` in English, at most 1,500 words, 4 to 6 charts, with what failed and the limits. It says plainly that these are competitors and single maximal attempts, so it tests no AST rule for sets of 8–10 and shows no causes. One command gives every number and chart again. A changed goal rule is only proposed. README: one row in the table of studies.
+- **Then** a separate agent without knowledge of this work checks the protocol and leaks and computes the main numbers again from the data. Its findings are corrected; changes after the test was opened are stated openly.
+- **In Polish, only in `.ast-local/`:** two pages for the user in simple words, with questions a recruiter may ask and short answers.
+- **Final report to the user:** hashes, counts, main results, whether the limit was met, the agent's findings, computing time, decisions for the user.
+
+**State:**
+
+| Step | State |
+| --- | --- |
+| A · Download and licence | VERIFIED 2026-12-30: `openpowerlifting-latest.zip` from `openpowerlifting.gitlab.io/opl-csv`, downloaded 2026-12-30T10:48Z, version 2026-12-26, revision `a3d94123`, SHA-256 `b42cf1ce…88ce15`. Public domain; attribution is asked for, not required |
+| B · Protocol | VERIFIED 2026-12-30: [openpowerlifting-protocol.md](../research/openpowerlifting-protocol.md), committed before any result. Until then only the structure of the file and the counts of people were computed (`research/opl_data.py`, `research/opl_origins.py`) |
+| C · Working part | VERIFIED 2026-12-30 with `research\opl_study.py` (about 3 minutes): the leak checks pass; the last pace loses against "no change" at every horizon and in every group; the trees save 14–15% of the error, but are too high too often for the third condition. Changes before the test: end of the protocol |
+| C · Test part | VERIFIED 2026-12-30: opened once at 11:09:10Z with the committed code `7cd39ae`; the untouched results are in `a17a89e`. No model met the limit: the trees save 15% of the error but are 4 to 6 points more often over 5% too high; the last pace is 10%, 32% and 60% worse than "no change" |
+| D · Report | Written: [openpowerlifting.md](../research/openpowerlifting.md), six charts, one row in the README |
+| Independent agent | VERIFIED 2026-12-30. With its own code from the archive the errors saved agree within 0.5 points and the test forecasts within 0.3%. No leak, no P1. Five P2, all in the report: the proposal "a fifth of the last pace" was the average gain in disguise and is taken back; the gate of the study is much weaker than AST's; the paces with all factors together were missing; two sentences said too much. 13 P3. Corrected, or listed in the protocol |
+| Second run of the test | VERIFIED: code `d778514`, 113 s of computing. 6,935 numbers are those of the first opening, 34 of the pace between the last two results became `null`, new are the constant gain and the pace after a fall without changes over 25% |
+| Polish text | Written: `.ast-local/OPENPOWERLIFTING.pl.md` |
+
+**Checks, VERIFIED on 2026-12-30:** the 2129 tests of the program in three parts with the program's own `.venv` (the new test file is skipped there, without the libraries); 28 tests of the study in `.ast-local\research-venv`; Ruff check and format; `pip check`. The SHA-256 of the user's database is the one of the start. Not run: Vitest, Playwright and the iPhone suite, because no code of the program changed.
+
+**Kept in `.ast-local/openpowerlifting`:** the archive with its date and headers, the cleaned parts, the log of the openings, the results of the first opening, the logs, and the scripts of the agent.

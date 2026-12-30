@@ -3,7 +3,7 @@
   "inputs": "empirical: OpenPowerlifting, public domain",
   "file": "openpowerlifting-2026-12-26-a3d94123.csv",
   "sha256": "b42cf1ce8046771bf003011a98928a5e8c4c1e58d5d98338e5ed1e432788ce15",
-  "code": "7cd39ae",
+  "code": "d778514",
   "seed": 20261230,
   "bootstrap_samples": 2000,
   "results_in_a_window": 8,
@@ -3271,7 +3271,7 @@
       "passes": false
      }
     },
-    "AST's own gate: passed": {
+    "Own earlier forecasts: the last pace won": {
      "3": {
       "people": 590,
       "forecasts": 934,
@@ -3342,7 +3342,7 @@
       "passes": false
      }
     },
-    "AST's own gate: not passed": {
+    "Own earlier forecasts: it did not win": {
      "3": {
       "people": 1808,
       "forecasts": 3536,
@@ -3413,7 +3413,7 @@
       "passes": false
      }
     },
-    "AST's own gate: too few forecasts": {
+    "Own earlier forecasts: too few": {
      "3": {
       "people": 6678,
       "forecasts": 8877,
@@ -3632,6 +3632,85 @@
      "next_pace_95": [
       5.4896,
       6.6902
+     ]
+    }
+   ],
+   "after_the_last_pace_without_changes_over_25": [
+    {
+     "from": null,
+     "to": -5,
+     "people": 772,
+     "last_pace": -7.2984,
+     "next_pace": 9.8763,
+     "next_pace_95": [
+      8.8628,
+      10.9206
+     ]
+    },
+    {
+     "from": -5,
+     "to": 0,
+     "people": 2639,
+     "last_pace": -1.5233,
+     "next_pace": 3.7888,
+     "next_pace_95": [
+      3.4849,
+      4.1144
+     ]
+    },
+    {
+     "from": 0,
+     "to": 5,
+     "people": 6446,
+     "last_pace": 2.7317,
+     "next_pace": 2.0988,
+     "next_pace_95": [
+      1.9551,
+      2.2483
+     ]
+    },
+    {
+     "from": 5,
+     "to": 10,
+     "people": 6792,
+     "last_pace": 7.2005,
+     "next_pace": 2.8126,
+     "next_pace_95": [
+      2.6513,
+      2.9765
+     ]
+    },
+    {
+     "from": 10,
+     "to": 15,
+     "people": 4576,
+     "last_pace": 12.0793,
+     "next_pace": 3.7958,
+     "next_pace_95": [
+      3.5619,
+      4.0047
+     ]
+    },
+    {
+     "from": 15,
+     "to": 25,
+     "people": 3474,
+     "last_pace": 18.3282,
+     "next_pace": 4.9943,
+     "next_pace_95": [
+      4.702,
+      5.2817
+     ]
+    },
+    {
+     "from": 25,
+     "to": null,
+     "people": 1520,
+     "last_pace": 31.0742,
+     "next_pace": 6.5277,
+     "next_pace_95": [
+      6.0151,
+      7.0236
      ]
     }
    ]
@@ -7119,31 +7198,31 @@
       "accurate": true
      },
      "last_two": {
-      "error": 6.530832991455422e+58,
+      "error": null,
       "error_95": [
        8.1155,
-       1.9592498974366267e+59
+       null
       ],
       "median_error": 3.1837,
-      "bias": 6.530832991455422e+58,
+      "bias": null,
       "bias_95": [
        2.7272,
-       1.9592498974366267e+59
+       null
       ],
-      "mean_overestimate": 6.530832991455422e+58,
+      "mean_overestimate": null,
       "too_high": 17.0024,
       "too_high_95": [
        15.8737,
        18.1464
       ],
-      "skill": -1.564302974500474e+58,
+      "skill": null,
       "skill_95": [
-       -4.768377662206487e+58,
+       null,
        -0.9664
       ],
-      "skill_over_median_3": -1.1536402927032532e+58,
+      "skill_over_median_3": null,
       "skill_over_median_3_95": [
-       -3.4648504617199957e+58,
+       null,
        -0.4409
       ],
       "covered": 80.6811,
@@ -7451,31 +7530,31 @@
       "accurate": false
      },
      "last_two": {
-      "error": 1.9177464040798394e+140,
+      "error": null,
       "error_95": [
-       4432609.1405,
-       5.753239212239518e+140
+       null,
+       null
       ],
       "median_error": 4.3669,
-      "bias": 1.9177464040798394e+140,
+      "bias": null,
       "bias_95": [
-       4432604.167,
-       5.753239212239518e+140
+       null,
+       null
       ],
-      "mean_overestimate": 1.9177464040798394e+140,
+      "mean_overestimate": null,
       "too_high": 28.783,
       "too_high_95": [
        27.7593,
        29.8017
       ],
-      "skill": -4.51579628463862e+139,
+      "skill": null,
       "skill_95": [
-       -1.3601934253273535e+140,
-       -1048760.3643
+       null,
+       null
       ],
-      "skill_over_median_3": -3.186078217654212e+139,
+      "skill_over_median_3": null,
       "skill_over_median_3_95": [
-       -9.583761532022703e+139,
+       null,
        -739227.859
       ],
       "covered": 84.0718,
@@ -7783,32 +7862,32 @@
       "accurate": true
      },
      "last_two": {
-      "error": Infinity,
+      "error": null,
       "error_95": [
-       NaN,
-       NaN
+       null,
+       null
       ],
       "median_error": 7.1467,
-      "bias": Infinity,
+      "bias": null,
       "bias_95": [
-       NaN,
-       NaN
+       null,
+       null
       ],
-      "mean_overestimate": Infinity,
+      "mean_overestimate": null,
       "too_high": 41.0129,
       "too_high_95": [
        39.5784,
        42.3473
       ],
-      "skill": -Infinity,
+      "skill": null,
       "skill_95": [
-       NaN,
-       NaN
+       null,
+       null
       ],
-      "skill_over_median_3": -Infinity,
+      "skill_over_median_3": null,
       "skill_over_median_3_95": [
-       NaN,
-       NaN
+       null,
+       null
       ],
       "covered": 83.9217,
       "covered_95": [
@@ -8092,6 +8171,77 @@
      "covered_95": [
       81.8366,
       84.0289
+     ]
+    }
+   }
+  },
+  "plain_gains": {
+   "gain": {
+    "gain_a_year": 3.3034,
+    "share_of_the_last_pace": 0.0,
+    "skill": {
+     "3": 0.0437,
+     "6": 0.0685,
+     "12": 0.0447
+    },
+    "skill_95": {
+     "3": [
+      0.0367,
+      0.0515
+     ],
+     "6": [
+      0.0597,
+      0.078
+     ],
+     "12": [
+      0.0296,
+      0.0598
+     ]
+    }
+   },
+   "share": {
+    "gain_a_year": 0.0,
+    "share_of_the_last_pace": 0.26,
+    "skill": {
+     "3": 0.0229,
+     "6": 0.0483,
+     "12": 0.0477
+    },
+    "skill_95": {
+     "3": [
+      0.017,
+      0.0294
+     ],
+     "6": [
+      0.0401,
+      0.0565
+     ],
+     "12": [
+      0.0348,
+      0.061
+     ]
+    }
+   },
+   "both": {
+    "gain_a_year": 2.7882,
+    "share_of_the_last_pace": 0.06,
+    "skill": {
+     "3": 0.0428,
+     "6": 0.0708,
+     "12": 0.0531
+    },
+    "skill_95": {
+     "3": [
+      0.0358,
+      0.0505
+     ],
+     "6": [
+      0.0617,
+      0.0804
+     ],
+     "12": [
+      0.0379,
+      0.068
      ]
     }
    }
@@ -9495,7 +9645,7 @@
       "passes": false
      }
     },
-    "AST's own gate: passed": {
+    "Own earlier forecasts: the last pace won": {
      "3": {
       "people": 280,
       "forecasts": 384,
@@ -9566,7 +9716,7 @@
       "passes": false
      }
     },
-    "AST's own gate: not passed": {
+    "Own earlier forecasts: it did not win": {
      "3": {
       "people": 909,
       "forecasts": 1415,
@@ -9637,7 +9787,7 @@
       "passes": false
      }
     },
-    "AST's own gate: too few forecasts": {
+    "Own earlier forecasts: too few": {
      "3": {
       "people": 2319,
       "forecasts": 2838,
@@ -9856,6 +10006,85 @@
      "next_pace_95": [
       4.1134,
       7.0178
+     ]
+    }
+   ],
+   "after_the_last_pace_without_changes_over_25": [
+    {
+     "from": null,
+     "to": -5,
+     "people": 285,
+     "last_pace": -7.5245,
+     "next_pace": 8.6359,
+     "next_pace_95": [
+      7.1266,
+      10.1418
+     ]
+    },
+    {
+     "from": -5,
+     "to": 0,
+     "people": 1260,
+     "last_pace": -1.3963,
+     "next_pace": 4.0745,
+     "next_pace_95": [
+      3.616,
+      4.5132
+     ]
+    },
+    {
+     "from": 0,
+     "to": 5,
+     "people": 3432,
+     "last_pace": 2.7608,
+     "next_pace": 2.0682,
+     "next_pace_95": [
+      1.8716,
+      2.2536
+     ]
+    },
+    {
+     "from": 5,
+     "to": 10,
+     "people": 3394,
+     "last_pace": 7.174,
+     "next_pace": 2.7258,
+     "next_pace_95": [
+      2.5119,
+      2.9353
+     ]
+    },
+    {
+     "from": 10,
+     "to": 15,
+     "people": 2047,
+     "last_pace": 12.1579,
+     "next_pace": 3.7365,
+     "next_pace_95": [
+      3.4018,
+      4.0435
+     ]
+    },
+    {
+     "from": 15,
+     "to": 25,
+     "people": 1521,
+     "last_pace": 18.416,
+     "next_pace": 5.2092,
+     "next_pace_95": [
+      4.8102,
+      5.6138
+     ]
+    },
+    {
+     "from": 25,
+     "to": null,
+     "people": 578,
+     "last_pace": 31.272,
+     "next_pace": 6.86,
+     "next_pace_95": [
+      6.0551,
+      7.6602
      ]
     }
    ]

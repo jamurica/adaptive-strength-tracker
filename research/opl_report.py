@@ -128,21 +128,21 @@ def write(results: dict, target: Path) -> None:
 
     text = f"""# How strength changes, and whether the last pace goes on
 
-A study of {people:,} powerlifters who were kept apart for the test. It was made for one rule of AST: when may a goal show "recent pace continues"? The [protocol](openpowerlifting-protocol.md) and its limits were committed before the first result.
+A test on {people:,} powerlifters, made for one rule of AST: when may a goal show "recent pace continues"? The [protocol](openpowerlifting-protocol.md) and its limits were committed before the first result.
 
 ## Answers
 
 1. **Strength rises fastest at the start.** Within the same person the total grows by {one(alone["experience"]["under 1 year"]["pace"])}% a year in the first year after the first meet and by {one(alone["experience"]["8 and more"]["pace"])}% after eight years. With age, level and sex held equal it is {one(adjusted["experience"]["under 1 year"]["pace"])}% and {one(adjusted["experience"]["8 and more"]["pace"])}%.
 2. **No forecast met the limit for "better".** Machine learning saved about 15% of the error of "no change", more than the 10% asked for, but was over 5% too high more often than allowed.
-3. **The last pace of a person never met the limit,** in none of {len(third["groups"]) - 1} groups. For everybody together its error was {listed([minus(f"{-100 * everyone[key]['skill']:.0f}%") for key in MONTHS])} larger than that of "no change" at 3, 6 and 12 months.
+3. **The last pace of a person never met the limit,** in no group out of {len(third["groups"]) - 1}. For everybody together its error was {listed([minus(f"{-100 * everyone[key]['skill']:.0f}%") for key in MONTHS])} larger than that of "no change" at 3, 6 and 12 months.
 
-**What this cannot say.** These are competitors, and each number is one maximal attempt on one day. The study does not test AST's rules for sets of 8–10 repetitions, and it shows no causes: not why somebody got stronger, nor what training would do.
+**What this cannot say.** These are competitors, and each number is one maximal attempt on one day. The study does not test AST's rules for sets of 8–10 repetitions, and it shows no causes: not why somebody got stronger.
 
 ## Data and method
 
 All results come from [OpenPowerlifting](https://www.openpowerlifting.org) (public domain, version 2026-12-26). Of {steps[0]["people"]:,} people, {steps[2]["people"]:,} have a full meet without supporting equipment (Raw). {steps[-1]["people"]:,} remain: since 2012, aged 14 or more, not disqualified, of known age, and without names that seem to belong to two people. The outcome is the total: the best squat, bench press and deadlift together.
 
-A forecast starts at a meet with at least three results in the last two years, over half a year or more, and aims at the person's next meet. The models learned from 70% of the people before 2023. The test has the other 30%, from 2023 on: {forecasts:,} forecasts. It was opened once, with committed code. Everyone counts the same, and the uncertainty comes from drawing people, not results.
+A forecast starts at a meet with at least three results in the last two years, over half a year or more, and aims at the person's next meet. The models learned from 70% of the people before 2023. The test has the other 30%, from 2023 on: {forecasts:,} forecasts. It was opened once, with committed code. Everyone counts the same; uncertainty comes from drawing people, not results.
 
 **Better** means, against "no change": an error at least 10% lower, surely above zero, and at most 2 points more forecasts that are over 5% too high.
 
@@ -168,7 +168,7 @@ Mean error in percent of the result; in brackets the error saved against "no cha
 ![Error saved by each forecast](openpowerlifting/errors.png)
 
 - **"No change" is hard to beat,** because much of the difference between two meets is noise: about {noise["noise_share"]["3"]:.0f}% of its spread at 3 months and {noise["noise_share"]["12"]:.0f}% at 12 (estimated by the blend on the working part).
-- **Machine learning fails the third condition** by {listed([one(model[key]["trees"]["too_high"] - model[key]["no_change"]["too_high"]) for key in MONTHS])} points where 2 are allowed. "No change" expects no gain, so it is rarely too high, and most forecasts that expect one are too high more often. The limit was set beforehand and stays.
+- **Machine learning fails the third condition:** it is over 5% too high {listed([one(model[key]["trees"]["too_high"] - model[key]["no_change"]["too_high"]) for key in MONTHS])} points more often, where 2 are allowed. "No change" expects no gain, so it is rarely too high. The limit was set beforehand and stays.
 - **The 80% intervals** hold {min(model[key][name]["covered"] for key in MONTHS for name in MODELS):.0f}–{max(model[key][name]["covered"] for key in MONTHS for name in MODELS):.0f}% of the results; {len(outside)} of 15 are slightly too wide (over 83%). They do not fit everybody equally: that of the blend holds {groups["lowest third"]["covered"]:.0f}% in the lowest third of strength and {groups["highest third"]["covered"]:.0f}% in the highest.
 
 ![Coverage of the intervals and overestimates](openpowerlifting/intervals.png)
@@ -177,7 +177,7 @@ Mean error in percent of the result; in brackets the error saved against "no cha
 
 ![The pace that followed, by the last pace](openpowerlifting/regression.png)
 
-After a pace of about {after[10]["last_pace"]:.0f}% a year came {one(after[10]["next_pace"])}%, after {after[15]["last_pace"]:.0f}% came {one(after[15]["next_pace"])}%. A fast pace is partly luck, and luck does not repeat: regression to the mean. The jump after a fall comes largely from single odd meets; without changes over 25% it is {one(calm["next_pace"])}%.
+After a pace of about {after[10]["last_pace"]:.0f}% a year came {one(after[10]["next_pace"])}%, after {after[15]["last_pace"]:.0f}% came {one(after[15]["next_pace"])}%. A fast pace is partly luck, which does not repeat: regression to the mean. The jump after a fall comes largely from single odd meets; without changes over 25% it is {one(calm["next_pace"])}%.
 
 **What went on was mostly the average gain.** A constant gain of {one(plain["gain"]["gain_a_year"])}% a year for everybody saves {saved("gain")}; a share of the last pace ({plain["share"]["share_of_the_last_pace"]:.2f}) saves {saved("share")}. With both, the share falls to {plain["both"]["share_of_the_last_pace"]:.2f}. This was added after the test.
 
@@ -219,7 +219,7 @@ People choose their meets and stop when it goes badly. Shared names and wrong ag
 
 ## Review and repetition
 
-An independent agent computed the main numbers from the archive with its own code: the errors saved agree within half a point. It found no leak and no wrong number, but five sentences or omissions that misled; they are corrected. The [protocol](openpowerlifting-protocol.md#changes) lists every change. [README](README.md) has the setup for the one command:
+An independent agent computed the main numbers from the archive with its own code: the errors saved agree within half a point. It found no leak and no wrong number, but five misleading sentences or omissions, now corrected. The test was then computed again with the constant gain added; no earlier number changed ([list of changes](openpowerlifting-protocol.md#changes)). [README](README.md) has the setup for the one command:
 
 ```powershell
 .\\.ast-local\\research-venv\\Scripts\\python.exe research\\opl_study.py --open-test

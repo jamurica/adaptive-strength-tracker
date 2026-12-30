@@ -173,9 +173,10 @@ def regression(results: dict, folder: Path) -> None:
                 textcoords="offset points", va="center", color=INK, fontsize=9,
             )  # fmt: skip
     axis.set_ylim(-10, top)
+    axis.set_yticks([-10, -5, 0, 5, 10])
     axis.annotate(
-        "what followed", (x[-1], found[-1]["next_pace"]), xytext=(0, 10),
-        textcoords="offset points", ha="right", color=INK, fontsize=9,
+        "what followed", (18.4, 4.7), xytext=(6, -16), textcoords="offset points", color=INK,
+        fontsize=9,
     )  # fmt: skip
     axis.set_xlabel("Last pace of the person (line through the last two years), % a year")
     axis.set_ylabel("Pace until the next meet, % a year")
@@ -261,7 +262,7 @@ def intervals(results: dict, folder: Path) -> None:
         figure,
         folder,
         "intervals",
-        "The 80% intervals are right or slightly too wide; most forecasts of a gain are too high more often",
+        "80% intervals (the band is 77–83%) and forecasts that are too high",
     )
 
 
