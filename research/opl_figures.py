@@ -93,7 +93,7 @@ def pace(results: dict, folder: Path) -> None:
             [item["pace_95"] for item in bands],
             range(len(bands)),
         )
-        _rows(axis, [item["band"] for item in bands])
+        _rows(axis, [item["band"].replace("-", "–") for item in bands])
         axis.axvline(0, color=QUIET, lw=1)
         axis.set_title(title)
         for at, item in enumerate(bands):
@@ -107,41 +107,43 @@ def pace(results: dict, folder: Path) -> None:
     _save(figure, folder, "pace", "Strength rises fastest in the first years")
 
 
+def _clipped(axis, value: float, at: float, left: float, color: str) -> bool:
+    """An arrow with the number at the edge for a point that lies outside the chart."""
+    if value >= left:
+        return False
+    axis.plot([left], [at], "<", ms=6, color=color, zorder=4, clip_on=False)
+    axis.annotate(
+        f"{value:.0f}".replace("-", "−"), (left, at), xytext=(7, 0), textcoords="offset points",
+        va="center", fontsize=8, color=INK,
+    )  # fmt: skip
+    return True
+
+
 def errors(results: dict, folder: Path) -> None:
     found = results["test"]["question_2"]
-    figure, axes = plt.subplots(1, 3, figsize=(9, 2.9), sharey=True, sharex=True)
+    names = [name for name in NAMES if name != "no_change"]
+    figure, axes = plt.subplots(1, 3, figsize=(9, 2.7), sharey=True, sharex=True)
     for axis, (key, title) in zip(axes, MONTHS.items(), strict=True):
-        models = found[key]["models"]
-        for at, name in enumerate(NAMES):
-            _dots(
-                axis,
-                [models[name]["error"]],
-                [models[name]["error_95"]],
-                [at],
-                QUIET if name == "no_change" else BLUE,
-            )
+        for at, name in enumerate(names):
+            model = found[key]["models"][name]
+            low, high = (100 * value for value in model["skill_95"])
+            _dots(axis, [100 * model["skill"]], [(low, high)], [at])
+            text = f"{100 * model['skill']:+.0f}".replace("-", "−")
+            side = -1 if name == "last_pace" and key == "3" else 1
             axis.annotate(
-                f"{models[name]['error']:.1f}", (models[name]["error_95"][1], at), xytext=(7, 0),
-                textcoords="offset points", va="center", fontsize=9, color=INK,
+                text, (high if side > 0 else low, at), xytext=(7 * side, 0),
+                textcoords="offset points", va="center", ha="left" if side > 0 else "right",
+                fontsize=9, color=INK,
             )  # fmt: skip
-        _line(axis, 0.9 * models["no_change"]["error"], "10% better", 0.0, "right")
-        axis.set_title(title)
-        axis.margins(x=0.15, y=0.12)
-        axis.set_xlabel("Mean error, %")
-    _rows(axes[0], list(NAMES.values()))
-    for axis in axes[1:]:
+        axis.axvline(0, color=QUIET, lw=1)
+        _line(axis, 10, "limit 10%")
+        axis.set_title(title, pad=16)
+        axis.set_xlim(-70, 32)
+        axis.margins(y=0.14)
+        axis.set_xlabel("Error saved, %")
         axis.grid(axis="y", visible=False)
-    _save(figure, folder, "errors", results_title(found))
-
-
-def results_title(found: dict) -> str:
-    best = {
-        name: [key for key in MONTHS if found[key]["models"][name]["label"] == "better"]
-        for name in ("blend", "trees", "last_pace")
-    }
-    if not any(best.values()):
-        return "No forecast is 10% better than “no change”"
-    return "How wrong each forecast is"
+    _rows(axes[0], [NAMES[name] for name in names])
+    _save(figure, folder, "errors", "Only machine learning saves more than 10% of the error")
 
 
 def regression(results: dict, folder: Path) -> None:
@@ -166,6 +168,10 @@ def regression(results: dict, folder: Path) -> None:
         "what followed", (x[-1], found[-1]["next_pace"]), xytext=(0, 10),
         textcoords="offset points", ha="right", color=INK, fontsize=9,
     )  # fmt: skip
+    axis.annotate(
+        "after a fall,\nmostly back up", (x[0], found[0]["next_pace"]),
+        xytext=(12, 0), textcoords="offset points", va="center", color=INK, fontsize=9,
+    )  # fmt: skip
     axis.set_xlabel("Last pace of the person (line through the last two years), % a year")
     axis.set_ylabel("Pace until the next meet, % a year")
     _save(figure, folder, "regression", "A fast last pace mostly does not go on")
@@ -182,15 +188,16 @@ def groups(results: dict, folder: Path) -> None:
                 continue
             worst = min(("skill", "skill_over_median_3"), key=lambda one: item[one])
             low, high = (100 * value for value in item[worst + "_95"])
-            _dots(axis, [100 * item[worst]], [(low, high)], [at], size=6.5)
+            if not _clipped(axis, 100 * item[worst], at, -100, BLUE):
+                _dots(axis, [100 * item[worst]], [(max(low, -100), high)], [at], size=6.5)
         axis.axvline(0, color=QUIET, lw=1)
         _line(axis, 10, "limit 10%", 1.0)
         axis.set_title(title, pad=16)
-        axis.set_xlim(-95, 32)
+        axis.set_xlim(-103, 38)
         axis.set_xlabel("Error saved, %")
         axis.grid(axis="y", visible=False)
     _rows(axes[0], names)
-    _save(figure, folder, "groups", "Last pace against the better of the two simple references")
+    _save(figure, folder, "groups", "Where is the last pace better? In no group")
 
 
 def choices(results: dict, folder: Path) -> None:
@@ -214,13 +221,13 @@ def choices(results: dict, folder: Path) -> None:
         axis.axvline(0, color=QUIET, lw=1)
         _line(axis, 10, "limit 10%", 1.0)
         axis.set_title(title, pad=16)
-        axis.set_xlim(-75, 32)
-        axis.set_xlabel("Error saved against “no change”, %")
+        axis.set_xlim(-84, 36)
+        axis.set_xlabel("Error saved, %")
         axis.grid(axis="y", visible=False)
     _rows(axes[0], names)
     handles, labels = axes[0].get_legend_handles_labels()
     figure.legend(handles, labels, loc="outside lower center", ncols=3, frameon=False)
-    _save(figure, folder, "choices", "The same question with other choices")
+    _save(figure, folder, "choices", "The last pace loses under other choices too")
 
 
 def intervals(results: dict, folder: Path) -> None:
@@ -242,7 +249,12 @@ def intervals(results: dict, folder: Path) -> None:
     for row in (0, 1):
         axes[row, 0].set_yticks(range(len(NAMES)), list(NAMES.values()))
     axes[0, 0].invert_yaxis()
-    _save(figure, folder, "intervals", "80% intervals (the band is 77–83%) and overestimates")
+    _save(
+        figure,
+        folder,
+        "intervals",
+        "The 80% intervals hold; forecasts of a gain are too high more often",
+    )
 
 
 def draw(results: dict, folder: Path) -> None:

@@ -54,9 +54,12 @@ The current state only. Finished stages, with their commands, findings and resul
 | A · Download and licence | VERIFIED 2026-12-30: `openpowerlifting-latest.zip` from `openpowerlifting.gitlab.io/opl-csv`, downloaded 2026-12-30T10:48Z, version 2026-12-26, revision `a3d94123`, SHA-256 `b42cf1ce…88ce15`. Public domain; attribution is asked for, not required |
 | B · Protocol | VERIFIED 2026-12-30: [openpowerlifting-protocol.md](../research/openpowerlifting-protocol.md), committed before any result. Until then only the structure of the file and the counts of people were computed (`research/opl_data.py`, `research/opl_origins.py`) |
 | C · Working part | VERIFIED 2026-12-30 with `research\opl_study.py` (about 3 minutes): the leak checks pass; the last pace loses against "no change" at every horizon and in every group; the trees save 14–15% of the error, but are too high too often for the third condition. Changes before the test: end of the protocol |
-| C · Test part | NEXT: opened once with `research\opl_study.py --open-test --reason "first opening"` on the committed code; the opening is written to `.ast-local/openpowerlifting/test-openings.jsonl` |
+| C · Test part | VERIFIED 2026-12-30: opened once at 11:09:10Z with the committed code `7cd39ae`; the untouched results are in `a17a89e`. No model met the limit: the trees save 15% of the error but are 4 to 6 points more often over 5% too high; the last pace is 10%, 32% and 60% worse than "no change" |
+| D · Report | Written: [openpowerlifting.md](../research/openpowerlifting.md), six charts, one row in the README |
+| Independent agent | NEXT: it computes the main numbers from the archive with its own code, then reads the code, the protocol and the report. Known before it: `results.json` holds `Infinity` and `NaN` for the pace between the last two results, to be written as `null` |
+| Polish text | OPEN: `.ast-local/OPENPOWERLIFTING.pl.md` |
 
-**Next step:** the test part, then the report (`research/opl_report.py`, `research/opl_figures.py` read only `research/openpowerlifting/results.json`), the independent agent, the Polish text. Environment of the study: `.ast-local\research-venv` (`pip install --group research`, for the tests also `pip install -e ".[dev]"`), so the `.venv` of the program stays as it is. SHA-256 of the user's database at the start: `74764737…7a6d49`; it must be the same at the end.
+**Next step:** the findings of the agent, the Polish text, then the full checks and `git switch main`. Environment of the study: `.ast-local\research-venv` (`pip install --group research`, for the tests also `pip install -e ".[dev]"`), so the `.venv` of the program stays as it is. SHA-256 of the user's database at the start: `74764737…7a6d49`; it must be the same at the end.
 
 ## Open issues
 

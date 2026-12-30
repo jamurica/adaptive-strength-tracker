@@ -45,6 +45,7 @@ A limit that is chosen after the result proves nothing, so the aim and the limit
 | Does the program follow its own rules for a year? | No difference from the independent referee | None in 103,181 targets, but one broken promise and nine odd results | **Four rules changed** |
 | Did the changes help? | 25% fewer standstills (the weight stays while strength grows), nothing else clearly worse | 17% fewer; large drops in weight from 71 to 14 | Kept, **aim missed** |
 | May AST say "Declining"? | True in 70% of the weeks | 10%, and 14% with another rule | **Word removed** |
+| Does the last pace of a lifter go on? [Tried on 8,313 powerlifters](research/openpowerlifting.md) | 10% less error than "no change" | 10% to 60% more, for other people in later years | The rule for goals **stays strict** |
 
 **What did not work** is in the reports too. The missed aim stayed as it was written. A later review found an error by hand that the simulation could not see, because none of its people trained that way.
 
