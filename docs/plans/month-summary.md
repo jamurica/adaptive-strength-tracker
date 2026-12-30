@@ -1,6 +1,6 @@
 # Summary of a month
 
-**Status: implemented at the user's request on 2026-12-30, on `feat/month-summary`, and waiting for a review.** Not merged. Values in the examples are synthetic.
+**Status: implemented at the user's request on 2026-12-30, reviewed by another session and corrected on the same day.** Values in the examples are synthetic.
 
 ## 1. What the user decided
 
@@ -38,8 +38,8 @@ Everything is worked out on the request. No new table and no migration.
 - **A record is the one that stood at the end of the month.** A better one in a later month does not remove it. The value before is the one of the exercise's page, so it can be from the same month; its date is shown.
 - **One line for each exercise and comparison group:** the heaviest load if it is a record, else the one with the heaviest weight, and the number of further records. They open on the screen and stay closed in print.
 - **Estimates:** the five largest changes in percent, up or down, among those beyond the usual spread. How many stay within it, and how many cannot be compared, is said below. The spread needs 4 training days in 84; with fewer it is unknown, and with more than 10% the history is too uneven, as for stagnation. A change that comes only from body mass is not listed. The page says that a heavier load with fewer repetitions can give a lower estimate.
-- **The plan** is the one that is on now. AST does not store which one was on in a month.
-- **On paper:** two columns on A4. At most 10 exercises with records are printed, with the number of the others, and a long month gets a smaller text.
+- **The plan** is the one that is on now, because AST does not store which one was on in a month. After the review the user decided that it is shown only from the month in which it was made (`created_at` in local time), under "By the plan that is on now". In that month nothing stands beside it, because a 0 before the plan would not be a count.
+- **On paper:** two columns on A4. At most 10 exercises with records are printed, with the number of the others, and a long month gets a smaller text. Long names count as more lines.
 
 ## 4. Cases
 

@@ -125,14 +125,16 @@ class MonthCardioRead(APIModel):
 class MonthModuleRead(APIModel):
     label: str
     name: str | None
-    previous: int
+    # Null when the plan was made after the month before.
+    previous: int | None
     current: int
 
 
 class MonthPlanRead(APIModel):
-    """What the workouts counted as in the plan that is on now."""
+    """What the workouts counted as in the plan that is on now, from the month in which it was made."""
 
     plan_name: str
+    created_on: date
     modules: list[MonthModuleRead]
     outside: int
     unclear: int
@@ -162,7 +164,7 @@ class MonthSummaryRead(APIModel):
     current: PeriodRead
     # Finished, with a workout in both months.
     comparable: bool
-    # The day of the first workout, when it is inside one of the two periods.
+    # The day of the first workout, when it cuts one of the two months short.
     log_starts_on: date | None
     model: TrainingModelRead
     strength_model: ModelRead
@@ -177,7 +179,7 @@ class MonthSummaryRead(APIModel):
     # Null while the month is not over.
     estimates: EstimatesRead | None
     cardio: list[MonthCardioRead]
-    # Null without a plan, or without a workout of the month in it.
+    # Null without a plan, in a month before it was made, or without a workout of the month in it.
     plan: MonthPlanRead | None
     lighter_weeks: list[WeekRead]
     previous_lighter_weeks: list[WeekRead]
@@ -324,12 +326,19 @@ def plan_read(
     plan = active_plan(session, user_id=user_id)
     if plan is None:
         return None
+    # In the calendar of the training dates, as ``saved_on`` for a proposal.
+    created_on = plan.created_at.astimezone().date()
+    made_in = Month.of(created_on)
+    if Month.of(periods.current.start) < made_in:
+        return None
     workouts = followed_plan(session, choices, plan, user_id=user_id).progress.workouts
 
     def of(period: Period) -> list[PlannedWorkout]:
         return [item for item in workouts if within(item.workout.performed_on, period)]
 
-    previous, current = of(periods.previous), of(periods.current)
+    compared = Month.of(periods.previous.start) >= made_in
+    previous = of(periods.previous) if compared else []
+    current = of(periods.current)
     if not current:
         return None
     before, now = (Counter(item.label for item in items) for items in (previous, current))
@@ -341,9 +350,13 @@ def plan_read(
     }
     return MonthPlanRead(
         plan_name=plan.name,
+        created_on=created_on,
         modules=[
             MonthModuleRead(
-                label=label, name=names[label], previous=before[label], current=now[label]
+                label=label,
+                name=names[label],
+                previous=before[label] if compared else None,
+                current=now[label],
             )
             for label in sorted(names)
         ],
@@ -359,6 +372,13 @@ def lighter_read(session: Session, period: Period, today: date, *, user_id: str)
         .order_by(LighterWeek.starts_on)
     )
     return [week_read(session, row, today) for row in rows]
+
+
+def log_start(days: Sequence[date], previous: Period) -> date | None:
+    """The first workout day, when it leaves the first days of one of the two months empty."""
+    if not days or days[0] <= previous.start or days[0].day == 1:
+        return None
+    return days[0]
 
 
 def chosen_periods(text: str | None, today: date) -> tuple[Month, MonthPeriods]:
@@ -419,7 +439,7 @@ def month_summary(
         previous=period_read(previous),
         current=period_read(current),
         comparable=comparable,
-        log_starts_on=days[0] if days and days[0] > previous.start else None,
+        log_starts_on=log_start(days, previous),
         model=training_model_read(DEFAULT_TRAINING_CONFIG),
         strength_model=model_read(model),
         workouts=count_pair(*counts, comparable),

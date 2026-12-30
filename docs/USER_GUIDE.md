@@ -280,7 +280,7 @@ Records, charts and analytics are recalculated from your history every time, so 
 
 - **Training:** workouts, weeks with a workout and counted sets. A week that lies in two months counts in both when it has a workout in both.
 - **Muscles:** weighted sets, and in brackets the direct ones, as in [Period comparison](#12-compare-two-periods).
-- **Modules of the plan** and **Lighter week** appear when there are any. The plan is the one that is on now, also for an earlier month.
+- **Modules of the plan** and **Lighter week** appear when there are any. The plan is always the one that is on now. It appears from the month in which it was made; earlier months have no plan. In that first month there is nothing beside it, and workouts logged before the plan do not count in it.
 - **How much is recorded:** how many working sets have an RIR, and how many workouts have sleep, energy and soreness.
 - **New records:** measured results that beat an earlier one, with the value before and its date. Each exercise shows its heaviest one; **more records** opens the others. They are the records as they stood at the end of the month, so a better result of a later month does not remove them.
 - **Estimated 1RM: largest changes:** up to five exercises, up or down, whose best estimate changed by more than it usually moves between two of your training days. Those within that usual spread are only counted. Each month needs at least 2 workouts with an estimate of the exercise. Estimates are not measured results.

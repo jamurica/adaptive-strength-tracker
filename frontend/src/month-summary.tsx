@@ -6,16 +6,17 @@ import { useResource } from './hooks'
 import { weekLine } from './lighter-week-format'
 import { labels, messages } from './messages'
 import {
-  PRINTED_EXERCISES, SHOWN_CHANGES, cardioTotalsText, changeText, logStartText, measuredRecords, monthChoices, monthName,
+  PRINTED_EXERCISES, SHOWN_CHANGES, cardioTotalsText, changeText, exerciseRecords, logStartText, monthChoices, monthName,
   noComparisonText, otherEstimates, percentText, periodName, printSize, shiftedMonth, shortMonth, spreadText,
 } from './month-format'
 import { links, navigate } from './navigation'
-import { formatKg, formatRecordValue, groupTitle, recordLabel } from './records-format'
+import { formatKg, formatRecordValue, groupKey, groupTitle, recordLabel } from './records-format'
 import type { ComparisonGroup, MonthSummaryData, PersonalRecord } from './types'
 import { PageHeader, ResourceFeedback } from './ui'
 
 const copy = messages.month
-const groupKey = (group: ComparisonGroup) => [group.exercise_id, groupTitle(group)].join('|')
+/** Equipment of two gyms can have the same name, so the key has its ID. */
+const rowKey = (group: ComparisonGroup & { exercise_id: string }) => `${group.exercise_id}|${groupKey(group)}`
 
 interface Row {
   key: string
@@ -58,14 +59,13 @@ function recordText(record: PersonalRecord, group: ComparisonGroup) {
 }
 
 function Records({ data }: { data: MonthSummaryData }) {
-  const exercises = data.records.map(({ group, records }) => ({ group, records: measuredRecords(records) }))
-    .filter(({ records }) => records.length > 0)
+  const exercises = exerciseRecords(data)
   return (
     <Section title={copy.records} hint={copy.recordsHint}>
       {exercises.length === 0 ? <p className="muted">{copy.noRecords}</p> : (
         <ul className="month-records">
           {exercises.map(({ group, records: [main, ...others] }, index) => (
-            <li key={groupKey(group)} className={index < PRINTED_EXERCISES ? undefined : 'not-printed'}>
+            <li key={rowKey(group)} className={index < PRINTED_EXERCISES ? undefined : 'not-printed'}>
               <a className="text-link" href={links.records(group.exercise_id)}>{group.exercise_name}</a>
               <span className="muted"> {groupTitle(group)}</span>
               <p>{recordText(main, group)}</p>
@@ -101,7 +101,7 @@ function Estimates({ data, columns }: { data: NonNullable<MonthSummaryData['esti
       {data.changes.length === 0 ? <p className="muted">{copy.noChanges}</p> : (
         <MonthTable label={copy.estimates} columns={[copy.exercise, ...columns, copy.change, copy.spread]}
           rows={data.changes.slice(0, SHOWN_CHANGES).map((item) => ({
-            key: groupKey(item.group),
+            key: rowKey(item.group),
             label: <>
               <a className="text-link" href={links.progress(item.group.exercise_id)}>{item.group.exercise_name}</a>
               <span className="muted month-group">{groupTitle(item.group)}</span>
@@ -119,15 +119,20 @@ function Estimates({ data, columns }: { data: NonNullable<MonthSummaryData['esti
   )
 }
 
-function Plan({ plan, columns }: { plan: NonNullable<MonthSummaryData['plan']>; columns: string[] }) {
+function Plan({ plan, month, columns: [current, previous] }: { plan: NonNullable<MonthSummaryData['plan']>; month: string; columns: string[] }) {
+  // In the month in which the plan was made there is nothing to stand beside it.
+  const compared = plan.created_on.slice(0, 7) < month
   return (
     <Section title={copy.plan} hint={copy.planHint(plan.plan_name)}>
       {plan.modules.length > 0 && (
-        <MonthTable label={copy.plan} columns={[copy.module, ...columns]}
+        <MonthTable label={copy.plan} columns={[copy.module, current, ...(compared ? [previous] : [])]}
           rows={plan.modules.map((item) => ({
-            key: item.label, label: copy.moduleName(item.label, item.name), values: [String(item.current), String(item.previous)],
+            key: item.label,
+            label: copy.moduleName(item.label, item.name),
+            values: [String(item.current), ...(item.previous !== null ? [String(item.previous)] : [])],
           }))} />
       )}
+      {!compared && <p className="hint">{copy.planSince(formatDate(plan.created_on))}</p>}
       {plan.outside > 0 && <p>{copy.outside(plan.outside)}</p>}
       {plan.unclear > 0 && <p>{copy.unclear(plan.unclear)}</p>}
     </Section>
@@ -174,7 +179,7 @@ function Summary({ data }: { data: MonthSummaryData }) {
                 {data.unassigned_sets > 0 && <p className="hint">{copy.unassigned(data.unassigned_sets)}</p>}
               </Section>
             )}
-            {data.plan && <Plan plan={data.plan} columns={columns} />}
+            {data.plan && <Plan plan={data.plan} month={data.month} columns={columns} />}
             {lighter.length > 0 && (
               <Section title={messages.lighterWeek.name}>
                 <ul className="month-others">{lighter.map((week) => <li key={week.id}>{weekLine(week)}</li>)}</ul>

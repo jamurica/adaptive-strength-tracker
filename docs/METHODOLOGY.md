@@ -183,6 +183,7 @@ One calendar month beside the month before (DECISIONS 123). Workouts, sets, musc
 - A month is over from the first day after it. Until then it stands beside the same days of the month before (at most to its last day), and no difference is given. Without a completed workout on one side there is none either.
 - **Records** are the measured ones as of the last day of the month that were set in it and beat an earlier result, not only by a change of body mass. The value before is that of the exercise's page and can be from the same month.
 - **Change of an estimate:** the best raw estimated 1RM of the two months, with at least 2 workouts with an estimate in each. It is listed when its size in percent, rounded to one decimal place as shown, is greater than the usual spread, and not when the same sets give no change without the body mass.
+- **Modules:** what the workouts count as in the plan that is on now, from the month in which it was made. The month before it has none, not 0.
 - **Usual spread:** the noise band of [stagnation](#stagnation), the median absolute change between consecutive training days in the 84 days up to the end of the month, at least 2%. It is unknown with fewer than 4 such days or above 10%. It is a rule of thumb, not a confidence interval.
 
 ### Dashboard indicators

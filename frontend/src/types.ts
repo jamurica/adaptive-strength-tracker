@@ -866,7 +866,7 @@ export interface MonthSummaryData {
   current: AnalysisPeriod
   /** Finished, with a workout in both months. */
   comparable: boolean
-  /** The day of the first workout when it is inside one of the two periods. */
+  /** The day of the first workout when it cuts one of the two months short. */
   log_starts_on: string | null
   model: TrainingModel
   strength_model: StrengthModel
@@ -904,7 +904,9 @@ export interface MonthSummaryData {
   cardio: { kind: CardioKind; previous: CardioTotals; current: CardioTotals }[]
   plan: {
     plan_name: string
-    modules: { label: string; name: string | null; previous: number; current: number }[]
+    created_on: string
+    /** `previous` is null when the plan was made after the month before. */
+    modules: { label: string; name: string | null; previous: number | null; current: number }[]
     outside: number
     unclear: number
   } | null

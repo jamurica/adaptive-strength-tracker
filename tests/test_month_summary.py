@@ -6,13 +6,16 @@ second part has the cases: empty, only cardio, one workout, turn of the year and
 
 import re
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 from ast_app.analytics.months import Month, month_periods, weeks_with
 from ast_app.config import Settings
+from ast_app.database import make_engine
+from ast_app.models import TrainingPlan
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 from test_own_plans_api import BENCH, CURL, PULL_UP, ROW, SQUAT, line, send
 
 API = "/api/v1"
@@ -407,6 +410,14 @@ def test_one_workout_is_no_record_and_starts_the_log(
     assert (found["recorded"]["with_rir"], found["recorded"]["working_sets"]) == (3, 3)
 
 
+def test_a_log_from_the_first_day_leaves_no_month_short(
+    client: TestClient, exercises: dict[str, str]
+) -> None:
+    log(client, "2026-11-01", [(exercises[BENCH], 60, 8)])
+    assert month(client, "2026-11")["log_starts_on"] is None
+    assert month(client, "2026-12")["log_starts_on"] is None
+
+
 def test_the_turn_of_the_year(client: TestClient, exercises: dict[str, str]) -> None:
     bench = exercises[BENCH]
     log(client, "2026-12-30", [(bench, 60, 8)])
@@ -529,8 +540,18 @@ def test_too_few_training_days_have_no_known_spread(
     assert (found["changes"], found["spread_unknown"]) == ([], 1)
 
 
+def made_on(settings: Settings, plan: str, moment: datetime) -> None:
+    """Move the day on which a plan was made. The API always takes the present one."""
+    engine = make_engine(settings)
+    try:
+        with Session(engine) as session, session.begin():
+            session.get_one(TrainingPlan, plan).created_at = moment
+    finally:
+        engine.dispose()
+
+
 def test_modules_and_lighter_weeks_agree_with_their_pages(
-    client: TestClient, exercises: dict[str, str]
+    client: TestClient, exercises: dict[str, str], settings: Settings
 ) -> None:
     bench, row, squat, curl = (exercises[name] for name in (BENCH, ROW, SQUAT, CURL))
     plan = {
@@ -543,6 +564,7 @@ def test_modules_and_lighter_weeks_agree_with_their_pages(
         ],
     }
     saved = send(client, "POST", "/plans", plan)
+    made_on(settings, saved["id"], datetime(2026, 11, 15, 12, tzinfo=UTC))
     assert month(client, "2026-12")["plan"] is None
     log(client, "2026-11-20", [(bench, 60, 8), (row, 50, 8)])
     log(client, "2026-12-02", [(bench, 60, 8), (row, 50, 8)])
@@ -552,6 +574,7 @@ def test_modules_and_lighter_weeks_agree_with_their_pages(
     found = month(client, "2026-12")["plan"]
     assert found == {
         "plan_name": "Synthetic plan",
+        "created_on": "2026-11-15",
         "modules": [
             {"label": "A", "name": "Press", "previous": 1, "current": 2},
             {"label": "B", "name": None, "previous": 0, "current": 1},
@@ -562,6 +585,16 @@ def test_modules_and_lighter_weeks_agree_with_their_pages(
     page = get(client, f"/plans/{saved['id']}/workouts")
     december = [item for item in page if item["performed_on"].startswith("2026-12")]
     assert len([item for item in december if item["verdict"] == "counted"]) == 3
+
+    # The month in which the plan was made has nothing beside it, and an earlier one no plan.
+    found = month(client, "2026-11")["plan"]
+    assert found["modules"] == [{"label": "A", "name": "Press", "previous": None, "current": 1}]
+    log(client, "2026-10-20", [(bench, 60, 8), (row, 50, 8)])
+    assert month(client, "2026-10")["plan"] is None
+    # The day is the one of this computer: late on 30 November here can be December in UTC.
+    late = datetime(2026, 11, 30, 23, 30).astimezone(UTC)
+    made_on(settings, saved["id"], late)
+    assert month(client, "2026-11")["plan"]["created_on"] == "2026-11-30"
 
     # A week over the end of a month belongs to both.
     week = send(client, "POST", "/lighter-weeks", {"starts_on": "2026-11-28"}, 201)

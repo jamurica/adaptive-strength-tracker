@@ -110,10 +110,17 @@ describe('the printed page', () => {
   it('needs a smaller text only for a long month', () => {
     const short = summary({ muscles: [], plan: null, records: [], estimates: null, cardio: [], lighter_weeks: [], previous_lighter_weeks: [] })
     const many = <T,>(length: number) => Array.from({ length }, () => ({})) as T[]
+    const withRecords = (length: number, exercise_name: string, equipment_name: string | null = null) => Array.from({ length }, () => ({
+      group: { exercise_name, equipment_name, loading_convention: 'total', execution: 'bilateral' }, records: [record('weight', 100)],
+    })) as unknown as MonthSummaryData['records']
     expect(printSize(short)).toBe('')
     expect(printSize({ ...short, muscles: many(20) })).toBe('')
-    expect(printSize({ ...short, records: many(40) })).toBe('')
+    expect(printSize({ ...short, records: withRecords(40, 'Leg Press') })).toBe('')
     expect(printSize({ ...short, muscles: many(31) })).toBe('month-long')
-    expect(printSize({ ...short, records: many(10), cardio: many(12) })).toBe('month-longer')
+    expect(printSize({ ...short, records: withRecords(10, 'Leg Press'), cardio: many(12) })).toBe('month-longer')
+    // An estimate alone is no line on the page, and a long name takes more of them.
+    expect(printSize({ ...short, records: withRecords(10, 'Leg Press').map((item) => ({ ...item, records: [record('raw_e1rm', 130)] })) })).toBe('')
+    expect(printSize({ ...short, records: withRecords(10, 'Synthetic press '.repeat(5), 'Synthetic station '.repeat(5)) })).toBe('month-long')
+    expect(printSize({ ...short, records: withRecords(10, 'Synthetic press '.repeat(5), 'Synthetic station '.repeat(5)), cardio: many(25) })).toBe('month-longest')
   })
 })

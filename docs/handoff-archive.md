@@ -3959,3 +3959,45 @@ VERIFIED without a finding: 379 answers of a temporary copy of the user's databa
 **Checks, VERIFIED on 2026-12-30:** the 2129 tests of the program in three parts with the program's own `.venv` (the new test file is skipped there, without the libraries); 28 tests of the study in `.ast-local\research-venv`; Ruff check and format; `pip check`. The SHA-256 of the user's database is the one of the start. Not run: Vitest, Playwright and the iPhone suite, because no code of the program changed.
 
 **Kept in `.ast-local/openpowerlifting`:** the archive with its date and headers, the cleaned parts, the log of the openings, the results of the first opening, the logs, and the scripts of the agent.
+
+## Publication of the OpenPowerlifting study and the summary of a month (2026-12-30)
+
+User request of 2026-12-30, without supervision. Permission: merge and push of stage A. Stage B stays on its branch, **no merge and no push**. The working database is not changed.
+
+**Decided by the user:** the missed limit and the proposal that was taken back stay in the study as they are written. The rules for goals do not change.
+
+**A · Publication of the OpenPowerlifting study: DONE.** Merged and pushed as `0d71407`, the branch is deleted. VERIFIED before the push: no data file, name, path or group under 50 people in any commit; 2129 pytest, 28 tests of the study, 312 Vitest, Ruff, `pip check`, ESLint and build. CI run 62 succeeded in every job, with the iPhone.
+
+**B · Summary of a month: IMPLEMENTED, waiting for a review.** Branch `feat/month-summary` from the new `main`, not merged and not pushed, so there is no CI run for it. The plan is [month-summary.md](plans/month-summary.md).
+
+- One page for a chosen month, the last finished one at first, with the previous and the next one. Opened from Dashboard and History. Printed on one A4 page.
+- Content: workouts and weeks with a workout, sets and muscles, new records with the value before, exercises with the largest change of estimated strength, cardio, modules of a plan and a lighter week if there were any, how many sets have an RIR and how many workouts sleep, energy and soreness.
+- The month before stands beside each value. A comparison only with data on both sides, with the number of workouts. An unfinished month is labelled so and does not look like a drop.
+- Only facts: no judgement, advice, forecast or word about declining form. Measured and estimated apart. A change of an estimate smaller than the usual spread of the exercise is not shown as progress.
+- The numbers come from the existing rules and must agree with their pages; a test compares them for every month of the demo. No new table; if a migration is needed, write down why and stop.
+- Cases: empty month, only cardio, one workout, turn of the year, a workout entered later, two workouts on a day, an exercise in two comparison groups.
+- September to December on a temporary copy of the user's database. The user's numbers only in the report to the user, never here.
+- USER_GUIDE, the local Polish guides, screenshots of the demo, tests, full verification with Playwright, a checklist for the review here.
+- Report: hashes, tests, CI, picture of the page and of the print from the demo, the user's December, decisions for the user.
+
+**State of B, VERIFIED on 2026-12-30 unless said otherwise:**
+
+- Code `6d3611a`, documents and pictures in the commit after it. No migration (`alembic check`: nothing new). DECISIONS 123 has the details that the agent chose.
+- 2162 pytest (33 new, `tests/test_month_summary.py`), 324 Vitest (12 new), Ruff, ESLint, `tsc`, build, `pip check`. Playwright: 183 passed and 5 skipped. The 28 tests of the study were not repeated, since nothing in `research/` changed. The iPhone suite was not run, because it runs only in CI.
+- Every month of the demo agrees with Training history, Period comparison, the pages of the exercises, Cardio, stagnation and Data for the next stages. The same comparison passed for September to December on a temporary copy of the user's database, which is deleted. The SHA-256 of the original is unchanged.
+- Each month of the demo and an invented month with everything in it print on one page (Chrome).
+- One fault found by the comparison and fixed: a change equal to the usual spread was listed because of rounding.
+- Body measurements now load on demand, because the texts of the new page took the main file over 500 kB.
+
+**Checklist for the review of B:**
+
+- [ ] `month_summary.py`: every loader gets the owner; the endpoint is in `tests/test_owner_scoping.py`; nothing is written.
+- [ ] `analytics/months.py`: the last day of a month is unfinished; 29 to 31 March beside February; January beside December; year 1.
+- [ ] `usual_spread` in `stagnation.py`: `assess_stagnation` gives the same as before; the 84 days end with the month, not today.
+- [ ] `same_recorded_inputs` and `beats_earlier` in `analytics/records.py`: **After this workout** is unchanged.
+- [ ] Records: a value that a later month beat stays in its month; a workout entered later changes past months.
+- [ ] An unfinished month: no difference, no table of estimates, "so far" in the title, the same days beside it.
+- [ ] The texts in `messages.ts` under `month`: no judgement, advice, forecast or word about form.
+- [ ] Print in another browser than Chrome (`zoom` in the print styles), and `printSize` with long names of equipment.
+- [ ] The plan of now is shown for earlier months. Is the sentence on the page clear enough?
+- [ ] After the merge: move this stage to the archive, a CI run with the iPhone suite, then the number of a release.

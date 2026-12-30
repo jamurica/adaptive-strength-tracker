@@ -889,7 +889,8 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
 @media print {
   :root { color-scheme: light; color: #000; background: #fff; }
   body { background: #fff; color: #000; }
-  .app-shell { display: block; }
+  /* With a height of its own, Firefox prints an empty page after a page of another name. */
+  .app-shell { display: block; min-height: 0; }
   .sidebar, .skip-link, .notification, .screen-only { display: none !important; }
   main { padding: 0; max-width: none; display: block; }
   .print-sheet { display: block; font-size: 10.5pt; }
@@ -933,7 +934,8 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   .month-page .month-records summary::before { content: ' · '; white-space: pre; }
   .month-long { zoom: .9; }
   .month-longer { zoom: .78; }
-  .month-longer .data-table :is(th, td) { padding-block: .35mm; }
+  .month-longest { zoom: .7; }
+  :is(.month-longer, .month-longest) .data-table :is(th, td) { padding-block: .35mm; }
   .month-page .month-others { gap: .5mm; }
   .month-page .month-rules { margin-top: 2mm; }
 }

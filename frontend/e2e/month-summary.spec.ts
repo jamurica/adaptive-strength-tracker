@@ -72,10 +72,10 @@ test('shows a month beside the one before it, over the turn of a year', async ({
 })
 
 /** Every part of the page at its longest: 21 muscles, 30 exercises with records, all kinds of cardio, a long plan. */
-function fullMonth() {
+function fullMonth(names = { exercise: 'Single-Arm Synthetic Machine Press', equipment: 'Synthetic station number' }) {
   const group = (index: number) => ({
     exercise_id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, equipment_id: null,
-    exercise_name: `Single-Arm Synthetic Machine Press ${index}`, equipment_name: `Synthetic station number ${index}`,
+    exercise_name: `${names.exercise} ${index}`, equipment_name: `${names.equipment} ${index}`,
     loading_convention: 'per_side', execution: 'unilateral', load_basis: 'recorded',
   })
   const previous = { value: 112.5, performed_on: '2026-11-20', body_mass_kg: null }
@@ -109,7 +109,7 @@ function fullMonth() {
     },
     cardio: ['pool', 'run', 'treadmill', 'bike', 'elliptical', 'other'].map((kind) => ({ kind, previous: cardio, current: cardio })),
     plan: {
-      plan_name: 'Synthetic plan with a long name', outside: 2, unclear: 1,
+      plan_name: 'Synthetic plan with a long name', created_on: '2026-10-05', outside: 2, unclear: 1,
       modules: ['A', 'B', 'C', 'D', 'E', 'F'].map((label) => ({ label, name: 'Synthetic push day', previous: 3, current: 4 })),
     },
     lighter_weeks: [week], previous_lighter_weeks: [{ ...week, id: 'before', starts_on: '2026-11-02', ends_on: '2026-11-08' }],
@@ -117,18 +117,39 @@ function fullMonth() {
   }
 }
 
-test('prints on one page of A4, also when every part is full', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Only Chromium makes a PDF.')
-  await page.route('**/api/v1/analytics/month?*', (route) => route.fulfill({ json: fullMonth() }))
+const longNames = {
+  exercise: 'Single-Arm Half-Kneeling Synthetic Press With Rotation And A Long Name',
+  equipment: 'Very long name of the synthetic converging incline press station by the window',
+}
+
+for (const [part, month] of [['every part is full', fullMonth()], ['the names are long', fullMonth(longNames)]] as const) {
+  test(`prints on one page of A4, also when ${part}`, async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium makes a PDF.')
+    await page.route('**/api/v1/analytics/month?*', (route) => route.fulfill({ json: month }))
+    await page.goto('/#/history/month/2026-12')
+    await expect(page.getByRole('heading', { name: 'Month summary · December 2026', exact: true })).toBeVisible()
+    await expectNoHorizontalOverflow(page)
+    await page.getByText('2 more records', { exact: true }).first().click()
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.getByText('20 more exercises with records on the page in AST.', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeHidden()
+    await expect(page.getByRole('navigation')).toBeHidden()
+    // A height of the window here is an empty second page in Firefox, which no test can print.
+    await expect(page.locator('.app-shell')).toHaveCSS('min-height', '0px')
+    const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+    expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
+    expect(pdf).toMatch(/\/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/)
+  })
+}
+
+test('shows the plan alone in the month in which it was made', async ({ page }) => {
+  const month = fullMonth()
+  const plan = { ...month.plan, created_on: '2026-12-08', modules: month.plan.modules.map((item) => ({ ...item, previous: null })) }
+  await page.route('**/api/v1/analytics/month?*', (route) => route.fulfill({ json: { ...month, plan } }))
   await page.goto('/#/history/month/2026-12')
-  await expect(page.getByRole('heading', { name: 'Month summary · December 2026', exact: true })).toBeVisible()
-  await expectNoHorizontalOverflow(page)
-  await page.getByText('2 more records', { exact: true }).first().click()
-  await page.emulateMedia({ media: 'print' })
-  await expect(page.getByText('20 more exercises with records on the page in AST.', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeHidden()
-  await expect(page.getByRole('navigation')).toBeHidden()
-  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
-  expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
-  expect(pdf).toMatch(/\/MediaBox\s*\[0 0 59[45][.\d]* 84[12][.\d]*\]/)
+  const section = page.getByRole('region', { name: 'Modules of the plan', exact: true })
+  await expect(section).toContainText('By the plan that is on now, Synthetic plan with a long name.')
+  await expect(section).toContainText('The plan is from Dec 8, 2026. Workouts logged before that do not count in it.')
+  await expect(section.getByRole('columnheader')).toHaveText(['Module', 'December 2026'])
+  await expect(row(page, 'Modules of the plan', 'A · Synthetic push day').getByRole('cell')).toHaveText(['4'])
 })

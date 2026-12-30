@@ -2,7 +2,7 @@ import { differenceText, formatNumber } from './analytics-format'
 import { distanceText, durationText } from './cardio-format'
 import { formatDate, fromDateKey } from './dates'
 import { locale, messages } from './messages'
-import { headlineRecords } from './records-format'
+import { groupTitle, headlineRecords } from './records-format'
 import type { AnalysisPeriod, CardioKind, CardioTotals, Difference, MonthSummaryData, PersonalRecord } from './types'
 
 const copy = messages.month
@@ -14,6 +14,11 @@ export const SHOWN_CHANGES = 5
 /** The lines that fit into a printed column in the usual size of the text, and in the smaller one. */
 const USUAL_LINES = 46
 const SMALLER_LINES = 56
+const SMALL_LINES = 92
+/** Characters of a printed line: of a whole column, and of the first cell of the estimates. */
+const COLUMN_WIDTH = 72
+const NAME_WIDTH = 40
+const GROUP_WIDTH = 52
 
 /** "December 2026" for `2026-12`. */
 export function monthName(month: string): string {
@@ -73,6 +78,12 @@ export function measuredRecords(records: PersonalRecord[]): PersonalRecord[] {
   return main ? [main, ...measured.filter((record) => record !== main)] : []
 }
 
+/** The exercises with a measured record, each with its records. */
+export function exerciseRecords(data: MonthSummaryData) {
+  return data.records.map(({ group, records }) => ({ group, records: measuredRecords(records) }))
+    .filter(({ records }) => records.length > 0)
+}
+
 /** "4 entries · 1 h 30 min · 3.75 km", and what the sums leave out. */
 export function cardioTotalsText(totals: CardioTotals, kind: CardioKind): string {
   if (totals.entries === 0) return messages.analytics.none
@@ -110,14 +121,21 @@ export function otherEstimates(estimates: NonNullable<MonthSummaryData['estimate
   ] as const).filter(([value]) => value > 0).map(([value, text]) => text(value))
 }
 
+const printedLines = (text: string, width: number) => Math.ceil(text.length / width)
+
 /** The class for a smaller printed text, when a column would not fit on the page. */
 export function printSize(data: MonthSummaryData) {
-  const { plan, records, estimates, cardio } = data
+  const { plan, estimates, cardio } = data
   const left = 16 + data.muscles.length + (plan ? plan.modules.length + 5 : 0)
     + (data.lighter_weeks.length + data.previous_lighter_weeks.length > 0 ? 4 : 0)
-  const right = 3 * Math.min(records.length, PRINTED_EXERCISES) + 3 * Math.min(estimates?.changes.length ?? 0, SHOWN_CHANGES)
+  const records = exerciseRecords(data).slice(0, PRINTED_EXERCISES)
+    .map(({ group }) => 2 + printedLines(`${group.exercise_name} ${groupTitle(group)}`, COLUMN_WIDTH))
+  const changes = (estimates?.changes ?? []).slice(0, SHOWN_CHANGES)
+    .map(({ group }) => 1 + printedLines(group.exercise_name, NAME_WIDTH) + printedLines(groupTitle(group), GROUP_WIDTH))
+  const right = [...records, ...changes].reduce((sum, lines) => sum + lines, 0)
     + (estimates ? 9 : 0) + (cardio.length > 0 ? 2 + 2 * cardio.length : 0) + 3
   const lines = Math.max(left, right)
   if (lines <= USUAL_LINES) return ''
-  return lines <= SMALLER_LINES ? 'month-long' : 'month-longer'
+  if (lines <= SMALLER_LINES) return 'month-long'
+  return lines <= SMALL_LINES ? 'month-longer' : 'month-longest'
 }
