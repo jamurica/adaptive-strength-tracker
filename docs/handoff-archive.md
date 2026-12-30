@@ -3885,3 +3885,38 @@ Commits on the branch: `824c6c6` (rules), `b42bc27` (cardio), `b3472ad` (templat
 - Pace of the treadmill in min/km, of the elliptical and other kinds in km/h; the longest entry by distance.
 - The CSV of workouts has no cardio; the file with all data has it.
 - A line for the obliques in a plan stays empty when AST has to choose, because they have no share in the proposals (DECISIONS 088). So no template has one.
+
+## Review, merge and release of cardio and templates, then the working database (from 2026-12-30)
+
+User request, without supervision. Permissions in the request: merge, push and release after a successful stage A; the migration of the working database in stage B after a green CI.
+
+**Decisions of the user:** an unclear cardio line holds the import until it is answered or unticked (stays). The units stay; the longest entry is by distance, and by time when the entries of a kind have none. The CSV of workouts has no cardio, and the export page says so. The obliques keep no share without a plan, but a line for them in a plan gets an exercise like every other muscle. The templates stay.
+
+**Stage A, review of `7e949cf..dabcf11` by the check list below, first without changing code.** Found:
+
+| Weight | Finding |
+| --- | --- |
+| P2 | `12.5 km rower 30 min` is read as the date 12 May with a ride of 30 min. The same holds for `1.2 km 5:20 min` below `Bieżnia`. The entry can be stored on a wrong day without a question |
+| P2 | `Bench 80x8, rower 10 min` becomes only cardio with a question, and the set is lost with the answer. On `main` it was an error of the strength line |
+| P2 | A line with one more number, such as `Rower 10 min poziom 5`, asks, but the page has no way to confirm that 10 min is right |
+| P3 | `20 x 25m` puts 25 m into the fields as if that were the whole distance |
+| P3 | `1 h 5 min 30 s`, `25'30"` and `Bieg ~5 km` are clear and are asked about, refused or skipped |
+| P3 | Part of a second typed in the preview gives an error of the server |
+| P3 | **Settings › All your data in one file** does not name cardio; a sentence in the comment of `document.py` is broken |
+
+VERIFIED without a finding: 379 answers of a temporary copy of the user's database (16 dates, also in gaps and breaks) before and after 83 cardio entries, and 392 of the demo, differ only in the cardio fields of the dashboard and of the data file; against `7e949cf` only the name of the rules differs too. 56,948 random strength texts keep every readable strength line, apart from names such as `Basen-BWx10 s`, which belong to the second P2. The same notes again add nothing, a stored day gets only its cardio and its workout stays the same. A data file from before cardio and one with it go into an empty database and in again. Weeks over the new year are right. Every template gives a full first workout on the empty database, the demo and the copy.
+
+**Corrected** (DECISIONS 120), each with tests: `94396b8` (obliques in a plan, `ast-own-plan-v5`), `ab91f52` (reader), `a9dfd24` (pages, texts). No P1 was found, so no second reviewer was needed. The page with the export says that the CSV has no cardio.
+
+**Full verification, VERIFIED on 2026-12-30 on the final code:** 2129 pytest in six parts, 312 Vitest, ESLint, `tsc`, build, Ruff check and format, `pip check`; Alembic on an empty database up, check, down to `0012`, up, down to base, up, check. Playwright desktop and mobile: 177 passed, 5 skipped. The simulated year with 12 people (1,754 workouts, 22,771 sets, the independent referee): 0 findings in all 22 checks for errors. The comparison and the five templates once more on the copies: the same result. The pages Cardio, the import preview, Training history and the templates have no sideways scrolling at 320 and 640 px (200 % zoom of 1280); a decimal comma in a number field is read; Escape brings the focus back. 43 pictures of the demo are taken again.
+
+**Merge and release:** fast-forward into `main`, pushed as `f05b3b3` (0.6.0a9), the branch deleted. Run 60 of "Verify" succeeded in every job, with the iPhone.
+
+**Stage B is done, VERIFIED on 2026-12-30:**
+
+- **Before:** AST was stopped, and the file had the checksum of the start of the stage. No workout and no plan was added since the last migration.
+- **Backup** with `scripts/backup_db.py` into the folder of the weekly task, without deleting an older one: integrity ok, all 31 tables and 1,677 rows the same.
+- **Trial** on another copy: every row the same, new is only the empty table `cardio_entries`. 379 answers of 0.6.0a8 on the old copy and of 0.6.0a9 on the migrated one are the same apart from the name of the rules, the new cardio fields and the head of the data file. 16 of them are refusals of the period comparison, which was asked without its periods.
+- **The working database** at `0013_cardio`: `alembic check` clean, integrity ok, 0 foreign key violations, rows and answers as in the trial. No cardio and no plan was added.
+- **Second copy** on `C:` with `scripts/offsite_backup.py copy`, read back; `restore` into a temporary file: the same 32 tables and rows.
+- **AST started with the shortcut** in 5.8 s: Dashboard, Cardio (empty), My plan with its five templates, Training history, Next workout and Settings open without an error and without a request that writes. Closed with Ctrl+C in its window; nothing is left running, and the file has the same checksum as before the start.
