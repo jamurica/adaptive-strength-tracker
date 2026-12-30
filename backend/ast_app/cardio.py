@@ -60,14 +60,17 @@ class CardioRead(CardioInput):
     updated_at: AwareDatetime
 
 
-class CardioWeek(APIModel):
-    week_start: CalendarDate
+class CardioTotals(APIModel):
     entries: int
     duration_s: int
     distance_m: int
-    # Entries of the week that the sums cannot count.
+    # Entries that the sums cannot count.
     without_duration: int
     without_distance: int
+
+
+class CardioWeek(CardioTotals):
+    week_start: CalendarDate
 
 
 class CardioBest(APIModel):
@@ -131,6 +134,16 @@ def monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
+def totals(entries: Sequence[CardioEntry]) -> CardioTotals:
+    return CardioTotals(
+        entries=len(entries),
+        duration_s=sum(entry.duration_s or 0 for entry in entries),
+        distance_m=sum(entry.distance_m or 0 for entry in entries),
+        without_duration=sum(entry.duration_s is None for entry in entries),
+        without_distance=sum(entry.distance_m is None for entry in entries),
+    )
+
+
 def weekly(entries: Iterable[CardioEntry], *, today: date, weeks: int) -> list[CardioWeek]:
     """The last calendar weeks up to ``today``, oldest first, also those without an entry."""
     by_week: dict[date, list[CardioEntry]] = defaultdict(list)
@@ -141,17 +154,8 @@ def weekly(entries: Iterable[CardioEntry], *, today: date, weeks: int) -> list[C
     result = []
     for back in range(weeks - 1, -1, -1):
         start = current - timedelta(weeks=back)
-        found = by_week.get(start, [])
-        result.append(
-            CardioWeek(
-                week_start=start,
-                entries=len(found),
-                duration_s=sum(entry.duration_s or 0 for entry in found),
-                distance_m=sum(entry.distance_m or 0 for entry in found),
-                without_duration=sum(entry.duration_s is None for entry in found),
-                without_distance=sum(entry.distance_m is None for entry in found),
-            )
-        )
+        found = totals(by_week.get(start, []))
+        result.append(CardioWeek(week_start=start, **found.model_dump()))
     return result
 
 

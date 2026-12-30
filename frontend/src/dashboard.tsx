@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, ChartColumn, ClipboardList, Dumbbell, NotebookPen, Plus, Timer } from 'lucide-react'
+import { Activity, CalendarDays, CalendarRange, ChartColumn, ClipboardList, Dumbbell, NotebookPen, Plus, Timer } from 'lucide-react'
 import { differenceText, formatNumber as formatAmount, optionalKg } from './analytics-format'
 import { distanceText, durationText } from './cardio-format'
 import { dateKey, formatDate } from './dates'
@@ -186,7 +186,9 @@ export function Dashboard() {
   const { data } = resource
   return (
     <>
-      <PageHeader title={messages.dashboard} />
+      <PageHeader title={messages.dashboard}>
+        <a className="button secondary" href={links.month()}><CalendarRange size={17} aria-hidden="true" />{messages.month.title}</a>
+      </PageHeader>
       <div className="workout-hero">{narrow ? [after, before] : [before, after]}</div>
       <ResourceFeedback {...resource} />
       {data && (

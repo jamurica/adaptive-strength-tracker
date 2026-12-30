@@ -26,6 +26,7 @@ const PeriodComparisonPage = lazy(
   () => import('./period-comparison').then((module) => ({ default: module.PeriodComparisonPage })),
 )
 const CardioPage = lazy(() => import('./cardio').then((module) => ({ default: module.CardioPage })))
+const MonthSummaryPage = lazy(() => import('./month-summary').then((module) => ({ default: module.MonthSummaryPage })))
 // Next-session targets (V0.3) load on demand too; they use no chart library.
 const NextSessionPage = lazy(() => import('./next-session').then((module) => ({ default: module.NextSessionPage })))
 const ProgressionHistoryPage = lazy(
@@ -98,6 +99,7 @@ export function App() {
   }, [notice])
 
   const savedMatch = /^#\/history\/saved\/([a-z0-9,-]+)$/i.exec(route)
+  const monthMatch = /^#\/history\/month(?:\/(\d{4}-\d{2}))?$/.exec(route)
   const trainMatch = /^#\/train\/([a-z0-9-]+)$/i.exec(route)
   const workoutMatch = /^#\/workouts\/([a-z0-9-]+)$/i.exec(route)
   const recordsMatch = /^#\/exercises\/([a-z0-9-]+)\/records$/i.exec(route)
@@ -107,6 +109,7 @@ export function App() {
   if (route === links.dashboard) page = <Dashboard />
   else if (route === links.history) page = <TrainingHistory notify={setNotice} />
   else if (savedMatch) page = <TrainingHistory key={savedMatch[1]} saved={savedMatch[1].split(',')} notify={setNotice} />
+  else if (monthMatch) page = <MonthSummaryPage month={monthMatch[1] ?? null} />
   else if (route === links.notebookImport) page = <NotebookImportPage notify={setNotice} />
   else if (route === links.library) page = <ExerciseLibrary />
   else if (route === links.analyticsVolume) page = <MuscleVolumePage />

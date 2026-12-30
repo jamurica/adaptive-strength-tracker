@@ -98,6 +98,11 @@ class PersonalRecord:
     def improvement(self) -> Decimal | None:
         return self.value - self.previous.value if self.previous is not None else None
 
+    @property
+    def beats_earlier(self) -> bool:
+        """Whether sets beat an earlier result. A first result, or a change of body mass, does not."""
+        return self.previous is not None and not self.improvement_from_body_mass_only
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GroupAnalysis:
@@ -145,7 +150,7 @@ def _evidence_order(entry: RecordEvidence) -> tuple[date, str, tuple[str, ...]]:
     return entry.performed_on, entry.workout_id, entry.set_ids
 
 
-def _same_recorded_inputs(
+def same_recorded_inputs(
     metric: RecordMetric, record: RecordEvidence, previous: RecordEvidence
 ) -> bool:
     """Whether both results rest on the same recorded weight and repetitions.
@@ -191,7 +196,7 @@ def _summarize(
     body_mass_only = (
         effective_load
         and previous is not None
-        and _same_recorded_inputs(metric, holders[0], previous.evidence)
+        and same_recorded_inputs(metric, holders[0], previous.evidence)
     )
     return PersonalRecord(
         metric=metric,

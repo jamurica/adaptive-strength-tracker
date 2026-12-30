@@ -1,4 +1,4 @@
-import { Copy, Download, NotebookPen, Pencil, Plus, Timer, Trash2, Upload } from 'lucide-react'
+import { CalendarRange, Copy, Download, NotebookPen, Pencil, Plus, Timer, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { csvExportUrl, write } from './api'
 import { CsvImportDialog } from './csv-import'
@@ -108,6 +108,7 @@ export function TrainingHistory({ notify, saved = [] }: { notify: (message: stri
   return (
     <>
       <PageHeader title={messages.trainingHistory}>
+        <a className="button secondary" href={links.month()}><CalendarRange size={17} aria-hidden="true" />{messages.month.title}</a>
         <a className="button secondary" href={links.notebookImport}><NotebookPen size={17} aria-hidden="true" />{copy.importNotebook}</a>
         <button className="button secondary" onClick={() => setImporting(true)}><Upload size={17} aria-hidden="true" />{copy.importCsv}</button>
         <a className="button secondary" href={csvExportUrl('workouts')} download><Download size={17} aria-hidden="true" />{copy.exportCsv}</a>

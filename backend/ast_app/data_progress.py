@@ -5,7 +5,7 @@ from the owner's completed workouts and saved proposals on request, and nothing 
 """
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import date, timedelta
 from enum import StrEnum
 from statistics import median
@@ -73,14 +73,20 @@ class DataProgressRead(APIModel):
     proposal_profile: ProfileName
 
 
+def completed_working_sets(observations: Iterable[SetObservation]) -> Iterator[SetObservation]:
+    """The sets that can have an RIR here: no warm-ups, back-off or drop sets."""
+    for item in observations:
+        if item.set_type in WORKING_TYPES and item.status == SetStatus.COMPLETED:
+            yield item
+
+
 def workouts_with_rir(observations: Iterable[SetObservation]) -> dict[str, date]:
     """Workouts, with their dates, in which enough completed working sets have an RIR."""
     sets: dict[str, list[bool]] = defaultdict(list)
     dates: dict[str, date] = {}
-    for item in observations:
-        if item.set_type in WORKING_TYPES and item.status == SetStatus.COMPLETED:
-            sets[item.workout_id].append(item.rir is not None)
-            dates[item.workout_id] = item.performed_on
+    for item in completed_working_sets(observations):
+        sets[item.workout_id].append(item.rir is not None)
+        dates[item.workout_id] = item.performed_on
     return {
         workout_id: dates[workout_id]
         for workout_id, recorded in sets.items()

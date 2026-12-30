@@ -20,6 +20,7 @@ from ast_app import (
     equipment,
     goals,
     lighter_weeks,
+    month_summary,
     muscles,
     next_workout,
     notation_api,
@@ -138,6 +139,7 @@ def create_app(settings: Settings | None = None, *, identify: Identify | None = 
         cardio.router,
         strength.router,
         training.router,
+        month_summary.router,
         progression.router,
         next_workout.router,
         # Before the plans, whose addresses would take "progress" for a plan.

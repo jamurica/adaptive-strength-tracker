@@ -4,6 +4,8 @@ export const links = {
   /** The history with what the workouts just saved have changed. */
   historySaved: (ids: string[]) => `#/history/saved/${ids.map(encodeURIComponent).join(',')}`,
   notebookImport: '#/history/notebook',
+  /** The last finished month, or the given one (`2026-12`). */
+  month: (month?: string) => month ? `#/history/month/${month}` : '#/history/month',
   train: '#/train',
   trainWorkout: (id: string) => `#/train/${encodeURIComponent(id)}`,
   workoutNew: '#/workouts/new',

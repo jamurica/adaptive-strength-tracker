@@ -429,8 +429,7 @@ def exercise_strength(
 def set_by(record: PersonalRecord, workout_id: str, performed_on: date) -> bool:
     """Whether the workout reached the record first and by its sets, not by a change of body mass."""
     return (
-        record.previous is not None
-        and not record.improvement_from_body_mass_only
+        record.beats_earlier
         and record.performed_on == performed_on
         and any(
             entry.workout_id == workout_id and entry.performed_on == performed_on

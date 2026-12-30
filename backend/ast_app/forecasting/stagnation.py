@@ -30,6 +30,7 @@ __all__ = [
     "is_active",
     "new_bests",
     "noise_band",
+    "usual_spread",
 ]
 
 
@@ -84,6 +85,25 @@ def new_bests(points: list[Point]) -> list[int]:
     return found
 
 
+def spread_points(in_range: list[Point], as_of: date, config: ForecastConfig) -> list[Point]:
+    return in_window(in_range, as_of, config.stagnation_noise_days)
+
+
+def usual_spread(
+    history: GroupHistory, as_of: date, config: ForecastConfig = DEFAULT_FORECAST_CONFIG
+) -> float | None:
+    """The change in percent that the estimate usually makes between two training days.
+
+    The noise band of stagnation, raised to its floor. None with too few points to measure it, or
+    when it is above the limit, so that no change would mean anything.
+    """
+    points = spread_points(list(e1rm_state(history.days, as_of, config).usable), as_of, config)
+    band = noise_band(points) if len(points) >= config.min_history_points else None
+    if band is None or band > config.stagnation_max_noise_pct:
+        return None
+    return max(band, config.stagnation_min_noise_pct)
+
+
 def assess_stagnation(
     history: GroupHistory, as_of: date, config: ForecastConfig = DEFAULT_FORECAST_CONFIG
 ) -> Stagnation:
@@ -130,7 +150,7 @@ def assess_stagnation(
             break_after_days=threshold,
             **base,
         )
-    band = noise_band(in_window(in_range, as_of, config.stagnation_noise_days))
+    band = noise_band(spread_points(in_range, as_of, config))
     facts: dict = {
         "noise_band_pct": band,
         "noise_floor_pct": config.stagnation_min_noise_pct,

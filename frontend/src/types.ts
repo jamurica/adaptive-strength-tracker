@@ -278,13 +278,17 @@ export interface CardioEntry {
   pace: CardioPace | null
 }
 
-export interface CardioWeek {
-  week_start: string
+export interface CardioTotals {
   entries: number
   duration_s: number
   distance_m: number
+  /** Entries that the sums cannot count. */
   without_duration: number
   without_distance: number
+}
+
+export interface CardioWeek extends CardioTotals {
+  week_start: string
 }
 
 export interface CardioBest {
@@ -831,6 +835,83 @@ export interface CountTile {
   previous: number
   current: number
   difference: Difference
+}
+
+/** Two counts of a month summary. The difference is null unless the months can be compared. */
+export interface MonthCount {
+  previous: number
+  current: number
+  difference: Difference | null
+}
+
+/** How much was written down beside the weights and repetitions. */
+export interface MonthRecorded {
+  working_sets: number
+  with_rir: number
+  workouts: number
+  sleep: number
+  energy: number
+  soreness: number
+  /** Workouts with all three. */
+  complete: number
+}
+
+export interface MonthSummaryData {
+  month: string
+  latest_month: string
+  /** The month of the first workout or cardio entry. */
+  first_month: string | null
+  finished: boolean
+  previous: AnalysisPeriod
+  current: AnalysisPeriod
+  /** Finished, with a workout in both months. */
+  comparable: boolean
+  /** The day of the first workout when it is inside one of the two periods. */
+  log_starts_on: string | null
+  model: TrainingModel
+  strength_model: StrengthModel
+  workouts: MonthCount
+  weeks: MonthCount
+  sets: MonthCount
+  unassigned_sets: number
+  muscles: {
+    muscle: string
+    name: string
+    previous_direct_sets: number
+    current_direct_sets: number
+    previous_weighted_sets: number
+    current_weighted_sets: number
+    difference: Difference | null
+  }[]
+  records: { group: NamedComparisonGroup; records: PersonalRecord[] }[]
+  /** Null while the month is not over. */
+  estimates: {
+    changes: {
+      group: NamedComparisonGroup
+      previous: SessionPoint
+      previous_sessions: number
+      current: SessionPoint
+      current_sessions: number
+      difference: Difference
+      change_pct: number
+      spread_pct: number
+    }[]
+    within_spread: number
+    body_mass_only: number
+    few_sessions: number
+    spread_unknown: number
+  } | null
+  cardio: { kind: CardioKind; previous: CardioTotals; current: CardioTotals }[]
+  plan: {
+    plan_name: string
+    modules: { label: string; name: string | null; previous: number; current: number }[]
+    outside: number
+    unclear: number
+  } | null
+  lighter_weeks: LighterWeek[]
+  previous_lighter_weeks: LighterWeek[]
+  recorded: MonthRecorded
+  previous_recorded: MonthRecorded
 }
 
 export interface TrainingOverviewData {
