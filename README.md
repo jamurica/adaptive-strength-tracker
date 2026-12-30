@@ -32,11 +32,11 @@ flowchart LR
 - **The rules are pure functions.** They know neither the database nor the web, and a test enforces that. The same log always gives the same answer.
 - **Results are computed from the logged sets,** not stored, so a corrected set corrects everything that follows from it.
 - **Rules have versions.** A saved target or forecast keeps the version that made it.
-- **Every push** runs about 2,100 backend, 310 frontend and 170 browser tests, 28 tests of the study with powerlifters, and the browser tests once more as on an iPhone.
+- **Every push** runs about 2,200 backend, 320 frontend and 190 browser tests, 28 tests of the study with powerlifters, and the browser tests once more as on an iPhone.
 
 ## How the rules are tested
 
-A limit that is chosen after the result proves nothing, so the aim and the limit are set first. For the simulated year and the changed rules, the git history shows it. The limit for forecasts is weaker: it was chosen on the demo and only then tried on a real log.
+A limit that is chosen after the result proves nothing, so the aim and the limit are set first. For the simulated year, the changed rules and the questions in ordinary words, the git history shows it. The limit for forecasts is weaker: it was chosen on the demo and only then tried on a real log.
 
 | Question | Limit | Result | Decision |
 | --- | --- | --- | --- |
@@ -46,12 +46,13 @@ A limit that is chosen after the result proves nothing, so the aim and the limit
 | Did the changes help? | 25% fewer standstills (the weight stays while strength grows), nothing else clearly worse | 17% fewer; large drops in weight from 71 to 14 | Kept, **aim missed** |
 | May AST say "Declining"? | True in 70% of the weeks | 10%, and 14% with another rule | **Word removed** |
 | Does the last pace go on? Tried on 8,313 [competitive powerlifters](research/openpowerlifting.md), who are **not users of AST** | At least 10% less error than "no change" | **Limit missed:** 10% to 60% more error. No other forecast met every limit either | The rule for goals stays as it is |
+| Can AST answer [questions in ordinary words](research/ask-your-data.md)? Tried with simple rules and three small language models | At least 90% right, at most 3% wrong answers | **Limit missed by all four:** at best 87.5% right and 3.3% wrong | **Not built.** AST has no such feature |
 
 **What did not work** is in the reports too. The missed aim stayed as it was written. A later review found an error by hand that the simulation could not see, because none of its people trained that way.
 
 **A simulation does not prove that the rules are good for a person.** Its people follow a formula with invented numbers. It finds errors and odd behaviour of the program and says nothing about training.
 
-Reports: [the simulated year](research/year-simulation.md), [the changed rules before and after](research/rules-after-simulation.md), [the first weight](docs/plans/own-plan.md#2-study-of-the-careful-start), [the forecasts](research/forecast-replay.md), [the powerlifters](research/openpowerlifting.md).
+Reports: [the simulated year](research/year-simulation.md), [the changed rules before and after](research/rules-after-simulation.md), [the first weight](docs/plans/own-plan.md#2-study-of-the-careful-start), [the forecasts](research/forecast-replay.md), [the powerlifters](research/openpowerlifting.md), [questions in ordinary words](research/ask-your-data.md).
 
 ## Limits
 

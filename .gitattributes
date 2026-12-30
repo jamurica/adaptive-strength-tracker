@@ -1,0 +1,2 @@
+# The checksum of the questions is published, so they keep their line endings on Windows too.
+research/ask_data/*.jsonl text eol=lf

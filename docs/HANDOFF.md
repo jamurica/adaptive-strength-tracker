@@ -27,9 +27,21 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-None. The last one, the review of the summary of a month and the trial Ask your data, is in the [archive](handoff-archive.md).
+User request of 2026-12-30 (night), without supervision. Permissions: merge and push of stages A and B, and the removal of `.ast-local/ask-your-data` and nothing else there. The working database is not changed. No new features; larger remarks are written here and in the report.
 
-The summary of a month is on `main` (`141b1df`, CI run 63 with the iPhone suite). The trial is on the branch `research/ask-your-data`, neither merged nor pushed, and changes nothing in AST: no candidate met the limit (DECISIONS 124).
+**A · The trial Ask your data goes to `main` as a record.** User decision: no page Ask and no second trial is planned; ROADMAP only says what one would need (new test questions, the same limit).
+
+- Checked: no model, log, own data, question about own training or path of this computer in any of the four commits; versions, licences and checksums stand in the report. AST loads nothing of it and gets no dependency.
+- The rules gave the same 120 outcomes and answers again on a newly made demo. Found: with `core.autocrlf` Git gave the questions other line endings on Windows, so their published checksum did not agree. `.gitattributes` keeps them; the committed files were right.
+- One row in the table of the README, and its numbers of tests. Then verification, merge, push, branch deleted, CI with the iPhone, and the folder removed.
+
+**B · Release 0.6.0a10,** branch `release/0.6.0a10` from the new `main`.
+
+- One known fault: after a change of the month with the keyboard the focus stays on the button that was used, and goes to its neighbour when there is no further month. A test in Playwright.
+- A fresh installation: a clean clone in a temporary folder, only by README and SETUP, the demo, the main pages. Corrections of the guides. The folder is removed.
+- Version, CHANGELOG, UPGRADE (no migration), PROJECT_STATUS, ROADMAP and HANDOFF: no stage marked as going on, and what waits for how much data.
+- AST on a temporary copy of the user's database: the summary of December and Next workout. The copy is removed.
+- Full verification, merge, push, branch deleted, CI with the iPhone. End on a clean `main`.
 
 ## Open issues
 
@@ -47,6 +59,6 @@ The summary of a month is on `main` (`141b1df`, CI run 63 with the iPhone suite)
 
 ## Next executable step
 
-1. The user decides whether `research/ask-your-data` is merged as a record of the trial, and when the release with the summary of a month is made (after the stage of prompts 47 and 48).
+1. The active stage: A, then B.
 2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
 3. The study of the careful start is repeated when 10 new exercises with free weights have a history.
