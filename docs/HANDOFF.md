@@ -4,14 +4,14 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Current state · 2026-12-30
 
-- **Release:** 0.6.0a8 on `main` ([CHANGELOG](../CHANGELOG.md)): the first loads and very large steps (DECISIONS 113 to 116), without a migration.
+- **Release:** 0.6.0a9 on `main` ([CHANGELOG](../CHANGELOG.md)): cardio, templates for a plan, the obliques in a plan and two rare cases of the rules (DECISIONS 117 to 121), with the migration `0013_cardio`.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Licence:** MIT since 2026-12-29 (user decision).
 - **The planned work is finished** (2026-12-29). The further stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" has six jobs beside each other since 2026-12-28: `code`, `python` in three parts, `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0012_lighter_weeks` since 2026-12-27, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan and no lighter week. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "The lighter week on `main`, release 0.6.0a6 and the working database at 0012"). Change it only at the user's request, after a backup.
-- **Branches:** `main` = `origin/main` = `7e949cf`, pushed on 2026-12-30 with the permission in the request. The work goes on in the local branch `feat/cardio-and-templates`, which is **neither merged nor pushed** without a new permission. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged).
+- **Branches:** the work is on `main`. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged).
 
 ## Environment
 
@@ -45,55 +45,18 @@ User request, without supervision. Permissions in the request: merge, push and r
 
 VERIFIED without a finding: 379 answers of a temporary copy of the user's database (16 dates, also in gaps and breaks) before and after 83 cardio entries, and 392 of the demo, differ only in the cardio fields of the dashboard and of the data file; against `7e949cf` only the name of the rules differs too. 56,948 random strength texts keep every readable strength line, apart from names such as `Basen-BWx10 s`, which belong to the second P2. The same notes again add nothing, a stored day gets only its cardio and its workout stays the same. A data file from before cardio and one with it go into an empty database and in again. Weeks over the new year are right. Every template gives a full first workout on the empty database, the demo and the copy.
 
-**Next:** the corrections with tests, the decision on the obliques, the full verification, merge, release 0.6.0a9, CI. Then stage B: a copy, a trial migration, the working database, a second copy on C: with a tried restore, a start with the shortcut. AST must not be closed by force; when it runs, stage B is left out.
+**Corrected** (DECISIONS 120), each with tests: `94396b8` (obliques in a plan, `ast-own-plan-v5`), `ab91f52` (reader), `a9dfd24` (pages, texts). No P1 was found, so no second reviewer was needed. The page with the export says that the CSV has no cardio.
 
-## Stage before it · cardio and plan templates (from 2026-12-30)
+**Full verification, VERIFIED on 2026-12-30 on the final code:** 2129 pytest in six parts, 312 Vitest, ESLint, `tsc`, build, Ruff check and format, `pip check`; Alembic on an empty database up, check, down to `0012`, up, down to base, up, check. Playwright desktop and mobile: 177 passed, 5 skipped. The simulated year with 12 people (1,754 workouts, 22,771 sets, the independent referee): 0 findings in all 22 checks for errors. The comparison and the five templates once more on the copies: the same result. The pages Cardio, the import preview, Training history and the templates have no sideways scrolling at 320 and 640 px (200 % zoom of 1280); a decimal comma in a number field is read; Escape brings the focus back. 43 pictures of the demo are taken again.
 
-User request, without supervision, by the standing rules of AGENTS.md. Everything after stage A stays on `feat/cardio-and-templates`, without merge or push. The user's database is not changed. A commit after each stage, a check list for the review here.
-
-**Stage A, tidying up. Done.** `7e949cf` is pushed. The 18 folders `ast-year-*` and the four worktrees of the interrupted session are deleted, after checking that no process used them, that the worktrees had no changes, and that every commit in their reflogs is on `main`.
-
-**Stage B, two rare cases of the rules. Done**, `ast-progression-v6` (DECISIONS 117). VERIFIED: 1989 pytest in eight parts, 298 Vitest, lint, types, build, Ruff. Before and after (`7e949cf`): 24,000 random histories with 2,017 differences, all in the two cases; 1,067 past targets of a temporary copy of the user's database and 536 of the demo without a difference; the sample results of the demo differ only in the name of the rules. The two cases:
-- The lightest load of an equipment list always counts as the next one when a lighter one is used: after 9 kg with a list from 10 kg on, 10 kg and not 15.
-- After two sessions of nothing but zeros the target is one available step lighter, with a clear reason. When there is no lighter one, the page says so.
-
-**Stage C, cardio. Done** (DECISIONS 118, [plan](plans/cardio.md), migration `0013_cardio`): entries with their pace, the page Cardio, the dashboard, the import from notes with questions for unclear lines, the full export and import. VERIFIED: 2092 pytest in eight parts (one test of the dashboard did not know the new fields; corrected and passed), 304 Vitest, lint, types, build, Ruff; Playwright for cardio and the notebook, desktop and mobile; 41 pictures of the demo.
-- Cardio changes nothing else: 199 answers of a temporary copy of the user's database (1,067 targets, proposals, plan, muscle map, records, data conditions and more) before and after 67 added entries, and 190 of the demo before and after 88: no difference. Against `7e949cf` only the name of the rules differs. The strength part of the preview of the user's own notes is the same byte for byte.
-- The three examples: `Basen 600m x25 min` is pool, 25 min, 600 m, 4:10 min/100 m; `Basen 200m 10 min` is pool, 10 min, 200 m, 5:00 min/100 m; `Bieżnia 1.2 km 5:20 min` is treadmill, 5 min 20 s, 1.2 km, 4:27 min/km. None of them asks anything.
-- The user's database stays at `0012` and needs `0013_cardio` when the branch is merged, only at an explicit request.
-
-**Stage D, templates of My plan. Done** (DECISIONS 119): five templates fill in the form and save nothing; one line of all names an exercise. VERIFIED: 10 new pytest (each template on the empty catalog in every profile, and on the demo: every line gets an exercise of its own, at most two hints), 312 Vitest, lint, types, all 24 Playwright cases of the own plan on desktop and mobile. The full suites run once more at the end.
-
-**Final verification:** VERIFIED on 2026-12-30: 2102 pytest in eight parts, 312 Vitest, lint, types, build, Ruff; Alembic on an empty database up, check, down to `0012`, up, down to base, up. Playwright: the full run had 176 passed, 5 skipped and one failure, `catalog.spec.ts` on desktop: the new entry Cardio had pushed the navigation under the message "saved", which then covered the link Administration in a low window. The navigation is now closer together in windows up to 52rem high, the test checks that the message covers no link, and all 91 desktop cases passed after it; the rule does not apply to the mobile layout. The pictures of the demo are taken again. The SHA-256 of the user's database is the one of before the work. Not run: the simulated year with the new rules, and the iPhone suite.
-
-### Check list for the review
-
-Commits on the branch: `824c6c6` (rules), `b42bc27` (cardio), `b3472ad` (templates), and the last one with the navigation and this file.
-
-1. **Rules:** 9 kg with a list from 10 kg gives 10 kg; a grid of an increment keeps its smallest step; assistance is mirrored. Two sessions of zeros give one step less with its reason, and a message at the lightest load. No other target changes against `7e949cf`.
-2. **Migration `0013_cardio`** both ways on a copy at `0012`, and a backup of `0012` with its restore.
-3. **Cardio never reaches the training:** nothing but `cardio.py`, `notebook.py`, `data_file.py` and the dashboard reads `cardio_entries`. Repeat the comparison on a copy.
-4. **Owner scoping** of every endpoint of cardio, the import, the export and the dashboard; 404 for the entry of another owner.
-5. **The import:** the strength entries of any notes are as before; `5:20 min` is a time; unclear lines ask; the same notes twice add nothing; a stored day gets only its cardio.
-6. **A behaviour to judge:** an unclear cardio line now holds back the import until it is answered or unticked. Before, it was skipped with a warning.
-7. **Export and import of all data** with cardio, and a file from before it.
-8. **Templates:** nothing is saved before the button; unsaved entries are asked about; a saved plan stays; hints appear at once; the one named exercise takes a logged one first.
-9. **Pages** Cardio, import preview and My plan with the keyboard, at a width of 320 px and with 200 % zoom.
-10. **The iPhone suite** runs only in CI, so it has not seen these pages.
-
-### Open decisions of this stage, for the user
-
-- Merge, push and a release; then the migration of the working database.
-- Pace of the treadmill in min/km, of the elliptical and other kinds in km/h; the longest entry by distance.
-- The CSV of workouts has no cardio; the file with all data has it.
-- A line for the obliques in a plan stays empty when AST has to choose, because they have no share in the proposals (DECISIONS 088). So no template has one.
+**Next:** merge, push, CI with the iPhone. Then stage B: a copy, a trial migration, the working database, a second copy on C: with a tried restore, a start with the shortcut. AST must not be closed by force; when it runs, stage B is left out.
 
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with this branch (2026-12-30) and say what 0.6.0a8 does not have yet. They are not tested by CI and can become stale with the next change of a page.
+- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a9 (2026-12-30). They are not tested by CI and can become stale with the next change of a page.
 - **The version number** stands in `docs/TOUR.md` instead of the README since `docs/portfolio`; a release changes it there.
 
 ## Open decisions
@@ -104,6 +67,6 @@ Commits on the branch: `824c6c6` (rules), `b42bc27` (cardio), `b3472ad` (templat
 
 ## Next executable step
 
-1. The branch `feat/cardio-and-templates` waits for the review and for the user's permission to merge.
+1. Stage B of the active stage: the working database.
 2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
 3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

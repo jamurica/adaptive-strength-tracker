@@ -3844,3 +3844,44 @@ User request, without supervision. English only in the repository, no private da
 - **Full verification of 0.6.0a8, VERIFIED:** 1971 pytest in eight parts beside each other, Ruff, 297 Vitest, ESLint, `tsc`, build, `pip check`, Alembic up, `check` and down on an empty database, Playwright desktop 88 passed and mobile 83 passed with 5 skipped, the links of all documents, the screenshots of the demo.
 - **Merge:** fast-forward into `main` and pushed with the two commits of documents that waited there, by the permission in the request. The run of CI is in HANDOFF.md.
 - **Stage C:** AGENTS.md has the standing rules, the local Polish guides have the passages of the rules. The working database was only read (the same SHA-256 before and after), and its copies are deleted.
+
+## Stage before it · cardio and plan templates (from 2026-12-30)
+
+User request, without supervision, by the standing rules of AGENTS.md. Everything after stage A stays on `feat/cardio-and-templates`, without merge or push. The user's database is not changed. A commit after each stage, a check list for the review here.
+
+**Stage A, tidying up. Done.** `7e949cf` is pushed. The 18 folders `ast-year-*` and the four worktrees of the interrupted session are deleted, after checking that no process used them, that the worktrees had no changes, and that every commit in their reflogs is on `main`.
+
+**Stage B, two rare cases of the rules. Done**, `ast-progression-v6` (DECISIONS 117). VERIFIED: 1989 pytest in eight parts, 298 Vitest, lint, types, build, Ruff. Before and after (`7e949cf`): 24,000 random histories with 2,017 differences, all in the two cases; 1,067 past targets of a temporary copy of the user's database and 536 of the demo without a difference; the sample results of the demo differ only in the name of the rules. The two cases:
+- The lightest load of an equipment list always counts as the next one when a lighter one is used: after 9 kg with a list from 10 kg on, 10 kg and not 15.
+- After two sessions of nothing but zeros the target is one available step lighter, with a clear reason. When there is no lighter one, the page says so.
+
+**Stage C, cardio. Done** (DECISIONS 118, [plan](plans/cardio.md), migration `0013_cardio`): entries with their pace, the page Cardio, the dashboard, the import from notes with questions for unclear lines, the full export and import. VERIFIED: 2092 pytest in eight parts (one test of the dashboard did not know the new fields; corrected and passed), 304 Vitest, lint, types, build, Ruff; Playwright for cardio and the notebook, desktop and mobile; 41 pictures of the demo.
+- Cardio changes nothing else: 199 answers of a temporary copy of the user's database (1,067 targets, proposals, plan, muscle map, records, data conditions and more) before and after 67 added entries, and 190 of the demo before and after 88: no difference. Against `7e949cf` only the name of the rules differs. The strength part of the preview of the user's own notes is the same byte for byte.
+- The three examples: `Basen 600m x25 min` is pool, 25 min, 600 m, 4:10 min/100 m; `Basen 200m 10 min` is pool, 10 min, 200 m, 5:00 min/100 m; `Bieżnia 1.2 km 5:20 min` is treadmill, 5 min 20 s, 1.2 km, 4:27 min/km. None of them asks anything.
+- The user's database stays at `0012` and needs `0013_cardio` when the branch is merged, only at an explicit request.
+
+**Stage D, templates of My plan. Done** (DECISIONS 119): five templates fill in the form and save nothing; one line of all names an exercise. VERIFIED: 10 new pytest (each template on the empty catalog in every profile, and on the demo: every line gets an exercise of its own, at most two hints), 312 Vitest, lint, types, all 24 Playwright cases of the own plan on desktop and mobile. The full suites run once more at the end.
+
+**Final verification:** VERIFIED on 2026-12-30: 2102 pytest in eight parts, 312 Vitest, lint, types, build, Ruff; Alembic on an empty database up, check, down to `0012`, up, down to base, up. Playwright: the full run had 176 passed, 5 skipped and one failure, `catalog.spec.ts` on desktop: the new entry Cardio had pushed the navigation under the message "saved", which then covered the link Administration in a low window. The navigation is now closer together in windows up to 52rem high, the test checks that the message covers no link, and all 91 desktop cases passed after it; the rule does not apply to the mobile layout. The pictures of the demo are taken again. The SHA-256 of the user's database is the one of before the work. Not run: the simulated year with the new rules, and the iPhone suite.
+
+### Check list for the review
+
+Commits on the branch: `824c6c6` (rules), `b42bc27` (cardio), `b3472ad` (templates), and the last one with the navigation and this file.
+
+1. **Rules:** 9 kg with a list from 10 kg gives 10 kg; a grid of an increment keeps its smallest step; assistance is mirrored. Two sessions of zeros give one step less with its reason, and a message at the lightest load. No other target changes against `7e949cf`.
+2. **Migration `0013_cardio`** both ways on a copy at `0012`, and a backup of `0012` with its restore.
+3. **Cardio never reaches the training:** nothing but `cardio.py`, `notebook.py`, `data_file.py` and the dashboard reads `cardio_entries`. Repeat the comparison on a copy.
+4. **Owner scoping** of every endpoint of cardio, the import, the export and the dashboard; 404 for the entry of another owner.
+5. **The import:** the strength entries of any notes are as before; `5:20 min` is a time; unclear lines ask; the same notes twice add nothing; a stored day gets only its cardio.
+6. **A behaviour to judge:** an unclear cardio line now holds back the import until it is answered or unticked. Before, it was skipped with a warning.
+7. **Export and import of all data** with cardio, and a file from before it.
+8. **Templates:** nothing is saved before the button; unsaved entries are asked about; a saved plan stays; hints appear at once; the one named exercise takes a logged one first.
+9. **Pages** Cardio, import preview and My plan with the keyboard, at a width of 320 px and with 200 % zoom.
+10. **The iPhone suite** runs only in CI, so it has not seen these pages.
+
+### Open decisions of this stage, for the user
+
+- Merge, push and a release; then the migration of the working database.
+- Pace of the treadmill in min/km, of the elliptical and other kinds in km/h; the longest entry by distance.
+- The CSV of workouts has no cardio; the file with all data has it.
+- A line for the obliques in a plan stays empty when AST has to choose, because they have no share in the proposals (DECISIONS 088). So no template has one.

@@ -1,16 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.6.0a9 · Cardio and templates for a plan · 2026-12-30
 
-**To upgrade:** one migration, `0013_cardio`. Stop AST, back up the database, run `.\.venv\Scripts\python.exe -m alembic upgrade head` and start both servers again.
+Everything since 0.6.0a8.
+
+**To upgrade:** one migration, `0013_cardio`. Stop AST, back up the database, run `.\.venv\Scripts\python.exe -m alembic upgrade head` and start both servers again. No new dependency.
 
 **Cardio** (DECISIONS 118, [guide](docs/USER_GUIDE.md#21-record-your-cardio)). It changes nothing in the strength training.
 
 - **A page Cardio** for the pool, runs, the treadmill, the bike, the elliptical and other kinds: time or distance or both, with the pace, the last 12 weeks as charts, and the longest and fastest entry of each kind. The dashboard counts it beside the workouts.
-- **The notebook import reads cardio lines** that it skipped before, such as `Basen 800m x30 min`, and shows the time, distance and pace. What is not clear is asked. The same notes again add nothing twice, and a stored day can get only its cardio.
-- The file with all data and the backups have it. The strength entries of the same notes are read as before.
+- **The notebook import reads cardio lines** that it skipped before, such as `Basen 800m x30 min`, and shows the time, distance and pace. What is not clear is asked, and what was read can be kept with one button. The same notes again add nothing twice, and a stored day can get only its cardio.
+- **Two lines for sets and cardio.** `Bench 80x8, rower 10 min` on one line is an error of the exercise, as before, so that no set is lost.
+- The file with all data and the backups have it. The CSV of the workouts does not, and Training history says so. The strength entries of the same notes are read as before.
 
 **Templates for an own plan** (DECISIONS 119, [guide](docs/USER_GUIDE.md#start-from-a-template)). On My plan five ready plans fill in the form and save nothing: full body for two or three workouts, upper and lower body, push, pull and legs, and a short one. Each shows its modules, its sets and whom it is for. Unsaved entries and saved plans are never replaced without asking.
+
+**A line for the obliques in your plan gets an exercise,** like every other muscle, `ast-own-plan-v5` (DECISIONS 120). Before, it stayed empty when AST had to choose. Without a plan the proposals have no share for the obliques, as before.
 
 **Two rare cases of the rules,** `ast-progression-v6` (DECISIONS 117). Every other target stays as it is.
 
