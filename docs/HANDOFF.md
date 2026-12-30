@@ -31,14 +31,9 @@ User request of 2026-12-30, without supervision. Permission: merge and push of s
 
 **Decided by the user:** the missed limit and the proposal that was taken back stay in the study as they are written. The rules for goals do not change.
 
-**A · Publication of the OpenPowerlifting study**
+**A · Publication of the OpenPowerlifting study: DONE.** Merged and pushed as `0d71407`, the branch is deleted. VERIFIED before the push: no data file, name, path or group under 50 people in any commit; 2129 pytest, 28 tests of the study, 312 Vitest, Ruff, `pip check`, ESLint and build. CI: run 62.
 
-- No data file, name, single lifter or private path in any commit; source and licence in the words that OpenPowerlifting asks for.
-- CI: a job of its own beside the others for the 28 tests of the study, with the dependency group and a cache, only on the invented sample, without a download.
-- README: one row in the table of studies, and a count of tests that agrees. It says at once that the limit was missed and that these are competitors, not users of AST.
-- Checks, merge into `main`, push, branch deleted, CI with the iPhone.
-
-**B · Summary of a month**, branch `feat/month-summary` from the new `main`. First a short plan in `docs/plans/`.
+**B · Summary of a month**, branch `feat/month-summary` from the new `main`. The plan is [month-summary.md](plans/month-summary.md).
 
 - One page for a chosen month, the last finished one at first, with the previous and the next one. Opened from Dashboard and History. Printed on one A4 page.
 - Content: workouts and weeks with a workout, sets and muscles, new records with the value before, exercises with the largest change of estimated strength, cardio, modules of a plan and a lighter week if there were any, how many sets have an RIR and how many workouts sleep, energy and soreness.
