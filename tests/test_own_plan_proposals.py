@@ -268,7 +268,7 @@ def test_the_next_module_is_the_next_workout(demo: TestClient) -> None:
         "then": "B",
         "then_name": "Leg day",
     }
-    assert proposal["version"] == "ast-own-plan-v4"
+    assert proposal["version"] == "ast-own-plan-v5"
     assert (found["regenerated"], found["changes"]) == ([], [])
     assert names(proposal)[:2] == [BENCH, ROW]
     size = proposal["size"]
@@ -336,6 +336,74 @@ def test_a_light_line_of_a_new_plan_begins_from_the_last_light_day(demo: TestCli
             "code": "plan_line_start",
             "params": {"performed_on": "2026-12-15"},
         }
+
+
+OBLIQUES = {"Cable Woodchop", "Dumbbell Side Bend", "Russian Twist", "Machine Torso Rotation"}
+
+
+def test_a_line_for_the_obliques_gets_an_exercise_as_every_other_muscle(
+    demo_settings: Settings, demo: TestClient
+) -> None:
+    """The plan asks for them, so it goes before their missing share (DECISIONS 120)."""
+    before = get(demo, NEXT)
+    assert OBLIQUES.isdisjoint(names(before["proposal"]))
+    text = "Plan: Trunk\nOrder: A, B\n\nA\nobliques 3x10-15\nchest 3x6-10\n\nB\nobliques 2x12-15\n"
+    from_text(demo, text)
+    waist, chest = get(demo, NEXT, module="A")["proposal"]["items"]
+    found = waist["group"]["exercise_name"]
+    assert found in OBLIQUES
+    assert (waist["plan"]["muscle"], codes(waist)[0]) == ("obliques", "plan_muscle_chosen")
+    assert (waist["sets"], waist["rep_low"], waist["rep_high"], waist["load_kg"]) == (
+        3,
+        10,
+        15,
+        None,
+    )
+    assert OBLIQUES & {item["group"]["exercise_name"] for item in waist["substitutes"]}
+    assert chest["plan"]["muscle"] == "chest"
+    # Another module gets another exercise.
+    [other] = get(demo, NEXT, module="B")["proposal"]["items"]
+    assert other["group"]["exercise_name"] in OBLIQUES - {found}
+    assert get(demo, NEXT, plan="off") | {"plan": None} == before
+
+    # The workout counts for the line, which then keeps the exercise with its load.
+    saved = save(demo, "A", accept=True)
+    set_saved(demo_settings, saved, DAY)
+    train(demo, saved, DAY, own_load=10)
+    after = get(demo, NEXT, as_of=(DAY + timedelta(days=3)).isoformat(), module="A")
+    kept = after["proposal"]["items"][0]
+    assert (kept["group"]["exercise_name"], codes(kept)[-2]) == (found, "plan_muscle_kept")
+    assert after["plan"]["next"] == "B"
+    assert OBLIQUES.isdisjoint(names(get(demo, NEXT, plan="off")["proposal"]))
+
+
+def test_the_obliques_of_a_plan_follow_the_equipment_of_the_gym(demo: TestClient) -> None:
+    gym = send(demo, "POST", "/equipment", dumbbells())["gym_id"]
+    send(demo, "PUT", f"/planning/gyms/{gym}/equipment-types", {"equipment_types": ["dumbbell"]})
+    from_text(demo, "Plan: Trunk\nOrder: A\n\nA\nobliques 3x10-15\n")
+    [item] = get(demo, NEXT, module="A", gym=gym)["proposal"]["items"]
+    assert item["group"]["exercise_name"] == "Dumbbell Side Bend"
+
+
+def test_another_exercise_for_the_obliques_stands_in_for_the_planned_one(
+    demo_settings: Settings, demo: TestClient
+) -> None:
+    from_text(demo, "Plan: Trunk\nOrder: A, B\n\nA\nobliques 3x10-15\n\nB\nchest 3x6-10\n")
+    saved = save(demo, "A", accept=True)
+    set_saved(demo_settings, saved, DAY)
+    planned = saved["items"][0]["group"]["exercise_name"]
+    offered = {item["group"]["exercise_name"] for item in saved["items"][0]["substitutes"]}
+    # One that was not offered, so only its main muscle says that it stands in.
+    [name] = sorted(OBLIQUES - offered - {planned})[:1]
+    library = {item["canonical_name"]: item for item in get(demo, "/exercises", limit=200)}
+    trained = {**saved, "items": [dict(saved["items"][0])]}
+    trained["items"][0]["group"] = trained["items"][0]["group"] | {
+        "exercise_id": library[name]["id"],
+    }
+    train(demo, trained, DAY, own_load=10)
+    outcome = get(demo, f"{SAVED}/{saved['id']}")["outcome"]
+    assert (outcome["trained"], outcome["substituted"], outcome["added"]) == (0, 1, [])
+    assert get(demo, NEXT, as_of=(DAY + timedelta(days=2)).isoformat())["plan"]["next"] == "B"
 
 
 def test_a_chosen_module_stays_until_another_one_is_next(demo: TestClient) -> None:
@@ -778,10 +846,10 @@ def test_a_module_that_waits_moves_with_the_data_file(
     row["inputs"]["plan"]["next"] = "A"
     # The rules of a plan are compared like all others.
     known = data_file.rules_here()
-    assert "ast-own-plan-v4" in known
-    changed = known | {"ast-own-plan-v4": "0" * 64}
+    assert "ast-own-plan-v5" in known
+    changed = known | {"ast-own-plan-v5": "0" * 64}
     monkeypatch.setattr(data_file, "rules_here", lambda: changed)
-    assert "ast-own-plan-v4" in send(empty, "POST", "/transfer/data", data, 409)["detail"]
+    assert "ast-own-plan-v5" in send(empty, "POST", "/transfer/data", data, 409)["detail"]
     monkeypatch.setattr(data_file, "rules_here", lambda: known)
     send(empty, "POST", "/transfer/data", data)
     assert get(empty, NEXT) == get(demo, NEXT)

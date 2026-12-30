@@ -29,7 +29,7 @@ from ast_app.planning.own_plan import (
     Verdict,
     follow,
 )
-from ast_app.planning.own_workout import kept_in_every_module
+from ast_app.planning.own_workout import kept_in_every_module, own_plan_rules
 from ast_app.planning.regions import RegionMap
 from ast_app.schemas import APIModel
 
@@ -94,7 +94,8 @@ def done_workouts(planner: "Planner") -> list[DoneWorkout]:
 
 
 def likeness(planner: "Planner") -> Likeness:
-    regions = RegionMap(planner.rules)
+    # The regions of a plan: with the obliques, which a proposal without a plan leaves out.
+    regions = RegionMap(own_plan_rules(planner.rules))
     muscles = load_muscle_assignments(planner.session)
     return Likeness(
         muscles=muscles,

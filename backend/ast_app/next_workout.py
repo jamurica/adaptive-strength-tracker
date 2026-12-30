@@ -484,7 +484,15 @@ class Planner:
 
     @cached_property
     def main_regions(self) -> dict[str, str]:
-        regions = RegionMap(CONFIG)
+        return self.main_regions_of(CONFIG)
+
+    @cached_property
+    def plan_main_regions(self) -> dict[str, str]:
+        """With the obliques, which only a plan can ask for."""
+        return self.main_regions_of(own_plan_rules(CONFIG))
+
+    def main_regions_of(self, rules: PlanConfig) -> dict[str, str]:
+        regions = RegionMap(rules)
         return {
             exercise_id: primary[0]
             for exercise_id, shares in load_muscle_assignments(self.session).items()
@@ -641,7 +649,7 @@ class Planner:
             saved_on=saved_on(row),
             known_workouts=frozenset(basis.workout_ids),
             last_known=basis.last_workout_on,
-            main_regions=self.main_regions,
+            main_regions=self.main_regions if row.plan_module is None else self.plan_main_regions,
             entered=self.entered,
             # The order of a plan follows its workouts as they were entered.
             first_entered=row.plan_module is not None,

@@ -1,4 +1,4 @@
-"""The workout of one module of an own plan (``ast-own-plan-v4``, DECISIONS 093).
+"""The workout of one module of an own plan (``ast-own-plan-v5``, DECISIONS 093).
 
 There is no second engine. Loads and repetitions come from the V0.3 rules with the range of the
 line, the exercise for a muscle from the values of the V0.5 selection, and the substitutes from the
@@ -97,7 +97,8 @@ def own_plan_rules(base: PlanConfig = DEFAULT_PLAN_CONFIG) -> PlanConfig:
     """The rules of a proposal without the limits that choose a whole workout.
 
     The plan has the skeleton, the number of exercises and their variety. The needs of the regions
-    stay as they are: the obliques, which a plan can name, still have no share of the training.
+    stay as they are: the obliques, which a plan can name, still have no share of the training. A line
+    for them gets an exercise all the same, because the plan asks for it (DECISIONS 120).
     """
     slugs = tuple(region.slug for region in BODY_REGIONS)
     weights = dict(base.region_weights)

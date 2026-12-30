@@ -602,9 +602,9 @@ Three compound lifts with free weights keep the range of "All others" in Strengt
 
 **Checks.** On the demo, 59 proposals of each profile: no broken limit and no gap to the optimum ([report](../research/profile-replay.md)). The demo followed no profile, so this says nothing about an effect of training.
 
-## Own training plan (rules `ast-own-plan-v4`)
+## Own training plan (rules `ast-own-plan-v5`)
 
-The owner's plan decides the exercises, the sets, the ranges and the order. AST adds loads, exercises for a muscle, substitutes and notes, with the rules above. For a muscle it takes an own exercise, then a basic one, each first when no other module has it. One from the rest of the catalog comes only when neither is left (`ast-own-plan-v2`, DECISIONS 103; in v1 it came before an own exercise of another module). The design with its reasons is [own-plan.md](plans/own-plan.md) (DECISIONS 093).
+The owner's plan decides the exercises, the sets, the ranges and the order. AST adds loads, exercises for a muscle, substitutes and notes, with the rules above. For a muscle it takes an own exercise, then a basic one, each first when no other module has it. One from the rest of the catalog comes only when neither is left (`ast-own-plan-v2`, DECISIONS 103; in v1 it came before an own exercise of another module). The obliques are a muscle like the others here, although they have no share in a proposal without a plan: the plan goes first (v5, DECISIONS 120; before, such a line stayed empty). The design with its reasons is [own-plan.md](plans/own-plan.md) (DECISIONS 093).
 
 **Which module a workout was.** A line counts as trained when the workout has its exercise, a similar one (the similarity of the V0.5 substitutes) or, for a muscle, an exercise with that main region. For the forearms and the lower back any primary muscle counts, because a hammer curl or a deadlift trains them together with something larger. One exercise counts for one line. The exact exercise goes before a similar one, as described below. The module with the largest share of its lines wins, from one half on. With equal shares the one that explains more of the workout wins, then the one with more lines trained as written. If two are still equal, AST asks; only an accepted proposal for one of them answers without asking. A correction by the owner goes before everything.
 

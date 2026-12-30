@@ -1,6 +1,6 @@
 """The workout of a module of an own plan: what the plan decides and what AST adds.
 
-Pure rules on a synthetic history (``ast-own-plan-v4``, docs/plans/own-plan.md, section 4).
+Pure rules on a synthetic history (``ast-own-plan-v5``, docs/plans/own-plan.md, section 4).
 """
 
 import random
@@ -170,7 +170,7 @@ def test_named_exercises_stay_in_their_order_with_the_sets_and_range_of_the_line
     # What the line leaves open comes from the usual size and the usual range.
     assert (row.sets, row.rep_low, row.rep_high) == (3, 8, 10)
     assert {item.item.place for item in found.items} == {"plan"}
-    assert found.proposal.version == "ast-own-plan-v4"
+    assert found.proposal.version == "ast-own-plan-v5"
 
 
 def test_loads_are_those_of_v03_with_the_range_of_the_line() -> None:
@@ -1322,7 +1322,7 @@ def test_an_exercise_without_known_muscles_can_stand_in_a_plan() -> None:
 
 
 def test_the_rules_of_a_plan_keep_the_needs_and_drop_the_limits() -> None:
-    assert RULES.version == "ast-own-plan-v4"
+    assert RULES.version == "ast-own-plan-v5"
     assert dict(RULES.region_weights)["obliques"] == 0
     assert RULES.total_weight == pytest.approx(sum(w for _s, w in RULES.region_weights))
     assert own_plan_rules() is RULES

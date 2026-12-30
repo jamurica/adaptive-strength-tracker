@@ -55,7 +55,7 @@ Cardio (DECISIONS 118, [plans/cardio.md](plans/cardio.md)) stands beside the wor
 - `notebook.py` keeps cardio in a list of its own with its own choices, duplicates and questions. The dashboard is the only other reader.
 - In the browser: `cardio.tsx` (page, with the charts), `cardio-fields.tsx` (the fields of the form and of the preview), `notebook-cardio.tsx` and `cardio-format.ts`.
 
-The own training plan (stage 1, rules `ast-own-plan-v4`, [plans/own-plan.md](plans/own-plan.md), DECISIONS 093) has no second engine. It puts the parts above together:
+The own training plan (stage 1, rules `ast-own-plan-v5`, [plans/own-plan.md](plans/own-plan.md), DECISIONS 093) has no second engine. It puts the parts above together:
 - `planning/own_plan.py` is pure: which module a workout was, and which one is next. `follow` goes through the workouts since the plan was saved, each with the revision of its time. Nothing about the place is stored, so deleting or moving a workout leaves nothing wrong behind.
 - `planning/own_workout.py` is pure: the workout of a module. Loads come from the V0.3 rules with the range of the line and, when the plan has an exercise with two ranges, from the sessions of that range (`closest_range`, DECISIONS 108), the exercise for a muscle from the values of the V0.5 selection, substitutes from the same search. `own_plan_rules(base)` keeps the rules of the profile and leaves out the limits that choose a whole workout.
 - `planning/plan_text.py` reads and writes the text of a plan ([PLAN_TEXT.md](PLAN_TEXT.md)); `own_plan_text.py` has its endpoints and matches names with the function of the notebook import.
