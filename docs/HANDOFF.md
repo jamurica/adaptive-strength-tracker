@@ -42,14 +42,36 @@ User request, without supervision, by the standing rules of AGENTS.md. Everythin
 
 **Stage D, templates of My plan. Done** (DECISIONS 119): five templates fill in the form and save nothing; one line of all names an exercise. VERIFIED: 10 new pytest (each template on the empty catalog in every profile, and on the demo: every line gets an exercise of its own, at most two hints), 312 Vitest, lint, types, all 24 Playwright cases of the own plan on desktop and mobile. The full suites run once more at the end.
 
-**At the end:** USER_GUIDE, the notation, the local Polish guides, screenshots of the demo, the full verification with Playwright. Report: hashes, tests, screenshots, how the three cardio examples are read, how many of the user's targets change, decisions for the user.
+**Final verification:** VERIFIED on 2026-12-30: 2102 pytest in eight parts, 312 Vitest, lint, types, build, Ruff; Alembic on an empty database up, check, down to `0012`, up, down to base, up. Playwright: the full run had 176 passed, 5 skipped and one failure, `catalog.spec.ts` on desktop: the new entry Cardio had pushed the navigation under the message "saved", which then covered the link Administration in a low window. The navigation is now closer together in windows up to 52rem high, the test checks that the message covers no link, and all 91 desktop cases passed after it; the rule does not apply to the mobile layout. The pictures of the demo are taken again. The SHA-256 of the user's database is the one of before the work. Not run: the simulated year with the new rules, and the iPhone suite.
+
+### Check list for the review
+
+Commits on the branch: `824c6c6` (rules), `b42bc27` (cardio), `b3472ad` (templates), and the last one with the navigation and this file.
+
+1. **Rules:** 9 kg with a list from 10 kg gives 10 kg; a grid of an increment keeps its smallest step; assistance is mirrored. Two sessions of zeros give one step less with its reason, and a message at the lightest load. No other target changes against `7e949cf`.
+2. **Migration `0013_cardio`** both ways on a copy at `0012`, and a backup of `0012` with its restore.
+3. **Cardio never reaches the training:** nothing but `cardio.py`, `notebook.py`, `data_file.py` and the dashboard reads `cardio_entries`. Repeat the comparison on a copy.
+4. **Owner scoping** of every endpoint of cardio, the import, the export and the dashboard; 404 for the entry of another owner.
+5. **The import:** the strength entries of any notes are as before; `5:20 min` is a time; unclear lines ask; the same notes twice add nothing; a stored day gets only its cardio.
+6. **A behaviour to judge:** an unclear cardio line now holds back the import until it is answered or unticked. Before, it was skipped with a warning.
+7. **Export and import of all data** with cardio, and a file from before it.
+8. **Templates:** nothing is saved before the button; unsaved entries are asked about; a saved plan stays; hints appear at once; the one named exercise takes a logged one first.
+9. **Pages** Cardio, import preview and My plan with the keyboard, at a width of 320 px and with 200 % zoom.
+10. **The iPhone suite** runs only in CI, so it has not seen these pages.
+
+### Open decisions of this stage, for the user
+
+- Merge, push and a release; then the migration of the working database.
+- Pace of the treadmill in min/km, of the elliptical and other kinds in km/h; the longest entry by distance.
+- The CSV of workouts has no cardio; the file with all data has it.
+- A line for the obliques in a plan stays empty when AST has to choose, because they have no share in the proposals (DECISIONS 088). So no template has one.
 
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a8 (2026-12-29), their links too. They are not tested by CI and can become stale with the next change of a page.
+- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with this branch (2026-12-30) and say what 0.6.0a8 does not have yet. They are not tested by CI and can become stale with the next change of a page.
 - **The version number** stands in `docs/TOUR.md` instead of the README since `docs/portfolio`; a release changes it there.
 
 ## Open decisions
@@ -60,5 +82,6 @@ User request, without supervision, by the standing rules of AGENTS.md. Everythin
 
 ## Next executable step
 
-1. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
-2. The study of the careful start is repeated when 10 new exercises with free weights have a history.
+1. The branch `feat/cardio-and-templates` waits for the review and for the user's permission to merge.
+2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
+3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

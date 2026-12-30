@@ -20,6 +20,11 @@ test('reviews a logged provisional exercise and resolves its new alias', async (
   await page.getByRole('button', { name: 'Save draft', exact: true }).click()
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
 
+  if (testInfo.project.name === 'desktop') {
+    // The message stands below the navigation and covers none of its links, also in a window 720 px high.
+    const [last, message] = await Promise.all([page.locator('.navigation a').last().boundingBox(), page.locator('.notification').boundingBox()])
+    expect(last!.y + last!.height).toBeLessThanOrEqual(message!.y)
+  }
   await page.getByRole('link', { name: 'Administration', exact: true }).click()
   const pending = page.getByRole('listitem').filter({ has: page.getByText(original, { exact: true }) })
   await pending.getByRole('button', { name: 'Review', exact: true }).click()

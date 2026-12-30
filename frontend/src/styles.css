@@ -727,6 +727,12 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   .editor-section, .exercise-editor { padding: 1.25rem; }
 }
 
+/* A low window: the navigation leaves room for the message below it. */
+@media (min-width: 56rem) and (max-height: 52rem) {
+  .navigation { margin-top: 1.25rem; row-gap: .125rem; }
+  .navigation a { padding-block: .5rem; }
+}
+
 /* A PC: what is needed at every place of a long page stays in sight. */
 @media (min-width: 56rem) and (min-height: 32rem) {
   html { scroll-padding-block: 5rem; }
