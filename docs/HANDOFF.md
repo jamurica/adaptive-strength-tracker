@@ -25,7 +25,29 @@ The current state only. Finished stages, with their commands, findings and resul
 - `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
-## Active stage · cardio and plan templates (from 2026-12-30)
+## Active stage · review, merge and release of cardio and templates, then the working database (from 2026-12-30)
+
+User request, without supervision. Permissions in the request: merge, push and release after a successful stage A; the migration of the working database in stage B after a green CI.
+
+**Decisions of the user:** an unclear cardio line holds the import until it is answered or unticked (stays). The units stay; the longest entry is by distance, and by time when the entries of a kind have none. The CSV of workouts has no cardio, and the export page says so. The obliques keep no share without a plan, but a line for them in a plan gets an exercise like every other muscle. The templates stay.
+
+**Stage A, review of `7e949cf..dabcf11` by the check list below, first without changing code.** Found:
+
+| Weight | Finding |
+| --- | --- |
+| P2 | `12.5 km rower 30 min` is read as the date 12 May with a ride of 30 min. The same holds for `1.2 km 5:20 min` below `Bieżnia`. The entry can be stored on a wrong day without a question |
+| P2 | `Bench 80x8, rower 10 min` becomes only cardio with a question, and the set is lost with the answer. On `main` it was an error of the strength line |
+| P2 | A line with one more number, such as `Rower 10 min poziom 5`, asks, but the page has no way to confirm that 10 min is right |
+| P3 | `20 x 25m` puts 25 m into the fields as if that were the whole distance |
+| P3 | `1 h 5 min 30 s`, `25'30"` and `Bieg ~5 km` are clear and are asked about, refused or skipped |
+| P3 | Part of a second typed in the preview gives an error of the server |
+| P3 | **Settings › All your data in one file** does not name cardio; a sentence in the comment of `document.py` is broken |
+
+VERIFIED without a finding: 379 answers of a temporary copy of the user's database (16 dates, also in gaps and breaks) before and after 83 cardio entries, and 392 of the demo, differ only in the cardio fields of the dashboard and of the data file; against `7e949cf` only the name of the rules differs too. 56,948 random strength texts keep every readable strength line, apart from names such as `Basen-BWx10 s`, which belong to the second P2. The same notes again add nothing, a stored day gets only its cardio and its workout stays the same. A data file from before cardio and one with it go into an empty database and in again. Weeks over the new year are right. Every template gives a full first workout on the empty database, the demo and the copy.
+
+**Next:** the corrections with tests, the decision on the obliques, the full verification, merge, release 0.6.0a9, CI. Then stage B: a copy, a trial migration, the working database, a second copy on C: with a tried restore, a start with the shortcut. AST must not be closed by force; when it runs, stage B is left out.
+
+## Stage before it · cardio and plan templates (from 2026-12-30)
 
 User request, without supervision, by the standing rules of AGENTS.md. Everything after stage A stays on `feat/cardio-and-templates`, without merge or push. The user's database is not changed. A commit after each stage, a check list for the review here.
 
