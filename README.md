@@ -63,7 +63,7 @@ Reports: [the simulated year](research/year-simulation.md), [the changed rules b
 
 ## Try it
 
-You need Windows, [Python 3.13](https://www.python.org/downloads/) and [Node.js 24](https://nodejs.org). In PowerShell:
+You need Windows, [Git](https://git-scm.com/downloads/win), [Python 3.13](https://www.python.org/downloads/) and [Node.js 24](https://nodejs.org). In PowerShell:
 
 ```powershell
 git clone https://github.com/jamurica/adaptive-strength-tracker.git
@@ -76,7 +76,7 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 powershell -ExecutionPolicy Bypass -File scripts\start.ps1
 ```
 
-The last command opens the tracker with five months of synthetic training. Ctrl+C stops it. For your own training, see [Set up AST](docs/SETUP.md).
+The last command opens the tracker with five months of synthetic training. Ctrl+C stops it. To start the demo again, open PowerShell in that folder and run the last two lines. For your own training, see [Set up AST](docs/SETUP.md).
 
 ## Screenshots
 

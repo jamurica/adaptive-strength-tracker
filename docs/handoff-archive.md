@@ -4035,3 +4035,32 @@ Checked without a finding: owner of every loader, the calendar, the turn of the 
 Tests of B, VERIFIED: 2200 pytest (37 new; the file of the OpenPowerlifting study skipped, as above), Ruff. The rules gave the same 120 outcomes and answers again on a newly made demo. The frontend did not change, so its tests were not repeated. No CI run, because the branch is not pushed.
 
 **C was not started,** because the limit was not met. The processes of the models are stopped and the three models deleted. The portable llama.cpp (109 MB with its archive and logs) stays in `.ast-local/ask-your-data/`.
+
+## The trial Ask your data on main, and the release 0.6.0a10 (2026-12-30)
+
+User request of 2026-12-30 (night), without supervision. Permissions: merge and push of stages A and B, and the removal of `.ast-local/ask-your-data` and nothing else there. The working database is not changed. No new features; larger remarks are written here and in the report.
+
+**A · The trial Ask your data goes to `main` as a record.** User decision: no page Ask and no second trial is planned; ROADMAP only says what one would need (new test questions, the same limit).
+
+- Checked: no model, log, own data, question about own training or path of this computer in any of the four commits; versions, licences and checksums stand in the report. AST loads nothing of it and gets no dependency.
+- The rules gave the same 120 outcomes and answers again on a newly made demo. Found: with `core.autocrlf` Git gave the questions other line endings on Windows, so their published checksum did not agree. `.gitattributes` keeps them; the committed files were right.
+- One row in the table of the README, and its numbers of tests. Then verification, merge, push, branch deleted, CI with the iPhone, and the folder removed.
+
+**B · Release 0.6.0a10,** branch `release/0.6.0a10` from the new `main`.
+
+- One known fault: after a change of the month with the keyboard the focus stays on the button that was used, and goes to its neighbour when there is no further month. A test in Playwright.
+- A fresh installation: a clean clone in a temporary folder, only by README and SETUP, the demo, the main pages. Corrections of the guides. The folder is removed.
+- Version, CHANGELOG, UPGRADE (no migration), PROJECT_STATUS, ROADMAP and HANDOFF: no stage marked as going on, and what waits for how much data.
+- AST on a temporary copy of the user's database: the summary of December and Next workout. The copy is removed.
+- Full verification, merge, push, branch deleted, CI with the iPhone. End on a clean `main`.
+
+**Outcome of A, VERIFIED:** fast-forward to `be4f1d3` and pushed, branch `research/ask-your-data` deleted, 2200 pytest, 324 Vitest, Ruff, ESLint, build and `pip check` before the merge. Playwright ran in CI only, because no program code had changed. CI run 64 succeeded in every job with the iPhone. `.ast-local/ask-your-data` (109 MB: llama.cpp with its archive, three logs and the checksums) is removed.
+
+**Outcome of B, VERIFIED:**
+
+- **Focus:** the months are one page now, so a step keeps the button and the choice; at the first and the last month the button beside takes over. The new test fails without the change.
+- **A fresh installation** from GitHub: the commands of the README and of SETUP worked, with Python 3.13 and Node.js 24 that were there already. All 20 pages opened with the demo and with an empty log, without an error in the console. Missing in the guides: Git and how to get the code, how to start the demo again, and that some messages of the first start are harmless. All three are written now. The folder is removed.
+- **A copy of the user's database:** all 20 pages opened, workouts and sets of November and December agree with plain SQL, Next workout gives a full proposal. The copy is removed, and the checksum of the working database is the same before and after.
+- **Tests:** 2200 pytest in six parts (the file of the OpenPowerlifting study is skipped, as it has its own job), 324 Vitest, Playwright 97 passed on desktop and 92 passed with 5 skipped on mobile, Ruff, ESLint, `tsc`, build, `pip check`. No migration and no change of a model, so Alembic was checked only in the fresh installation, without a difference.
+- **Two browser runs before that failed.** Their `--output` was a folder of its own in `frontend/`, not inside `test-results`, which is the only one that Vite does not watch, and the server of the tests stopped. The first of them also ran beside pytest at 100% load. With `test-results/desktop` and `test-results/mobile` and nothing else running, everything passed. SETUP says it now.
+- CI of the release: the run for the newest commit on `main`, named "Verify".

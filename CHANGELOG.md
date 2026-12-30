@@ -1,8 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.6.0a10 · Summary of a month · 2026-12-30
 
-**Summary of a month** (DECISIONS 123, [guide](docs/USER_GUIDE.md#summary-of-a-month)). **Month summary** on the Dashboard and in History shows one month beside the month before: workouts, sets and muscles, new measured records, changes of the estimated 1RM beyond their usual spread, cardio, the modules of a plan, lighter weeks and how much is recorded. A month that is not over has no changes. It prints on one A4 page. No migration.
+Everything since 0.6.0a9.
+
+**To upgrade:** stop AST, take the new version and start it again. No migration and no new dependency. No target or proposal changes.
+
+**Summary of a month** (DECISIONS 123, [guide](docs/USER_GUIDE.md#summary-of-a-month)). **Month summary** on the Dashboard and in History shows one month beside the month before: workouts, sets and muscles, new measured records, changes of the estimated 1RM beyond their usual spread, cardio, the modules of a plan, lighter weeks and how much is recorded. A month that is not over has no changes. It prints on one A4 page. With the keyboard the focus stays on the button or the choice that changed the month, and goes to the button beside it when there is no further month.
+
+**Two studies are published, and neither changes AST.**
+
+- [Competitive powerlifters](research/openpowerlifting.md): no simple forecast of the next result met the limit, and the last pace was worse than "no change" (DECISIONS 122).
+- [Questions in ordinary words](research/ask-your-data.md): simple rules and three small language models tried to understand questions about the log. None met the limit, so AST has no such page (DECISIONS 124).
+
+**The setup guides** begin with Git and getting the code, and say which messages of the first start are harmless.
 
 ## 0.6.0a9 · Cardio and templates for a plan · 2026-12-30
 

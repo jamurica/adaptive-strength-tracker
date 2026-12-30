@@ -4,14 +4,14 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Current state · 2026-12-30
 
-- **Release:** 0.6.0a9 on `main` ([CHANGELOG](../CHANGELOG.md)): cardio, templates for a plan, the obliques in a plan and two rare cases of the rules (DECISIONS 117 to 121), with the migration `0013_cardio`.
+- **Release:** 0.6.0a10 on `main` ([CHANGELOG](../CHANGELOG.md)): the summary of a month and the record of two studies (DECISIONS 122 to 125), without a migration.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Licence:** MIT since 2026-12-29 (user decision).
-- **The planned work is finished** (2026-12-29). The further stages wait for data, each with a condition that can be counted ([ROADMAP](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
+- **The planned work is finished** (2026-12-29). No stage is going on. The further ones wait for data, each with a condition that can be counted ([short list](PROJECT_STATUS.md#what-waits-for-data), [reasons](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" has seven jobs beside each other: `code`, `python` in three parts, `research` for the tests of the OpenPowerlifting study (since 2026-12-30), `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone, and so did run 60 for `f05b3b3`, the release 0.6.0a9, and run 62 for `0d71407`, the OpenPowerlifting study with its own job. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
+- **CI:** "Verify" has seven jobs beside each other: `code`, `python` in three parts, `research` for the tests of the OpenPowerlifting study (since 2026-12-30), `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone, and so did run 60 for `f05b3b3`, the release 0.6.0a9, and run 62 for `0d71407`, the OpenPowerlifting study with its own job, run 63 for `141b1df` and run 64 for `be4f1d3`, the trial Ask your data. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0013_cardio` since 2026-12-30, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan, no lighter week and no cardio. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "Review, merge and release of cardio and templates, then the working database"). Change it only at the user's request, after a backup.
-- **Branches:** the released work and the [OpenPowerlifting study](../research/openpowerlifting.md) are on `main`. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). The summary of a month is on `main` since 2026-12-30 and is not in a release: its number comes after the next stage of the user.
+- **Branches:** the released work and the [OpenPowerlifting study](../research/openpowerlifting.md) are on `main`. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). The [trial Ask your data](../research/ask-your-data.md) is on `main` as a record; there is no such page and no second trial is planned (DECISIONS 124).
 
 ## Environment
 
@@ -22,26 +22,12 @@ The current state only. Finished stages, with their commands, findings and resul
 - Vitest fails with "Cannot read properties of undefined (reading 'config')" when the working directory has a lower-case drive letter (`g:\`), as Git Bash can give. PowerShell uses `G:\` and passes.
 - npm 11 warns that the `esbuild` install script is not covered by `allowScripts`. Builds and tests pass.
 - The Starlette TestClient emits one HTTPX deprecation warning. pytest may warn that it cannot write `.pytest_cache`. Neither affects results.
-- `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`). The workflow "Verify" runs on pushes to `main` and on pull requests.
+- `gh` is not installed. CI results are read through the public GitHub API (`/repos/…/actions/runs?head_sha=…`), which allows 60 requests an hour without a sign-in. The page of the run on github.com has no such limit and says the same. The workflow "Verify" runs on pushes to `main` and on pull requests.
 - Private results and copies of the user's database stay in `.ast-local/` or in the session's scratchpad. Scratchpad copies are deleted at the end of the stage that made them.
 
 ## Active stage
 
-User request of 2026-12-30 (night), without supervision. Permissions: merge and push of stages A and B, and the removal of `.ast-local/ask-your-data` and nothing else there. The working database is not changed. No new features; larger remarks are written here and in the report.
-
-**A · The trial Ask your data goes to `main` as a record.** User decision: no page Ask and no second trial is planned; ROADMAP only says what one would need (new test questions, the same limit).
-
-- Checked: no model, log, own data, question about own training or path of this computer in any of the four commits; versions, licences and checksums stand in the report. AST loads nothing of it and gets no dependency.
-- The rules gave the same 120 outcomes and answers again on a newly made demo. Found: with `core.autocrlf` Git gave the questions other line endings on Windows, so their published checksum did not agree. `.gitattributes` keeps them; the committed files were right.
-- One row in the table of the README, and its numbers of tests. Then verification, merge, push, branch deleted, CI with the iPhone, and the folder removed.
-
-**B · Release 0.6.0a10,** branch `release/0.6.0a10` from the new `main`.
-
-- One known fault: after a change of the month with the keyboard the focus stays on the button that was used, and goes to its neighbour when there is no further month. A test in Playwright.
-- A fresh installation: a clean clone in a temporary folder, only by README and SETUP, the demo, the main pages. Corrections of the guides. The folder is removed.
-- Version, CHANGELOG, UPGRADE (no migration), PROJECT_STATUS, ROADMAP and HANDOFF: no stage marked as going on, and what waits for how much data.
-- AST on a temporary copy of the user's database: the summary of December and Next workout. The copy is removed.
-- Full verification, merge, push, branch deleted, CI with the iPhone. End on a clean `main`.
+None. The last one, the record of the trial Ask your data and the release 0.6.0a10, is in the [archive](handoff-archive.md).
 
 ## Open issues
 
@@ -51,6 +37,8 @@ User request of 2026-12-30 (night), without supervision. Permissions: merge and 
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with `main` with the summary of a month (2026-12-30). They are not tested by CI and can become stale with the next change of a page.
 - **The version number** stands in `docs/TOUR.md` instead of the README since `docs/portfolio`; a release changes it there.
 
+- **`npm audit`** names one moderate fault of `minimatch` below `typescript-eslint`, a tool for development that is no part of AST (2026-12-30), and `eslint` 9 is no longer supported. Not updated in the release; it needs a run of all checks.
+
 ## Open decisions
 
 - **From the V0.4 final control, for the user:** the example "105 kg × 1 against sets of 6–8" in DECISIONS 063, METHODOLOGY and the V0.4 plan is the user's own wording. The path of the backup folder is replaced by `<backup folder>` since 2026-12-25; it stays in the older public commits.
@@ -59,6 +47,5 @@ User request of 2026-12-30 (night), without supervision. Permissions: merge and 
 
 ## Next executable step
 
-1. The active stage: A, then B.
-2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
-3. The study of the careful start is repeated when 10 new exercises with free weights have a history.
+1. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
+2. The study of the careful start is repeated when 10 new exercises with free weights have a history.

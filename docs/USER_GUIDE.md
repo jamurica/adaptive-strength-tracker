@@ -1,6 +1,6 @@
 # User guide
 
-This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a9, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
+This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a10, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
 
 *Every screenshot shows synthetic demo data.* No value comes from a real person ([how the demo history is made](../research/demo-data.md)).
 
@@ -53,7 +53,7 @@ A [backup](#17-back-up-and-restore-the-database) can run by itself every day.
 
 ## 1. Install and start
 
-You need Windows with **Python 3.13** and **Node.js 24 LTS with npm** (Node.js 22.12 or newer also works). After installing them, open a new PowerShell in the repository folder and check that `node --version` and `npm.cmd --version` answer.
+You need Windows with **Git**, **Python 3.13** and **Node.js 24 LTS with npm** (Node.js 22.12 or newer also works). After installing them, open a new PowerShell and get AST with `git clone https://github.com/jamurica/adaptive-strength-tracker.git`. Go into its folder with `cd adaptive-strength-tracker` and check that `node --version` and `npm.cmd --version` answer.
 
 Set up AST once:
 
