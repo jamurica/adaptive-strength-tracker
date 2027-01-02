@@ -4064,3 +4064,15 @@ User request of 2026-12-30 (night), without supervision. Permissions: merge and 
 - **Tests:** 2200 pytest in six parts (the file of the OpenPowerlifting study is skipped, as it has its own job), 324 Vitest, Playwright 97 passed on desktop and 92 passed with 5 skipped on mobile, Ruff, ESLint, `tsc`, build, `pip check`. No migration and no change of a model, so Alembic was checked only in the fresh installation, without a difference.
 - **Two browser runs before that failed.** Their `--output` was a folder of its own in `frontend/`, not inside `test-results`, which is the only one that Vite does not watch, and the server of the tests stopped. The first of them also ran beside pytest at 100% load. With `test-results/desktop` and `test-results/mobile` and nothing else running, everything passed. SETUP says it now.
 - CI of the release: the run for the newest commit on `main`, named "Verify".
+
+## Development tools: ESLint 10 and npm audit (2027-01-02)
+
+Stage A of the user request of 2027-01-02, branch `chore/dev-tools`. The request is in HANDOFF with stage B.
+
+- `npm audit` named three faults (one high, two moderate) in `js-yaml`, `minimatch` and `@isaacs/nonrecursive-glob-match`, all below ESLint and `typescript-eslint`. None is part of AST. Now it names none.
+- ESLint 9.39 to 10.17, `@eslint/js` 10, `eslint-plugin-react-hooks` 5 to 7, `eslint-plugin-react-refresh` 0.5, `typescript-eslint` 8.79, `globals` 17. In the lock file only development packages changed. ESLint 10 needs Node.js 22.13, so the manifest and the guides say 22.13 instead of 22.12.
+- The configuration is the same and no rule is off. The recommended sets are larger now and named seven places, all corrected: the cause of a connection error is kept with it (`api.ts`), a ref in the properties of the plan form is called `unsavedRef`, its Enter key gets the event directly, and a helper of a test is no longer called `use`.
+- **Two browser tests depended on the calendar,** not on the update: they typed `01.02` without a year, which is a day in the future every January. They type `01.01` now. They would have failed on `main` too.
+- Left: TypeScript 7, Vite 8, Vitest 5, `lucide-react` 1 (HANDOFF, open issues).
+
+**VERIFIED:** 2200 pytest in three parts (the file of the OpenPowerlifting study is skipped here, CI has a job for it), Ruff, ESLint, `tsc`, build, 324 Vitest. Playwright: 95 desktop and 90 mobile passed with 5 skipped, and the two tests with the calendar failed on both; after their correction both files passed on both, 18 passed and 2 skipped.

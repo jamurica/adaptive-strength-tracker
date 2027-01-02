@@ -90,7 +90,7 @@ test('a notebook is imported once when the answer to the first import is lost', 
 test('a failed preview can be read again', async ({ page }) => {
   await page.goto('/#/history/notebook')
   await page.route(`**${API}/notebook/preview`, (route) => route.fulfill({ status: 500, contentType: 'text/plain', body: 'Internal Server Error' }))
-  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill('01.02\nBench press 80x8')
+  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill('01.01\nBench press 80x8')
   // An error inside a running API is not reported as a stopped one.
   await expect(page.getByRole('alert')).toHaveText('The request could not be completed.')
   await page.unroute(`**${API}/notebook/preview`)

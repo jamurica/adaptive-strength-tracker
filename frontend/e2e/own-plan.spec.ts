@@ -676,7 +676,7 @@ test('an imported and a finished workout say what they counted as, and a correct
 test('a template fills in the form, saves nothing and asks before it replaces entries', async ({ page }, testInfo) => {
   const mine = label(testInfo)
   const name = page.getByLabel('Name of the plan')
-  const use = (template: string) => page.getByRole('button', { name: `Fill in the form: ${template}` })
+  const fillIn = (template: string) => page.getByRole('button', { name: `Fill in the form: ${template}` })
   const choose = () => page.getByRole('button', { name: 'Start from a template' }).click()
   const count = async () => (await (await page.request.get(`${API}/plans`)).json() as { name: string }[]).filter((plan) => plan.name.includes(mine)).length
   let answer = false
@@ -695,7 +695,7 @@ test('a template fills in the form, saves nothing and asks before it replaces en
     await expect(card.getByRole('heading', { name: 'A Quadriceps and chest · 18 sets' })).toBeVisible()
     await expect(page.locator('.plan-template-list > li')).toHaveCount(5)
     await expectNoHorizontalOverflow(page)
-    await use('Full body, 2 workouts').click()
+    await fillIn('Full body, 2 workouts').click()
     await expect(name).toBeFocused()
     await expect(name).toHaveValue('Full body, 2 workouts')
     await expect(places(page)).toHaveCount(2)
@@ -705,7 +705,7 @@ test('a template fills in the form, saves nothing and asks before it replaces en
     // The form now holds entries that are not saved: another template asks, and "no" keeps them.
     await name.fill(`Template ${mine}`)
     await choose()
-    await use('Push, pull, legs, 3 workouts').click()
+    await fillIn('Push, pull, legs, 3 workouts').click()
     expect(asked).toEqual(['The form has entries that are not saved. Replace them with the template?'])
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect(name).toHaveValue(`Template ${mine}`)
@@ -717,7 +717,7 @@ test('a template fills in the form, saves nothing and asks before it replaces en
     const before = await savedPlan(page.request, `Template ${mine}`)
     await choose()
     await expect(page.getByText(`The template becomes a new plan. Template ${mine} stays as it is.`)).toBeVisible()
-    await use('Push, pull, legs, 3 workouts').click()
+    await fillIn('Push, pull, legs, 3 workouts').click()
     await expect(page.getByRole('heading', { name: 'New plan', level: 2 })).toBeVisible()
     await expect(page.getByLabel('Exercise or muscle, B line 3')).toHaveValue('Cable Face Pull')
     expect(await savedPlan(page.request, `Template ${mine}`)).toEqual(before)
@@ -725,7 +725,7 @@ test('a template fills in the form, saves nothing and asks before it replaces en
 
     answer = true
     await choose()
-    await use('Short workouts, 30 to 40 minutes').click()
+    await fillIn('Short workouts, 30 to 40 minutes').click()
     await expect(name).toHaveValue('Short workouts, 30 to 40 minutes')
     expect(asked).toHaveLength(2)
 

@@ -40,7 +40,7 @@ async function send<T>(path: string, options?: RequestInit): Promise<T> {
     response = await fetch(apiPrefix + path, options)
   } catch (error) {
     if (options?.signal?.aborted) throw error
-    throw new Error(messages.connectionError)
+    throw new Error(messages.connectionError, { cause: error })
   }
   if (!response.ok) {
     const text = await response.text().catch(() => '')

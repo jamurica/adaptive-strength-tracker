@@ -53,7 +53,7 @@ A [backup](#17-back-up-and-restore-the-database) can run by itself every day.
 
 ## 1. Install and start
 
-You need Windows with **Git**, **Python 3.13** and **Node.js 24 LTS with npm** (Node.js 22.12 or newer also works). After installing them, open a new PowerShell and get AST with `git clone https://github.com/jamurica/adaptive-strength-tracker.git`. Go into its folder with `cd adaptive-strength-tracker` and check that `node --version` and `npm.cmd --version` answer.
+You need Windows with **Git**, **Python 3.13** and **Node.js 24 LTS with npm** (Node.js 22.13 or newer also works). After installing them, open a new PowerShell and get AST with `git clone https://github.com/jamurica/adaptive-strength-tracker.git`. Go into its folder with `cd adaptive-strength-tracker` and check that `node --version` and `npm.cmd --version` answer.
 
 Set up AST once:
 

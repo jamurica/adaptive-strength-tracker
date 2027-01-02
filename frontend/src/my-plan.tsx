@@ -77,7 +77,7 @@ function SavedPlans({ plans, selected, busy, onOpen, onNew, onSwitch, onRemove, 
   )
 }
 
-function Editor({ plan, start, plans, library, unsaved, onSaved, onAdded, onTemplate }: {
+function Editor({ plan, start, plans, library, unsavedRef, onSaved, onAdded, onTemplate }: {
   /** Null for a new plan. */
   plan: OwnPlan | null
   /** A new plan as a template filled it in. */
@@ -85,7 +85,7 @@ function Editor({ plan, start, plans, library, unsaved, onSaved, onAdded, onTemp
   plans: OwnPlan[]
   library: Exercise[]
   /** Tells the page whether leaving this form would lose something. */
-  unsaved: RefObject<boolean>
+  unsavedRef: RefObject<boolean>
   onSaved: (plan: OwnPlan, switchedOn: boolean) => void
   onAdded: (exercise: Exercise) => void
   /** A template was chosen. The page asks before anything that is not saved is lost. */
@@ -114,9 +114,9 @@ function Editor({ plan, start, plans, library, unsaved, onSaved, onAdded, onTemp
   const dirty = changed || chosen !== null
   useUnsavedEntries(dirty)
   useEffect(() => {
-    unsaved.current = dirty
-    return () => { unsaved.current = false }
-  }, [unsaved, dirty])
+    unsavedRef.current = dirty
+    return () => { unsavedRef.current = false }
+  }, [unsavedRef, dirty])
   useEffect(() => {
     // The form that a template filled in takes the focus, at its name.
     if (start) section.current?.querySelector<HTMLElement>('[data-plan-name]')?.focus()
@@ -343,7 +343,7 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
       )}
       {list && exercises && (
         <Editor key={shown ? `${shown.id}-${shown.revision}` : `new-${template?.number ?? 0}`} plan={shown} start={shown ? null : template?.draft ?? null}
-          onTemplate={fillFrom} plans={list} library={exercises} unsaved={unsaved}
+          onTemplate={fillFrom} plans={list} library={exercises} unsavedRef={unsaved}
           onAdded={(exercise) => setAdded((current) => [...current, exercise])}
           onSaved={(plan, switchedOn) => {
             setTemplate(null)

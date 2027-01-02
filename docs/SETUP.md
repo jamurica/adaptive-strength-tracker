@@ -4,7 +4,7 @@ Installing AST for your own training, starting it, the demo in detail and the ch
 
 ## Run on Windows
 
-Install **Git**, for example from [git-scm.com](https://git-scm.com/downloads/win), **Python 3.13** and **Node.js 24 LTS with npm**, for example with the Windows installer from nodejs.org, which adds `node` and `npm` to PATH. Node.js 22.12 or newer within the 22 line is also supported by the frontend manifest. Open a new PowerShell and check that `node --version` and `npm.cmd --version` answer. The first two lines get AST; every later command is run in its folder.
+Install **Git**, for example from [git-scm.com](https://git-scm.com/downloads/win), **Python 3.13** and **Node.js 24 LTS with npm**, for example with the Windows installer from nodejs.org, which adds `node` and `npm` to PATH. Node.js 22.13 or newer within the 22 line is also supported by the frontend manifest. Open a new PowerShell and check that `node --version` and `npm.cmd --version` answer. The first two lines get AST; every later command is run in its folder.
 
 ```powershell
 git clone https://github.com/jamurica/adaptive-strength-tracker.git

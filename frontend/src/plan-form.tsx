@@ -119,7 +119,7 @@ function Line({ line, module, index, library, onChange, onNext, onMove, onRemove
   const row = useRef<HTMLLIElement>(null)
   const field = (name: string) => copy.form.field(name, module.label, index + 1)
   const go = (name: string) => row.current?.querySelector<HTMLInputElement>(`[data-field="${name}"]`)?.focus()
-  const onEnter = (then: () => void) => (event: KeyboardEvent<HTMLInputElement>) => {
+  const onEnter = (event: KeyboardEvent<HTMLInputElement>, then: () => void) => {
     if (event.key !== 'Enter') return
     event.preventDefault()
     if (event.currentTarget.reportValidity()) then()
@@ -128,7 +128,7 @@ function Line({ line, module, index, library, onChange, onNext, onMove, onRemove
     <label><span>{label}</span>
       <input type="number" step="any" min="0" max="1000" inputMode="decimal" aria-label={field(label)} data-field={name} value={line[name]}
         disabled={line.muscle !== null} onChange={(event) => onChange({ ...line, [name]: event.currentTarget.value })}
-        onKeyDown={onEnter(() => onNext('reps'))} />
+        onKeyDown={(event) => onEnter(event, () => onNext('reps'))} />
     </label>
   )
   return (
@@ -138,14 +138,14 @@ function Line({ line, module, index, library, onChange, onNext, onMove, onRemove
         onEmptyEnter={() => onNext('name')} onAdded={onAdded} />
       <label><span>{copy.form.sets}</span>
         <input type="number" min="1" max="10" step="1" inputMode="numeric" aria-label={field(copy.form.sets)} data-field="sets" value={line.sets}
-          onChange={(event) => onChange({ ...line, sets: event.currentTarget.value })} onKeyDown={onEnter(() => go('reps'))} />
+          onChange={(event) => onChange({ ...line, sets: event.currentTarget.value })} onKeyDown={(event) => onEnter(event, () => go('reps'))} />
       </label>
       <label><span>{copy.form.reps}</span>
         <input type="text" maxLength={7} aria-label={field(copy.form.reps)} data-field="reps" value={line.reps} title={copy.form.repsHint}
           autoComplete="off" onChange={(event) => onChange({ ...line, reps: event.currentTarget.value })}
           // The range that was read is always in sight: 10 becomes 8-10.
           onBlur={() => { if (shownReps(line.reps) !== line.reps) onChange({ ...line, reps: shownReps(line.reps) }) }}
-          onKeyDown={onEnter(() => onNext('reps'))} />
+          onKeyDown={(event) => onEnter(event, () => onNext('reps'))} />
       </label>
       {load('target', copy.form.target)}
       {load('start', copy.form.start)}
@@ -153,7 +153,7 @@ function Line({ line, module, index, library, onChange, onNext, onMove, onRemove
         <div className="own-by">
           <label><span>{copy.form.by}</span>
             <input type="date" aria-label={field(copy.form.by)} data-field="by" value={line.by}
-              onChange={(event) => onChange({ ...line, by: event.currentTarget.value })} onKeyDown={onEnter(() => onNext('reps'))} />
+              onChange={(event) => onChange({ ...line, by: event.currentTarget.value })} onKeyDown={(event) => onEnter(event, () => onNext('reps'))} />
           </label>
         </div>
       )}

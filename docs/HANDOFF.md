@@ -2,7 +2,7 @@
 
 The current state only. Finished stages, with their commands, findings and results, are in [handoff-archive.md](handoff-archive.md). Rules for this file: [AGENTS.md](../AGENTS.md).
 
-## Current state · 2026-12-30
+## Current state · 2027-01-02
 
 - **Release:** 0.6.0a10 on `main` ([CHANGELOG](../CHANGELOG.md)): the summary of a month and the record of two studies (DECISIONS 122 to 125), without a migration.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
@@ -27,7 +27,22 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-None. The last one, the record of the trial Ask your data and the release 0.6.0a10, is in the [archive](handoff-archive.md).
+**Development tools and the online demo** (user request of 2027-01-02, without supervision). Permissions: merge and push of A and B, publication of the demo on GitHub Pages of this repository, removal of `docs/v0.5-plan-draft` on GitHub and here. The user's database is neither changed nor read. No release; the version follows after another request.
+
+**A · Development tools,** branch `chore/dev-tools`. ESLint 9 to 10 with its plugins, `npm audit`. No change of what AST does, and no rule switched off. Done, see the [archive](handoff-archive.md).
+
+**B · Online demo,** branch `feat/online-demo` from the new `main`. First a short plan in `docs/plans/online-demo.md`.
+
+- Somebody follows a link in the README and sees the real pages of AST with artificial data: no server, accounts, cookies, visitor counts or requests to other sites.
+- The same frontend, built in a demo mode. Instead of the API it reads answers saved during the build: a script starts the backend on a new demo database and saves what the pages really ask for, so a new page gets into the demo by itself. "Today" is a fixed day of the data.
+- The demo has a plan that is on, goals, cardio, the summary of a month and a proposal. Exercises, months, modules and the usual filters can be switched. Saving and what was not prepared give a calm message with a link to the installation, never an empty page or a pretended save.
+- A small bar: the data is artificial, a link to the repository, three places worth a look.
+- The ordinary build has neither code nor data of the demo; a test checks it.
+- Works under the address of the repository, after a reload, on a phone and a PC, with the keyboard. Report the size and the time of the first opening.
+- CI: built and tested at every push, published only from `main` after a green "Verify", with the smallest permissions. The test goes through all pages: no errors, no requests elsewhere, some numbers compared with the backend on the same database.
+- Before the publication the saved files are checked: only synthetic data, no paths or names of this computer.
+- README: "Try the demo" above the first picture, also in TOUR and `docs/README.md`. Limits: the demo saves nothing.
+- Then full verification, merge, push, branch deleted, CI with the iPhone, and the published page opened in a browser. If the settings of the repository stop the publication, describe what to click and go around nothing.
 
 ## Open issues
 
@@ -36,8 +51,7 @@ None. The last one, the record of the trial Ask your data and the release 0.6.0a
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with `main` with the summary of a month (2026-12-30). They are not tested by CI and can become stale with the next change of a page.
 - **The version number** stands in `docs/TOUR.md` instead of the README since `docs/portfolio`; a release changes it there.
-
-- **`npm audit`** names one moderate fault of `minimatch` below `typescript-eslint`, a tool for development that is no part of AST (2026-12-30), and `eslint` 9 is no longer supported. Not updated in the release; it needs a run of all checks.
+- **Newer major versions that were left** (2027-01-02): TypeScript 7, because `typescript-eslint` takes versions below 6.1 only; Vite 8 with its React plugin 6, Vitest 5 and `lucide-react` 1, because each is a change of its own and none has a known fault. `npm audit` names nothing.
 
 ## Open decisions
 
@@ -47,5 +61,6 @@ None. The last one, the record of the trial Ask your data and the release 0.6.0a
 
 ## Next executable step
 
-1. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
-2. The study of the careful start is repeated when 10 new exercises with free weights have a history.
+1. Stage B above, from its plan on. `docs/v0.5-plan-draft` is deleted with the branch of stage B.
+2. Then AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
+3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

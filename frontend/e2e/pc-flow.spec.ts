@@ -99,7 +99,7 @@ test('the result names the improved records and the proposal of the workout', as
 
 test('an uncertain name is confirmed with one click', async ({ page }) => {
   await page.goto('/#/history/notebook')
-  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill('01.02\nLatral raise 10x15')
+  await page.getByRole('textbox', { name: 'Notebook text', exact: true }).fill('01.01\nLatral raise 10x15')
   await expect(page.getByText('1 name to confirm.', { exact: true })).toBeVisible()
   const pick = page.getByRole('button', { name: 'Dumbbell Lateral Raise for “Latral raise”', exact: true })
   await pick.click()
