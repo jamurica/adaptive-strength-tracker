@@ -1,6 +1,10 @@
 # Changelog
 
-## Not released yet
+## 0.6.0a11 · Preview of a plan, calendar of a year, online demo · 2027-01-02
+
+Everything since 0.6.0a10.
+
+**To upgrade:** stop AST, take the new version and start it again. No migration and no new dependency of the program. No target or proposal changes.
 
 **Preview of a plan over 8 weeks** (DECISIONS 127, [guide](docs/USER_GUIDE.md#preview-8-weeks)). On My plan, a saved plan, the plan in the form and every template show what the rules of Next workout give over 8 weeks, for 2, 3 or 4 workouts a week and one of three assumptions. It lists when a load rises, when a target load would be done and where a load is missing, and it prints. It is no forecast and saves nothing. No migration, and no proposal or target changes.
 

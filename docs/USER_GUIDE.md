@@ -1,6 +1,6 @@
 # User guide
 
-This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a10, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
+This guide walks through the tasks of Adaptive Strength Tracker (AST) 0.6.0a11, from installing it to backing up your data. AST runs on your own computer: the tracker opens in your browser, but your training data stays in one local database file.
 
 *Every screenshot shows synthetic demo data.* No value comes from a real person ([how the demo history is made](../research/demo-data.md)).
 

@@ -4190,3 +4190,17 @@ What is there: `POST /plans/preview` (`plan_preview.py`, `planning/preview.py`),
 - Every picture of the documentation was made again, because the top of each page on a phone changed.
 - **Checks:** 2299 pytest in six parts with 6 skipped, 352 Vitest, Ruff, `pip check`, ESLint, `tsc`, build. Playwright in four parts: 103 desktop and 98 mobile passed, 9 skipped. The online demo: 372 pages, 1934 answers, 21 tests passed and 2 skipped.
 - CI of stage B (`0c7d06e`): run 71, every job succeeded, with the iPhone, and the demo was published.
+
+## Release 0.6.0a11 (2027-01-02)
+
+**Year calendar, phone menu, import year, release 0.6.0a11** (user request of 2027-01-02, without supervision). Permissions: merge and push of every stage when the checks pass and no P1 or P2 is open; delete the merged branches. **The user's database is not changed.** The review and the merge of the preview of a plan were stage A ([archive](handoff-archive.md), "Preview of a plan over 8 weeks").
+
+**B · Calendar of a year:** done, on `main` ([archive](handoff-archive.md), "Calendar of a year").
+
+**C · Two corrections:** done, on `main` ([archive](handoff-archive.md), "Phone menu and the year of an import").
+
+**D · Release 0.6.0a11:** the online demo, the preview of a plan, the calendar and the menu on the phone. Version, CHANGELOG, UPGRADE, README, TOUR, USER_GUIDE, the local Polish guides in `.ast-local/`, PROJECT_STATUS, ROADMAP and this file without a stage that goes on. Full verification, CI with the iPhone, a look at the published demo. End on a clean `main`.
+
+The report for the user: the findings of the review, hashes, tests, CI, the address of the demo, a picture of the calendar, what to do after the update, and decisions.
+
+**Outcome, VERIFIED on 2027-01-02:** version, CHANGELOG, UPGRADE, README, TOUR, USER_GUIDE, PROJECT_STATUS, ROADMAP, the local Polish guides, DECISIONS 130. Checks: 2299 pytest in six parts with 6 skipped, 352 Vitest, Ruff, `pip check`, Alembic up, `check` and down on an empty database, ESLint, `tsc`, build, `npm audit` without findings, every relative link of the documentation. Playwright in four parts: 103 desktop and 98 mobile passed, 9 skipped. The online demo: 372 pages, 1934 answers, 21 tests passed and 2 skipped. CI run 72 for stage C (`b661829`): every job succeeded, with the iPhone. The SHA-256 of the user's database is the same as before the first stage.

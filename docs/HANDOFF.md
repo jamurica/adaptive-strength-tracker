@@ -4,7 +4,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Current state · 2027-01-02
 
-- **Release:** 0.6.0a10 on `main` ([CHANGELOG](../CHANGELOG.md)): the summary of a month and the record of two studies (DECISIONS 122 to 125), without a migration.
+- **Release:** 0.6.0a11 on `main` since 2027-01-02 ([CHANGELOG](../CHANGELOG.md)): the online demo, the preview of a plan over 8 weeks, the calendar of a year, one button for the menu on a narrow screen and the year of an import in January (DECISIONS 126 to 130), without a migration.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Licence:** MIT since 2026-12-29 (user decision).
 - **The planned work is finished** (2026-12-29). The online demo, the preview of a plan and the calendar of a year were new requests. The further stages wait for data, each with a condition that can be counted ([short list](PROJECT_STATUS.md#what-waits-for-data), [reasons](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
@@ -27,22 +27,14 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-**Year calendar, phone menu, import year, release 0.6.0a11** (user request of 2027-01-02, without supervision). Permissions: merge and push of every stage when the checks pass and no P1 or P2 is open; delete the merged branches. **The user's database is not changed.** The review and the merge of the preview of a plan were stage A ([archive](handoff-archive.md), "Preview of a plan over 8 weeks").
-
-**B · Calendar of a year:** done, on `main` ([archive](handoff-archive.md), "Calendar of a year").
-
-**C · Two corrections:** done, on `main` ([archive](handoff-archive.md), "Phone menu and the year of an import").
-
-**D · Release 0.6.0a11:** the online demo, the preview of a plan, the calendar and the menu on the phone. Version, CHANGELOG, UPGRADE, README, TOUR, USER_GUIDE, the local Polish guides in `.ast-local/`, PROJECT_STATUS, ROADMAP and this file without a stage that goes on. Full verification, CI with the iPhone, a look at the published demo. End on a clean `main`.
-
-The report for the user: the findings of the review, hashes, tests, CI, the address of the demo, a picture of the calendar, what to do after the update, and decisions.
+None. The last one was the release 0.6.0a11 ([archive](handoff-archive.md), "Release 0.6.0a11").
 
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
 - **`start.ps1`** was not tried with Windows Terminal as the console host.
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
-- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with `main` with the summary of a month (2026-12-30). They are not tested by CI and can become stale with the next change of a page.
+- **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with 0.6.0a11 (2027-01-02). They are not tested by CI and can become stale with the next change of a page.
 - **The version number** stands in `docs/TOUR.md` instead of the README since `docs/portfolio`; a release changes it there.
 - **The online demo is published at every push to `main`,** after all jobs of "Verify" (DECISIONS 126). A new page or list gets into it by itself; a new POST that only computes must be named in `computingPaths` ([ARCHITECTURE](ARCHITECTURE.md#online-demo)). Without the iPhone here, check narrow screens in Chrome at 320 to 412 px before a push.
 - **Newer major versions that were left** (2027-01-02): TypeScript 7, because `typescript-eslint` takes versions below 6.1 only; Vite 8 with its React plugin 6, Vitest 5 and `lucide-react` 1, because each is a change of its own and none has a known fault. `npm audit` names nothing.
@@ -55,6 +47,5 @@ The report for the user: the findings of the review, hashes, tests, CI, the addr
 
 ## Next executable step
 
-1. Stage D above.
-2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
-3. The study of the careful start is repeated when 10 new exercises with free weights have a history.
+1. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
+2. The study of the careful start is repeated when 10 new exercises with free weights have a history.

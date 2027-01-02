@@ -14,6 +14,7 @@ Adaptive Strength Tracker (AST) turns a strength-training log into the next work
 
 - **Reads training notes.** `80x8, 7, 6 r2` becomes three sets, and an unclear line becomes a question, never a guess.
 - **Proposes the next workout** from recent training or from your own plan, with substitutes when a machine is taken.
+- **Shows a plan over 8 weeks** by the same rules, if you train as assumed. It calls that a display of the rules, not a forecast.
 - **Has room for cardio and ready plans:** swims, runs and rides with their pace, beside the training, and five templates to start your own plan from.
 - **Keeps measured and estimated apart** in records, charts and a map of the muscles.
 - **Follows goals** with the pace so far and the error of past forecasts, without a probability of success.
@@ -34,7 +35,7 @@ flowchart LR
 - **The rules are pure functions.** They know neither the database nor the web, and a test enforces that. The same log always gives the same answer.
 - **Results are computed from the logged sets,** not stored, so a corrected set corrects everything that follows from it.
 - **Rules have versions.** A saved target or forecast keeps the version that made it.
-- **Every push** runs about 2,200 backend, 330 frontend and 190 browser tests, 28 tests of the study with powerlifters, and the browser tests once more as on an iPhone. It also builds the online demo and opens every page of it.
+- **Every push** runs about 2,300 backend, 350 frontend and 200 browser tests, 28 tests of the study with powerlifters, and the browser tests once more as on an iPhone. It also builds the online demo and opens every page of it.
 
 ## How the rules are tested
 

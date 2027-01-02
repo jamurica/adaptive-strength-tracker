@@ -4,6 +4,8 @@ What each version needs when you already have a database. The newest is on top. 
 
 ## Upgrade a V0.5 or V0.6 database
 
+Version 0.6.0a11 adds the preview of a plan over 8 weeks, the calendar of a year and one button for the menu on a narrow screen. It has no migration and no new dependency of the program, and no target or proposal changes. Restart both servers.
+
 Version 0.6.0a10 adds the summary of a month and no migration. No target changes. Restart both servers.
 
 Version 0.6.0a9 adds one migration: `0013_cardio` creates the table of the cardio entries; no existing row changes. Stop the API, back up the database, run `.\.venv\Scripts\python.exe -m alembic upgrade head` and restart both servers. `alembic downgrade 0012_lighter_weeks` removes the entries and logs how many; every workout stays.
