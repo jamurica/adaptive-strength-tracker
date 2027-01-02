@@ -278,7 +278,9 @@ class Preview:
         sets: list[SetObservation] = []
         entered: dict[str, str] = {}
         times: Counter[str] = Counter()
-        days = training_days(first.as_of, self.per_week, self.scenario)
+        # A proposal that was saved on an earlier day and still waits is trained today.
+        start = max(first.as_of, planner.reference_date(as_of))
+        days = training_days(start, self.per_week, self.scenario)
         for number, (week, day) in enumerate(days, start=1):
             proposal = first if number == 1 else self.propose(planner, day)
             names = [str(item.group.exercise_id) for item in proposal.items]

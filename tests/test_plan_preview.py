@@ -245,6 +245,32 @@ def test_the_loads_of_a_device(
     assert loads[-1] == 61
 
 
+def test_a_proposal_of_an_earlier_day_is_trained_today(
+    settings: Settings,
+    client: TestClient,
+    exercises: dict[str, str],
+    today: None,
+    set_today: Callable[..., None],
+) -> None:
+    """Counted from its own day, the second workout would lie in the past and miss the gap."""
+    sets = [(60, 12)] * 3
+    logged(client, exercises[ROW], sets, sets, loading_convention="total")
+    modules = [
+        {"label": label, "items": [line(exercises[name], 3, "8-12")]}
+        for label, name in (("A", BENCH), ("B", ROW))
+    ]
+    plan = {"name": "Two", "order": ["A", "B"], "modules": modules, "activate": True}
+    plan = send(client, "POST", "/plans", plan)
+    set_saved(settings, save(client, "A", START, accept=True), START)
+    now = START + timedelta(days=12)
+    set_today(now, *MODULES)
+    found = check_replay(
+        settings, client, plan, per_week=3, scenario="as_aimed", own_load=61, today=now
+    )
+    row = [item["items"][0] for item in found["workouts"] if item["module"] == "B"]
+    assert [(item["load_kg"], item["target_reps"]) for item in row[:2]] == [(60, 12), (62.5, 8)]
+
+
 def test_less_assistance_is_the_harder_load(
     settings: Settings, client: TestClient, exercises: dict[str, str], today: None
 ) -> None:

@@ -89,10 +89,12 @@ def check_replay(
     accept: bool = True,
     gym: str | None = None,
     own_load: float = 20,
+    today: date | None = None,
 ) -> dict:
     """``plan`` is saved and on. The result is its preview.
 
     ``own_load`` is what the owner takes where no load is known. Nothing else may depend on it.
+    ``today`` is the first day when a proposal of an earlier day waits. It is trained today.
     """
     before = rows(settings)
     found = preview(client, plan, per_week=per_week, scenario=scenario)
@@ -102,7 +104,8 @@ def check_replay(
     assert [item["number"] for item in found["workouts"]] == list(range(1, len(days) + 1))
 
     choice = {"gym": gym} if gym else {}
-    start = date.fromisoformat(get(client, NEXT, plan="on", **choice)["proposal"]["as_of"])
+    first = get(client, NEXT, plan="on", **choice)["proposal"]
+    start = today or date.fromisoformat(first["as_of"])
     times: Counter[str] = Counter()
     for workout in found["workouts"]:
         day = start + timedelta(days=workout["day"])

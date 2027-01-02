@@ -120,6 +120,8 @@ export interface LoadChanges {
   lines: { key: string; name: string; steps: string[] }[]
   /** The exercises with one load from the first workout to the last. */
   unchanged: string[]
+  /** A lighter week of the owner has other loads, also for those. */
+  lighter: boolean
 }
 
 /** When each load rises or drops. A lighter week is no change, and its loads stand in the tables. */
@@ -135,7 +137,7 @@ export function loadChanges(preview: PlanPreview): LoadChanges {
     if (steps.length > 0) lines.push({ key, name, steps })
     else if (places.every(({ item }) => item.load_kg !== null)) unchanged.push(name)
   }
-  return { lines, unchanged }
+  return { lines, unchanged, lighter: preview.workouts.some((workout) => workout.lighter) }
 }
 
 export function targetLines(preview: PlanPreview): { aim: string; result: string }[] {
@@ -160,5 +162,7 @@ export const previewSentence = (preview: PlanPreview) =>
 /** "Nothing is saved. The workouts are on days 1, 3 and 5 of each week…" */
 export function basisText(preview: PlanPreview): string {
   const days = preview.workouts.filter((workout) => workout.week === 1).map((workout) => String(workout.day + 1))
-  return text.basis(new Intl.ListFormat(locale).format(days), preview.gym?.name ?? null)
+  const basis = text.basis(new Intl.ListFormat(locale).format(days), preview.gym?.name ?? null)
+  const ranges = preview.workouts.some(({ items }) => items.some((item) => !item.needs_own_load && item.target_reps === null))
+  return ranges ? `${basis} ${text.rangeBasis}` : basis
 }

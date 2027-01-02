@@ -67,12 +67,13 @@ describe('the lists of a preview', () => {
     expect(loadChanges(preview)).toEqual({
       lines: [{ key: expect.any(String), name: 'Bench (A)', steps: ['82.5 kg in week 1 (workout 2)', 'down to 80 kg in week 3 (workout 5)'] }],
       unchanged: ['Dip (B)', 'Row (A)'],
+      lighter: true,
     })
   })
 
   it('say after which workout a target is done, and what is missing', () => {
     expect(targetLines(preview)).toEqual([
-      { aim: 'Module A, Bench: 82.5 kg for 5 reps or more in one set', result: 'done after workout 2, in week 1' },
+      { aim: 'Module A, Bench: 82.5 kg for 5 reps or more in one set', result: 'would be done after workout 2, in week 1' },
       { aim: 'Module A, Row: 90 kg for 1 rep or more in one set', result: 'not within these 8 weeks' },
     ])
     expect(missingLines(preview)).toEqual([{ name: 'Curl (A, B)', why: messages.planning.reasons.no_history }])
@@ -87,6 +88,14 @@ describe('the words of a preview', () => {
       const sentence = previewSentence({ ...preview, scenario })
       expect(sentence).toMatch(/^This is what the rules of AST give on the assumption that you train exactly like this: 2 workouts a week, [^.]+\.$/)
     }
+  })
+
+  it('name every assumption: the missing reps without a reserve, the week off, the days and the end of a range', () => {
+    expect(previewSentence({ ...preview, scenario: 'missed_reps' })).toContain('its last set is 2 reps short, with nothing left in reserve (RIR 0)')
+    expect(previewSentence({ ...preview, scenario: 'week_off' })).toContain('no workout in week 5')
+    expect(basisText(preview)).toContain('every set is taken with its lower end')
+    const withAim = preview.workouts.map((workout) => ({ ...workout, items: workout.items.map((entry) => ({ ...entry, target_reps: 6 })) }))
+    expect(basisText({ ...preview, workouts: withAim })).not.toContain('lower end')
   })
 
   it('promise nothing: no date, no strength and no progress to come', () => {

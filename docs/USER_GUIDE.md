@@ -934,8 +934,10 @@ The hints are there while you still fill in the form, as soon as every module of
 
 - **Workouts a week:** 2, 3 or 4.
 - **Every set as aimed:** each set has the load and the reps that the page asks for.
-- **Every third time, reps missing in the last set:** every third time an exercise comes, its last set has 2 reps less.
+- **Every third time, reps missing in the last set:** every third time an exercise comes, its last set has 2 reps less, with nothing left in reserve (RIR 0).
 - **Every set as aimed, week 5 off:** no workout in week 5.
+
+The page also names the days: 1 and 4, 1, 3 and 5, or 1, 2, 4 and 5 of each week, counted from the first workout. Where a cell has a range of reps, as at a start load, every set is taken with its lower end.
 
 How to read it:
 

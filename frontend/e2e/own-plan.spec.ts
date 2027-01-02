@@ -782,7 +782,7 @@ test('a plan is shown over 8 weeks before and after it is saved, and nothing is 
     const missing = panel.getByRole('region', { name: 'What is missing' })
     await expect(missing).toContainText(`${other.name} (B)`)
     await expect(missing).not.toContainText(own.name)
-    await expect(panel.getByRole('region', { name: 'Target loads' })).toContainText(/Module A, .*: 45 kg for 5 reps or more in one set – done after workout \d+, in week \d/)
+    await expect(panel.getByRole('region', { name: 'Target loads' })).toContainText(/Module A, .*: 45 kg for 5 reps or more in one set – would be done after workout \d+, in week \d/)
     await expect(panel.getByRole('region', { name: 'When the load changes' })).toContainText(/42\.5 kg in week \d \(workout \d+\)/)
     await panel.getByLabel('Assume').selectOption({ label: 'Every set as aimed, week 5 off' })
     await expect(panel.getByRole('columnheader', { name: 'Week 5 off' })).toHaveCount(2)

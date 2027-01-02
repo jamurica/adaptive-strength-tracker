@@ -2042,7 +2042,7 @@ export const messages = {
       pending: 'Going through the workouts…',
       assumption: {
         as_aimed: () => 'every set as aimed',
-        missed_reps: (reps: number) => `every set as aimed, except that every third time an exercise comes its last set is ${count(reps, 'rep')} short`,
+        missed_reps: (reps: number) => `every set as aimed, except that every third time an exercise comes its last set is ${count(reps, 'rep')} short, with nothing left in reserve (RIR 0)`,
         week_off: () => 'every set as aimed, and no workout in week 5',
       },
       // The only sentence above the tables (DECISIONS 127).
@@ -2071,11 +2071,11 @@ export const messages = {
       changes: 'When the load changes',
       rises: (load: string, week: number, workout: number) => `${load} in week ${week} (workout ${workout})`,
       drops: (load: string, week: number, workout: number) => `down to ${load} in week ${week} (workout ${workout})`,
-      unchanged: (names: string) => `Same load in every workout: ${names}.`,
+      unchanged: (names: string, lighter: boolean) => `Same load in every ${lighter ? 'ordinary ' : ''}workout: ${names}.`,
       targets: 'Target loads',
       aim: (module: string, name: string, load: string, reps: number) => `Module ${module}, ${name}: ${load} for ${count(reps, 'rep')} or more in one set`,
       result: {
-        in_preview: (week: number, workout: number) => `done after workout ${workout}, in week ${week}`,
+        in_preview: (week: number, workout: number) => `would be done after workout ${workout}, in week ${week}`,
         done_already: 'already done in your log',
         not_in_preview: 'not within these 8 weeks',
         not_comparable: 'the log counts the load of this exercise in another way',
@@ -2084,6 +2084,7 @@ export const messages = {
       missingIn: (name: string, modules: string) => `${name} (${modules})`,
       missingHelp: 'AST makes up no load. Log a workout with the exercise, or write a start load in the plan.',
       emptyIn: (module: string, text: string) => `Module ${module}: ${text}`,
+      rangeBasis: 'Where a cell has a range of reps, every set is taken with its lower end.',
       basis: (days: string, gym: string | null) =>
         `Nothing is saved. The workouts are on days ${days} of each week, counted from the first one${gym ? `, all with the equipment of ${gym}` : ''}.`,
       print: 'Print',

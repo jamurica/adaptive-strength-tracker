@@ -74,7 +74,7 @@ function Found({ preview }: { preview: PlanPreview }) {
         <section className="preview-list" aria-labelledby="preview-changes">
           <h3 id="preview-changes">{text.changes}</h3>
           <ul>{changes.lines.map(({ key, name, steps }) => <li key={key}><strong>{name}</strong> {steps.join(' · ')}</li>)}</ul>
-          {changes.unchanged.length > 0 && <p>{text.unchanged(changes.unchanged.join(', '))}</p>}
+          {changes.unchanged.length > 0 && <p>{text.unchanged(changes.unchanged.join(', '), changes.lighter)}</p>}
         </section>
       )}
       {targets.length > 0 && (
