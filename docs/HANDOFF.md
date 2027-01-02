@@ -27,7 +27,11 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-None. The development tools and the [online demo](https://jamurica.github.io/adaptive-strength-tracker/) are finished since 2027-01-02 ([archive](handoff-archive.md), "Online demo"). No release was made: the changes stand in the CHANGELOG under "Not released yet", and the version follows at the user's request.
+**Preview of a plan over 8 weeks** ([plan](plans/plan-preview.md), DECISIONS 127), on the branch `feat/plan-preview` from `main` (`6f17f99`), since 2027-01-02. Permissions: work on this branch, no merge and no push. The user's database is not changed; one template is tried on a temporary copy.
+
+1. Planner with workouts in memory, `POST /plans/preview`, tests: going on.
+2. Panel in My plan, print, online demo: open.
+3. USER_GUIDE, local Polish guides, screenshots, full verification, copy of the user's database, checklist for the review: open.
 
 ## Open issues
 

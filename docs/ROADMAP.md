@@ -65,7 +65,7 @@ On 2026-12-25 the user decided that AST stays an application for the PC (DECISIO
 
 ## Out of scope after V0.5a
 
-- More than one workout ahead, weekly plans and automatic changes of a plan.
+- Weekly plans and automatic changes of a plan. ~~More than one workout ahead~~: since 2027-01-02 allowed only as a preview of AST's rules under a given assumption, which stores nothing and is no forecast (user decision, DECISIONS 127).
 - ~~Proposals and equipment types of gyms in the export~~ (done on 2026-12-25 with a file of its own, DECISIONS 086).
 - The region balance of the proposal on the muscle map. The page has a table and links to the map.
 
