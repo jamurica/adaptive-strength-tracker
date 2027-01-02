@@ -12,6 +12,9 @@ export function fromDateKey(key: string): Date {
   return calendarDate(year, month - 1, day)
 }
 
+/** Whether a text is a day of the calendar: February 30 is none. */
+export const isDay = (key: string) => dateKey(fromDateKey(key)) === key
+
 function calendarDate(year: number, month: number, day: number): Date {
   const date = new Date(2000, 0, 1, 12)
   date.setFullYear(year, month, day)

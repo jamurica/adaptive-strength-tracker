@@ -2,6 +2,7 @@
 
 import csv
 import io
+import json
 from collections.abc import Callable, Iterator
 from copy import deepcopy
 from dataclasses import dataclass
@@ -25,6 +26,7 @@ from sqlalchemy.orm import Session
 API = "/api/v1"
 DAY = "2026-11-20"
 AS_OF = "2026-11-25"
+YEAR = {"as_of": AS_OF, "year": 2026}
 WORKOUT_CSV = "/transfer/workouts.csv"
 BODY_CSV = "/transfer/body-measurements.csv"
 CSV_HEADERS = {"Content-Type": "text/csv"}
@@ -231,6 +233,7 @@ def personal_reads(exercises: dict[str, str]) -> list[tuple[str, dict]]:
         ),
         ("/analytics/overview", {"as_of": AS_OF}),
         ("/analytics/month", {"as_of": AS_OF, "month": "2026-11"}),
+        ("/analytics/year", YEAR),
         ("/progression/next-session", {"as_of": AS_OF}),
         ("/progression/rep-ranges/in-use", {}),
         ("/goals", {"as_of": AS_OF}),
@@ -303,7 +306,7 @@ def test_every_personal_data_endpoint_depends_on_the_current_owner(settings: Set
             (scoped if current_user_id in calls else unscoped).add(endpoint)
     # A new endpoint must take CurrentUserId or be added to UNSCOPED on purpose.
     assert unscoped == UNSCOPED
-    assert len(scoped) == 101
+    assert len(scoped) == 102
 
 
 def test_the_local_owner_constant_is_read_only_by_the_dependency() -> None:
@@ -331,6 +334,9 @@ def test_a_second_owner_changes_no_response_of_the_first(
     # are empty, and both have as much data for the next stages; their own tests cover them.
     empty = ("/goals ", "/planning/proposals ", "/settings ", "/notebook/names ", "/data-progress ")
     empty += ("/plans ", "/plans/progress ", "/lighter-weeks ", "/cardio ", "/cardio/summary ")
+    # The year only counts, and each has one such workout on the same day.
+    empty += ("/analytics/year ",)
+    assert len(json.loads(foreign[f"/analytics/year {YEAR}"])["days"]) == 1
     assert all(foreign[key] != text for key, text in before.items() if not key.startswith(empty))
 
 

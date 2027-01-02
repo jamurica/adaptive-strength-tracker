@@ -1,7 +1,7 @@
 import { CalendarDays, ChartColumn, Dumbbell, Flag, HeartPulse, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, SlidersHorizontal, Timer, Weight, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { Administration, ExerciseLibrary } from './catalog'
 import { Dashboard } from './dashboard'
+import { isDay } from './dates'
 import { EquipmentPage } from './equipment'
 import { TrainingHistory } from './history'
 import { messages } from './messages'
@@ -24,6 +24,9 @@ const MuscleMapPage = lazy(() => import('./muscle-map').then((module) => ({ defa
 const PeriodComparisonPage = lazy(
   () => import('./period-comparison').then((module) => ({ default: module.PeriodComparisonPage })),
 )
+// The library and its administration are opened now and then.
+const ExerciseLibrary = lazy(() => import('./catalog').then((module) => ({ default: module.ExerciseLibrary })))
+const Administration = lazy(() => import('./catalog').then((module) => ({ default: module.Administration })))
 const CardioPage = lazy(() => import('./cardio').then((module) => ({ default: module.CardioPage })))
 const MonthSummaryPage = lazy(() => import('./month-summary').then((module) => ({ default: module.MonthSummaryPage })))
 // Next-session targets (V0.3) load on demand too; they use no chart library.
@@ -100,6 +103,8 @@ export function App() {
 
   const savedMatch = /^#\/history\/saved\/([a-z0-9,-]+)$/i.exec(route)
   const monthMatch = /^#\/history\/month(?:\/(\d{4}-\d{2}))?$/.exec(route)
+  const dayMatch = /^#\/history\/day\/(\d{4}-\d{2}-\d{2})$/.exec(route)
+  const yearMatch = /^#\/history\/year(?:\/(\d{4}))?$/.exec(route)
   const trainMatch = /^#\/train\/([a-z0-9-]+)$/i.exec(route)
   const workoutMatch = /^#\/workouts\/([a-z0-9-]+)$/i.exec(route)
   const recordsMatch = /^#\/exercises\/([a-z0-9-]+)\/records$/i.exec(route)
@@ -108,6 +113,9 @@ export function App() {
   let page
   if (route === links.dashboard) page = <Dashboard />
   else if (route === links.history) page = <TrainingHistory notify={setNotice} />
+  else if (route === links.historyCalendar) page = <TrainingHistory view="calendar" notify={setNotice} />
+  else if (dayMatch && isDay(dayMatch[1])) page = <TrainingHistory view="calendar" day={dayMatch[1]} notify={setNotice} />
+  else if (yearMatch) page = <TrainingHistory view="year" year={yearMatch[1]} notify={setNotice} />
   else if (savedMatch) page = <TrainingHistory key={savedMatch[1]} saved={savedMatch[1].split(',')} notify={setNotice} />
   else if (monthMatch) page = <MonthSummaryPage month={monthMatch[1] ?? null} />
   else if (route === links.notebookImport) page = <NotebookImportPage notify={setNotice} />
@@ -163,8 +171,8 @@ export function App() {
           </button>
         </div>}
         <WorkoutNotice hidden={Boolean(trainMatch) || route === links.train} />
-        {/* The months are one page, so a step from one to the next keeps it, and with it the focus. */}
-        <PageBoundary key={monthMatch ? links.month() : route}><Suspense fallback={<p className="loading" role="status">{messages.loading}</p>}>{page}</Suspense></PageBoundary>
+        {/* The months are one page and so are the years, so a step from one to the next keeps it, and with it the focus. */}
+        <PageBoundary key={monthMatch ? links.month() : yearMatch ? links.year() : route}><Suspense fallback={<p className="loading" role="status">{messages.loading}</p>}>{page}</Suspense></PageBoundary>
       </main>
     </div>
   )

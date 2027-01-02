@@ -46,6 +46,8 @@ The summary of a month (DECISIONS 123, [plans/month-summary.md](plans/month-summ
 - `month_summary.py` is a read-only router. It asks `compare_periods`, `analyze`, the plan, the lighter weeks and the sums of `cardio.py`, so its numbers are those of their pages; `tests/test_month_summary.py` compares them for every month of the demo.
 - In the browser the lazy `month-summary.tsx` (`#/history/month/{YYYY-MM}`) shows and prints it, and `month-format.ts` holds the texts, the choice of the main record and the size of the print.
 
+The calendar of a year (DECISIONS 128, [plans/year-calendar.md](plans/year-calendar.md)) has no rules of its own either. `year_calendar.py` is a read-only router that counts with the functions of the month summary and `volume_exclusion`. In the browser `year-view.tsx` is a view of **History** (`#/history/year/{YYYY}`), loaded on demand, and `year-format.ts` holds the cells, the steps of the colour, the words of a day and the keys. A day has an address of its own, `#/history/day/{YYYY-MM-DD}`: the calendar of a month with that day chosen.
+
 A lighter week (DECISIONS 105, [plans/lighter-week.md](plans/lighter-week.md)) has no rules version, because it is an input like the history:
 - `lighter_weeks.py` stores the days, and nothing else. `observation_store.py` reads them with the sets and marks each set by its date (`SetObservation.lighter`), so no other loader knows about weeks.
 - `analytics/progression.py` decides which marked sessions are set aside (`set_lighter_aside`, `workouts_set_aside`). The outcomes of targets, goals and stagnation ask the same function. Records, volume and the map do not look at the mark.
@@ -152,6 +154,7 @@ All paths below are under `/api/v1`. Identifiers are UUID strings. Optional valu
 | GET /analytics/muscle-map | Optional `as_of` date (default today) and `period`: `7` (default), `week` or `28` | `MuscleMapResponse`, or 422 for another period or when it would start before year 1 |
 | GET /analytics/period-comparison | Required `a_start`, `a_end`, `b_start`, `b_end` dates | `PeriodComparisonResponse`, or 422 when a period starts after it ends, covers fewer than 7 or more than 366 days, or A does not end before B starts |
 | GET /analytics/overview | Optional `as_of` date (default today) | `TrainingOverviewResponse`, or 422 when its look-back would start before year 1 |
+| GET /analytics/year | Optional `year` (default the newest with a completed workout or cardio) and `as_of` date (default today) | `year`, `until`, `years[]`, `days[]` with `workouts`, `sets` and `cardio`, `totals`, `months[]` and `lighter_weeks[]`, or 422 for a year that has not begun. Nothing after `as_of`. Writes nothing |
 | GET /analytics/month | Optional `month` as `YYYY-MM` (default the last one that is over) and `as_of` date (default today) | `MonthSummaryRead`, or 422 for a month that has not begun or has no month before it. Writes nothing |
 | GET /progression/next-session | Optional `as_of` date (default today) | `NextSessionResponse`. Computes targets and writes nothing. |
 | POST /progression/recommendations | `{as_of}` (optional, default today) | 201 `SaveTargetsResponse`, 409 when the rules changed without a new version, 422 when no group has a target or a group being saved already has a session after `as_of` (a session on `as_of` is an input) |

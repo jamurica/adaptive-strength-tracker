@@ -4154,3 +4154,22 @@ What is there: `POST /plans/preview` (`plan_preview.py`, `planning/preview.py`),
 - **Checklist:** 1 and 2, the replay works out sets and days by itself, and the cases by hand cover what it cannot see. 3, no session keeps the plan. 4, another owner gets 404. 5, the comparison has sessions with several loads. 6, swaps and discomfort are in the comparison too. 7 and 8, read again on the page. 9, by CI.
 - **User decisions:** the assumptions stay and stand on the page; about 2 s with a history of several years is enough; no rule of a load changes. The rare rise with a narrow range is noted in ROADMAP beside the standstills.
 - **Checks:** 2269 pytest in six parts with 6 skipped, 342 Vitest, Ruff, `pip check`, `alembic check` on an empty database, ESLint, `tsc`, build. Playwright in four parts: 98 desktop and 91 mobile passed, 5 skipped. Two mobile tests, each the first of its server, ran into their time limit while another test suite kept the processor busy; repeated alone they passed in 5.9 and 4.4 seconds. The online demo: 350 pages, 1913 answers, 19 tests passed and 2 skipped.
+
+## Calendar of a year (2027-01-02)
+
+**B · Calendar of a year,** branch `feat/year-calendar` from the new `main` ([plan](plans/year-calendar.md), DECISIONS 128). In History a view of a year: one cell for each day, in weeks from Monday.
+
+- It tells a strength workout, cardio and both apart, also without colour. The strength of the colour is only the number of counted sets, with a legend.
+- A cell leads to its day; with the mouse, the keyboard and on a phone its date, sets and cardio can be read. Steps between the years with data.
+- Below only facts: workouts, weeks with a workout, sets, cardio entries. No run of days, no rewards, no reproach for a pause. A lighter week is marked.
+- The numbers agree with Month summary and History, with a test for each month of the demo. A leap year, the turn of a year, two workouts in a day, an empty year. No migration. It is in the online demo too.
+
+**Outcome, VERIFIED on 2027-01-02:**
+
+- `GET /analytics/year` (`year_calendar.py`), the view **Year** in History (`year-view.tsx`, `year-format.ts`), an address for each day, and the cardio of a chosen day in the month calendar. No migration.
+- **Numbers:** each month of the demo equals Month summary, and each day of the year equals the list of workouts and of cardio. A leap year, a year of 54 weeks, the turn of a year, two workouts in a day, an empty year, an empty log, another owner.
+- **Found on the picture of the phone and corrected:** the line with the tapped day stood above the calendar, out of sight for most of a year. It stays at the top now.
+- **Found by the crawler of the demo and corrected:** the calendar of a month ahead led to a year that has not begun.
+- The main file of the pages had grown past 500 kB, so the exercise library and the administration are loaded on demand: 487 kB.
+- **Checks:** 2289 pytest in six parts with 6 skipped, 350 Vitest, Ruff, `pip check`, ESLint, `tsc`, build. Playwright in four parts: 100 desktop and 95 mobile passed, 7 skipped. In the first run two tests of the owner scoping named the new endpoint, as they should; after they knew it, their part ran again. The online demo: 372 pages, 1934 answers, 21 tests passed and 2 skipped.
+- CI run 70 for stage A (`13d748e`): every job succeeded, with the iPhone, and the demo was published.

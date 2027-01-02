@@ -29,12 +29,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 **Year calendar, phone menu, import year, release 0.6.0a11** (user request of 2027-01-02, without supervision). Permissions: merge and push of every stage when the checks pass and no P1 or P2 is open; delete the merged branches. **The user's database is not changed.** The review and the merge of the preview of a plan were stage A ([archive](handoff-archive.md), "Preview of a plan over 8 weeks").
 
-**B · Calendar of a year,** branch `feat/year-calendar` from the new `main` ([plan](plans/year-calendar.md), DECISIONS 128). In History a view of a year: one cell for each day, in weeks from Monday.
-
-- It tells a strength workout, cardio and both apart, also without colour. The strength of the colour is only the number of counted sets, with a legend.
-- A cell leads to its day; with the mouse, the keyboard and on a phone its date, sets and cardio can be read. Steps between the years with data.
-- Below only facts: workouts, weeks with a workout, sets, cardio entries. No run of days, no rewards, no reproach for a pause. A lighter week is marked.
-- The numbers agree with Month summary and History, with a test for each month of the demo. A leap year, the turn of a year, two workouts in a day, an empty year. No migration. It is in the online demo too.
+**B · Calendar of a year:** done, on `main` ([archive](handoff-archive.md), "Calendar of a year").
 
 **C · Two corrections,** branch `fix/phone-menu-and-import-year`.
 
@@ -63,6 +58,6 @@ The report for the user: the findings of the review, hashes, tests, CI, the addr
 
 ## Next executable step
 
-1. Stages B, C and D above, in this order.
+1. Stages C and D above, in this order.
 2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
 3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

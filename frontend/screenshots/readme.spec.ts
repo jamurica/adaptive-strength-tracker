@@ -129,6 +129,17 @@ test('cardio', async ({ page }, testInfo) => {
   await capture(page, testInfo, 'cardio')
 })
 
+test('a year', async ({ page }, testInfo) => {
+  await page.goto('/#/history/year')
+  const days = page.locator('.year-grid a')
+  await expect(days.first()).toBeVisible()
+  // A day with both, by the keyboard, so that its line stands above the calendar on a phone too.
+  await days.filter({ has: page.locator('[data-cardio][data-level]') }).last().focus()
+  await expect(page.locator('.year-day')).toContainText('cardio')
+  await scrollTo(page.locator(testInfo.project.name === 'mobile' ? '.year-panel' : 'main'))
+  await capture(page, testInfo, 'year-calendar')
+})
+
 test('history', async ({ page }, testInfo) => {
   await page.goto('/#/history')
   await page.getByRole('button', { name: 'Calendar', exact: true }).click()

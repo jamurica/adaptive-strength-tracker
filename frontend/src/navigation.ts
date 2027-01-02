@@ -6,6 +6,11 @@ export const links = {
   notebookImport: '#/history/notebook',
   /** The last finished month, or the given one (`2026-12`). */
   month: (month?: string) => month ? `#/history/month/${month}` : '#/history/month',
+  historyCalendar: '#/history/calendar',
+  /** The calendar of the month of a day, with the day chosen. */
+  historyDay: (day: string) => `#/history/day/${day}`,
+  /** The newest year with a workout or cardio, or the given one. */
+  year: (year?: string) => year ? `#/history/year/${year}` : '#/history/year',
   train: '#/train',
   trainWorkout: (id: string) => `#/train/${encodeURIComponent(id)}`,
   workoutNew: '#/workouts/new',

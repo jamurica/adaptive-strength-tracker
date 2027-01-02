@@ -39,6 +39,7 @@ from ast_app import (
     transfer,
     user_settings,
     workouts,
+    year_calendar,
 )
 from ast_app.config import Settings
 from ast_app.database import make_engine
@@ -141,6 +142,7 @@ def create_app(settings: Settings | None = None, *, identify: Identify | None = 
         strength.router,
         training.router,
         month_summary.router,
+        year_calendar.router,
         progression.router,
         next_workout.router,
         # Before the plans, whose addresses would take "progress" for a plan.

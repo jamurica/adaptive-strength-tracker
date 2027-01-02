@@ -146,6 +146,32 @@ test('the plan is shown over 8 weeks in every scenario', async ({ page, baseURL 
   expect(problems).toEqual([])
 })
 
+test('a year shows its days, and any of them opens', async ({ page, isMobile, baseURL }) => {
+  const problems = watch(page, baseURL!)
+  await page.goto(`.${links.year()}`)
+  await expect(page.locator('.year-facts dd')).toHaveText(['73', '20', '824', '18'])
+  const days = page.locator('.year-grid a')
+  await expect(days).toHaveCount(350)
+  const both = page.locator('[data-day="2026-12-15"]')
+  if (isMobile) {
+    await both.tap()
+    const line = page.locator('.year-day')
+    await expect(line).toContainText('1 workout with 12 counted sets · 1 cardio entry')
+    // Below the bar of the demo, not behind it.
+    const [top, bar] = [(await line.boundingBox())!.y, (await page.locator('.demo-bar').boundingBox())!.height]
+    expect(top).toBeGreaterThanOrEqual(bar - 1)
+    await both.tap()
+  } else await both.click()
+  await expect(page.locator('.history-row')).toHaveCount(1)
+  await expect(page.getByRole('region', { name: 'Cardio' })).toBeVisible()
+  // The recording has opened one day only. The others need nothing more.
+  await page.goto(`.${links.historyDay('2026-08-04')}`)
+  await settled(page)
+  await expect(page.locator('.history-row')).toHaveCount(1)
+  await expect(note(page)).toHaveCount(0)
+  expect(problems).toEqual([])
+})
+
 test('saving and an unprepared choice give a calm note with the way to install AST', async ({ page, context, baseURL }) => {
   const problems = watch(page, baseURL!)
   // The notes typed below are left unsaved.

@@ -51,7 +51,7 @@ const mostStates = 600
 /** The same button in many rows, such as one that removes a set. */
 const mostOfAKind = 30
 
-export const kindOfRoute = (route: string) => route.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id').replace(/\d{4}-\d{2}$/, ':month')
+export const kindOfRoute = (route: string) => route.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id').replace(/\d{4}-\d{2}-\d{2}$/, ':day').replace(/\d{4}-\d{2}$/, ':month').replace(/(?<=\/year\/)\d{4}$/, ':year')
 
 /** Waits until the page has every answer, and returns what is on it. Null: it still waits. Runs in the browser. */
 async function lookAround(): Promise<Sight | null> {
@@ -124,6 +124,7 @@ export class Crawler {
   private readonly tried = new Map<string, number>()
   private readonly asking = new Set<string>()
   private readonly options: CrawlOptions
+  private dayFound = false
 
   constructor(start: string[], options: CrawlOptions) {
     this.options = options
@@ -153,6 +154,11 @@ export class Crawler {
 
   private find(route: string) {
     if (this.seen.has(route)) return
+    // A year links to each of its days, and all of them use the same two answers.
+    if (kindOfRoute(route).endsWith('/:day')) {
+      if (this.dayFound) return
+      this.dayFound = true
+    }
     this.seen.add(route)
     this.queue.push(route)
   }
@@ -182,7 +188,8 @@ export class Crawler {
     const done = await page.evaluate(useControl, step)
     const sight = await this.look(page)
     // A list in a form changes what the form sends. Only one that chooses what a page reads is a filter.
-    return { done, sight, asked: step.option === null ? sight.made > before.made : sight.read > before.read }
+    // A list that leads to another page, such as from the calendar to the year, filters nothing either.
+    return { done, sight, asked: step.option === null ? sight.made > before.made : sight.hash === before.hash && sight.read > before.read }
   }
 
   private async visit(page: Page, route: string) {

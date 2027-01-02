@@ -909,6 +909,51 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
 @media (min-width: 80rem) { .month-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Printing a proposed workout or the targets gives a plain table with a column to write in. */
+/* The calendar of a year. Wide: a column for each week. Narrow: a row for each week, with cells for a finger. */
+.year-panel { padding: 1.125rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; container-type: inline-size; }
+.year-panel .panel-heading { flex-wrap: wrap; }
+.year-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.125rem; padding: 0; list-style: none; color: var(--muted); font-size: .875rem; }
+.year-legend :is(li, li > span) { display: inline-flex; align-items: center; gap: .375rem; }
+.year-legend .year-legend-sets { flex-wrap: wrap; gap: .375rem .75rem; }
+.year-legend .year-mark { width: 1.125rem; height: 1.125rem; }
+/* A year is longer than a phone, so what a tapped day has stays in sight. */
+.year-day { position: sticky; top: 0; z-index: 2; margin-inline: -1.125rem; padding: .5rem 1.125rem; min-height: 4em; background: var(--surface); overflow-wrap: anywhere; }
+.year-grid { --across: 1; display: grid; grid-template-columns: 2.5rem repeat(7, minmax(0, 3rem)); gap: .1875rem; }
+.year-weekday, .year-month { color: var(--muted); font-size: .75rem; line-height: 1; }
+.year-weekday { grid-row: 1; grid-column: calc(var(--weekday) + 1); text-align: center; padding-bottom: .125rem; }
+.year-month { grid-row: calc(var(--week) + 1); grid-column: 1; align-self: center; }
+.year-cell { grid-row: calc(var(--week) + 1); grid-column: calc(var(--weekday) + 1); display: block; min-height: 1.75rem; border-radius: .25rem; }
+.year-cell .year-mark { width: 100%; height: 100%; min-height: inherit; }
+.year-cell:focus-visible { outline-offset: 1px; position: relative; z-index: 1; }
+.year-cell:is([data-day]:hover, [data-shown]) .year-mark { border-color: #fff; }
+.year-cell[aria-current="date"] .year-mark { border-color: #a7c595; }
+.year-cell[data-later] { opacity: .35; }
+.year-mark { position: relative; display: block; flex-shrink: 0; border: 1px solid var(--line); border-radius: .25rem; background: var(--subtle); forced-color-adjust: none; }
+.year-mark[data-level] { border-color: #54762f; }
+.year-mark[data-level="0"] { background: #2b3a22; }
+.year-mark[data-level="1"] { background: #54762f; }
+.year-mark[data-level="2"] { background: #7ba046; }
+.year-mark[data-level="3"] { background: #a2ca60; }
+.year-mark[data-level="4"] { background: #d3fb8a; }
+.year-mark[data-cardio]::after { content: ""; position: absolute; inset: 0; margin: auto; width: .5rem; height: .5rem; border: 2px solid #fff; border-radius: 50%; background: #101311; box-shadow: 0 0 0 1px #101311; }
+.year-mark[data-lighter] { outline: 1px dashed #f0d7a4; outline-offset: -3px; }
+.year-facts { display: flex; flex-wrap: wrap; gap: .75rem 2rem; }
+.year-facts dt { color: var(--muted); font-size: .875rem; }
+.year-facts dd { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.year-panel details .table-scroll { margin-top: .625rem; }
+@container (min-width: 52rem) {
+  .year-day { position: static; min-height: 2.5em; padding-block: 0; }
+  .year-grid { --across: 7; grid-template-columns: 2rem; grid-auto-columns: minmax(0, 1fr); gap: .125rem; }
+  .year-weekday { grid-row: calc(var(--weekday) + 1); grid-column: 1; align-self: center; text-align: left; padding: 0; font-size: .6875rem; }
+  .year-month { grid-row: 1; grid-column: calc(var(--week) + 1) / span 4; }
+  .year-cell { grid-row: calc(var(--weekday) + 1); grid-column: calc(var(--week) + 1); min-height: 0; aspect-ratio: 1; }
+  .year-cell .year-mark[data-cardio]::after { width: .4375rem; height: .4375rem; border-width: 1.5px; }
+  .year-mark[data-lighter] { outline-offset: -2px; }
+}
+.day-cardio { padding: 1.125rem; }
+.day-cardio h2 { font-size: 1.0625rem; margin-bottom: .5rem; }
+.day-cardio ul { display: grid; gap: .375rem; padding: 0; list-style: none; }
+
 @media print {
   :root { color-scheme: light; color: #000; background: #fff; }
   body { background: #fff; color: #000; }

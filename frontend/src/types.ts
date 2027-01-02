@@ -856,6 +856,34 @@ export interface MonthRecorded {
   complete: number
 }
 
+export interface YearTotals {
+  workouts: number
+  weeks: number
+  sets: number
+  cardio: number
+}
+
+/** A day with a completed workout or a cardio entry. */
+export interface YearDay {
+  day: string
+  workouts: number
+  /** Counted sets of all workouts of the day. */
+  sets: number
+  cardio: number
+}
+
+export interface YearData {
+  year: number
+  /** The last day that is shown: today, or the end of an earlier year. */
+  until: string
+  /** The years with a workout or cardio, oldest first. */
+  years: number[]
+  days: YearDay[]
+  totals: YearTotals
+  months: (YearTotals & { month: string })[]
+  lighter_weeks: LighterWeek[]
+}
+
 export interface MonthSummaryData {
   month: string
   latest_month: string

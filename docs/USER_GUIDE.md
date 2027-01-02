@@ -260,7 +260,7 @@ The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the
 
 **History** lists your workouts, newest first.
 
-- **List** and **Calendar** switch the view. In the calendar, select a day to see its workouts, and **Clear selected day** to see all again. **From date**, **Through date** and **Workout status** filter the list.
+- **List**, **Calendar** and **Year** switch the view. In the calendar, select a day to see its workouts and its cardio, and **Clear selected day** to see the whole month again. **Year** shows [a year at a glance](#a-year-at-a-glance). **From date**, **Through date** and **Workout status** filter the list.
 - **Log set by set** opens a draft on the [workout screen](#log-set-by-set-the-workout-screen).
 - **Edit** opens a workout in the editor; a completed workout is saved with **Save changes**.
 - **Copy** creates a new draft with the same exercises, equipment and sets as planned sets, and no discomfort values. Use it to start a session like an earlier one.
@@ -271,6 +271,17 @@ The notation guide's section [In the import preview](NOTEBOOK_NOTATION.md#in-the
 [![Training history calendar, synthetic demo data](images/history-desktop.png)](images/history-desktop.png)
 
 Records, charts and analytics are recalculated from your history every time, so an edit or a deletion applies immediately.
+
+### A year at a glance
+
+**Year** in **History** has one small square for each day, in weeks from Monday. It opens with the newest year that has a workout or cardio, and the buttons beside the title go to the other years with something in them.
+
+[![Calendar of a year, synthetic demo data](images/year-calendar-desktop.png)](images/year-calendar-desktop.png)
+
+- **A filled square** is a strength workout, **a dot** is cardio, and a filled square with a dot is both. **A dashed frame** is a day of a [lighter week](#a-lighter-week).
+- **The colour** says only how many counted sets the day has: 1–9, 10–14, 15–19, or 20 and more. It does not say how much is enough.
+- **Point at a day** to read its date, sets and cardio above the calendar, and click to open it. On a phone the first tap shows the day and the second opens it. With the keyboard, **Tab** goes to the calendar once, the arrow keys go from day to day, **Home** and **End** to the first and the last day, and **Enter** opens one.
+- **Below it** are the workouts, the weeks with a workout, the counted sets and the cardio entries of the year. **Month by month** has the same numbers for each month, as in its [summary](#summary-of-a-month). Drafts are not counted. A week that lies in two years, or in two months, counts in both when it has a workout in both.
 
 ### Summary of a month
 

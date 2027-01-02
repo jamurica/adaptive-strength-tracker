@@ -1,16 +1,19 @@
 import { CalendarRange, Copy, Download, NotebookPen, Pencil, Plus, Timer, Trash2, Upload } from 'lucide-react'
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { csvExportUrl, write } from './api'
+import { valuesText } from './cardio-format'
 import { CsvImportDialog } from './csv-import'
-import { calendarDays, dateKey, firstOfMonth, formatDate, shiftMonth } from './dates'
+import { calendarDays, dateKey, firstOfMonth, formatDate, fromDateKey, shiftMonth } from './dates'
 import { useAction, useResource } from './hooks'
 import { labels, messages } from './messages'
 import { links, navigate } from './navigation'
-import type { Workout, WorkoutStatus, WorkoutSummary } from './types'
+import type { CardioEntry, Workout, WorkoutStatus, WorkoutSummary } from './types'
 import { Dialog, Feedback, Options, PageHeader, ResourceFeedback } from './ui'
 import { WorkoutResult } from './workout-result'
 
 const copy = messages.historyPage
+// The year is looked at now and then.
+const YearView = lazy(() => import('./year-view').then((module) => ({ default: module.YearView })))
 
 function DeleteDialog({
   workout, onClose, onDelete,
@@ -50,6 +53,7 @@ function Calendar({
   }
   const monday = new Date(2024, 0, 1, 12)
   const currentDate = dateKey(new Date())
+  const year = dateKey(date).slice(0, 4)
   return (
     <section className="panel calendar-panel">
       <header className="panel-heading">
@@ -57,6 +61,8 @@ function Calendar({
         <div className="actions">
           <button className="button secondary small" onClick={() => onMove(-1)}>{copy.previousMonth}</button>
           <button className="button secondary small" onClick={() => onMove(1)}>{copy.nextMonth}</button>
+          {/* A month ahead can have a planned workout, but its year has nothing to show before it begins. */}
+          {year <= currentDate.slice(0, 4) && <a className="button secondary small" href={links.year(year)}>{copy.allOfYear(year)}</a>}
         </div>
       </header>
       <div className="calendar-grid">
@@ -84,16 +90,46 @@ function Calendar({
   )
 }
 
-/** `saved` lists the workouts that were just completed or imported: their results come first. */
-export function TrainingHistory({ notify, saved = [] }: { notify: (message: string) => void; saved?: string[] }) {
+/** The cardio of a day. It stands beside the workouts, which the calendar already lists. */
+function DayCardio({ day }: { day: string }) {
+  const entries = useResource<CardioEntry[]>('/cardio')
+  const mine = (entries.data ?? []).filter((entry) => entry.performed_on === day)
+  return (
+    <>
+      <ResourceFeedback {...entries} />
+      {mine.length > 0 && (
+        <section className="panel day-cardio" aria-labelledby="day-cardio-title">
+          <h2 id="day-cardio-title"><a href={links.cardio}>{messages.cardio.title}</a></h2>
+          <ul>
+            {mine.map((entry) => <li key={entry.id}><strong>{labels.cardioKind[entry.kind]}</strong> {valuesText(entry, entry.kind)}</li>)}
+          </ul>
+        </section>
+      )}
+    </>
+  )
+}
+
+type HistoryView = 'list' | 'calendar' | 'year'
+
+/**
+ * `saved` lists the workouts that were just completed or imported: their results come first. `day` is
+ * chosen in the calendar, and `year` is the one of the view "year", or the newest with data.
+ */
+export function TrainingHistory({ notify, saved = [], view: opened = 'list', day = '', year }: {
+  notify: (message: string) => void
+  saved?: string[]
+  view?: HistoryView
+  day?: string
+  year?: string
+}) {
   const workouts = useResource<WorkoutSummary[]>('/workouts')
   const action = useAction()
   const [status, setStatus] = useState<WorkoutStatus | ''>('')
   const [from, setFrom] = useState('')
   const [through, setThrough] = useState('')
-  const [view, setView] = useState<'list' | 'calendar'>('list')
-  const [date, setDate] = useState(() => firstOfMonth(new Date()))
-  const [selected, setSelected] = useState('')
+  const [view, setView] = useState(opened)
+  const [date, setDate] = useState(() => firstOfMonth(day ? fromDateKey(day) : new Date()))
+  const [selected, setSelected] = useState(day)
   const [importing, setImporting] = useState(false)
   const [deleting, setDeleting] = useState<WorkoutSummary | null>(null)
 
@@ -104,6 +140,14 @@ export function TrainingHistory({ notify, saved = [] }: { notify: (message: stri
   const visible = matchingStatus.filter(({ performed_on: day }) => view === 'calendar'
     ? selected ? day === selected : day.startsWith(dateKey(date).slice(0, 7))
     : (!from || day >= from) && (!through || day <= through))
+
+  /** A year has its own address, so the Back button comes back to it from a day. */
+  function show(next: HistoryView) {
+    if (next === view) return
+    if (next === 'year') navigate(links.year())
+    else if (view === 'year') navigate(next === 'list' ? links.history : links.historyCalendar)
+    else setView(next)
+  }
 
   return (
     <>
@@ -122,16 +166,17 @@ export function TrainingHistory({ notify, saved = [] }: { notify: (message: stri
         <>
           <div className="panel history-controls">
             <div className="segmented" role="group" aria-label={copy.view}>
-              <button aria-pressed={view === 'list'} onClick={() => setView('list')}>{copy.list}</button>
-              <button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>{copy.calendar}</button>
+              {(['list', 'calendar', 'year'] as const).map((item) => <button key={item} aria-pressed={view === item} onClick={() => show(item)}>{copy[item]}</button>)}
             </div>
-            <label>
-              {copy.status}
-              <select value={status} onChange={(event) => setStatus(event.currentTarget.value as WorkoutStatus | '')}>
-                <option value="">{copy.allStatuses}</option>
-                <Options labels={labels.workoutStatus} />
-              </select>
-            </label>
+            {view !== 'year' && (
+              <label>
+                {copy.status}
+                <select value={status} onChange={(event) => setStatus(event.currentTarget.value as WorkoutStatus | '')}>
+                  <option value="">{copy.allStatuses}</option>
+                  <Options labels={labels.workoutStatus} />
+                </select>
+              </label>
+            )}
             {view === 'list' && (
               <>
                 <label>{copy.from}<input type="date" value={from} max={through || undefined} onChange={(event) => setFrom(event.currentTarget.value)} /></label>
@@ -143,7 +188,9 @@ export function TrainingHistory({ notify, saved = [] }: { notify: (message: stri
             <Calendar date={date} workouts={matchingStatus} selected={selected} onSelect={setSelected}
               onMove={(direction) => { setDate(shiftMonth(date, direction)); setSelected('') }} />
           )}
-          {visible.length === 0 ? (
+          {view === 'year' && <Suspense fallback={<p className="loading" role="status">{messages.loading}</p>}><YearView year={year ?? null} /></Suspense>}
+          {view === 'calendar' && selected && <DayCardio day={selected} />}
+          {view === 'year' ? null : visible.length === 0 ? (
             <div className="panel empty-state">
               <p>{workouts.data.length > 0 ? copy.empty : copy.noHistory}</p>
             </div>

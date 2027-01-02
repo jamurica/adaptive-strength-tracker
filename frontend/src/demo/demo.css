@@ -7,6 +7,7 @@
 }
 .demo-bar a { display: inline-block; padding-block: .125rem; text-decoration: underline; text-underline-offset: .2em; font-weight: 650; }
 .demo-note { display: grid; gap: .625rem; padding: .875rem; background: #293920; border: 1px solid #5b7548; border-radius: .625rem; color: var(--accent-strong); }
+.year-day { top: var(--demo-bar); }
 .demo-wait { padding: 2rem 1rem; }
 
 @media (max-width: 55.99rem) {
