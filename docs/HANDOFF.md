@@ -27,24 +27,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-**Development tools and the online demo** (user request of 2027-01-02, without supervision). Permissions: merge and push of A and B, publication of the demo on GitHub Pages of this repository, removal of `docs/v0.5-plan-draft` on GitHub and here. The user's database is neither changed nor read. No release; the version follows after another request.
-
-**A · Development tools,** branch `chore/dev-tools`. ESLint 9 to 10 with its plugins, `npm audit`. No change of what AST does, and no rule switched off. Done, see the [archive](handoff-archive.md).
-
-**B · Online demo,** branch `feat/online-demo` from the new `main`. First a short plan in `docs/plans/online-demo.md`.
-
-- Somebody follows a link in the README and sees the real pages of AST with artificial data: no server, accounts, cookies, visitor counts or requests to other sites.
-- The same frontend, built in a demo mode. Instead of the API it reads answers saved during the build: a script starts the backend on a new demo database and saves what the pages really ask for, so a new page gets into the demo by itself. "Today" is a fixed day of the data.
-- The demo has a plan that is on, goals, cardio, the summary of a month and a proposal. Exercises, months, modules and the usual filters can be switched. Saving and what was not prepared give a calm message with a link to the installation, never an empty page or a pretended save.
-- A small bar: the data is artificial, a link to the repository, three places worth a look.
-- The ordinary build has neither code nor data of the demo; a test checks it.
-- Works under the address of the repository, after a reload, on a phone and a PC, with the keyboard. Report the size and the time of the first opening.
-- CI: built and tested at every push, published only from `main` after a green "Verify", with the smallest permissions. The test goes through all pages: no errors, no requests elsewhere, some numbers compared with the backend on the same database.
-- Before the publication the saved files are checked: only synthetic data, no paths or names of this computer.
-- README: "Try the demo" above the first picture, also in TOUR and `docs/README.md`. Limits: the demo saves nothing.
-- Then full verification, merge, push, branch deleted, CI with the iPhone, and the published page opened in a browser. If the settings of the repository stop the publication, describe what to click and go around nothing.
-
-**State of B:** built and verified here ([plan](plans/online-demo.md), DECISIONS 126). 2206 pytest in three parts, 332 Vitest, Ruff, ESLint, `tsc`, both builds. Playwright: 97 desktop, 92 mobile passed and 5 skipped. The demo: 350 pages and 1859 answers in 1386 files, recorded in about a minute; 17 tests on desktop and mobile passed. First opening: 197 KB in 8 files. Still to do: merge, push, CI with the iPhone and the publication, then the published page in a browser, and this section to the archive.
+None. The development tools and the [online demo](https://jamurica.github.io/adaptive-strength-tracker/) are finished since 2027-01-02 ([archive](handoff-archive.md), "Online demo"). No release was made: the changes stand in the CHANGELOG under "Not released yet", and the version follows at the user's request.
 
 ## Open issues
 
@@ -53,6 +36,7 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Muscle assignments are not versioned** (DECISIONS 035): an edit changes past analytics.
 - **Local Polish guides** in `.ast-local/` (user guide, notebook notation, plan text) agree with `main` with the summary of a month (2026-12-30). They are not tested by CI and can become stale with the next change of a page.
 - **The version number** stands in `docs/TOUR.md` instead of the README since `docs/portfolio`; a release changes it there.
+- **The online demo is published at every push to `main`,** after all jobs of "Verify" (DECISIONS 126). A new page or list gets into it by itself; a new POST that only computes must be named in `computingPaths` ([ARCHITECTURE](ARCHITECTURE.md#online-demo)). Without the iPhone here, check narrow screens in Chrome at 320 to 412 px before a push.
 - **Newer major versions that were left** (2027-01-02): TypeScript 7, because `typescript-eslint` takes versions below 6.1 only; Vite 8 with its React plugin 6, Vitest 5 and `lucide-react` 1, because each is a change of its own and none has a known fault. `npm audit` names nothing.
 
 ## Open decisions
@@ -63,6 +47,6 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Next executable step
 
-1. The rest of stage B above.
-2. Then AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
+1. The release with the online demo, when the user asks for it.
+2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
 3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

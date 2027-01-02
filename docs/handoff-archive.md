@@ -4076,3 +4076,33 @@ Stage A of the user request of 2027-01-02, branch `chore/dev-tools`. The request
 - Left: TypeScript 7, Vite 8, Vitest 5, `lucide-react` 1 (HANDOFF, open issues).
 
 **VERIFIED:** 2200 pytest in three parts (the file of the OpenPowerlifting study is skipped here, CI has a job for it), Ruff, ESLint, `tsc`, build, 324 Vitest. Playwright: 95 desktop and 90 mobile passed with 5 skipped, and the two tests with the calendar failed on both; after their correction both files passed on both, 18 passed and 2 skipped.
+
+## Online demo (2027-01-02)
+
+**Development tools and the online demo** (user request of 2027-01-02, without supervision). Permissions: merge and push of A and B, publication of the demo on GitHub Pages of this repository, removal of `docs/v0.5-plan-draft` on GitHub and here. The user's database is neither changed nor read. No release; the version follows after another request.
+
+**A · Development tools,** branch `chore/dev-tools`. ESLint 9 to 10 with its plugins, `npm audit`. No change of what AST does, and no rule switched off. Done, see the [archive](handoff-archive.md).
+
+**B · Online demo,** branch `feat/online-demo` from the new `main`. First a short plan in `docs/plans/online-demo.md`.
+
+- Somebody follows a link in the README and sees the real pages of AST with artificial data: no server, accounts, cookies, visitor counts or requests to other sites.
+- The same frontend, built in a demo mode. Instead of the API it reads answers saved during the build: a script starts the backend on a new demo database and saves what the pages really ask for, so a new page gets into the demo by itself. "Today" is a fixed day of the data.
+- The demo has a plan that is on, goals, cardio, the summary of a month and a proposal. Exercises, months, modules and the usual filters can be switched. Saving and what was not prepared give a calm message with a link to the installation, never an empty page or a pretended save.
+- A small bar: the data is artificial, a link to the repository, three places worth a look.
+- The ordinary build has neither code nor data of the demo; a test checks it.
+- Works under the address of the repository, after a reload, on a phone and a PC, with the keyboard. Report the size and the time of the first opening.
+- CI: built and tested at every push, published only from `main` after a green "Verify", with the smallest permissions. The test goes through all pages: no errors, no requests elsewhere, some numbers compared with the backend on the same database.
+- Before the publication the saved files are checked: only synthetic data, no paths or names of this computer.
+- README: "Try the demo" above the first picture, also in TOUR and `docs/README.md`. Limits: the demo saves nothing.
+- Then full verification, merge, push, branch deleted, CI with the iPhone, and the published page opened in a browser. If the settings of the repository stop the publication, describe what to click and go around nothing.
+
+**State of B:** built and verified here ([plan](plans/online-demo.md), DECISIONS 126). 2206 pytest in three parts, 332 Vitest, Ruff, ESLint, `tsc`, both builds. Playwright: 97 desktop, 92 mobile passed and 5 skipped. The demo: 350 pages and 1859 answers in 1386 files, recorded in about a minute; 17 tests on desktop and mobile passed. First opening: 197 KB in 8 files. Still to do: merge, push, CI with the iPhone and the publication, then the published page in a browser, and this section to the archive.
+
+**Outcome of B, VERIFIED:**
+
+- `eef9392` merged by fast-forward and pushed, branch `feat/online-demo` deleted. **CI run 67 failed in the job `demo`, so nothing was published:** on the iPhone of the tests (390 px) the bar had three lines instead of two. Its words are shorter since `52fa3d0`, and the test tries 320 to 412 px in every browser. CI run 68 succeeded in every job, with the iPhone, and published the demo.
+- **The published page:** 13 tests passed on desktop and mobile in Chrome; the 5 that need the backend or the local files were skipped. Requests only to `jamurica.github.io`, no error in the console, no cookie and nothing in the storage of the browser.
+- **First opening from the internet:** 200 KB in 8 files. The proposal was visible after 0.3 to 0.4 seconds, 0.9 seconds the very first time (a fast line, five new browsers each). All files together have about 11 MB and are loaded only with their page.
+- **The published files** against those of this computer: the same 1859 requests; 95 answers differ in the time zone of `created_at`. Neither have a path, a user or a computer name, and every note says that the data is synthetic.
+- **A test that passed for the wrong reason** was found before the merge: it read a field that does not exist and compared "0 kg", which is a part of "100 kg". The numbers are now matched as a whole and must be above a sensible limit.
+- The user's database was neither read nor changed.
