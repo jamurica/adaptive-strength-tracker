@@ -679,6 +679,13 @@ So a light workout does not take the heavy line down, and a heavy one does not m
 
 **The share is a heuristic and no recommended volume.** It spreads the sets that the owner has chosen evenly over the body, by weights that somebody chose. It does not know how much training is enough, and nothing in the literature supports 60% as a limit; the page says so beside the hints. No hint is shown as a warning, and none keeps a plan from being saved.
 
+**A preview over 8 weeks** (DECISIONS 127). It applies the rules of this page again and again under an assumption, and adds none. It is no forecast.
+
+- *The assumption.* Training days 1 and 4, 1, 3 and 5, or 1, 2, 4 and 5 of each week, counted from the first workout. A set as aimed has the shown load, the repetitions aimed at (without an aim, the lower end of the range) and the reserve aimed at. With missing repetitions, every third time an exercise comes its last set has 2 less and RIR 0. The week off is week 5. Each workout counts for its own module, as an accepted proposal does.
+- *No load.* An exercise without a load is trained with one that nobody knows. It counts for the order, the days and the muscles, and has no number in any week.
+- *What it cannot say.* Whether somebody can lift these loads. Every set is assumed to be done, so the loads rise as fast as the rules allow.
+- *Check.* The same workouts, accepted and saved one after the other in a temporary database, give the same answers of Next workout: for the plan of the demo, two examples and every template.
+
 **Exercises for a muscle.** Chosen once by the values of the V0.5 selection and then kept, so that the results can be compared. A swap for one workout does not change that.
 
 **Sets.** Those of the plan, also when V0.3 suggests fewer; then a note says so. Discomfort never removes an exercise that the plan names: it stays with a warning.

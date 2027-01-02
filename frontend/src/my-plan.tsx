@@ -1,4 +1,4 @@
-import { ClipboardCopy, ClipboardPaste, LayoutTemplate, Plus, Save, Trash2 } from 'lucide-react'
+import { CalendarRange, ClipboardCopy, ClipboardPaste, LayoutTemplate, Plus, Save, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { read, write } from './api'
@@ -13,6 +13,9 @@ import { PlanForm } from './plan-form'
 import { PlanHintsPanel } from './plan-hints'
 import { sameKey } from './plan-hints-format'
 import { PlanPaste } from './plan-paste'
+import { PlanPreviewPanel } from './plan-preview'
+import type { PreviewSubject } from './plan-preview-format'
+import { previewOf } from './plan-preview-format'
 import { PlanTemplatePicker } from './plan-template-picker'
 import { PlanTargetsPanel } from './plan-targets'
 import { hasTargets } from './plan-targets-format'
@@ -35,7 +38,7 @@ function problemText(problem: DraftProblem): string {
 }
 
 /** Every saved plan. One of them can be on. */
-function SavedPlans({ plans, selected, busy, onOpen, onNew, onSwitch, onRemove, onCopy }: {
+function SavedPlans({ plans, selected, busy, onOpen, onNew, onSwitch, onRemove, onCopy, onPreview }: {
   plans: OwnPlan[]
   selected: string | null
   busy: boolean
@@ -44,6 +47,7 @@ function SavedPlans({ plans, selected, busy, onOpen, onNew, onSwitch, onRemove, 
   onSwitch: (plan: OwnPlan) => void
   onRemove: (plan: OwnPlan) => void
   onCopy: (plan: OwnPlan) => void
+  onPreview: (plan: OwnPlan) => void
 }) {
   const text = copy.list
   return (
@@ -63,6 +67,9 @@ function SavedPlans({ plans, selected, busy, onOpen, onNew, onSwitch, onRemove, 
                 aria-label={text.forPlan(plan.active ? text.switchOff : text.switchOn, plan.name)} onClick={() => onSwitch(plan)}>
                 {plan.active ? text.switchOff : text.switchOn}
               </button>
+              <button type="button" className="button secondary small" disabled={busy} aria-label={copy.preview.openOf(plan.name)} onClick={() => onPreview(plan)}>
+                <CalendarRange size={16} aria-hidden="true" />{copy.preview.open}
+              </button>
               <button type="button" className="icon-button" disabled={busy} aria-label={text.forPlan(text.copy, plan.name)} title={text.copy} onClick={() => onCopy(plan)}>
                 <ClipboardCopy size={18} aria-hidden="true" />
               </button>
@@ -77,7 +84,7 @@ function SavedPlans({ plans, selected, busy, onOpen, onNew, onSwitch, onRemove, 
   )
 }
 
-function Editor({ plan, start, plans, library, unsavedRef, onSaved, onAdded, onTemplate }: {
+function Editor({ plan, start, plans, library, unsavedRef, hidden, onSaved, onAdded, onTemplate, onPreview }: {
   /** Null for a new plan. */
   plan: OwnPlan | null
   /** A new plan as a template filled it in. */
@@ -86,10 +93,13 @@ function Editor({ plan, start, plans, library, unsavedRef, onSaved, onAdded, onT
   library: Exercise[]
   /** Tells the page whether leaving this form would lose something. */
   unsavedRef: RefObject<boolean>
+  /** A preview stands in its place. What was typed stays. */
+  hidden: boolean
   onSaved: (plan: OwnPlan, switchedOn: boolean) => void
   onAdded: (exercise: Exercise) => void
   /** A template was chosen. The page asks before anything that is not saved is lost. */
   onTemplate: (draft: PlanDraft) => void
+  onPreview: (subject: PreviewSubject) => void
 }) {
   const [saved] = useState(() => plan ? draftOf(plan) : newPlan())
   const [draft, setDraft] = useState<PlanDraft>(start ?? saved)
@@ -156,22 +166,28 @@ function Editor({ plan, start, plans, library, unsavedRef, onSaved, onAdded, onT
     window.setTimeout(() => section.current?.querySelector<HTMLElement>(`[data-line="${line}"] [data-field="sets"]`)?.focus())
   }
 
-  function save(switchOn: boolean) {
+  /** Whether the form can be used. The first field that keeps it from that gets the focus. */
+  function ready(): boolean {
     const found = draftProblem(draft)
     if (found) {
       setProblem(problemText(found))
       const target = found.code === 'empty' ? `[data-module="${found.module}"] [data-field="name"]`
         : found.code === 'order' ? '.own-places-add button' : `[data-line="${found.line}"] [data-field="${found.code === 'reps' ? 'reps' : 'name'}"]`
       section.current?.querySelector<HTMLElement>(target)?.focus()
-      return
+      return false
     }
     // A number that is no number, such as 11 sets, is explained by the browser at its field.
     const invalid = [...(section.current?.querySelectorAll('input') ?? [])].find((field) => !field.validity.valid)
     if (invalid) {
       invalid.reportValidity()
-      return
+      return false
     }
     setProblem(null)
+    return true
+  }
+
+  function save(switchOn: boolean) {
+    if (!ready()) return
     const body = planInput(draft, chosen, inForm ? hiddenHere : [])
     void action.run(async () => {
       if (!plan) return write<OwnPlan>('/plans', 'POST', { ...body, activate: switchOn })
@@ -186,7 +202,7 @@ function Editor({ plan, start, plans, library, unsavedRef, onSaved, onAdded, onT
   }
 
   return (
-    <>
+    <div className="own-editor-area" hidden={hidden}>
       {pasting && (
         <PlanPaste replaces={!sameDraft(draft, newPlan())} onClose={() => setPasting(false)} onUse={(text) => {
           change(draftOfText(text, draft.name))
@@ -196,7 +212,7 @@ function Editor({ plan, start, plans, library, unsavedRef, onSaved, onAdded, onT
         }} />
       )}
       {choosing && (
-        <PlanTemplatePicker library={library} note={plan && copy.templates.ofPlan(plan.name)} onUse={onTemplate} onClose={() => {
+        <PlanTemplatePicker library={library} note={plan && copy.templates.ofPlan(plan.name)} onUse={onTemplate} onPreview={onPreview} onClose={() => {
           setChoosing(false)
           window.setTimeout(() => section.current?.querySelector<HTMLElement>('[data-templates]')?.focus())
         }} />
@@ -250,6 +266,9 @@ function Editor({ plan, start, plans, library, unsavedRef, onSaved, onAdded, onT
                 </button>
               </>
             )}
+            <button type="button" className="button secondary" disabled={action.pending} onClick={() => { if (ready()) onPreview(previewOf(draft, plan?.id ?? null, chosen)) }}>
+              <CalendarRange size={18} aria-hidden="true" />{copy.preview.open}
+            </button>
             {plan && dirty && (
               <button type="button" className="button subtle" disabled={action.pending} onClick={() => { setChosen(null); forgetHiding(); change(saved) }}>{copy.form.discard}</button>
             )}
@@ -261,7 +280,7 @@ function Editor({ plan, start, plans, library, unsavedRef, onSaved, onAdded, onT
           <Feedback text={problem ?? action.error} error />
         </div>
       </section>
-    </>
+    </div>
   )
 }
 
@@ -288,11 +307,25 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
     : list?.find((plan) => plan.id === selected) ?? list?.find((plan) => plan.active) ?? list?.[0] ?? null
   const exercises = known ? [...known, ...added.filter((item) => !known.some((other) => other.id === item.id))] : null
   const unsaved = useRef(false)
+  const [preview, setPreview] = useState<PreviewSubject | null>(null)
+  // The button that opened the preview. It gets the focus back.
+  const opener = useRef<Element | null>(null)
+
+  function show(subject: PreviewSubject) {
+    opener.current = document.activeElement
+    setPreview(subject)
+  }
+
+  function closePreview() {
+    setPreview(null)
+    window.setTimeout(() => { if (opener.current instanceof HTMLElement) opener.current.focus() })
+  }
 
   /** Another plan takes the place of the form, so unsaved entries are asked about first. */
   function open(id: string | null) {
-    if (id !== null && id === shown?.id) return
+    if (id !== null && id === shown?.id) return setPreview(null)
     if (unsaved.current && !window.confirm(copy.form.confirmDiscard)) return
+    setPreview(null)
     setTemplate(null)
     setSelected(id)
   }
@@ -306,6 +339,7 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
 
   function done(text: string, saved: OwnPlan | null = null) {
     notify(text)
+    setPreview(null)
     setJustSaved(saved)
     plans.refresh()
   }
@@ -325,6 +359,7 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
       <Feedback text={action.error} error />
       {list && list.length > 0 && (
         <SavedPlans plans={list} selected={shown?.id ?? null} busy={action.pending || plans.pending} onOpen={(plan) => open(plan.id)} onNew={() => open(null)}
+          onPreview={(plan) => show(previewOf(draftOf(plan), plan.id, null))}
           onSwitch={(plan) => void action.run(() => write<OwnPlan>(planPath(plan.id, plan.active ? '/deactivate' : '/activate'), 'POST'),
             () => { keepForm(); done(plan.active ? copy.list.switchedOff(plan.name) : copy.list.switchedOn(plan.name)) })}
           onRemove={(plan) => {
@@ -341,9 +376,10 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
             }
           }, (text) => { if (text === null) notify(copy.list.copied(plan.name)); else setShownText({ name: plan.name, text }) })} />
       )}
+      {preview && <PlanPreviewPanel key={JSON.stringify(preview)} subject={preview} onClose={closePreview} />}
       {list && exercises && (
         <Editor key={shown ? `${shown.id}-${shown.revision}` : `new-${template?.number ?? 0}`} plan={shown} start={shown ? null : template?.draft ?? null}
-          onTemplate={fillFrom} plans={list} library={exercises} unsavedRef={unsaved}
+          onTemplate={fillFrom} onPreview={show} hidden={preview !== null} plans={list} library={exercises} unsavedRef={unsaved}
           onAdded={(exercise) => setAdded((current) => [...current, exercise])}
           onSaved={(plan, switchedOn) => {
             setTemplate(null)
@@ -353,7 +389,7 @@ export function MyPlanPage({ notify }: { notify: (text: string) => void }) {
             if (switchedOn) navigate(links.nextWorkout)
           }} />
       )}
-      {shown && hasTargets(shown) && <PlanTargetsPanel key={`${shown.id}-${shown.revision}-targets`} plan={shown} />}
+      {shown && !preview && hasTargets(shown) && <PlanTargetsPanel key={`${shown.id}-${shown.revision}-targets`} plan={shown} />}
       {shownText && (
         <Dialog title={copy.list.text(shownText.name)} onClose={() => setShownText(null)}>
           <p>{copy.list.notCopied}</p>

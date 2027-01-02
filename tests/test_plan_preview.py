@@ -14,7 +14,7 @@ from ast_app import next_workout, profile_preview, progression
 from ast_app.config import Settings
 from ast_app.planning.preview import Scenario, done_sets, misses, training_days
 from fastapi.testclient import TestClient
-from plan_replay import SCENARIOS, check_replay, content, preview, rows
+from plan_replay import SCENARIOS, check_replay, content, preview, rows, same_exercises
 from processor_time import relative_cost
 from test_own_plan_proposals import (
     DAY,
@@ -71,6 +71,17 @@ def test_a_plan_that_is_off_is_shown_as_after_switching_it_on(demo: TestClient) 
     assert [item["load_kg"] for item in first["items"]] == [
         item["load_kg"] for item in off["workouts"][0]["items"]
     ]
+
+
+def test_the_first_workout_can_be_on_a_later_day(demo: TestClient) -> None:
+    plan = from_text(demo, THREE_DAYS)
+    day = DAY + timedelta(days=40)
+    found = send(
+        demo, "POST", f"/plans/preview?as_of={day}", content(plan) | {"plan_id": plan["id"]}
+    )
+    following = get(demo, NEXT, as_of=str(day))["proposal"]
+    assert same_exercises(following["items"], found["workouts"][0]["items"])
+    assert found != preview(demo, plan)
 
 
 def test_a_plan_in_the_form_is_shown_as_after_saving_it(

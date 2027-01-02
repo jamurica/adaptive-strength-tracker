@@ -20,7 +20,7 @@ export const searchFile = 'search.json'
 const logPath = '/log'
 
 /** Requests with a body that compute and store nothing. Every other one is a change. tests/demo.test.ts compares them with the pages. */
-export const computingPaths = ['/goals/preview', '/notation/sets', '/notebook/preview', '/plans/hints', '/plans/parse']
+export const computingPaths = ['/goals/preview', '/notation/sets', '/notebook/preview', '/plans/hints', '/plans/parse', '/plans/preview']
 
 /** A short checksum (cyrb53) that tells the bodies of requests apart. */
 export function checksum(text: string): string {

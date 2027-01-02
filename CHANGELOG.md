@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+**Preview of a plan over 8 weeks** (DECISIONS 127, [guide](docs/USER_GUIDE.md#preview-8-weeks)). On My plan, a saved plan, the plan in the form and every template show what the rules of Next workout give over 8 weeks, for 2, 3 or 4 workouts a week and one of three assumptions. It lists when a load rises, when a target load would be done and where a load is missing, and it prints. It is no forecast and saves nothing. No migration, and no proposal or target changes.
+
 **[A demo in the browser](https://jamurica.github.io/adaptive-strength-tracker/)** (DECISIONS 126): the real pages with artificial data and a fixed day, without installing anything. It saves nothing. AST on your computer does not change, except that **Log set by set** no longer says "Loading" beside an error.
 
 ## 0.6.0a10 · Summary of a month · 2026-12-30

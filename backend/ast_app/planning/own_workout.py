@@ -243,12 +243,15 @@ def propose_module(
     instead: Mapping[int, str] | None = None,
     current: Mapping[int, str] | None = None,
     config: PlanConfig,
+    offer: bool = True,
 ) -> ModuleWorkout:
     """The workout of a module, with a target, notes and substitutes for every line.
 
     ``inputs`` come from ``prepare`` with the rules of ``own_plan_rules`` and every exercise of
     ``named_exercises``. ``instead`` holds swaps for this workout alone, by the number of the line.
     ``current`` holds the exercises of a saved workout, so that a swap of one leaves the others.
+    Without ``offer`` no substitutes are listed, for a caller that does not show them: they take a
+    good part of the time. The exercises and targets are the same.
     """
     maker = _Maker(
         inputs=inputs,
@@ -257,6 +260,7 @@ def propose_module(
         label=label,
         kept=kept if kept is not None else kept_in_every_module(progress),
         config=config,
+        offer=offer,
     )
     return maker.workout(instead or {}, current or {})
 
@@ -309,6 +313,8 @@ class _Maker:
     label: str
     kept: Mapping[str, Mapping[int, str]]
     config: PlanConfig
+    # Whether substitutes are listed.
+    offer: bool = True
 
     @cached_property
     def by_id(self) -> dict[str, Candidate]:
@@ -761,7 +767,7 @@ class _Maker:
             if line.muscle is not None
         ]
         without = sum(not item.item.substitutes for item in items)
-        if without:
+        if without and self.offer:
             notes.append(reason("no_substitute", exercises=without))
         return ModuleWorkout(
             label=self.label,
@@ -795,18 +801,20 @@ class _Maker:
         """
         planned = self.by_id[name]
         wanted = swap or pinned
-        others = self.substitutes(planned, set(taken) - {wanted})
-        # The choices of the line in a fixed order. A swap goes through them, "Busy" to the next.
-        ring = [
-            Substitute(candidate=planned, similarity=1.0, same_pattern=True, other_equipment=False),
-            *others,
-        ]
         why = None
         if planned.source == Source.UNAVAILABLE:
             why = "gym"
         elif line.muscle is not None and planned.blocked == Blocked.DISCOMFORT:
             # AST chose it, so AST chooses another one. A named exercise stays, with a warning.
             why = "discomfort"
+        others: list[Substitute] = []
+        if self.offer or why is not None or wanted not in (None, name):
+            others = self.substitutes(planned, set(taken) - {wanted})
+        # The choices of the line in a fixed order. A swap goes through them, "Busy" to the next.
+        ring = [
+            Substitute(candidate=planned, similarity=1.0, same_pattern=True, other_equipment=False),
+            *others,
+        ]
         if why is not None and len(ring) > 1:
             ring = ring[1:]
         at = 0

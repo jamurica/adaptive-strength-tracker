@@ -41,7 +41,9 @@ export async function hurry(page: Page) {
     const ask = window.fetch.bind(window)
     window.fetch = async (address, options) => {
       count.made += 1
-      if (typeof options?.body !== 'string' || (JSON.parse(options.body) as { method: string }).method === 'GET') count.read += 1
+      const live = typeof options?.body === 'string' ? JSON.parse(options.body) as { method: string; path: string } : null
+      // The lists of a preview choose what it reads. Its plan is only too long for an address.
+      if (!live || live.method === 'GET' || live.path === '/plans/preview') count.read += 1
       count.open += 1
       try {
         const response = await ask(address, options)

@@ -859,10 +859,33 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
 .plan-read-module li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .125rem .75rem; padding: .25rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .plan-template-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
 .plan-template-list > li { display: grid; gap: .5rem; padding: 1rem; border: 1px solid var(--line); border-radius: .625rem; }
-.plan-template-list > li > .button { justify-self: start; }
 .plan-template-modules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 1rem 1.5rem; margin-block: .25rem; }
 .plan-template-modules > div { align-content: start; }
 .plan-template-modules h4 { font-size: .9375rem; color: var(--accent-strong); }
+
+/* A plan over 8 weeks. The form that it stands in for stays in the page. */
+.own-editor-area { display: contents; }
+.own-editor-area[hidden] { display: none; }
+.plan-preview { grid-template-columns: minmax(0, 1fr); justify-items: stretch; }
+.plan-preview .panel-heading { flex-wrap: wrap; }
+.preview-choices { display: flex; flex-wrap: wrap; gap: .75rem 1rem; }
+.preview-choices label { min-width: 0; max-width: 100%; }
+.preview-choices label:last-child { flex: 0 1 27rem; }
+.preview-sentence { max-width: 52rem; padding: .625rem .875rem; border-left: 3px solid var(--accent); }
+.preview-module, .preview-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.plan-preview h3 { font-size: 1rem; }
+.preview-module .data-table :is(th, td) { padding: .5rem; }
+/* The names stay in sight while the weeks scroll. */
+.preview-module .data-table :is(tbody th, thead th:first-child) { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.preview-module .data-table tbody th { min-width: 8rem; max-width: 12rem; overflow-wrap: anywhere; }
+.preview-module tbody th > span { display: block; color: var(--muted); font-size: .8125rem; font-weight: 450; }
+.preview-cell + .preview-cell { margin-top: .375rem; padding-top: .375rem; border-top: 1px dashed var(--line); }
+.preview-cell > span { display: inline-flex; align-items: center; gap: .125rem; }
+.preview-cell[data-change] > span { font-weight: 700; }
+.preview-cell[data-change="harder"] > span { color: var(--accent-strong); }
+.preview-cell small { display: block; color: var(--muted); font-size: .75rem; }
+.preview-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .375rem; font-variant-numeric: tabular-nums; }
+.preview-list li { overflow-wrap: anywhere; }
 
 /* Summary of a month: two columns on a wide screen and on paper. */
 .month-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.125rem; }
@@ -938,5 +961,19 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   :is(.month-longer, .month-longest) .data-table :is(th, td) { padding-block: .35mm; }
   .month-page .month-others { gap: .5mm; }
   .month-page .month-rules { margin-top: 2mm; }
+
+  /* A preview is printed without the list of plans. */
+  main:has(.plan-preview) > :not(.plan-preview) { display: none; }
+  .plan-preview { page: preview; display: block; padding: 0; border: 0; font-size: 9pt; line-height: 1.3; --muted: #333; --accent-strong: #000; --line: #999; --surface: #fff; }
+  .plan-preview h2 { font-size: 14pt; }
+  .plan-preview h3 { font-size: 10.5pt; margin-bottom: 1mm; }
+  .plan-preview :is(.preview-sentence, .preview-module, .preview-list, .hint) { max-width: none; margin-bottom: 4mm; break-inside: avoid; }
+  .plan-preview .preview-sentence { padding: 0; border: 0; }
+  .plan-preview .table-scroll { border: 0; border-radius: 0; overflow: visible; }
+  .plan-preview .data-table { font-size: 8.5pt; }
+  .plan-preview :is(.hint, tbody th > span, .preview-cell small) { font-size: 7.5pt; }
+  .plan-preview .data-table :is(th, td) { position: static; padding: .8mm 1.2mm .8mm 0; }
+  .plan-preview .data-table tr { break-inside: avoid; }
 }
+@page preview { size: A4 landscape; margin: 11mm; }
 @page month { size: A4 portrait; margin: 11mm; }

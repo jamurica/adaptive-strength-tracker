@@ -427,6 +427,8 @@ class Planner:
     session: Session
     choices: Choices
     user_id: str
+    # Whether the workouts of a plan list substitutes.
+    offer: bool = True
 
     @property
     def settings(self) -> Settings:
@@ -447,8 +449,11 @@ class Planner:
     def with_workouts(
         self, sets: Collection[SetObservation], entered: Mapping[str, str]
     ) -> "Planner":
-        """The same owner with more completed workouts, which are only in memory."""
-        other = replace(self)
+        """The same owner with more completed workouts, which are only in memory.
+
+        Its proposals list no substitutes, which nobody can choose there.
+        """
+        other = replace(self, offer=False)
         # Read now, so that no later step asks the database for them again.
         for read in (*SHARED_READS, "sources"):
             other.__dict__[read] = getattr(self, read)
@@ -634,6 +639,7 @@ class Planner:
             instead=instead,
             current=current,
             config=rules,
+            offer=self.offer,
         )
         return ModuleDraft(label=label, rules=rules, inputs=inputs, workout=workout)
 

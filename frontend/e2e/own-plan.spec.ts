@@ -740,3 +740,86 @@ test('a template fills in the form, saves nothing and asks before it replaces en
     await removePlans(page.request, mine)
   }
 })
+
+test('a plan is shown over 8 weeks before and after it is saved, and nothing is written', async ({ page }, testInfo) => {
+  const mine = label(testInfo)
+  const own = await ownExercise(page.request, testInfo, 'press')
+  const other = await ownExercise(page.request, testInfo, 'pull')
+  const text = `Plan: Ahead ${mine}\nOrder: A, B\n\nA: Press day\n${own.name} 3x5-8 target 45 start 40\n\nB:\n${other.name} 3x8-12`
+  const panel = page.locator('.plan-preview')
+  const changes: string[] = []
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && !/\/plans\/(preview|hints|parse)$/.test(request.url())) changes.push(`${request.method()} ${request.url()}`)
+  })
+  try {
+    await page.goto('/#/progression/plan')
+    await page.getByRole('heading', { name: /^(New plan|Change )/, level: 2 }).waitFor()
+
+    // A template, without the form being filled in. It begins with its own number of workouts.
+    await page.getByRole('button', { name: 'Start from a template' }).click()
+    const ofTemplate = page.getByRole('button', { name: 'Preview 8 weeks: Full body, 2 workouts' })
+    await ofTemplate.click()
+    await expect(page.getByRole('heading', { name: '8 weeks of Full body, 2 workouts' })).toBeFocused()
+    await expect(panel.getByLabel('Workouts a week')).toHaveValue('2')
+    await expect(panel.getByRole('table')).toHaveCount(2)
+    await expect(panel.locator('.preview-sentence')).toHaveText('This is what the rules of AST give on the assumption that you train exactly like this: 2 workouts a week, every set as aimed.')
+    await expectNoHorizontalOverflow(page)
+    await panel.getByRole('button', { name: 'Close preview' }).click()
+    await expect(panel).toHaveCount(0)
+    await expect(ofTemplate).toBeFocused()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+
+    // What is in the form, which stays as it was typed.
+    await page.getByRole('button', { name: 'Paste text' }).click()
+    await page.getByLabel('Text of the plan').fill(text)
+    await page.getByRole('button', { name: 'Fill in the form' }).click()
+    const ofForm = page.getByRole('button', { name: 'Preview 8 weeks', exact: true })
+    await ofForm.click()
+    const press = panel.getByRole('row', { name: new RegExp(own.name) })
+    await expect(panel.getByRole('region', { name: 'Module A Press day, week by week' })).toBeVisible()
+    await expect(press.getByRole('cell').first()).toContainText('40 × 5')
+    await expect(panel.getByLabel('Workouts a week')).toHaveValue('3')
+    const missing = panel.getByRole('region', { name: 'What is missing' })
+    await expect(missing).toContainText(`${other.name} (B)`)
+    await expect(missing).not.toContainText(own.name)
+    await expect(panel.getByRole('region', { name: 'Target loads' })).toContainText(/Module A, .*: 45 kg for 5 reps or more in one set – done after workout \d+, in week \d/)
+    await expect(panel.getByRole('region', { name: 'When the load changes' })).toContainText(/42\.5 kg in week \d \(workout \d+\)/)
+    await panel.getByLabel('Assume').selectOption({ label: 'Every set as aimed, week 5 off' })
+    await expect(panel.getByRole('columnheader', { name: 'Week 5 off' })).toHaveCount(2)
+    await expect(press.getByRole('cell').nth(4)).toBeEmpty()
+    await panel.getByLabel('Assume').selectOption({ label: 'Every third time, reps missing in the last set' })
+    await expect(press).toContainText('last set −2')
+    await expectNoHorizontalOverflow(page)
+    await panel.getByRole('button', { name: 'Close preview' }).click()
+    await expect(ofForm).toBeFocused()
+    await expect(page.getByLabel('Name of the plan')).toHaveValue(`Ahead ${mine}`)
+    await expect(page.getByLabel('Start kg, A line 1')).toHaveValue('40')
+    expect(changes).toEqual([])
+
+    // A form that cannot be saved has no preview either, and says why.
+    await page.getByLabel('Reps, A line 1').fill('8-5')
+    await ofForm.click()
+    await expect(page.getByRole('alert')).toContainText('is no range of repetitions')
+    await expect(page.getByLabel('Reps, A line 1')).toBeFocused()
+    await page.getByLabel('Reps, A line 1').fill('5-8')
+
+    await page.getByRole('button', { name: 'Save only' }).click()
+    await expect(page.getByRole('heading', { name: `Change Ahead ${mine}` })).toBeVisible()
+    await page.getByRole('button', { name: `Preview 8 weeks: Ahead ${mine}` }).click()
+    await expect(press.getByRole('cell').first()).toContainText('40 × 5')
+
+    // On paper only the preview, with every week.
+    await page.emulateMedia({ media: 'print' })
+    await expect(panel.getByRole('heading', { name: `8 weeks of Ahead ${mine}` })).toBeVisible()
+    await expect(panel.getByRole('columnheader', { name: 'Week 8' }).first()).toBeVisible()
+    for (const hidden of [page.locator('.own-plans'), panel.getByLabel('Workouts a week'), panel.getByRole('button', { name: 'Print' })]) {
+      await expect(hidden).toBeHidden()
+    }
+    await page.emulateMedia({ media: 'screen' })
+    // Another choice in the list closes it.
+    await page.getByRole('button', { name: `Open Ahead ${mine}` }).click()
+    await expect(panel).toHaveCount(0)
+  } finally {
+    await removePlans(page.request, mine)
+  }
+})

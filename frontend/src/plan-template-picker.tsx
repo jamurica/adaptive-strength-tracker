@@ -1,16 +1,20 @@
+import { CalendarRange } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 import { messages } from './messages'
 import type { LibraryEntry, PlanDraft } from './plan-draft'
+import { previewOf } from './plan-preview-format'
+import type { PreviewSubject } from './plan-preview-format'
 import { draftOfTemplate, planTemplates, setsOf } from './plan-templates'
 
 const copy = messages.myPlan.templates
 
 /** Ready plans, each with its modules, sets and whom it is for. Choosing one only fills in the form. */
-export function PlanTemplatePicker({ library, note, onUse, onClose }: {
+export function PlanTemplatePicker({ library, note, onUse, onPreview, onClose }: {
   library: LibraryEntry[]
   /** What becomes of the plan that is open now. */
   note: string | null
   onUse: (draft: PlanDraft) => void
+  onPreview: (subject: PreviewSubject) => void
   onClose: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
@@ -44,7 +48,13 @@ export function PlanTemplatePicker({ library, note, onUse, onClose }: {
                   </div>
                 ))}
               </div>
-              <button type="button" className="button primary" aria-label={copy.useOf(text.name)} onClick={() => onUse(draft)}>{copy.use}</button>
+              <div className="actions">
+                <button type="button" className="button primary" aria-label={copy.useOf(text.name)} onClick={() => onUse(draft)}>{copy.use}</button>
+                <button type="button" className="button secondary" aria-label={messages.myPlan.preview.openOf(text.name)}
+                  onClick={() => onPreview(previewOf(draft, null, null, template.modules.length))}>
+                  <CalendarRange size={18} aria-hidden="true" />{messages.myPlan.preview.open}
+                </button>
+              </div>
             </li>
           )
         })}

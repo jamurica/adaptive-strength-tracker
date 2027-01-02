@@ -1838,6 +1838,69 @@ export interface PlanHintsInput {
   keep_hidden: boolean
 }
 
+export type PreviewScenario = 'as_aimed' | 'missed_reps' | 'week_off'
+
+/** A plan to go through for 8 weeks. Nothing of it is saved. */
+export interface PlanPreviewInput extends Pick<OwnPlanInput, 'order' | 'modules' | 'next_place'> {
+  /** The saved plan that this is, or that the form would change. */
+  plan_id: string | null
+  per_week: number
+  scenario: PreviewScenario
+}
+
+export interface PreviewItem {
+  line: number
+  group: NamedComparisonGroup
+  sets: number
+  rep_low: number
+  rep_high: number
+  target_reps: number | null
+  above_range: boolean
+  target_rir: number
+  load_kg: number | null
+  needs_own_load: boolean
+  /** Beside the last ordinary workout of this line. */
+  change: 'harder' | 'easier' | null
+  /** The scenario leaves out repetitions in the last set. */
+  missed: boolean
+}
+
+export interface PreviewWorkout {
+  number: number
+  week: number
+  day: number
+  module: string
+  module_name: string | null
+  lighter: boolean
+  items: PreviewItem[]
+}
+
+export interface PreviewTarget {
+  module: string
+  line: number
+  exercise_name: string
+  target_load_kg: number
+  loading_convention: LoadingConvention
+  repetitions: number
+  result: 'in_preview' | 'done_already' | 'not_in_preview' | 'not_comparable'
+  workout: number | null
+  week: number | null
+}
+
+export interface PlanPreview {
+  version: string
+  plan_name: string | null
+  gym: { id: string; name: string } | null
+  per_week: number
+  scenario: PreviewScenario
+  weeks: number
+  missed_reps: number
+  workouts: PreviewWorkout[]
+  missing: { exercise_name: string; modules: string[]; reason: ProgressionReason | null }[]
+  empty: { module: string; reason: ProgressionReason }[]
+  targets: PreviewTarget[]
+}
+
 export interface PlanTextIssue {
   code: string
   severity: 'error' | 'note'

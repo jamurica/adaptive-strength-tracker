@@ -392,6 +392,25 @@ test('own plan', async ({ page }, testInfo) => {
   }
 })
 
+// From the form, so that nothing stays in the database. The first workout is two days after the demo.
+test('plan preview', async ({ page }, testInfo) => {
+  await page.route('**/plans/preview', (route) => route.continue({ url: `${route.request().url()}?as_of=2026-12-18` }))
+  await page.goto('/#/progression/plan')
+  await page.getByRole('button', { name: 'Paste text' }).click()
+  await page.getByLabel('Text of the plan').fill(ownPlan)
+  await page.getByRole('button', { name: 'Fill in the form' }).click()
+  await page.getByRole('button', { name: 'Preview 8 weeks', exact: true }).click()
+  const panel = page.locator('.plan-preview')
+  await expect(panel.getByRole('table').first()).toBeVisible()
+  await panel.getByRole('heading', { level: 2 }).blur()
+  await resize(page, testInfo, 1400)
+  await scrollTo(panel)
+  await capture(page, testInfo, 'plan-preview')
+  if (testInfo.project.name === 'mobile') return
+  await page.emulateMedia({ media: 'print' })
+  await capture(page, testInfo, 'plan-preview-print', panel)
+})
+
 test('next session', async ({ page }, testInfo) => {
   await resize(page, testInfo, 1500)
   await page.goto('/#/progression')

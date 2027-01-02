@@ -118,6 +118,34 @@ test('exercises, months, modules and filters can be switched', async ({ page, ba
   expect(problems).toEqual([])
 })
 
+test('the plan is shown over 8 weeks in every scenario', async ({ page, baseURL }) => {
+  const problems = watch(page, baseURL!)
+  await page.goto(`.${links.myPlan}`)
+  await page.locator('.own-plans').getByRole('button', { name: /^Preview 8 weeks: / }).click()
+  const panel = page.locator('.plan-preview')
+  const bench = panel.getByRole('row', { name: /Barbell Bench Press/ }).first()
+  const rises = panel.getByRole('region', { name: 'When the load changes' }).getByRole('listitem').filter({ hasText: 'Barbell Bench Press' }).first()
+  const shown: string[] = []
+  for (const perWeek of ['2', '3', '4']) {
+    await panel.getByLabel('Workouts a week').selectOption(perWeek)
+    for (const scenario of ['as_aimed', 'missed_reps', 'week_off']) {
+      await panel.getByLabel('Assume').selectOption(scenario)
+      await expect(panel.locator('.preview-sentence')).toContainText(`${perWeek} workouts a week`)
+      await expect(panel.getByRole('table')).toHaveCount(4)
+      await expect(panel.getByRole('columnheader', { name: 'Week 5 off' })).toHaveCount(scenario === 'week_off' ? 4 : 0)
+      // Module C comes first, so with two workouts a week the bench of module A is not in week 1.
+      await expect(bench.getByRole('cell').nth(perWeek === '2' ? 1 : 0)).toContainText('92.5 × ')
+      shown.push(await rises.innerText())
+    }
+  }
+  // With missing repetitions the load rises less often than with every set as aimed.
+  expect(shown[6].split(' · ').length).toBeGreaterThan(shown[7].split(' · ').length)
+  await expect(panel.getByRole('region', { name: 'Target loads' }).getByRole('listitem')).toHaveCount(3)
+  await expect(note(page)).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  expect(problems).toEqual([])
+})
+
 test('saving and an unprepared choice give a calm note with the way to install AST', async ({ page, context, baseURL }) => {
   const problems = watch(page, baseURL!)
   // The notes typed below are left unsaved.

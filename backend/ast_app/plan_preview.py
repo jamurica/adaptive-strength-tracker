@@ -15,7 +15,7 @@ from functools import cached_property
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 from sqlalchemy.orm import Session
 
@@ -271,10 +271,10 @@ class Preview:
         rows = self.rows if self.draft is None and not self.steps else ()
         return next_in_plan(planner, self.followed(planner), rows, None, self.asked(day)).proposal
 
-    def run(self) -> Planner:
-        """Every workout, and the planner that has them all in its history."""
+    def run(self, as_of: date | None) -> Planner:
+        """Every workout from that day on, and the planner that has them all in its history."""
         planner = self.planner
-        first = self.propose(planner, None)
+        first = self.propose(planner, as_of)
         sets: list[SetObservation] = []
         entered: dict[str, str] = {}
         times: Counter[str] = Counter()
@@ -426,11 +426,16 @@ def targets_read(found: PlanTargets, steps: Sequence[Step]) -> list[PreviewTarge
 
 @router.post("/preview")
 def preview_plan(
-    payload: PreviewInput, session: DatabaseSession, choices: OwnerChoices, user_id: CurrentUserId
+    payload: PreviewInput,
+    session: DatabaseSession,
+    choices: OwnerChoices,
+    user_id: CurrentUserId,
+    as_of: Annotated[date | None, Query()] = None,
 ) -> PlanPreviewRead:
     """Eight weeks of a plan under an assumption, also of one that is off or not saved.
 
-    The first workout is the one of Next workout, once the plan is on. Nothing is stored.
+    The first workout is the one of Next workout, once the plan is on, also for another day
+    ``as_of``. Nothing is stored.
     """
     saved = None
     if payload.plan_id is not None:
@@ -459,7 +464,7 @@ def preview_plan(
         per_week=payload.per_week,
         scenario=payload.scenario,
     )
-    after = preview.run()
+    after = preview.run(as_of)
     steps = preview.steps
     followed = preview.followed(after)
     revision = followed.progress.revision

@@ -924,6 +924,31 @@ The share comes from the weights of your training profile and spreads the sets o
 
 The hints are there while you still fill in the form, as soon as every module of the order has an exercise or a muscle, and they follow every change. **You can always save the plan with hints open.** What you hide or show again before saving is saved with the plan.
 
+### Preview 8 weeks
+
+**Preview 8 weeks** shows what the rules of AST give when a plan is trained for 8 weeks. The button is beside every saved plan, below the form for what stands there now, and at every template. Nothing is saved, and what you typed in the form stays.
+
+[![Preview of a plan over 8 weeks, synthetic demo data](images/plan-preview-desktop.png)](images/plan-preview-desktop.png)
+
+**This is no forecast.** The tables show only what follows from the rules if you train exactly as assumed. They know nothing about how your strength will change. Choose the assumption:
+
+- **Workouts a week:** 2, 3 or 4.
+- **Every set as aimed:** each set has the load and the reps that the page asks for.
+- **Every third time, reps missing in the last set:** every third time an exercise comes, its last set has 2 reps less.
+- **Every set as aimed, week 5 off:** no workout in week 5.
+
+How to read it:
+
+- Each module has a table, with a column for each week. `92.5 × 6` is the load and the reps aimed at in every set. The sets and the range stand under the name of the exercise, and in a cell only when they differ there, for example in a lighter week that you have planned.
+- An arrow marks a load that rises or drops. **When the load changes** lists these places again, with the number of the workout. **Target loads** says after which workout a target would be done, or that it is not within the 8 weeks.
+- **no load** means that AST has nothing to go on from. It makes up no number, and **What is missing** says why. Log a workout with the exercise, or write a **Start kg** in the plan.
+
+The first workout is the one that **Next workout** shows when the plan is on, and the others follow by the same rules, as if you had accepted and saved each of them. A week off usually lowers no load, as AST calls it a break only after a longer time without the exercise. The weight of your body is not measured again in the preview. For exercises with added weight or assistance it is too old after 30 days, as in real use.
+
+**Print** puts the tables and the lists on paper, without the list of plans.
+
+With a history of several years and four workouts a week the preview can take 2 to 3 seconds.
+
 ### The next workout with a plan
 
 [![Next workout from a plan, synthetic demo data](images/plan-workout-desktop.png)](images/plan-workout-desktop.png)
