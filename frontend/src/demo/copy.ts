@@ -6,12 +6,12 @@ export const addresses = { repository, install: `${repository}#try-it` }
 
 export const copy = {
   bar: 'About this demo',
-  data: 'Demo: all data is artificial, and nothing is saved.',
+  data: 'Demo: artificial data, nothing is saved.',
   look: 'Worth a look:',
   nextWorkout: 'Next workout',
   goal: 'A goal',
   month: 'A month',
-  repository: 'AST on GitHub',
+  repository: 'GitHub',
   install: 'Install AST',
   openAgain: 'Open this page again',
   notSaved: 'This is a demo to look at, so nothing is saved or changed here. With AST on your computer you can do this with your own training.',

@@ -177,7 +177,12 @@ test('the bar is always there, and everything works from the keyboard and after 
   await settled(page)
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(bar).toBeInViewport({ ratio: 1 })
-  expect((await bar.boundingBox())!.height).toBeLessThan(isMobile ? 72 : 48)
+  // Two lines on every phone, also a small one: the pages leave room for no more.
+  const screen = page.viewportSize()!
+  for (const width of isMobile ? [320, 360, 375, 390, screen.width] : [screen.width]) {
+    await page.setViewportSize({ ...screen, width })
+    expect((await bar.boundingBox())!.height, `${width} px`).toBeLessThanOrEqual(isMobile ? 61 : 41)
+  }
 
   for (const [name, heading] of [[copy.goal, 'Barbell Bench Press'], [copy.month, /November 2026/], [copy.nextWorkout, 'Next workout']] as const) {
     const link = bar.getByRole('link', { name, exact: true })
