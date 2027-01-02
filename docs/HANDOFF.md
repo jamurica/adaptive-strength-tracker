@@ -7,7 +7,7 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Release:** 0.6.0a10 on `main` ([CHANGELOG](../CHANGELOG.md)): the summary of a month and the record of two studies (DECISIONS 122 to 125), without a migration.
 - **Course (user decision, 2026-12-25, DECISIONS 078):** AST is an application for the PC. The rest of V0.6c, V0.6d and V0.6e are postponed by the user, not removed. **Log set by set** is an option. Hosted mode, checkpoint 1 of V0.6c, is on `main` and switched off: it cannot be started without a sign-in (DECISIONS 075).
 - **Licence:** MIT since 2026-12-29 (user decision).
-- **The planned work is finished** (2026-12-29). The preview of a plan (below) is a new request. The further stages wait for data, each with a condition that can be counted ([short list](PROJECT_STATUS.md#what-waits-for-data), [reasons](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
+- **The planned work is finished** (2026-12-29). The online demo, the preview of a plan and the calendar of a year were new requests. The further stages wait for data, each with a condition that can be counted ([short list](PROJECT_STATUS.md#what-waits-for-data), [reasons](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
 - **CI:** "Verify" has these jobs beside each other: `code`, `python` in three parts, `research` for the tests of the OpenPowerlifting study (since 2026-12-30), `browser` for desktop and mobile, and `demo` for the online demo (since 2027-01-02); `verify` is their common result, `iphone` stands alone, and `publish` puts the demo online from `main` after all of them. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone, and so did run 60 for `f05b3b3`, the release 0.6.0a9, and run 62 for `0d71407`, the OpenPowerlifting study with its own job, run 63 for `141b1df` and run 64 for `be4f1d3`, the trial Ask your data. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0013_cardio` since 2026-12-30, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan, no lighter week and no cardio. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "Review, merge and release of cardio and templates, then the working database"). Change it only at the user's request, after a backup.
@@ -27,41 +27,23 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Active stage
 
-**Preview of a plan over 8 weeks** ([plan](plans/plan-preview.md), DECISIONS 127), on the branch `feat/plan-preview` from `main` (`6f17f99`), since 2027-01-02. Permissions: work on this branch, no merge and no push. **Built and checked; it waits for the review.**
+**Year calendar, phone menu, import year, release 0.6.0a11** (user request of 2027-01-02, without supervision). Permissions: merge and push of every stage when the checks pass and no P1 or P2 is open; delete the merged branches. **The user's database is not changed.** The review and the merge of the preview of a plan were stage A ([archive](handoff-archive.md), "Preview of a plan over 8 weeks").
 
-What is there: `POST /plans/preview` (`plan_preview.py`, `planning/preview.py`), the panel in My plan (`plan-preview.tsx`, `plan-preview-format.ts`), print, the online demo, guides and screenshots. No migration.
+**B · Calendar of a year,** branch `feat/year-calendar` from the new `main` ([plan](plans/year-calendar.md), DECISIONS 128). In History a view of a year: one cell for each day, in weeks from Monday.
 
-**Shared code that changed,** each part without a change of any result:
+- It tells a strength workout, cardio and both apart, also without colour. The strength of the colour is only the number of counted sets, with a legend.
+- A cell leads to its day; with the mouse, the keyboard and on a phone its date, sets and cardio can be read. Steps between the years with data.
+- Below only facts: workouts, weeks with a workout, sets, cardio entries. No run of days, no rewards, no reproach for a pause. A lighter week is marked.
+- The numbers agree with Month summary and History, with a test for each month of the demo. A leap year, the turn of a year, two workouts in a day, an empty year. No migration. It is in the online demo too.
 
-- `next_workout.py`: `Planner.with_workouts`, the shared reads, and `offer`, which leaves the substitutes out of a preview.
-- `own_plan_progress.py`: `follow_plan` takes workouts that followed a proposal (`ChosenLine`).
-- Only faster: `planning/own_workout.py` (a target worked out once), `planning/regions.py`, `planning/substitutes.py`, `analytics/progression.py` (`_working_load`, `build_sessions`), `observation_store.py` (one key object for each group).
+**C · Two corrections,** branch `fix/phone-menu-and-import-year`.
 
-**VERIFIED on 2027-01-02:** 2256 pytest in six parts with 6 skipped (the limit of the time test was lowered after that and the test run again), Ruff, `pip check`, `alembic check` on an empty database, ESLint, `tsc`, build, 341 Vitest. Playwright in four parts: 98 desktop and 93 mobile passed, 5 skipped. The online demo: 350 pages, 1913 answers, 19 tests passed and 2 skipped. After these Playwright runs only the print style changed; the demo, the screenshots and a PDF of the plan of the demo (two pages) were made again. No page is wider than the screen at 320, 360 and 412 px.
+- On a narrow screen the menu is one button with the name of the present page, so the content is there at once. It works from the keyboard and with a screen reader and closes after a page is chosen. The PC does not change.
+- Import notebook at the start of a year: when a date without a year is after today and would not be in the year before, a message offers that year with one button. AST never changes the year by itself.
 
-- **Time,** four workouts a week, alone on this computer: the plan of the demo 0.7 s, a template on the demo about 1.2 s, an artificial history of 444 workouts 1.95 to 2.06 s. While other programs kept the processor busy, the same took up to twice as long.
-- **A temporary copy of the user's database** with the template Full body, 3 workouts: all nine choices changed no row; each scenario with three workouts a week equals the same workouts saved one by one; at most 1.24 s. The copies are deleted and the SHA-256 of the original is unchanged.
+**D · Release 0.6.0a11:** the online demo, the preview of a plan, the calendar and the menu on the phone. Version, CHANGELOG, UPGRADE, README, TOUR, USER_GUIDE, the local Polish guides in `.ast-local/`, PROJECT_STATUS, ROADMAP and this file without a stage that goes on. Full verification, CI with the iPhone, a look at the published demo. End on a clean `main`.
 
-**Checklist for the review:**
-
-1. `tests/plan_replay.py` works out the sets and days without the code of the preview. Does it accept and save what the owner would?
-2. `same_exercises`: without a known load only exercise, sets and range are compared, since the owner enters some number there. Is that enough?
-3. Nothing is stored: `new_revision` and the transient `TrainingPlan` in `preview_plan` never reach the session. The whole database is compared before and after.
-4. Another owner: a foreign `plan_id` gives 404, and no foreign history gets in.
-5. The five places that are only faster: the same results also for a session with several loads?
-6. `offer=False`: the exercise is still the same when the gym lacks the planned one, after discomfort and after a swap.
-7. The words of the page: one sentence above the tables, no date, no estimated strength, nothing about future progress. `tests/plan-preview.test.ts` looks for such words.
-8. A narrow phone, the keyboard (focus to the heading and back to the button), and the print of a plan with many modules.
-9. The iPhone runs only in CI, so only after a push.
-
-**What the rules do there, for the user** (no rule was changed):
-
-- With repetitions missing every third time, a line with a range of three repetitions (4–6, 3–5) rises once and not again within the 8 weeks of the demo: the misses come on the way to the top of the range or right at it, and each sets the aim back.
-- A week off lowers no load of the demo. It only moves the rises by a week.
-- One exercise with the same range in two modules rises sooner, because both share one history.
-- An exercise with body weight alone stays at the top of its range without a next step.
-
-**Open decisions for the user:** the details of the assumption (2 repetitions and RIR 0 for a miss, week 5 off, the days of a week), and the time with a history of several years, about 2.0 s for 444 workouts.
+The report for the user: the findings of the review, hashes, tests, CI, the address of the demo, a picture of the calendar, what to do after the update, and decisions.
 
 ## Open issues
 
@@ -81,7 +63,6 @@ What is there: `POST /plans/preview` (`plan_preview.py`, `planning/preview.py`),
 
 ## Next executable step
 
-1. The review of `feat/plan-preview`, then the merge when the user asks for it. After the merge its section goes to the archive.
-2. The release with the online demo, when the user asks for it.
-3. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
-4. The study of the careful start is repeated when 10 new exercises with free weights have a history.
+1. Stages B, C and D above, in this order.
+2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
+3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

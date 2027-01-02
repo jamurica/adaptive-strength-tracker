@@ -4106,3 +4106,51 @@ Stage A of the user request of 2027-01-02, branch `chore/dev-tools`. The request
 - **The published files** against those of this computer: the same 1859 requests; 95 answers differ in the time zone of `created_at`. Neither have a path, a user or a computer name, and every note says that the data is synthetic.
 - **A test that passed for the wrong reason** was found before the merge: it read a field that does not exist and compared "0 kg", which is a part of "100 kg". The numbers are now matched as a whole and must be above a sensible limit.
 - The user's database was neither read nor changed.
+
+## Preview of a plan over 8 weeks (2027-01-02)
+
+**Preview of a plan over 8 weeks** ([plan](plans/plan-preview.md), DECISIONS 127), on the branch `feat/plan-preview` from `main` (`6f17f99`), since 2027-01-02. Permissions: work on this branch, no merge and no push. **Built and checked; it waits for the review.**
+
+What is there: `POST /plans/preview` (`plan_preview.py`, `planning/preview.py`), the panel in My plan (`plan-preview.tsx`, `plan-preview-format.ts`), print, the online demo, guides and screenshots. No migration.
+
+**Shared code that changed,** each part without a change of any result:
+
+- `next_workout.py`: `Planner.with_workouts`, the shared reads, and `offer`, which leaves the substitutes out of a preview.
+- `own_plan_progress.py`: `follow_plan` takes workouts that followed a proposal (`ChosenLine`).
+- Only faster: `planning/own_workout.py` (a target worked out once), `planning/regions.py`, `planning/substitutes.py`, `analytics/progression.py` (`_working_load`, `build_sessions`), `observation_store.py` (one key object for each group).
+
+**VERIFIED on 2027-01-02:** 2256 pytest in six parts with 6 skipped (the limit of the time test was lowered after that and the test run again), Ruff, `pip check`, `alembic check` on an empty database, ESLint, `tsc`, build, 341 Vitest. Playwright in four parts: 98 desktop and 93 mobile passed, 5 skipped. The online demo: 350 pages, 1913 answers, 19 tests passed and 2 skipped. After these Playwright runs only the print style changed; the demo, the screenshots and a PDF of the plan of the demo (two pages) were made again. No page is wider than the screen at 320, 360 and 412 px.
+
+- **Time,** four workouts a week, alone on this computer: the plan of the demo 0.7 s, a template on the demo about 1.2 s, an artificial history of 444 workouts 1.95 to 2.06 s. While other programs kept the processor busy, the same took up to twice as long.
+- **A temporary copy of the user's database** with the template Full body, 3 workouts: all nine choices changed no row; each scenario with three workouts a week equals the same workouts saved one by one; at most 1.24 s. The copies are deleted and the SHA-256 of the original is unchanged.
+
+**Checklist for the review:**
+
+1. `tests/plan_replay.py` works out the sets and days without the code of the preview. Does it accept and save what the owner would?
+2. `same_exercises`: without a known load only exercise, sets and range are compared, since the owner enters some number there. Is that enough?
+3. Nothing is stored: `new_revision` and the transient `TrainingPlan` in `preview_plan` never reach the session. The whole database is compared before and after.
+4. Another owner: a foreign `plan_id` gives 404, and no foreign history gets in.
+5. The five places that are only faster: the same results also for a session with several loads?
+6. `offer=False`: the exercise is still the same when the gym lacks the planned one, after discomfort and after a swap.
+7. The words of the page: one sentence above the tables, no date, no estimated strength, nothing about future progress. `tests/plan-preview.test.ts` looks for such words.
+8. A narrow phone, the keyboard (focus to the heading and back to the button), and the print of a plan with many modules.
+9. The iPhone runs only in CI, so only after a push.
+
+**What the rules do there, for the user** (no rule was changed):
+
+- With repetitions missing every third time, a line with a range of three repetitions (4–6, 3–5) rises once and not again within the 8 weeks of the demo: the misses come on the way to the top of the range or right at it, and each sets the aim back.
+- A week off lowers no load of the demo. It only moves the rises by a week.
+- One exercise with the same range in two modules rises sooner, because both share one history.
+- An exercise with body weight alone stays at the top of its range without a next step.
+
+**Open decisions for the user:** the details of the assumption (2 repetitions and RIR 0 for a miss, week 5 off, the days of a week), and the time with a history of several years, about 2.0 s for 444 workouts.
+
+**Outcome of the review, 2027-01-02** (another session; permission to merge and push in the request). **VERIFIED:**
+
+- **Next workout is unchanged.** Every answer of `main` (`6f17f99`) and of the branch was compared byte by byte: 56 pairs of files, over 21,000 answers. The demo and a temporary copy of the user's database, each without a plan, with four example plans and with the five templates: every gym, module, size and plan choice on six days, and 14 workouts saved one after the other with swaps, missing repetitions, gaps, discomfort, a lighter week and several loads in a session. Then 12 simulated people over 52 weeks, and four of them over 16 weeks with the additional checks. **No difference.** Three long jobs had hit a limit of 400 seconds and were run again without it. The copy and its results are deleted; the SHA-256 of the original is the same before and after.
+- **45 loads worked out by hand** from METHODOLOGY in 12 cases, `tests/test_plan_preview_by_hand.py`: 2.5 and 5 kg steps, uneven loads of a device, assistance, a module after a heavy one, the week off, missing repetitions, one exercise in two modules, two exercises of one muscle, body weight and a first load.
+- **P2, corrected:** with a waiting saved proposal of an earlier day, the preview counted its days from that day. Its second workout could lie in the past, so a gap was missed and a rise shown that Next workout would not give. Now that proposal is trained today (`plan_preview.py`; a test that failed before).
+- **P3, corrected:** the page did not say that a miss is trained to RIR 0, nor that a range of repetitions stands for its lower end; "done after workout 5" read like a forecast and is "would be done"; "Same load in every workout" was not true with a lighter week at the start.
+- **Checklist:** 1 and 2, the replay works out sets and days by itself, and the cases by hand cover what it cannot see. 3, no session keeps the plan. 4, another owner gets 404. 5, the comparison has sessions with several loads. 6, swaps and discomfort are in the comparison too. 7 and 8, read again on the page. 9, by CI.
+- **User decisions:** the assumptions stay and stand on the page; about 2 s with a history of several years is enough; no rule of a load changes. The rare rise with a narrow range is noted in ROADMAP beside the standstills.
+- **Checks:** 2269 pytest in six parts with 6 skipped, 342 Vitest, Ruff, `pip check`, `alembic check` on an empty database, ESLint, `tsc`, build. Playwright in four parts: 98 desktop and 91 mobile passed, 5 skipped. Two mobile tests, each the first of its server, ran into their time limit while another test suite kept the processor busy; repeated alone they passed in 5.9 and 4.4 seconds. The online demo: 350 pages, 1913 answers, 19 tests passed and 2 skipped.

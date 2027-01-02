@@ -1,6 +1,6 @@
 # Preview of a plan over 8 weeks
 
-**Status: built on 2027-01-02, at the user's request** (DECISIONS 127); it waits for the review on `feat/plan-preview`. Loads in the examples are synthetic.
+**Status: built on 2027-01-02, at the user's request** (DECISIONS 127), reviewed by another session on the same day. Loads in the examples are synthetic.
 
 ## 1. What the user decided
 
