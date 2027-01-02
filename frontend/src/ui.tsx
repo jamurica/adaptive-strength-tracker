@@ -1,6 +1,7 @@
 import { AlertCircle, X } from 'lucide-react'
-import { useEffect, useId, useRef } from 'react'
+import { useContext, useEffect, useId, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { FeedbackNote } from './feedback-note'
 import { usePageTitle } from './hooks'
 import { messages } from './messages'
 
@@ -31,7 +32,9 @@ export function ViewTabs({ label, tabs, current }: {
 }
 
 export function Feedback({ text, error = false }: { text: string | null; error?: boolean }) {
+  const note = useContext(FeedbackNote)(text ?? '')
   if (!text) return null
+  if (note) return note
   return (
     <p className={error ? 'feedback feedback-error' : 'feedback'} role={error ? 'alert' : 'status'}>
       {error && <AlertCircle size={18} aria-hidden="true" />}
@@ -47,8 +50,11 @@ export function ResourceFeedback({
   error: string | null
   refresh: () => void
 }) {
+  const note = useContext(FeedbackNote)(error ?? '')
   if (pending) return <p className="loading" role="status">{messages.loading}</p>
   if (error === null) return null
+  // What no second attempt would change.
+  if (note) return note
   return (
     <div className="resource-error">
       <Feedback text={error} error />

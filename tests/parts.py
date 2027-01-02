@@ -19,6 +19,7 @@ SECONDS: Mapping[str, float] = {
     "test_planning_api.py": 45,
     "test_own_plan_proposals.py": 38,
     "test_notebook_import_api.py": 37,
+    "test_online_demo.py": 20,
     "test_planning.py": 31,
     "test_goals_api.py": 29,
     "test_lighter_weeks_api.py": 25,

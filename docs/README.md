@@ -5,7 +5,8 @@ What to read, by the time you have. AST is a strength-training log that works ou
 ## 5 minutes: what it is
 
 1. The [README](../README.md): what AST does, how it is built, how its rules are tested, and its limits.
-2. [A tour in pictures](TOUR.md): every page with synthetic data.
+2. [The demo in your browser](https://jamurica.github.io/adaptive-strength-tracker/): the real pages with artificial data. It saves nothing.
+3. [A tour in pictures](TOUR.md): every page with synthetic data.
 
 ## 15 minutes: how the rules were tested
 
@@ -26,7 +27,7 @@ What to read, by the time you have. AST is a strength-training log that works ou
 
 | Document | For |
 | --- | --- |
-| [Set up AST](SETUP.md) | Installing it for your own training, the start script, the demo in detail |
+| [Set up AST](SETUP.md) | Installing it for your own training, the start script, the demo on your computer, and how the online demo is built |
 | [User guide](USER_GUIDE.md) | Every task, step by step |
 | [Notebook notation](NOTEBOOK_NOTATION.md) and [text of a plan](PLAN_TEXT.md) | What can be typed or pasted; every example is a test |
 | [Upgrade an older version](UPGRADE.md) | The steps for each version |

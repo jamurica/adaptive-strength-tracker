@@ -9,9 +9,9 @@ The current state only. Finished stages, with their commands, findings and resul
 - **Licence:** MIT since 2026-12-29 (user decision).
 - **The planned work is finished** (2026-12-29). No stage is going on. The further ones wait for data, each with a condition that can be counted ([short list](PROJECT_STATUS.md#what-waits-for-data), [reasons](ROADMAP.md#what-waits-for-data)); **Settings › Data for the next stages** shows how much is missing. Until then corrections come from use.
 - **Backup on the user's computer:** a second copy goes every day at 20:30 to another physical disk of the same PC (`.env`, scheduled task "AST copy in a second place"; [archive](handoff-archive.md), "Second copy on the user's computer"). It does not protect against theft, fire or malware. The weekly task is unchanged and keeps its copies on the disk of the database.
-- **CI:** "Verify" has seven jobs beside each other: `code`, `python` in three parts, `research` for the tests of the OpenPowerlifting study (since 2026-12-30), `browser` for desktop and mobile; `verify` is their common result, and `iphone` stands alone. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone, and so did run 60 for `f05b3b3`, the release 0.6.0a9, and run 62 for `0d71407`, the OpenPowerlifting study with its own job, run 63 for `141b1df` and run 64 for `be4f1d3`, the trial Ask your data. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
+- **CI:** "Verify" has these jobs beside each other: `code`, `python` in three parts, `research` for the tests of the OpenPowerlifting study (since 2026-12-30), `browser` for desktop and mobile, and `demo` for the online demo (since 2027-01-02); `verify` is their common result, `iphone` stands alone, and `publish` puts the demo online from `main` after all of them. Limits of 10 and 15 minutes. Run 53 for `d79fea0`, the release 0.6.0a7, and run 55 for `3e02e40` succeeded, with the iPhone, in a little over 6 minutes each. Run 57 for `7f819ed`, the README for new readers, and run 58 for `06d6829`, the release 0.6.0a8, succeeded in every job, with the iPhone, and so did run 60 for `f05b3b3`, the release 0.6.0a9, and run 62 for `0d71407`, the OpenPowerlifting study with its own job, run 63 for `141b1df` and run 64 for `be4f1d3`, the trial Ask your data. A failed browser test is named in the public annotations of its job (`/repos/…/check-runs/<job id>/annotations`).
 - **Working database** `.ast-local/ast.sqlite3`: at `0013_cardio` since 2026-12-30, with the 121 exercises of 0.6.0a5, profile Hybrid (the default, no choice stored), no goals, no saved proposal, no plan, no lighter week and no cardio. A copy from before the migration and a second copy from after it are checked ([archive](handoff-archive.md), "Review, merge and release of cardio and templates, then the working database"). Change it only at the user's request, after a backup.
-- **Branches:** the released work and the [OpenPowerlifting study](../research/openpowerlifting.md) are on `main`. On origin are `main` and `docs/v0.5-plan-draft` (`5ea1863`, the old draft; not merged). The [trial Ask your data](../research/ask-your-data.md) is on `main` as a record; there is no such page and no second trial is planned (DECISIONS 124).
+- **Branches:** the released work and the [OpenPowerlifting study](../research/openpowerlifting.md) are on `main`. `docs/v0.5-plan-draft` (`5ea1863`, the old draft, never merged) was deleted on GitHub and here on 2027-01-02 at the user's request. The [trial Ask your data](../research/ask-your-data.md) is on `main` as a record; there is no such page and no second trial is planned (DECISIONS 124).
 
 ## Environment
 
@@ -44,6 +44,8 @@ The current state only. Finished stages, with their commands, findings and resul
 - README: "Try the demo" above the first picture, also in TOUR and `docs/README.md`. Limits: the demo saves nothing.
 - Then full verification, merge, push, branch deleted, CI with the iPhone, and the published page opened in a browser. If the settings of the repository stop the publication, describe what to click and go around nothing.
 
+**State of B:** built and verified here ([plan](plans/online-demo.md), DECISIONS 126). 2206 pytest in three parts, 332 Vitest, Ruff, ESLint, `tsc`, both builds. Playwright: 97 desktop, 92 mobile passed and 5 skipped. The demo: 350 pages and 1859 answers in 1386 files, recorded in about a minute; 17 tests on desktop and mobile passed. First opening: 197 KB in 8 files. Still to do: merge, push, CI with the iPhone and the publication, then the published page in a browser, and this section to the archive.
+
 ## Open issues
 
 - **Two folders in `%TEMP%`**, `ast-e2e-wnew_o1v` and `ast-e2e-wx1d5648`, deny access. Removing them needs an administrator. They are harmless.
@@ -61,6 +63,6 @@ The current state only. Finished stages, with their commands, findings and resul
 
 ## Next executable step
 
-1. Stage B above, from its plan on. `docs/v0.5-plan-draft` is deleted with the branch of stage B.
+1. The rest of stage B above.
 2. Then AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
 3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

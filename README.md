@@ -4,6 +4,8 @@
 
 Adaptive Strength Tracker (AST) turns a strength-training log into the next workout: which exercises, how much weight, and the reason for each. It is for someone who trains with weights, writes the results down and wants to check a suggestion instead of trusting it.
 
+**[Try the demo](https://jamurica.github.io/adaptive-strength-tracker/)** in your browser: the real pages with artificial data. There is nothing to install, and nothing is saved.
+
 [![A proposed workout with targets, reasons and substitutes](docs/images/next-workout-top-desktop.png)](docs/TOUR.md)
 
 *All screenshots show synthetic data. **RIR** is "repetitions in reserve", how many more were possible. **1RM** is the heaviest weight for one repetition.*
@@ -32,7 +34,7 @@ flowchart LR
 - **The rules are pure functions.** They know neither the database nor the web, and a test enforces that. The same log always gives the same answer.
 - **Results are computed from the logged sets,** not stored, so a corrected set corrects everything that follows from it.
 - **Rules have versions.** A saved target or forecast keeps the version that made it.
-- **Every push** runs about 2,200 backend, 320 frontend and 190 browser tests, 28 tests of the study with powerlifters, and the browser tests once more as on an iPhone.
+- **Every push** runs about 2,200 backend, 330 frontend and 190 browser tests, 28 tests of the study with powerlifters, and the browser tests once more as on an iPhone. It also builds the online demo and opens every page of it.
 
 ## How the rules are tested
 
@@ -58,10 +60,13 @@ Reports: [the simulated year](research/year-simulation.md), [the changed rules b
 
 - **One user so far,** its author, on one Windows computer. There are no accounts and no server.
 - **The demo is artificial.** It is made with one of the formulas that AST uses, so estimates fit it better than real training.
+- **The online demo saves nothing.** It shows answers that were prepared for one day, 2026-12-16. To enter something, [install AST](#try-it).
 - **Many numbers are judgement,** for example how much a muscle counts as "secondary" or when a week is "high". [SOURCES](docs/SOURCES.md) says which have a study behind them and which have none.
 - It is an alpha version, and no medical or coaching advice.
 
 ## Try it
+
+To look around only, [the demo in your browser](https://jamurica.github.io/adaptive-strength-tracker/) is enough. To enter workouts, install AST.
 
 You need Windows, [Git](https://git-scm.com/downloads/win), [Python 3.13](https://www.python.org/downloads/) and [Node.js 24](https://nodejs.org). In PowerShell:
 

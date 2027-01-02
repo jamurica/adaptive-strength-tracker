@@ -110,7 +110,7 @@ def simulated_clock() -> Iterator[None]:
     changed = []
     for name, module in list(sys.modules.items()):
         if name.startswith("ast_app") and "date.today()" in source_of(module):
-            changed.append((module, "date", real.date))
+            changed.append((module, "date", module.date))
             module.date = ClockDate  # type: ignore[attr-defined]
     for module in (models, data_file):
         changed.append((module, "datetime", module.datetime))

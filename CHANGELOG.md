@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+**[A demo in the browser](https://jamurica.github.io/adaptive-strength-tracker/)** (DECISIONS 126): the real pages with artificial data and a fixed day, without installing anything. It saves nothing. AST on your computer does not change, except that **Log set by set** no longer says "Loading" beside an error.
+
 ## 0.6.0a10 · Summary of a month · 2026-12-30
 
 Everything since 0.6.0a9.

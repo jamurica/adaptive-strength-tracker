@@ -1,5 +1,7 @@
 # A tour of AST
 
+**[Try the demo](https://jamurica.github.io/adaptive-strength-tracker/)** to click through these pages yourself, with artificial data and without installing anything. It saves nothing.
+
 What AST does today, how it is used and every page in a picture. The [user guide](USER_GUIDE.md) explains each step.
 
 ## What it covers

@@ -334,6 +334,17 @@ The notation endpoints (V0.3.1) share `IssueRead` (`code`, `severity` `error` or
 - The database itself does not require an equipment reference or a gym to have the same owner; only the API does. A CSV import that reuses another owner's identity gives 409. Both are decided in section 5 of plans/V0.6.md and postponed with V0.6d.
 - Public access requires authenticated and authorized routes, user isolation and a deployment review.
 
+## Online demo
+
+The demo on GitHub Pages is the frontend built with `vite build --mode demo`, and files. There is no server ([plan](plans/online-demo.md), DECISIONS 126).
+
+- **Start:** in this mode Vite puts `src/demo/main.tsx` in the place of `src/main.tsx`. It stops the clock on the last day of the data, replaces `fetch` and then loads the same `App`. Nothing in the other files imports `src/demo`; `frontend/tests/demo.test.ts` builds both modes and checks that the ordinary one has no module, text or data of the demo.
+- **Answers:** `src/demo/answers.ts` looks for a request, by its method, path, sorted parameters and a checksum of the body, in `demo/index.json` and loads the file with the answer. Pages load only their own answers. Every other request is refused with a text and a link to the installation: 403 for a change, 404 for what was not prepared. Entries of **Log set by set** are refused in the same way, because they would stay in the browser.
+- **Recording:** `frontend/demo/record.spec.ts` opens the demo with the backend of `scripts/serve_online_demo.py` behind it and follows every link, every combination of lists and the buttons that ask for something (`crawl.ts`). A new page is found by its link; an address of `navigation.ts` that was not reached stops the build. The database is new, and its clock and identities are the same at every build.
+- **A new POST that only computes** must be named in `computingPaths` of `answers.ts`; a test compares the list with the calls in the source.
+- **Publication:** the job `demo` of the workflow "Verify" builds and tests the files, and the job `publish` puts exactly these online, from `main` only and after all other jobs. Only `publish` may write to Pages.
+- A policy in the page allows requests to its own address only. There are no cookies, no storage and no visitor counts of AST; GitHub, as the host, sees the addresses of visitors as for any page.
+
 ## AST CSV v1 and v2
 
 The ordered headers are defined in the transfer module (`CSV_HEADERS`). UTF-8 with optional BOM is accepted. Workout rows contain workout fields and readiness, exercise rows carry historical names and equipment references, and set rows contain set observations. The ordered hierarchy can represent drafts with zero exercises and exercises with zero sets. Existing workout IDs are skipped on import. Invalid rows abort the whole import. Export protects spreadsheet formula-like text and import reverses the escape. See README.md for transfer usage.

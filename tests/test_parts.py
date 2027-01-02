@@ -41,5 +41,21 @@ def test_ci_runs_every_part_of_the_suite_and_every_browser() -> None:
     assert in_ci == projects
     # The result of the whole waits for each of its jobs.
     jobs = set(re.findall(r"^  (\w+):$", text.partition("\njobs:\n")[2], re.MULTILINE))
-    [needed] = re.findall(r"needs: \[([\w, ]+)\]", text)
-    assert {*needed.split(", "), "verify", "iphone"} == jobs
+    [needed, before_publishing] = re.findall(r"needs: \[([\w, ]+)\]", text)
+    assert {*needed.split(", "), "verify", "iphone", "publish"} == jobs
+    # The online demo is published only from main, after everything, and only that job may do it.
+    assert before_publishing == "verify, iphone"
+    every_job, _, publish = text.partition("\n  publish:\n")
+    assert "github.event_name == 'push' && github.ref == 'refs/heads/main'" in publish
+    assert re.findall(r"^ +(\S+: write)$", publish, re.MULTILINE) == [
+        "pages: write",
+        "id-token: write",
+    ]
+    assert ": write" not in every_job
+
+
+def test_the_online_demo_is_tested_in_every_browser() -> None:
+    config = (ROOT / "frontend" / "playwright.config.ts").read_text(encoding="utf-8")
+    demo = (ROOT / "frontend" / "playwright.demo.config.ts").read_text(encoding="utf-8")
+    projects = r"\{ name: '(\w+)'"
+    assert {"record", *re.findall(projects, config)} == set(re.findall(projects, demo))

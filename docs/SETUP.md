@@ -69,6 +69,16 @@ $env:AST_DATABASE_URL = 'sqlite:///./.ast-local/ast-demo.sqlite3'
 
 Start the frontend in a second terminal as above. Close the first terminal, or run `Remove-Item Env:AST_DATABASE_URL`, to return to your own database. A workout started on **Log set by set** in the demo stays with the demo and is never sent to your own database. Without `--end-date`, the history ends on 2026-12-16, as in the screenshots. `--replace` creates the demo again; the script refuses to replace a database that holds anything else. The generator is described in [research/demo-data.md](../research/demo-data.md).
 
+### The online demo
+
+[jamurica.github.io/adaptive-strength-tracker/](https://jamurica.github.io/adaptive-strength-tracker/) is the same frontend with saved answers instead of a backend, for one fixed day. To build and test it, run this with the browser setting described below:
+
+```powershell
+npm.cmd --prefix frontend run demo -- --project=desktop --project=mobile
+```
+
+It builds `frontend/dist-demo/`, starts a backend on a new temporary demo database, opens every page with every choice of its lists, saves the answers and then tests the finished files. It takes a few minutes and uses the ports 8540 and 5540. CI runs it at every push and publishes the result from `main` when everything is green. To test the published demo, set `$env:AST_DEMO_URL` to its address; the list of pages comes from your last local run. How it works: [ARCHITECTURE](ARCHITECTURE.md#online-demo).
+
 ## Verification
 
 `alembic check` compares the local database with the models, so run it after the setup's `alembic upgrade head`.

@@ -614,7 +614,8 @@ function ServerWorkout({ id }: { id: string }) {
   return (
     <>
       <PageHeader title={copy.title}><a className="button secondary" href={links.train}>{copy.title}</a></PageHeader>
-      {workout.error ? <ResourceFeedback {...workout} /> : <p className="loading" role="status">{messages.loading}</p>}
+      {workout.error ? <ResourceFeedback {...workout} />
+        : action.error === null && <p className="loading" role="status">{messages.loading}</p>}
       <Feedback text={action.error} error />
     </>
   )
