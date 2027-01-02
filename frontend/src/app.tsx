@@ -1,9 +1,10 @@
-import { CalendarDays, ChartColumn, Dumbbell, Flag, HeartPulse, LayoutDashboard, LibraryBig, ListChecks, Ruler, Settings2, SlidersHorizontal, Timer, Weight, X } from 'lucide-react'
+import { Dumbbell, X } from 'lucide-react'
 import { Suspense, lazy, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Dashboard } from './dashboard'
 import { isDay } from './dates'
 import { EquipmentPage } from './equipment'
 import { TrainingHistory } from './history'
+import { MainNavigation } from './main-navigation'
 import { messages } from './messages'
 import { askAtLink, links, staysOnPage } from './navigation'
 import { PageBoundary } from './page-boundary'
@@ -50,22 +51,6 @@ const MyPlanPage = lazy(() => import('./my-plan').then((module) => ({ default: m
 // Settings and body measurements change now and then, so their pages load on demand.
 const BodyMeasurementsPage = lazy(() => import('./body').then((module) => ({ default: module.BodyMeasurementsPage })))
 const SettingsPage = lazy(() => import('./settings').then((module) => ({ default: module.SettingsPage })))
-
-const navigation = [
-  { href: links.dashboard, label: messages.dashboard, icon: LayoutDashboard },
-  { href: links.train, label: messages.train.title, icon: Timer, section: '#/train/' },
-  { href: links.history, label: messages.history, icon: CalendarDays, section: '#/history/' },
-  // One entry with three tabs: the proposed workout, the own plan and the targets of all exercises.
-  { href: links.nextWorkout, label: messages.planning.title, icon: ListChecks, section: links.progression },
-  { href: links.goals, label: messages.goals.title, icon: Flag, section: '#/goals/' },
-  { href: links.library, label: messages.library, icon: LibraryBig },
-  { href: links.analyticsVolume, label: messages.analytics.title, icon: ChartColumn, section: '#/analytics/' },
-  { href: links.cardio, label: messages.cardio.title, icon: HeartPulse },
-  { href: links.equipment, label: messages.equipment, icon: Weight },
-  { href: links.body, label: messages.bodyMeasurements, icon: Ruler },
-  { href: links.administration, label: messages.administration, icon: Settings2 },
-  { href: links.settings, label: messages.settings.title, icon: SlidersHorizontal, section: links.settings },
-]
 
 function subscribeToRoute(change: () => void) {
   const follow = (event: HashChangeEvent) => { if (!staysOnPage(event)) change() }
@@ -154,13 +139,7 @@ export function App() {
           <div className="brand-mark"><Dumbbell size={23} strokeWidth={2.25} aria-hidden="true" /></div>
           <span>{messages.application}</span>
         </a>
-        <nav className="navigation" aria-label={messages.mainNavigation}>
-          {navigation.map(({ href, label, icon: Icon, section }) => (
-            <a key={href} href={href} aria-current={route === href || (section && route.startsWith(section)) ? 'page' : undefined}>
-              <Icon size={19} aria-hidden="true" /><span>{label}</span>
-            </a>
-          ))}
-        </nav>
+        <MainNavigation route={route} />
       </aside>
       <main id="main-content" ref={main} tabIndex={-1}>
         {/* The workout screen says where the workout is saved; an older message would only take its space. */}

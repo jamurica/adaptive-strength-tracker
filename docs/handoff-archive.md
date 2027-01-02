@@ -4173,3 +4173,20 @@ What is there: `POST /plans/preview` (`plan_preview.py`, `planning/preview.py`),
 - The main file of the pages had grown past 500 kB, so the exercise library and the administration are loaded on demand: 487 kB.
 - **Checks:** 2289 pytest in six parts with 6 skipped, 350 Vitest, Ruff, `pip check`, ESLint, `tsc`, build. Playwright in four parts: 100 desktop and 95 mobile passed, 7 skipped. In the first run two tests of the owner scoping named the new endpoint, as they should; after they knew it, their part ran again. The online demo: 372 pages, 1934 answers, 21 tests passed and 2 skipped.
 - CI run 70 for stage A (`13d748e`): every job succeeded, with the iPhone, and the demo was published.
+
+## Phone menu and the year of an import (2027-01-02)
+
+**C · Two corrections,** branch `fix/phone-menu-and-import-year`.
+
+- On a narrow screen the menu is one button with the name of the present page, so the content is there at once. It works from the keyboard and with a screen reader and closes after a page is chosen. The PC does not change.
+- Import notebook at the start of a year: when a date without a year is after today and would not be in the year before, a message offers that year with one button. AST never changes the year by itself.
+
+**Outcome, VERIFIED on 2027-01-02:**
+
+- `main-navigation.tsx` and `navigation-format.ts`, DECISIONS 129. Below 56rem the pages stand behind one button with the name of the present page; the style decides, so the PC shows them as before. Tests with touch, with the keyboard, at 320, 360, 412 and 600 px.
+- `suggested_year` in the answer of `POST /notebook/preview`: the text is read once more with the year before, only when a date is after today. Tests: an explicit year, February 29, a date after today in both years, cardio alone, a date that was corrected.
+- **A fault found by the tests and corrected:** the open menu closed at the first touch of the page, the page moved up under the finger, and the tap missed its button. It closes after the click now, with a test of its own.
+- The dashed frame of a lighter week is dark on the lighter greens of the calendar, where the light one could hardly be seen.
+- Every picture of the documentation was made again, because the top of each page on a phone changed.
+- **Checks:** 2299 pytest in six parts with 6 skipped, 352 Vitest, Ruff, `pip check`, ESLint, `tsc`, build. Playwright in four parts: 103 desktop and 98 mobile passed, 9 skipped. The online demo: 372 pages, 1934 answers, 21 tests passed and 2 skipped.
+- CI of stage B (`0c7d06e`): run 71, every job succeeded, with the iPhone, and the demo was published.

@@ -265,6 +265,7 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
   const [picked, setPicked] = useState<Record<string, string>>({})
   const textHintId = useId()
   const yearHintId = useId()
+  const yearField = useRef<HTMLInputElement>(null)
   const gymHintId = useId()
   const equipment = useResource<Equipment[]>('/equipment')
   const history = useResource<EquipmentHistory>('/equipment/history')
@@ -287,6 +288,8 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
     window.addEventListener('focus', back)
     return () => window.removeEventListener('focus', back)
   }, [reread])
+  // For the year in the field only. AST offers the one before and never takes it by itself.
+  const before = preview.data?.suggested_year ?? null
   const names = new Map((result?.names ?? []).map((name) => [name.key, name]))
   const ready = Boolean(preview.data?.can_import) && !preview.pending && !action.pending
   const status = inputStatus(text, year)
@@ -370,10 +373,19 @@ export function NotebookImportPage({ notify }: { notify: (message: string) => vo
           )}
           <div>
             <label className="notebook-year">{copy.year}
-              <input type="number" inputMode="numeric" min="1900" max="2100" step="1" value={year}
+              <input type="number" inputMode="numeric" min="1900" max="2100" step="1" value={year} ref={yearField}
                 aria-describedby={yearHintId} onChange={(event) => setYear(event.currentTarget.value)} />
             </label>
             <p id={yearHintId} className="hint">{copy.yearHint}</p>
+            <div className="notebook-year-offer" aria-live="polite">
+              {before !== null && (
+                <>
+                  <p>{copy.yearAhead(before + 1, before)}</p>
+                  <button type="button" className="button secondary small"
+                    onClick={() => { setYear(String(before)); yearField.current?.focus() }}>{copy.takeYear(before)}</button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </section>

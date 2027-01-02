@@ -37,6 +37,8 @@ h3 { font-size: 1.125rem; line-height: 1.4; }
 
 .app-shell { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100dvh; }
 .sidebar { background: #141815; border-bottom: 1px solid var(--line); padding: 1rem 1rem 0; min-width: 0; }
+.navigation-area { display: contents; }
+.navigation-toggle { min-height: 2.75rem; min-width: 0; white-space: nowrap; }
 .brand { display: flex; align-items: center; gap: .75rem; width: fit-content; font-weight: 750; line-height: 1.15; }
 .brand-mark { flex: 0 0 2.5rem; height: 2.5rem; border-radius: .75rem; display: grid; place-items: center; background: var(--accent); color: var(--accent-text); }
 .navigation { display: flex; flex-wrap: wrap; gap: .25rem .375rem; margin: .875rem 0 0; padding-bottom: .625rem; }
@@ -594,6 +596,7 @@ select {
 .notebook-panel > .hint { color: var(--muted); max-width: 52rem; }
 .notebook-input textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .notebook-year { max-width: 9rem; }
+.notebook-year-offer:not(:empty) { display: grid; justify-items: start; gap: .5rem; margin-top: .625rem; padding: .625rem .75rem; border: 1px solid #715d31; border-radius: .625rem; }
 .notebook-context { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem 1.5rem; }
 .notebook-context > div { flex: 1 1 16rem; max-width: 26rem; }
 .notebook-context .hint { margin-top: .25rem; }
@@ -702,8 +705,17 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
 .version-columns li, .version-fields td { overflow-wrap: anywhere; }
 .workout-screen > .saved-line { position: sticky; bottom: 0; margin-inline: -1rem; padding: .625rem 1rem calc(.625rem + env(safe-area-inset-bottom)); background: #101311; border-top: 1px solid var(--line); }
 @media (max-width: 55.99rem) {
+  /* The pages stand behind one button, so that the page itself begins at once. */
+  .sidebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 .75rem; padding-block: .625rem; }
+  .navigation { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(12.5rem, 100%), 1fr)); gap: .125rem .375rem; margin-top: .625rem; padding: 0; }
+  .navigation[data-open="false"] { display: none; }
   .focused .sidebar { display: none; }
   .focused main { padding-top: .5rem; padding-bottom: 0; }
+}
+
+/* The mark alone leaves room for the name of every page. */
+@media (max-width: 35.99rem) {
+  .brand > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 @media (min-width: 36rem) {
@@ -716,6 +728,7 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   .app-shell { grid-template-columns: 14.5rem minmax(0, 1fr); }
   .sidebar { position: sticky; top: 0; height: 100dvh; border-right: 1px solid var(--line); border-bottom: 0; padding: 1.5rem .875rem; }
   .brand { padding-inline: .375rem; }
+  .navigation-toggle { display: none; }
   .navigation { display: grid; overflow: visible; margin: 2.25rem 0 0; padding: 0; }
   .navigation a { padding-inline: .875rem; }
   main { padding: 2rem clamp(1.5rem, 3.5vw, 3.5rem) 3rem; gap: 1.25rem; }
@@ -937,6 +950,8 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
 .year-mark[data-level="4"] { background: #d3fb8a; }
 .year-mark[data-cardio]::after { content: ""; position: absolute; inset: 0; margin: auto; width: .5rem; height: .5rem; border: 2px solid #fff; border-radius: 50%; background: #101311; box-shadow: 0 0 0 1px #101311; }
 .year-mark[data-lighter] { outline: 1px dashed #f0d7a4; outline-offset: -3px; }
+/* The frame stays visible on the lighter steps of the colour. */
+.year-mark[data-lighter]:is([data-level="2"], [data-level="3"], [data-level="4"]) { outline-color: #101311; }
 .year-facts { display: flex; flex-wrap: wrap; gap: .75rem 2rem; }
 .year-facts dt { color: var(--muted); font-size: .875rem; }
 .year-facts dd { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }

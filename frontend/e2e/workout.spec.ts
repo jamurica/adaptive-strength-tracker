@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { runLabel } from './isolation'
+import { menuLink } from './menu'
 
 async function expectNoHorizontalOverflow(page: Page) {
   const viewport = page.viewportSize()
@@ -27,7 +28,7 @@ test('logs, edits, copies and transfers a synthetic workout', async ({ page }, t
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Training activity' })).toBeVisible()
   await expectNoHorizontalOverflow(page)
-  await page.getByRole('link', { name: 'Equipment', exact: true }).click()
+  await (await menuLink(page, 'Equipment')).click()
   await page.getByRole('button', { name: 'Add equipment', exact: true }).click()
   await page.getByLabel('Name', { exact: true }).fill(equipmentName)
   await page.getByRole('combobox', { name: 'Equipment type', exact: true }).selectOption('barbell')
@@ -35,7 +36,7 @@ test('logs, edits, copies and transfers a synthetic workout', async ({ page }, t
   await page.getByRole('button', { name: 'Save equipment', exact: true }).click()
   await expect(page.getByText(equipmentName, { exact: true })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
+  await (await menuLink(page, 'Dashboard')).click()
   await page.getByRole('link', { name: 'Enter workout', exact: true }).click()
   await page.getByLabel('Workout name', { exact: true }).fill(title)
   await page.getByLabel('Search exercises', { exact: true }).fill('barbell bench')

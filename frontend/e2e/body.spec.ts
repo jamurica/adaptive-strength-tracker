@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { runSlot } from './isolation'
+import { menuLink } from './menu'
 
 test('records, edits and deletes a synthetic body measurement', async ({ page }, testInfo) => {
   // Body measurements have one row per date, so each execution uses its own date from Mar 10, 2026.
@@ -13,7 +14,7 @@ test('records, edits and deletes a synthetic body measurement', async ({ page },
   })
 
   await page.goto('/')
-  await page.getByRole('link', { name: 'Body measurements', exact: true }).click()
+  await (await menuLink(page, 'Body measurements')).click()
   await expect(page.getByText(/at most 30 days earlier/)).toBeVisible()
   await page.getByRole('button', { name: 'Add measurement', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Add measurement', exact: true })

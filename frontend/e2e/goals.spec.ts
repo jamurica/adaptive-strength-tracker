@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test'
 import { runLabel, runSlot } from './isolation'
+import { menuLink } from './menu'
 
 const API = '/api/v1'
 
@@ -84,7 +85,7 @@ test('a goal is created with a live check, forecast, saved and removed', async (
   const deadline = shift(reference, 60)
 
   await page.goto('/#/')
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Goals' }).click()
+  await (await menuLink(page, 'Goals')).click()
   await expect(page.getByRole('heading', { name: 'Goals', level: 1 })).toBeVisible()
   await page.getByLabel('Reference date', { exact: true }).fill(reference)
   await page.getByRole('button', { name: 'New goal' }).click()

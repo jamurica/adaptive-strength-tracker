@@ -59,6 +59,7 @@ from ast_app.notation import (
     Issue,
     IssueCode,
     NotebookCardio,
+    NotebookDocument,
     NotebookExercise,
     NotebookWorkout,
     ParsedSet,
@@ -95,6 +96,7 @@ LATER_CANDIDATES = 2
 # least this (rapidfuzz WRatio, 0–100) to be offered as a candidate.
 FUZZY_CANDIDATE_SCORE = 80
 DATE_ISSUES = frozenset({IssueCode.FUTURE_DATE, IssueCode.INVALID_DATE})
+FIRST_YEAR = 1900
 NOT_IMPORTABLE = "Resolve the errors, names and equipment in the preview before importing."
 NOTHING_INCLUDED = "Nothing is included: tick at least one workout or cardio entry to import it."
 IMPORT_NOTE = "Imported from a notebook."
@@ -162,7 +164,7 @@ class CardioChoice(APIModel):
 
 class NotebookInput(APIModel):
     text: NotebookText
-    year: Annotated[int, Field(strict=True, ge=1900, le=2100)]
+    year: Annotated[int, Field(strict=True, ge=FIRST_YEAR, le=2100)]
     today: CalendarDate | None = None
     # The gym of every workout whose date line names none.
     gym_id: UUID | None = None
@@ -303,6 +305,8 @@ class NotebookPreview(APIModel):
     names: list[NameRead]
     equipment: list[EquipmentGroupRead]
     issues: list[IssueRead]
+    # The year before, when it would bring a date after today back into the past. Only an offer.
+    suggested_year: int | None
     summary: SummaryRead
     can_import: bool
 
@@ -446,6 +450,7 @@ class Plan:
     names: dict[str, NamePlan]
     groups: dict[tuple[str, str], GroupPlan]
     issues: list[Issue]
+    suggested_year: int | None
 
     @property
     def included(self) -> list[WorkoutPlan]:
@@ -995,7 +1000,32 @@ def build_plan(session: Session, payload: NotebookInput, *, user_id: str) -> Pla
         today=today,
         user_id=user_id,
     )
-    return Plan(plans, entries, names, groups, outside)
+    dated = {
+        document.cardio[index].day_line
+        for index, choice in {choice.index: choice for choice in payload.cardio}.items()
+        if index < len(document.cardio) and choice.performed_on is not None
+    }
+    year = suggested_year(document, payload, today=today, decided=overridden | dated)
+    return Plan(plans, entries, names, groups, outside, year)
+
+
+def suggested_year(
+    document: NotebookDocument, payload: NotebookInput, *, today: date, decided: set[int]
+) -> int | None:
+    """The year before, when a date written without a year is after today in this one, but not there.
+
+    Notes of December are often typed in January. Nothing is changed here: the page only offers it.
+    ``decided`` has the lines whose date the owner has already corrected.
+    """
+    late = {issue.line for issue in document.issues if issue.code == IssueCode.FUTURE_DATE}
+    late -= decided
+    before = payload.year - 1
+    if not late or before < FIRST_YEAR:
+        return None
+    earlier = parse_notebook(payload.text, year=before, today=today)
+    # A date with a year of its own stays after today, and February 29 may not exist there.
+    still = {issue.line for issue in earlier.issues if issue.code in DATE_ISSUES}
+    return before if late - still else None
 
 
 def default_title(source: NotebookWorkout, gym: WorkoutGym) -> str:
@@ -1145,6 +1175,7 @@ def preview_response(plan: Plan) -> NotebookPreview:
         names=[name_read(name) for name in plan.names.values()],
         equipment=[group_read(group) for group in plan.groups.values()],
         issues=[issue_read(issue) for issue in plan.issues],
+        suggested_year=plan.suggested_year,
         summary=SummaryRead(
             workouts=len(plan.workouts),
             included=len(included),

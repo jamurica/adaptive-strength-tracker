@@ -6,6 +6,10 @@
 
 **Calendar of a year** (DECISIONS 128, [guide](docs/USER_GUIDE.md#a-year-at-a-glance)). **Year** in History has one cell for each day: filled for strength, a dot for cardio, and a colour for the number of counted sets. Below it are the workouts, weeks with a workout, sets and cardio entries, for the year and for each month. No migration. In the month calendar a chosen day now shows its cardio too.
 
+**On a narrow screen the menu is one button** with the name of the present page, so the page itself begins at once (DECISIONS 129). On a PC nothing changes.
+
+**Import notebook in January:** when a date without a year is after today and would not be in the year before, one button takes that year. AST never changes the year by itself.
+
 **[A demo in the browser](https://jamurica.github.io/adaptive-strength-tracker/)** (DECISIONS 126): the real pages with artificial data and a fixed day, without installing anything. It saves nothing. AST on your computer does not change, except that **Log set by set** no longer says "Loading" beside an error.
 
 ## 0.6.0a10 · Summary of a month · 2026-12-30

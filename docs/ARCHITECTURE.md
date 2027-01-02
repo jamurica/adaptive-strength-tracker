@@ -46,6 +46,8 @@ The summary of a month (DECISIONS 123, [plans/month-summary.md](plans/month-summ
 - `month_summary.py` is a read-only router. It asks `compare_periods`, `analyze`, the plan, the lighter weeks and the sums of `cardio.py`, so its numbers are those of their pages; `tests/test_month_summary.py` compares them for every month of the demo.
 - In the browser the lazy `month-summary.tsx` (`#/history/month/{YYYY-MM}`) shows and prints it, and `month-format.ts` holds the texts, the choice of the main record and the size of the print.
 
+`main-navigation.tsx` has the pages of AST. Below 56rem they stand behind one button (`navigation-format.ts` gives it the name of the present page); the style alone decides which of the two is shown.
+
 The calendar of a year (DECISIONS 128, [plans/year-calendar.md](plans/year-calendar.md)) has no rules of its own either. `year_calendar.py` is a read-only router that counts with the functions of the month summary and `volume_exclusion`. In the browser `year-view.tsx` is a view of **History** (`#/history/year/{YYYY}`), loaded on demand, and `year-format.ts` holds the cells, the steps of the colour, the words of a day and the keys. A day has an address of its own, `#/history/day/{YYYY-MM-DD}`: the calendar of a month with that day chosen.
 
 A lighter week (DECISIONS 105, [plans/lighter-week.md](plans/lighter-week.md)) has no rules version, because it is an input like the history:

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { runLabel, runSlot } from './isolation'
+import { menuLink } from './menu'
 
 const API = '/api/v1'
 const benchName = 'Barbell Bench Press'
@@ -51,7 +52,7 @@ test('shows measured and estimated records for a synthetic bench session', async
   }))
 
   await page.goto('/')
-  await page.getByRole('link', { name: 'Exercise library', exact: true }).click()
+  await (await menuLink(page, 'Exercise library')).click()
   await page.getByLabel('Search exercises', { exact: true }).fill('barbell bench')
   await page.getByRole('link', { name: `Records for ${benchName}`, exact: true }).click()
   const heading = page.getByRole('heading', { name: `Records · ${benchName}`, level: 1 })

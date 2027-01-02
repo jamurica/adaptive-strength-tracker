@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page, Route } from '@playwright/test'
 import { runLabel, runSlot } from './isolation'
+import { menuLink } from './menu'
 
 // Nothing that was typed may be lost, changed or recorded twice (review of the audit on the PC).
 const API = '/api/v1'
@@ -141,10 +142,9 @@ test('AST asks only when something would be lost, and staying changes nothing', 
     void (leave ? dialog.accept() : dialog.dismiss())
   })
   const name = page.getByLabel('Workout name', { exact: true })
-  const main = page.getByRole('navigation', { name: 'Main navigation' })
   const typed = await name.inputValue()
   await name.fill('Synthetic question')
-  await main.getByRole('link', { name: 'Goals', exact: true }).click()
+  await (await menuLink(page, 'Goals')).click()
   await expect(name).toHaveValue('Synthetic question')
   expect(questions).toBe(1)
   // The refused page is not in the history of the browser, so Back leads to the page before the form.
@@ -156,7 +156,7 @@ test('AST asks only when something would be lost, and staying changes nothing', 
   await page.getByRole('link', { name: 'Enter workout', exact: true }).click()
   await name.fill('Synthetic question')
   await name.fill(typed)
-  await main.getByRole('link', { name: 'Goals', exact: true }).click()
+  await (await menuLink(page, 'Goals')).click()
   await expect(page.getByRole('heading', { name: 'Goals', level: 1 })).toBeVisible()
   expect(questions).toBe(2)
 })

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test'
 import { runLabel, runSlot } from './isolation'
+import { menuLink } from './menu'
 
 const API = '/api/v1'
 
@@ -61,7 +62,7 @@ async function saveWorkout(
 
 async function openNextSession(page: Page, reference: string) {
   await page.goto('/#/')
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Next workout' }).click()
+  await (await menuLink(page, 'Next workout')).click()
   await page.getByRole('navigation', { name: 'Next workout views' }).getByRole('link', { name: 'All targets' }).click()
   await expect(page.getByRole('button', { name: 'Save targets' })).toBeVisible()
   await page.getByLabel('Reference date', { exact: true }).fill(reference)

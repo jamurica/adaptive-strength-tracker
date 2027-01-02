@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { ownExercise, runLabel, runSlot } from './isolation'
+import { menuLink } from './menu'
 
 const API = '/api/v1'
 
@@ -118,8 +119,7 @@ test('unsaved entries are not lost by a link or the Back button', async ({ page 
     questions.push(dialog.message())
     void (answer ? dialog.accept() : dialog.dismiss())
   })
-  const main = page.getByRole('navigation', { name: 'Main navigation' })
-  await main.getByRole('link', { name: 'Goals', exact: true }).click()
+  await (await menuLink(page, 'Goals')).click()
   await expect.poll(() => questions.length).toBe(1)
   await expect(name).toHaveValue('Synthetic unsaved workout')
   await expect(page).toHaveURL(/#\/workouts\/new$/)
@@ -127,12 +127,12 @@ test('unsaved entries are not lost by a link or the Back button', async ({ page 
   await expect.poll(() => questions.length).toBe(2)
   await expect(name).toHaveValue('Synthetic unsaved workout')
   answer = true
-  await main.getByRole('link', { name: 'Goals', exact: true }).click()
+  await (await menuLink(page, 'Goals')).click()
   await expect(page.getByRole('heading', { name: 'Goals', level: 1 })).toBeVisible()
   expect(questions).toHaveLength(3)
   expect(questions[0]).toContain('not saved')
   // Nothing to lose: no question.
-  await main.getByRole('link', { name: 'Equipment', exact: true }).click()
+  await (await menuLink(page, 'Equipment')).click()
   await expect(page.getByRole('heading', { name: 'Equipment', level: 1 })).toBeVisible()
   expect(questions).toHaveLength(3)
 })

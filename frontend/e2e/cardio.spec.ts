@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { ownExercise, runLabel, runSlot } from './isolation'
+import { menuLink } from './menu'
 
 const API = '/api/v1'
 
@@ -20,7 +21,7 @@ test('adds, corrects and deletes a cardio entry, with its pace, chart and best v
   const entry = page.locator('.cardio-list li').filter({ hasText: note })
   try {
     await page.goto('/')
-    await page.getByRole('link', { name: 'Cardio', exact: true }).first().click()
+    await (await menuLink(page, 'Cardio')).click()
     await page.getByRole('button', { name: 'Add cardio', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: 'Add cardio', exact: true })
     await dialog.getByRole('button', { name: 'Save cardio', exact: true }).click()

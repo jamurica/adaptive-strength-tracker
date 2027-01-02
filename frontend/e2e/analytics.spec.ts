@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { runLabel, runSlot } from './isolation'
+import { menuLink } from './menu'
 
 const API = '/api/v1'
 const benchName = 'Barbell Bench Press'
@@ -54,7 +55,7 @@ test('plots measured and estimated session bests with a legend and a data table'
   }
 
   await page.goto('/')
-  await page.getByRole('link', { name: 'Exercise library', exact: true }).click()
+  await (await menuLink(page, 'Exercise library')).click()
   await page.getByLabel('Search exercises', { exact: true }).fill('barbell bench')
   await page.getByRole('link', { name: `Strength chart for ${benchName}`, exact: true }).click()
   await expect(page.getByRole('heading', { name: `Strength chart · ${benchName}`, level: 1 })).toBeVisible()
@@ -154,7 +155,7 @@ test('compares two periods: totals always, bests only with enough sessions', asy
   const equipmentName = await seedPeriods(page, year, runLabel(testInfo))
 
   await page.goto('/')
-  await page.getByRole('link', { name: 'Analytics', exact: true }).click()
+  await (await menuLink(page, 'Analytics')).click()
   await page.getByRole('navigation', { name: 'Analytics views' }).getByRole('link', { name: 'Period comparison' }).click()
   await expect(page.getByRole('heading', { name: 'Period comparison', level: 1 })).toBeVisible()
   await page.getByRole('combobox', { name: 'Periods', exact: true }).selectOption('custom')
@@ -202,7 +203,7 @@ test('shows weekly muscle volume and volume load per comparison group', async ({
   const equipmentName = await seedPeriods(page, year, `volume ${runLabel(testInfo)}`)
   await page.goto('/#/analytics/volume')
   await expect(page.getByRole('heading', { name: 'Muscle volume', level: 1 })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Analytics' }))
+  await expect(await menuLink(page, 'Analytics'))
     .toHaveAttribute('aria-current', 'page')
   // The day after the last session, or a day later when that is a Sunday, which would complete the week.
   const referenceDay = new Date(Date.UTC(year, 1, 12)).getUTCDay() === 0 ? 13 : 12

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { ownExercise, removeWorkouts } from './isolation'
+import { menuLink } from './menu'
 
 /** Compared with the size of the screen: on a phone `window.innerWidth` grows with a page that is too wide. */
 async function expectNoHorizontalOverflow(page: Page) {
@@ -16,7 +17,7 @@ test.afterEach(async ({ request }) => {
 
 test('own values are saved, used by the other pages and can be cleared', async ({ page }) => {
   await page.goto('/#/')
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Settings' }).click()
+  await (await menuLink(page, 'Settings')).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   const save = page.getByRole('button', { name: 'Save settings' })
   const from = page.getByLabel('Moderate from (sets per week)')
@@ -181,7 +182,7 @@ test('leaving with changes that are not saved asks first', async ({ page }) => {
   const sets = page.getByRole('combobox', { name: 'Sets per exercise' })
   await sets.selectOption('5')
   page.once('dialog', (dialog) => dialog.dismiss())
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Equipment' }).click()
+  await (await menuLink(page, 'Equipment')).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
   await expect(sets).toHaveValue('5')
 })

@@ -787,7 +787,7 @@ Workout 2026-03-18
 
 ### Dates and years
 
-A date without a year takes the year from the import page, which defaults to the current year. You can change the date of each workout in the preview. `DD.MM.YYYY` gives the year explicitly. Like a line with only a year, it sets the year for the dates below. A date that comes earlier in the calendar than the date before it moves to the next year, with a warning:
+A date without a year takes the year from the import page, which defaults to the current year. In January the page offers the year before when a date would otherwise be after today. You can change the date of each workout in the preview. `DD.MM.YYYY` gives the year explicitly. Like a line with only a year, it sets the year for the dates below. A date that comes earlier in the calendar than the date before it moves to the next year, with a warning:
 
 ```notebook year=2025 today=2026-12-22
 28.12

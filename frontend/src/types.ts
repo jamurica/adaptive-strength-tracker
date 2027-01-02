@@ -425,6 +425,8 @@ export interface NotebookPreview {
   names: NotebookName[]
   equipment: NotebookEquipmentGroup[]
   issues: NotationIssue[]
+  /** The year before, when it would bring a date after today back into the past. Only an offer. */
+  suggested_year: number | null
   summary: NotebookSummary
   can_import: boolean
 }

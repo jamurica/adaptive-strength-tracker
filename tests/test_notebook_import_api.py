@@ -611,3 +611,51 @@ def test_the_import_counts_its_working_sets_without_rir(
     assert run_import(client, text, workouts=left_out)["working_sets_without_rir"] == 2
     assert run_import(client, "11.12\nBench press 80x7(2)")["working_sets_without_rir"] == 2
     assert run_import(client, "12.12\nBench press 80x7 r2")["working_sets_without_rir"] == 0
+
+
+@pytest.mark.parametrize(
+    ("text", "year", "today", "offered"),
+    [
+        # Notes of December, typed in January with the year of today.
+        ("28.12\nBench press 80x5", 2027, "2027-01-02", 2026),
+        ("28.12\nBench press 80x5\n01.01\nBench press 80x6", 2027, "2027-01-02", 2026),
+        ("30.12\nPool 600m 25 min", 2027, "2027-01-02", 2026),
+        # Today is not after today, and nothing is wrong with these.
+        ("02.01\nBench press 80x5", 2027, "2027-01-02", None),
+        ("28.12\nBench press 80x5", 2026, "2027-01-02", None),
+        # A year of its own stays as written.
+        ("28.12.2027\nBench press 80x5", 2027, "2027-01-02", None),
+        # After today in both years.
+        ("28.12\nBench press 80x5", 2029, "2027-01-02", None),
+        # The year before has no such day.
+        ("29.02\nBench press 80x5", 2028, "2028-01-15", None),
+        ("28.12\nBench press 80x5", 1900, "1900-01-02", None),
+    ],
+)
+def test_the_year_before_is_offered_only_when_it_helps(
+    client: TestClient, catalog_ids: dict, text: str, year: int, today: str, offered: int | None
+) -> None:
+    found = preview(client, text, year=year, today=today)
+    assert found["suggested_year"] == offered
+    if offered is None:
+        return
+    # It is only an offer: the dates stay as read and block the import until the year is changed.
+    assert found["can_import"] is False
+    days = [item["performed_on"] for item in found["workouts"] + found["cardio"]]
+    assert days[0].startswith(str(year))
+    again = preview(client, text, year=offered, today=today)
+    assert again["suggested_year"] is None
+    days = [item["performed_on"] for item in again["workouts"] + again["cardio"]]
+    assert max(days) <= today
+    assert again["can_import"] is True
+
+
+def test_no_year_is_offered_for_a_date_that_was_corrected(
+    client: TestClient, catalog_ids: dict
+) -> None:
+    january = {"year": 2027, "today": "2027-01-02"}
+    fixed = [{"index": 0, "performed_on": "2026-12-28"}]
+    found = preview(client, "28.12\nBench press 80x5", workouts=fixed, **january)
+    assert (found["suggested_year"], found["can_import"]) == (None, True)
+    found = preview(client, "30.12\nPool 600m 25 min", cardio=fixed, **january)
+    assert (found["suggested_year"], found["can_import"]) == (None, True)

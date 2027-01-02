@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { APIRequestContext, Page, TestInfo } from '@playwright/test'
 import { runLabel, runSlot } from './isolation'
+import { menuLink } from './menu'
 
 const API = '/api/v1'
 
@@ -83,7 +84,7 @@ class Log {
 
 async function openPage(page: Page, day: string, exercises: string) {
   await page.goto('/#/')
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Next workout' }).click()
+  await (await menuLink(page, 'Next workout')).click()
   await expect(page.getByRole('heading', { name: 'Next workout', level: 1 })).toBeVisible()
   await page.getByLabel('Workout date').fill(day)
   await expect(page.getByRole('heading', { name: `Workout for ${shownDate(day)}`, level: 2 })).toBeVisible()
@@ -107,15 +108,14 @@ test('a proposal is changed, accepted, printed and compared with the workout', a
     await openPage(page, day(14), '5')
 
     // One entry in the navigation with two tabs that explain each other.
-    const main = page.getByRole('navigation', { name: 'Main navigation' })
     const tabs = page.getByRole('navigation', { name: 'Next workout views' })
-    await expect(main.getByRole('link', { name: 'Next session' })).toHaveCount(0)
+    await expect(await menuLink(page, 'Next session')).toHaveCount(0)
     await expect(tabs.getByRole('link', { name: 'Proposed workout' })).toHaveAttribute('aria-current', 'page')
     await expect(page.getByText('What to train next, from what you trained recently')).toContainText('without choosing among them')
     await tabs.getByRole('link', { name: 'All targets' }).click()
     await expect(page).toHaveURL(/#\/progression$/)
     await expect(tabs.getByRole('link', { name: 'All targets' })).toHaveAttribute('aria-current', 'page')
-    await expect(main.getByRole('link', { name: 'Next workout' })).toHaveAttribute('aria-current', 'page')
+    await expect(await menuLink(page, 'Next workout')).toHaveAttribute('aria-current', 'page')
     await expect(page.getByText('Proposed workout chooses what to train')).toBeVisible()
     await tabs.getByRole('link', { name: 'Proposed workout' }).click()
     await page.getByLabel('Workout date').fill(day(14))
@@ -197,14 +197,13 @@ test('a proposal is changed, accepted, printed and compared with the workout', a
 })
 
 test('the addresses of the former Next session page still work', async ({ page }) => {
-  const main = page.getByRole('navigation', { name: 'Main navigation' })
   await page.goto('/#/progression')
   await expect(page.getByRole('heading', { name: 'Next workout', level: 1 })).toBeVisible()
   await expect(page.getByLabel('Reference date', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Saved targets' }).click()
   await expect(page).toHaveURL(/#\/progression\/history$/)
   await expect(page.getByRole('heading', { name: 'Saved targets', level: 1 })).toBeVisible()
-  await expect(main.getByRole('link', { name: 'Next workout' })).toHaveAttribute('aria-current', 'page')
+  await expect(await menuLink(page, 'Next workout')).toHaveAttribute('aria-current', 'page')
   await page.getByRole('link', { name: 'Back to all targets' }).click()
   await expect(page.getByLabel('Reference date', { exact: true })).toBeVisible()
 })

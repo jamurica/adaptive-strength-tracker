@@ -96,7 +96,7 @@ More about `start.ps1`:
 
 ## 2. First run
 
-The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **Log set by set**, **History**, **Next workout**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements**, **Administration** and **Settings**.
+The tracker opens on the **Dashboard**. With a new database your history is empty, and the dashboard says so. The navigation on the left leads to every page: **Dashboard**, **Log set by set**, **History**, **Next workout**, **Goals**, **Exercise library**, **Analytics**, **Equipment**, **Body measurements**, **Administration** and **Settings**. In a narrow window and on a phone the pages stand behind one button at the top, which has the name of the page that is open.
 
 The catalog already holds 121 exercises with their muscles, equipment type, loading convention and names in English and Polish. After an update, [add the new exercises](#add-the-exercises-of-a-new-version) to a database you already have.
 
@@ -239,7 +239,7 @@ If you keep a paper notebook, you can type or paste many workouts at once.
 1. Select **Import notebook** on the dashboard or in **History**.
 2. Paste the text into **Notebook text**. A date line such as `12.03` or `12.03 Gym name` starts each workout, followed by one exercise per line with its sets in the [notebook notation](NOTEBOOK_NOTATION.md#a-notebook-with-many-workouts). A line such as `Pool 600m 25 min` or `Bieg 5 km 5:20/km` is [cardio](#from-your-notes). Other lines without sets are skipped with a warning. A line such as `sleep 7, energy 3, soreness 2` (or `sen 7, energia 3, zakwasy 2`) below the date records [how you felt](NOTEBOOK_NOTATION.md#sleep-energy-and-soreness); every part is optional.
 3. Choose the **Gym** if the date lines do not name it. It counts for every workout without a gym on its date line, works as if its name were written there, and is optional.
-4. Check the **Year**. Dates are written without one, so this year is used, and a date earlier in the calendar than the one before it moves to the next year. A date after today is reported.
+4. Check the **Year**. Dates are written without one, so this year is used, and a date earlier in the calendar than the one before it moves to the next year. A date after today is reported. If it would not be after today in the year before, as with notes of December typed in January, a button below the year offers that year. AST never changes it by itself.
 
 The preview below the text shows what will be imported. A line at the bottom of the window sums it up, for example "1 workout found, 1 to import with 2 exercises and 6 sets.", and says what still blocks the import.
 

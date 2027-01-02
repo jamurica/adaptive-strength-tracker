@@ -190,6 +190,8 @@ export const messages = {
   application: 'Adaptive Strength Tracker',
   skipToContent: 'Skip to main content',
   mainNavigation: 'Main navigation',
+  /** Before the name of the present page, on the button that opens the navigation on a narrow screen. */
+  menu: 'Menu',
   dashboard: 'Dashboard',
   history: 'History',
   library: 'Exercise library',
@@ -412,6 +414,9 @@ export const messages = {
     hint: 'Paste one or more workouts. A date line such as 12.03 or 12.03 Gym name starts a workout. Each exercise line is a name and its sets in the notebook notation, for example Bench press 70, 75x9, 80x8(!). Superset { … } groups exercises; lines such as Pool 600m 25 min or Bieg 5 km 5:20/km are cardio; other lines without sets are skipped. A line such as sleep 7, energy 3, soreness 2 (or sen, energia, zakwasy) records how you felt.',
     year: 'Year',
     yearHint: 'For dates written without a year. A date earlier in the calendar than the one before it moves to the next year.',
+    yearAhead: (year: number, before: number) =>
+      `A date without a year is after today in ${year}, but not in ${before}.`,
+    takeYear: (before: number) => `Read the dates with ${before}`,
     reading: 'Reading the notebook…',
     empty: 'Paste notebook text to see what will be imported.',
     invalidYear: 'Enter a year from 1900 to 2100 to read the dates.',

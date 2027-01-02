@@ -31,10 +31,7 @@ The current state only. Finished stages, with their commands, findings and resul
 
 **B · Calendar of a year:** done, on `main` ([archive](handoff-archive.md), "Calendar of a year").
 
-**C · Two corrections,** branch `fix/phone-menu-and-import-year`.
-
-- On a narrow screen the menu is one button with the name of the present page, so the content is there at once. It works from the keyboard and with a screen reader and closes after a page is chosen. The PC does not change.
-- Import notebook at the start of a year: when a date without a year is after today and would not be in the year before, a message offers that year with one button. AST never changes the year by itself.
+**C · Two corrections:** done, on `main` ([archive](handoff-archive.md), "Phone menu and the year of an import").
 
 **D · Release 0.6.0a11:** the online demo, the preview of a plan, the calendar and the menu on the phone. Version, CHANGELOG, UPGRADE, README, TOUR, USER_GUIDE, the local Polish guides in `.ast-local/`, PROJECT_STATUS, ROADMAP and this file without a stage that goes on. Full verification, CI with the iPhone, a look at the published demo. End on a clean `main`.
 
@@ -58,6 +55,6 @@ The report for the user: the findings of the review, hashes, tests, CI, the addr
 
 ## Next executable step
 
-1. Stages C and D above, in this order.
+1. Stage D above.
 2. AST is used. Faults found in use are corrected, and a further stage starts when its data is there ([ROADMAP](ROADMAP.md#what-waits-for-data)).
 3. The study of the careful start is repeated when 10 new exercises with free weights have a history.

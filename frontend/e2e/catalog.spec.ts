@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { runLabel } from './isolation'
+import { menuLink } from './menu'
 
 test('reviews a logged provisional exercise and resolves its new alias', async ({ page }, testInfo) => {
   const suffix = runLabel(testInfo)
@@ -25,7 +26,7 @@ test('reviews a logged provisional exercise and resolves its new alias', async (
     const [last, message] = await Promise.all([page.locator('.navigation a').last().boundingBox(), page.locator('.notification').boundingBox()])
     expect(last!.y + last!.height).toBeLessThanOrEqual(message!.y)
   }
-  await page.getByRole('link', { name: 'Administration', exact: true }).click()
+  await (await menuLink(page, 'Administration')).click()
   const pending = page.getByRole('listitem').filter({ has: page.getByText(original, { exact: true }) })
   await pending.getByRole('button', { name: 'Review', exact: true }).click()
   const approval = page.getByRole('dialog', { name: 'Approve exercise', exact: true })
@@ -54,7 +55,7 @@ test('reviews a logged provisional exercise and resolves its new alias', async (
   await page.getByRole('button', { name: 'Save muscles', exact: true }).click()
   await expect(page.getByText(`Muscles for “${canonical}” saved.`, { exact: true })).toBeVisible()
 
-  await page.getByRole('link', { name: 'Exercise library', exact: true }).click()
+  await (await menuLink(page, 'Exercise library')).click()
   await search.fill(alias)
   const official = page.getByRole('listitem').filter({
     has: page.getByRole('heading', { name: canonical, exact: true }),
@@ -65,7 +66,7 @@ test('reviews a logged provisional exercise and resolves its new alias', async (
   await expect(official.getByText('Glutes (0.25)', { exact: true })).toBeVisible()
   await expect(official.getByText(/Quadriceps/)).toHaveCount(0)
 
-  await page.getByRole('link', { name: 'History', exact: true }).click()
+  await (await menuLink(page, 'History')).click()
   await page.getByRole('link', { name: title, exact: true }).click()
   await expect(page.getByRole('heading', { name: canonical, exact: true })).toBeVisible()
   await expect(page.getByText(`Logged as ${original}`, { exact: true })).toBeVisible()
@@ -115,7 +116,7 @@ test('narrows the library and finds an exercise by a Polish name', async ({ page
   await page.getByRole('spinbutton', { name: 'Reps', exact: true }).fill('9')
   await page.getByRole('button', { name: 'Save draft', exact: true }).click()
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Exercise library', exact: true }).click()
+  await (await menuLink(page, 'Exercise library')).click()
   await page.getByRole('checkbox', { name: 'Only exercises from my workouts', exact: true }).check()
   await expect(card('Hanging Leg Raise')).toBeVisible()
   await expect(card('Ab Wheel Rollout')).toHaveCount(0)
