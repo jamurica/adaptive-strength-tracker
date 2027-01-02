@@ -10,6 +10,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from functools import cache
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -101,13 +102,23 @@ def load_observations(
         .join(Workout, WorkoutExercise.workout_id == Workout.id)
         .where(*conditions)
     ).all()
+
+    @cache
+    def key(
+        exercise_id: str, equipment_id: str | None, convention: str, execution: str
+    ) -> ComparisonKey:
+        """The same object for every set of a group, which makes comparing them much faster."""
+        return ComparisonKey(
+            exercise_id=exercise_id,
+            equipment_id=equipment_id,
+            loading_convention=LoadingConvention(convention),
+            execution=Execution(execution),
+        )
+
     return [
         SetObservation(
-            key=ComparisonKey(
-                exercise_id=entry.exercise_id,
-                equipment_id=entry.equipment_id,
-                loading_convention=LoadingConvention(entry.loading_convention),
-                execution=Execution(entry.execution),
+            key=key(
+                entry.exercise_id, entry.equipment_id, entry.loading_convention, entry.execution
             ),
             workout_id=entry.workout_id,
             set_id=workout_set.id,

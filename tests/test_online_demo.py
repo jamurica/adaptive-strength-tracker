@@ -10,6 +10,7 @@ import pytest
 from ast_app import catalog, models, next_workout
 from ast_app.config import ROOT_DIR
 from fastapi.testclient import TestClient
+from plan_replay import SCENARIOS, preview, same_exercises
 
 API = "/api/v1"
 
@@ -62,6 +63,16 @@ def test_the_plan_is_on_and_follows_the_workouts(client: TestClient) -> None:
     ]
     assert get(client, "/progression/recommendations?limit=200")
     assert get(client, "/cardio") and get(client, "/goals")
+
+
+def test_the_preview_of_the_plan_begins_with_the_next_workout(client: TestClient) -> None:
+    [plan] = get(client, "/plans")
+    following = get(client, "/planning/next-workout")["proposal"]
+    for scenario in SCENARIOS:
+        found = preview(client, plan, scenario=scenario)
+        assert found["workouts"][0]["module"] == following["plan"]["module"]
+        assert same_exercises(following["items"], found["workouts"][0]["items"])
+        assert len(found["workouts"]) == (21 if scenario == "week_off" else 24)
 
 
 def test_a_prepared_search_is_the_search_of_the_application(client: TestClient) -> None:

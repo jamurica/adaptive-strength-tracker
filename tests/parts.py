@@ -10,11 +10,14 @@ from collections.abc import Iterable, Mapping
 
 # Measured on one computer. A new file needs an entry only when it is slow.
 SECONDS: Mapping[str, float] = {
+    "test_plan_preview_replay.py": 100,
+    "test_plan_preview_templates.py": 100,
     "test_own_plan_pace.py": 78,
     "test_owner_scoping.py": 74,
     "test_profiles.py": 68,
     "test_own_plan_hints.py": 58,
     "test_own_plan_targets.py": 53,
+    "test_plan_preview.py": 55,
     "test_data_file.py": 50,
     "test_planning_api.py": 45,
     "test_own_plan_proposals.py": 38,

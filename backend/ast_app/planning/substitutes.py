@@ -5,7 +5,7 @@ own V0.3 target, or has no load; nothing is transferred from the exercise it rep
 """
 
 import math
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from ast_app.analytics.volume import MuscleShare
@@ -30,10 +30,19 @@ def muscle_similarity(first: Candidate, second: Candidate) -> float:
 
 def share_similarity(first: Iterable[MuscleShare], second: Iterable[MuscleShare]) -> float:
     """Cosine of two sets of muscle weights, 0 without any."""
-    one = {share.muscle: float(share.weight) for share in first}
-    two = {share.muscle: float(share.weight) for share in second}
+    return cosine(muscle_weights(first), muscle_weights(second))
+
+
+def muscle_weights(shares: Iterable[MuscleShare]) -> dict[str, float]:
+    return {share.muscle: float(share.weight) for share in shares}
+
+
+def cosine(one: Mapping[str, float], two: Mapping[str, float]) -> float:
+    common = one.keys() & two.keys()
+    if not common:
+        return 0.0
     # A fixed order of muscles, so the order of the assignments cannot change the sum.
-    dot = sum(one[muscle] * two[muscle] for muscle in sorted(one.keys() & two.keys()))
+    dot = sum(one[muscle] * two[muscle] for muscle in sorted(common))
     norms = math.sqrt(sum(one[m] ** 2 for m in sorted(one)) * sum(two[m] ** 2 for m in sorted(two)))
     return dot / norms if norms else 0.0
 
@@ -48,6 +57,7 @@ def find_substitutes(
     """
     item = problem.candidates[index]
     rest = [other for other in chosen if other != index]
+    own = muscle_weights(item.exercise.muscles)
     ranked: list[tuple[float, int, Substitute]] = []
     for other, candidate in enumerate(problem.candidates):
         if other in chosen or not problem.fits(rest, other):
@@ -55,7 +65,7 @@ def find_substitutes(
         # The place of the skeleton stays filled.
         if problem.open_places([*rest, other]):
             continue
-        similarity = muscle_similarity(item, candidate)
+        similarity = cosine(own, muscle_weights(candidate.exercise.muscles))
         if similarity < config.min_similarity - EPSILON:
             continue
         pattern = item.exercise.movement_pattern

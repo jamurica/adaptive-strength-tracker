@@ -597,8 +597,21 @@ class _Maker:
             key.exercise_id, self.sources.user_ranges, self.sources.progression
         ).bounds
 
+    @cached_property
+    def fitted_before(self) -> dict[tuple[str, PlanLine], Candidate]:
+        return {}
+
     def fitted(self, candidate: Candidate, line: PlanLine) -> Candidate:
-        """The exercise with the sets and the range of the line and its own V0.3 target."""
+        """The exercise with the sets and the range of the line and its own V0.3 target.
+
+        Each line is filled twice, first to see what every line takes, so the target is kept.
+        """
+        place = (candidate.exercise_id, line)
+        if place not in self.fitted_before:
+            self.fitted_before[place] = self.target_for(candidate, line)
+        return self.fitted_before[place]
+
+    def target_for(self, candidate: Candidate, line: PlanLine) -> Candidate:
         key, exercise = candidate.key, candidate.exercise
         wanted = self.rep_range(candidate.exercise_id, line)
         recommendation = None

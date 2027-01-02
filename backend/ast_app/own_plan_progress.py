@@ -8,14 +8,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from functools import cached_property
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from ast_app.domain import PlanMuscle, ProposalStatus
 from ast_app.models import PlanProposal, TrainingPlan, TrainingPlanRevision
-from ast_app.observation_store import exercise_names, load_muscle_assignments, workout_titles
+from ast_app.observation_store import exercise_names, workout_titles
 from ast_app.own_plans import plan_modules
 from ast_app.planning.own_plan import (
     AcceptedModule,
@@ -96,7 +96,7 @@ def done_workouts(planner: "Planner") -> list[DoneWorkout]:
 def likeness(planner: "Planner") -> Likeness:
     # The regions of a plan: with the obliques, which a proposal without a plan leaves out.
     regions = RegionMap(own_plan_rules(planner.rules))
-    muscles = load_muscle_assignments(planner.session)
+    muscles = planner.muscles
     return Likeness(
         muscles=muscles,
         primary={name: regions.primary(shares) for name, shares in muscles.items()},
@@ -121,16 +121,36 @@ def followed_proposals(
         if outcome is None or row.plan_module is None or outcome.workout_id in modules:
             continue
         last = {item.position: item for item in row.items}
-        chosen = []
-        for item in last.values():
-            line = item.details.get("plan")
-            if line is None:
-                continue
-            chosen.append((line["muscle"] or line["planned"], item.exercise_id))
-            if line["planned"] != item.exercise_id:
-                swapped[outcome.workout_id, item.exercise_id] = line["planned"]
-        modules[outcome.workout_id] = AcceptedModule(label=row.plan_module, chosen=tuple(chosen))
+        lines = [
+            ChosenLine(line["muscle"], line["planned"], item.exercise_id)
+            for item in last.values()
+            if (line := item.details.get("plan")) is not None
+        ]
+        modules[outcome.workout_id] = accepted_module(row.plan_module, lines)
+        swapped |= swaps(outcome.workout_id, lines)
     return modules, swapped
+
+
+class ChosenLine(NamedTuple):
+    """A line of an accepted module, with the exercise of that workout."""
+
+    muscle: str | None
+    planned: str
+    exercise_id: str
+
+
+def accepted_module(label: str, lines: Sequence[ChosenLine]) -> AcceptedModule:
+    return AcceptedModule(
+        label=label, chosen=tuple((line.muscle or line.planned, line.exercise_id) for line in lines)
+    )
+
+
+def swaps(workout_id: str, lines: Sequence[ChosenLine]) -> dict[tuple[str, str], str]:
+    return {
+        (workout_id, line.exercise_id): line.planned
+        for line in lines
+        if line.planned != line.exercise_id
+    }
 
 
 def follow_plan(
@@ -139,12 +159,17 @@ def follow_plan(
     rows: Sequence[PlanProposal],
     *,
     draft: PlanRevision | None = None,
+    followed: Mapping[str, tuple[str, Sequence[ChosenLine]]] | None = None,
 ) -> FollowedPlan:
     """``rows`` are the live proposals of the owner, newest first.
 
-    With a ``draft``, the plan as it would be after that change is saved.
+    With a ``draft``, the plan as it would be after that change is saved. ``followed`` has the module
+    and its lines of workouts that are only in memory, as if their proposals had been accepted.
     """
     accepted, swapped = followed_proposals(planner, plan, rows)
+    for workout_id, (label, lines) in (followed or {}).items():
+        accepted[workout_id] = accepted_module(label, lines)
+        swapped |= swaps(workout_id, lines)
     revisions = tuple(pure_revision(row) for row in plan.revisions)
     if draft is not None:
         revisions = (*revisions, draft)

@@ -26,7 +26,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from ast_app import own_plans
-from ast_app.analytics import ComparisonKey, SetObservation
+from ast_app.analytics import ComparisonKey, MuscleShare, SetObservation
 from ast_app.config import Settings
 from ast_app.database import get_session
 from ast_app.domain import (
@@ -416,6 +416,10 @@ class Lightener:
         )
 
 
+# What an owner's planner has read and no workout changes, under any profile.
+SHARED_READS = ("lighter_weeks", "main_regions", "plan_main_regions", "muscles", "catalogs")
+
+
 @dataclass(frozen=True)
 class Planner:
     """One owner's history, read once per request."""
@@ -435,10 +439,37 @@ class Planner:
     def with_profile(self, name: ProfileName) -> "Planner":
         """The same history under another profile."""
         other = replace(self, choices=self.choices.with_profile(name))
-        for read in ("observations", "counted", "lighter_weeks", "main_regions", "entered"):
+        for read in (*SHARED_READS, "observations", "counted", "entered"):
             if read in self.__dict__:
                 other.__dict__[read] = self.__dict__[read]
         return other
+
+    def with_workouts(
+        self, sets: Collection[SetObservation], entered: Mapping[str, str]
+    ) -> "Planner":
+        """The same owner with more completed workouts, which are only in memory."""
+        other = replace(self)
+        # Read now, so that no later step asks the database for them again.
+        for read in (*SHARED_READS, "sources"):
+            other.__dict__[read] = getattr(self, read)
+        other.__dict__["observations"] = [*self.observations, *sets]
+        other.__dict__["entered"] = {**self.entered, **entered}
+        return other
+
+    @cached_property
+    def muscles(self) -> dict[str, tuple[MuscleShare, ...]]:
+        return load_muscle_assignments(self.session)
+
+    @cached_property
+    def catalogs(self) -> dict[frozenset[str], tuple[CatalogExercise, ...]]:
+        """The library as it was read, by the exercises that a plan names."""
+        return {}
+
+    def catalog(self, named: Collection[str]) -> tuple[CatalogExercise, ...]:
+        key = frozenset(named)
+        if key not in self.catalogs:
+            self.catalogs[key] = load_plan_catalog(self.session, key)
+        return self.catalogs[key]
 
     @cached_property
     def observations(self) -> list[SetObservation]:
@@ -495,7 +526,7 @@ class Planner:
         regions = RegionMap(rules)
         return {
             exercise_id: primary[0]
-            for exercise_id, shares in load_muscle_assignments(self.session).items()
+            for exercise_id, shares in self.muscles.items()
             if (primary := regions.primary(shares))
         }
 
@@ -558,7 +589,7 @@ class Planner:
         sources = self.sources
         return prepare(
             self.observations,
-            load_plan_catalog(self.session, named),
+            self.catalog(named),
             as_of=as_of,
             size=size,
             gym=self.plan_gym(request.gym_id),

@@ -346,9 +346,13 @@ def low_effort_reserve(observation: SetObservation, limit: Decimal) -> bool | No
 
 
 def _working_load(working: Iterable[SetObservation]) -> Decimal | None:
-    counts = Counter(item.weight_kg for item in working if item.weight_kg is not None)
-    if not counts:
+    loads = [item.weight_kg for item in working if item.weight_kg is not None]
+    if not loads:
         return None
+    # Most sessions have one load, and a long history has thousands of sessions.
+    if loads.count(loads[0]) == len(loads):
+        return loads[0]
+    counts = Counter(loads)
     return max(counts, key=lambda weight: (counts[weight], weight))
 
 
@@ -362,14 +366,16 @@ def build_sessions(observations: Iterable[SetObservation], as_of: date) -> tuple
     sessions = []
     for workout_id, sets in by_workout.items():
         working = tuple(
-            item
-            for item in sets
-            if item.set_type in WORKING_TYPES and item.status in JUDGED_STATUSES
+            [
+                item
+                for item in sets
+                if item.set_type in WORKING_TYPES and item.status in JUDGED_STATUSES
+            ]
         )
         if not working:
             continue
         load = _working_load(working)
-        at_load = working if load is None else tuple(i for i in working if i.weight_kg == load)
+        at_load = working if load is None else tuple([i for i in working if i.weight_kg == load])
         discomfort = [item.discomfort for item in sets if item.discomfort is not None]
         sessions.append(
             Session(
@@ -916,7 +922,8 @@ def recommend_next(
     ``back_after`` is how often one round of the plan has the exercise. A time off is over after so many
     days with it, at least ``back_after_days``.
     """
-    own = [item for item in observations if item.key == key]
+    # Of one read, equal keys are one object, which is the quicker question.
+    own = [item for item in observations if item.key is key or item.key == key]
     if len({item.set_id for item in own}) != len(own):
         raise ValueError("Each set observation must appear once.")
     every = build_sessions(own, as_of)

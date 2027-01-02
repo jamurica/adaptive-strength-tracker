@@ -29,8 +29,8 @@ The current state only. Finished stages, with their commands, findings and resul
 
 **Preview of a plan over 8 weeks** ([plan](plans/plan-preview.md), DECISIONS 127), on the branch `feat/plan-preview` from `main` (`6f17f99`), since 2027-01-02. Permissions: work on this branch, no merge and no push. The user's database is not changed; one template is tried on a temporary copy.
 
-1. Planner with workouts in memory, `POST /plans/preview`, tests: going on.
-2. Panel in My plan, print, online demo: open.
+1. Planner with workouts in memory, `POST /plans/preview`, tests: done, no migration. The whole suite in six parts at once: 2,253 passed, 6 skipped and 2 failed (a count of endpoints and a wrong key in a new test), both corrected and run again. Demo plan with four workouts a week: about 1.2 s; with an artificial history of 444 workouts about 2.5 s, above the limit of 2 s.
+2. Panel in My plan, print, online demo: going on.
 3. USER_GUIDE, local Polish guides, screenshots, full verification, copy of the user's database, checklist for the review: open.
 
 ## Open issues

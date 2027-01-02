@@ -204,24 +204,30 @@ def region_states(
     trained: dict[str, date] = {}
     direct: dict[str, date] = {}
     main: dict[str, date] = {}
-    cache: dict[str, tuple[tuple[tuple[str, float], ...], tuple[str, ...]]] = {}
+    last_days: dict[str, date] = {}
+    credited: dict[str, tuple[tuple[str, float], ...]] = {}
     for item in counted:
-        exercise = item.key.exercise_id
-        if exercise not in cache:
-            shares = assignments.get(exercise, ())
-            cache[exercise] = regions.credits(shares), regions.primary(shares)
-        credited, primary = cache[exercise]
-        day = item.performed_on
-        for slug in primary[:1]:
-            main[slug] = max(main.get(slug, day), day)
-        for slug in primary:
-            direct[slug] = max(direct.get(slug, day), day)
-        for slug, weight in credited:
-            trained[slug] = max(trained.get(slug, day), day)
+        exercise, day = item.key.exercise_id, item.performed_on
+        last_days[exercise] = max(last_days.get(exercise, day), day)
+        if day < long_from and day < short_from:
+            continue
+        if exercise not in credited:
+            credited[exercise] = regions.credits(assignments.get(exercise, ()))
+        for slug, weight in credited[exercise]:
             if day >= long_from:
                 long_sets[slug] += weight
             if day >= short_from:
                 short_sets[slug] += weight
+    for exercise, day in last_days.items():
+        shares = assignments.get(exercise, ())
+        primary = regions.primary(shares)
+        for found, slugs in (
+            (main, primary[:1]),
+            (direct, primary),
+            (trained, [slug for slug, _weight in regions.credits(shares)]),
+        ):
+            for slug in slugs:
+                found[slug] = max(found.get(slug, day), day)
     long_weeks, short_weeks = config.long_days / 7, config.short_days / 7
     credits_per_week = size.weekly_sets * config.credits_per_set
     states = {}
