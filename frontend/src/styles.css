@@ -974,6 +974,10 @@ label.checkbox input { width: 1.25rem; min-height: 1.25rem; height: 1.25rem; mar
   .plan-preview :is(.hint, tbody th > span, .preview-cell small) { font-size: 7.5pt; }
   .plan-preview .data-table :is(th, td) { position: static; padding: .8mm 1.2mm .8mm 0; }
   .plan-preview .data-table tr { break-inside: avoid; }
+  /* Chrome paints the background of these cells over the lines and numbers beside them. */
+  .preview-module .data-table :is(tbody th, thead th:first-child) { position: static; background: none; }
+  .preview-list ul { display: block; columns: 2; column-gap: 8mm; }
+  .preview-list li { break-inside: avoid; margin-bottom: 1mm; }
 }
 @page preview { size: A4 landscape; margin: 11mm; }
 @page month { size: A4 portrait; margin: 11mm; }

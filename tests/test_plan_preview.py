@@ -358,6 +358,6 @@ def test_another_owner_has_no_part_in_it(
 
 
 def test_the_answer_comes_within_two_seconds(demo: TestClient) -> None:
-    """Four workouts a week took 1.0 to 1.2 s, about 2.6 times the reference of ``processor_time``."""
+    """Four workouts a week took 0.7 s, 2.0 to 2.6 times the reference of ``processor_time``."""
     plan = from_text(demo, THREE_DAYS)
-    assert relative_cost(lambda: preview(demo, plan, per_week=4)) < 5
+    assert relative_cost(lambda: preview(demo, plan, per_week=4)) < 4

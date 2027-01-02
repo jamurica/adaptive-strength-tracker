@@ -947,7 +947,7 @@ The first workout is the one that **Next workout** shows when the plan is on, an
 
 **Print** puts the tables and the lists on paper, without the list of plans.
 
-With a history of several years and four workouts a week the preview can take 2 to 3 seconds.
+The preview usually takes about a second. With a history of several years it can take a little over 2 seconds.
 
 ### The next workout with a plan
 
